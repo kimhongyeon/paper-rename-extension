@@ -7,3 +7,7 @@ node_modules/
 .idea/
 .vscode/
 .DS_Store
+
+# WXT
+.output/
+.wxt/

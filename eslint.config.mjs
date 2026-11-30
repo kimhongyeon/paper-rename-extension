@@ -4,6 +4,15 @@ import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
 // 페이지에서 온 문자열이 HTML로 해석되는 경로를 막는다(PLAN.md 1절 규칙 13).
+// 이름이 _로 시작하는 변수·인자·catch 변수는 일부러 쓰지 않는 것이다.
+const unusedVarsOptions = {
+  argsIgnorePattern: '^_',
+  varsIgnorePattern: '^_',
+  caughtErrorsIgnorePattern: '^_',
+  destructuredArrayIgnorePattern: '^_',
+  ignoreRestSiblings: true,
+};
+
 const unsafeHtml = [
   { property: 'innerHTML', message: 'textContent 또는 DOM API를 쓴다.' },
   { property: 'outerHTML', message: 'DOM API를 쓴다.' },
@@ -24,6 +33,7 @@ export default tseslint.config(
       'no-restricted-properties': ['error', ...unsafeHtml],
       'no-empty': ['error', { allowEmptyCatch: false }],
       '@typescript-eslint/no-explicit-any': 'error',
+      '@typescript-eslint/no-unused-vars': ['error', unusedVarsOptions],
     },
   },
   {
@@ -33,7 +43,7 @@ export default tseslint.config(
     rules: {
       'no-empty': 'warn',
       '@typescript-eslint/no-explicit-any': 'warn',
-      '@typescript-eslint/no-unused-vars': 'warn',
+      '@typescript-eslint/no-unused-vars': ['warn', unusedVarsOptions],
       '@typescript-eslint/ban-ts-comment': ['error', { 'ts-nocheck': false }],
       'no-useless-escape': 'warn',
       'no-useless-assignment': 'warn',

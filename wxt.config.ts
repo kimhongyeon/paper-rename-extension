@@ -4,7 +4,7 @@ import { registeredMatchPatterns } from './src/core/sites/registry';
 
 // 2.10(PLAN.md S8.1): 콘텐츠 스크립트와 필수 호스트 권한은 등록 사이트로 한정한다.
 // 그 밖의 사이트는 사용자가 팝업에서 허용할 때 선택 권한(optional_host_permissions)으로 받는다.
-// tabs·webNavigation은 2.10b에서 뺀다.
+// tabs·webNavigation은 "방문 기록 확인" 설치 경고를 띄우므로 쓰지 않는다(2.10b, S8.4). 탭 관계는 탭 ID로 추적한다.
 //
 // e2e 전용 빌드(WXT_E2E=1): 테스트용 가짜 호스트를 필수 호스트 권한에만 더한다. e2e는 허용 창을 누를 수 없으므로
 // 권한을 미리 갖게 하고, 허용 목록을 넣으면 실제 등록 경로(allowed-registration)로 스크립트가 등록된다.
@@ -28,7 +28,7 @@ export default defineConfig({
   manifest: {
     name: APP_NAME,
     description: APP_DESCRIPTION,
-    permissions: ['downloads', 'storage', 'tabs', 'webNavigation', 'activeTab', 'scripting'],
+    permissions: ['downloads', 'storage', 'activeTab', 'scripting'],
     host_permissions: [...registeredMatchPatterns(), ...(E2E ? E2E_TEST_HOST_PATTERNS : [])],
     // HTTP는 HTTP 학교 프록시와 로컬 LLM 주소(11.8) 때문이다.
     optional_host_permissions: ['https://*/*', 'http://*/*'],

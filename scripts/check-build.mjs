@@ -8,11 +8,12 @@ import path from 'node:path';
 
 const OUT = path.resolve(process.argv[2] || '.output/chrome-mv3');
 
-// 2.10 기대값(PLAN.md S8.6). 등록 사이트 패턴은 손으로 관리하는 스냅샷과 비교한다(레지스트리에서 다시 만들지 않는다:
-// 레지스트리에 사이트가 실수로 더해지면 여기서 걸려야 한다). tabs·webNavigation은 2.10b에서 뺀다.
+// 2.10b 기대값(PLAN.md S8.6). 등록 사이트 패턴은 손으로 관리하는 스냅샷과 비교한다(레지스트리에서 다시 만들지 않는다:
+// 레지스트리에 사이트가 실수로 더해지면 여기서 걸려야 한다).
+// tabs·webNavigation은 "방문 기록 확인" 경고를 띄우므로 넣지 않는다(2.10b, S8.4).
 const REGISTERED = JSON.parse(fs.readFileSync(new URL('./expected-registered-patterns.json', import.meta.url), 'utf8'));
 const EXPECTED = {
-  permissions: ['activeTab', 'downloads', 'scripting', 'storage', 'tabs', 'webNavigation'],
+  permissions: ['activeTab', 'downloads', 'scripting', 'storage'],
   host_permissions: REGISTERED,
   optional_host_permissions: ['http://*/*', 'https://*/*'],
   content_script_matches: REGISTERED,

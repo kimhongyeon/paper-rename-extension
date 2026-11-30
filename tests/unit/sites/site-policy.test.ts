@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { siteForHost } from '../../../src/core/sites/registry';
+import fs from 'node:fs';
+import { registeredMatchPatterns, siteForHost } from '../../../src/core/sites/registry';
 import {
   isAcademicSite,
   isAllowedProxyUrl,
@@ -187,5 +188,26 @@ describe('HTTP·IP 주소 (2.7, PLAN.md S5)', () => {
   it('느슨한 판정(팝업 표시·논문 쪽 양보)은 그대로다', () => {
     expect(looksLikeReportSite('http://116.67.83.213/a.pdf')).toBe(true);
     expect(looksLikeReportSite('http://www.heritage.go.kr/a')).toBe(true);
+  });
+});
+
+describe('registeredMatchPatterns (2.10, PLAN.md S8.1)', () => {
+  // 기대값은 scripts/expected-registered-patterns.json에 손으로 관리한다(check:build도 같은 파일과 비교한다).
+  // 등록 사이트를 바꾸면 설치 경고가 바뀌므로, 이 파일도 의도적으로 함께 고쳐야 한다.
+  it('스냅샷과 정확히 같다', () => {
+    const expected = JSON.parse(fs.readFileSync('scripts/expected-registered-patterns.json', 'utf8'));
+    expect(registeredMatchPatterns()).toEqual(expected);
+  });
+
+  it('HTTPS만 넣고, HTTP는 예외 호스트만, 페이지가 없는 항목은 넣지 않는다', () => {
+    const patterns = registeredMatchPatterns();
+    expect(patterns.filter((p) => p.startsWith('http://')).sort()).toEqual([
+      'http://portal.nrich.go.kr/*',
+      'http://riss.kr/*',
+      'http://www.riss.kr/*',
+    ]);
+    expect(patterns.some((p) => p.includes('116.67.83.213'))).toBe(false);
+    expect(patterns.some((p) => p.includes('nihc.go.kr') || p.includes('gogung.go.kr'))).toBe(false);
+    expect(patterns.some((p) => /^\*:|\/\/\*\/|<all_urls>/.test(p))).toBe(false);
   });
 });

@@ -15,6 +15,11 @@ export interface SiteEntry {
    * HTTP 주소가 HTTPS로 넘겨 주지 않고(리디렉션 없음, HSTS 없음) 그대로 페이지를 내준다.
    */
   httpHosts?: readonly string[];
+  /**
+   * 콘텐츠 스크립트를 돌릴 페이지가 있는가(기본 true). false면 판정(양보·다운로드 주소 인식)에만 쓰고
+   * manifest의 콘텐츠 스크립트·호스트 권한에는 넣지 않는다(설치 경고를 늘리지 않는다, PLAN.md S8.1).
+   */
+  pages?: boolean;
 }
 
 /** 구글 스칼라 국가별 도메인. `scholar.google.<아무 문자열>` 패턴은 쓰지 않는다. */
@@ -65,8 +70,9 @@ export const SITES: readonly SiteEntry[] = [
   // 국가유산 (원본 REPORT 정규식에서 옮김. nihc·gogung·nch는 콘텐츠 스크립트가 없었지만 논문 쪽이 손을 떼는 대상이다)
   { id: 'heritage', kind: 'report', domains: ['heritage.go.kr'] },
   { id: 'nrich', kind: 'report', domains: ['nrich.go.kr'], httpHosts: ['portal.nrich.go.kr'] },
-  { id: 'nihc', kind: 'report', domains: ['nihc.go.kr'] },
-  { id: 'gogung', kind: 'report', domains: ['gogung.go.kr'] },
+  // nihc·gogung: 원본 보고서 확장에 콘텐츠 스크립트가 없었다. 논문 쪽이 손을 떼는 대상으로만 쓴다.
+  { id: 'nihc', kind: 'report', domains: ['nihc.go.kr'], pages: false },
+  { id: 'gogung', kind: 'report', domains: ['gogung.go.kr'], pages: false },
   { id: 'khs', kind: 'report', domains: ['khs.go.kr'] },
   // cha.go.kr(문화재청 시절 주소)와 nch.go.kr은 2026-11-30에 DNS 레코드가 없어 뺐다. 국가유산청은 khs.go.kr이다.
   { id: 'e-minwon', kind: 'report', domains: ['e-minwon.go.kr'] },
@@ -75,7 +81,7 @@ export const SITES: readonly SiteEntry[] = [
   // 국가유산청 보고서 PDF 파일 서버. 문화유산 페이지의 다운로드 링크가 `http://116.67.83.213/NEW_PDF/…`를 가리킨다.
   // 2026-11-30 확인: HTTP로 실제 PDF를 내주고(200), HTTPS는 응답하지 않으며, 웹 페이지는 없다(다른 경로는 500).
   // 그래서 HTTP 다운로드 주소로만 인식하고, 콘텐츠 스크립트를 돌릴 프레임으로는 보지 않는다(report-frame.ts).
-  { id: 'heritage-files', kind: 'report', domains: [], httpHosts: ['116.67.83.213'] },
+  { id: 'heritage-files', kind: 'report', domains: [], httpHosts: ['116.67.83.213'], pages: false },
 ];
 
 /** 호스트가 도메인과 같거나 그 하위 도메인인가. */
@@ -104,4 +110,20 @@ export function siteForUrl(url: URL): SiteEntry | undefined {
   if (url.protocol === 'https:') return siteForHost(url.hostname);
   if (url.protocol === 'http:') return siteForHttpHost(url.hostname);
   return undefined;
+}
+
+/**
+ * manifest의 콘텐츠 스크립트 `matches`와 `host_permissions`에 쓰는 매치 패턴(PLAN.md S8.1).
+ * 도메인마다 `https://도메인/*`과 `https://*.도메인/*`을 만든다(크롬 문서가 `*.도메인`이 도메인 자신도 포함하는지
+ * 밝히지 않아 둘 다 적는다). HTTP 예외 호스트는 `http://호스트/*`. 페이지가 없는 항목(`pages: false`)은 넣지 않는다.
+ * wxt.config.ts와 콘텐츠 스크립트 엔트리포인트가 이 함수 하나를 쓴다.
+ */
+export function registeredMatchPatterns(): string[] {
+  const patterns: string[] = [];
+  for (const site of SITES) {
+    if (site.pages === false) continue;
+    for (const domain of site.domains) patterns.push(`https://${domain}/*`, `https://*.${domain}/*`);
+    for (const host of site.httpHosts ?? []) patterns.push(`http://${host}/*`);
+  }
+  return [...new Set(patterns)];
 }

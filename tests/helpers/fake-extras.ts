@@ -1,7 +1,6 @@
 // WXT 가짜 브라우저(@webext-core/fake-browser)에 없는 API를 보충한다.
 // 구현돼 있는 것: storage(영역별 분리), runtime 메시지, tabs, windows, webNavigation(리스너만), action 일부.
-// 없는 것: downloads, scripting, permissions. 이 파일이 downloads를 채운다.
-// scripting·permissions는 2.10에서 필요해질 때 더한다(PLAN.md 6.6).
+// 없는 것: downloads, scripting, permissions. 이 파일이 셋을 채운다(scripting·permissions는 2.10, PLAN.md 6.6).
 import { vi } from 'vitest';
 import type { Browser } from 'wxt/browser';
 import { fakeBrowser } from 'wxt/testing/fake-browser';
@@ -53,6 +52,95 @@ export interface FakeDownloads {
 
 let downloads: FakeDownloads;
 
+type Origins = { origins?: string[] };
+export interface FakeRegisteredScript {
+  id: string;
+  matches?: string[];
+  js?: string[];
+  [key: string]: unknown;
+}
+
+/** 권한: granted에 든 패턴만 가진 것으로 본다. grant/revoke는 사용자가 허용 창·크롬 설정에서 한 일을 흉내 낸다. */
+export interface FakePermissions {
+  granted: Set<string>;
+  contains: (p: Origins) => Promise<boolean>;
+  request: ReturnType<typeof vi.fn>;
+  remove: ReturnType<typeof vi.fn>;
+  onAdded: FakeEvent<[Origins]>;
+  onRemoved: FakeEvent<[Origins]>;
+  grant(origins: string[]): void;
+  revoke(origins: string[]): void;
+}
+
+/** 스크립트 등록: 크롬처럼 같은 ID를 두 번 등록하면 거절한다. */
+export interface FakeScripting {
+  registered: Map<string, FakeRegisteredScript>;
+  getRegisteredContentScripts: (filter?: { ids?: string[] }) => Promise<FakeRegisteredScript[]>;
+  registerContentScripts: ReturnType<typeof vi.fn>;
+  unregisterContentScripts: ReturnType<typeof vi.fn>;
+  executeScript: ReturnType<typeof vi.fn>;
+}
+
+let permissions: FakePermissions;
+let scripting: FakeScripting;
+
+function createFakePermissions(): FakePermissions {
+  const granted = new Set<string>();
+  const onAdded = createFakeEvent<[Origins]>();
+  const onRemoved = createFakeEvent<[Origins]>();
+  const fake: FakePermissions = {
+    granted,
+    contains: async ({ origins = [] }) => origins.every((o) => granted.has(o)),
+    request: vi.fn(async ({ origins = [] }: Origins) => {
+      fake.grant(origins);
+      return true;
+    }),
+    remove: vi.fn(async ({ origins = [] }: Origins) => {
+      fake.revoke(origins);
+      return true;
+    }),
+    onAdded,
+    onRemoved,
+    grant(origins) {
+      const added = origins.filter((o) => !granted.has(o));
+      added.forEach((o) => granted.add(o));
+      if (added.length) onAdded.trigger({ origins: added });
+    },
+    revoke(origins) {
+      const removed = origins.filter((o) => granted.has(o));
+      removed.forEach((o) => granted.delete(o));
+      if (removed.length) onRemoved.trigger({ origins: removed });
+    },
+  };
+  return fake;
+}
+
+function createFakeScripting(): FakeScripting {
+  const registered = new Map<string, FakeRegisteredScript>();
+  return {
+    registered,
+    getRegisteredContentScripts: async (filter) =>
+      [...registered.values()].filter((s) => !filter?.ids || filter.ids.includes(s.id)).map((s) => ({ ...s })),
+    registerContentScripts: vi.fn(async (scripts: FakeRegisteredScript[]) => {
+      const dup = scripts.find((s) => registered.has(s.id));
+      if (dup) throw new Error(`Duplicate script ID '${dup.id}'`);
+      scripts.forEach((s) => registered.set(s.id, { ...s }));
+    }),
+    unregisterContentScripts: vi.fn(async (filter?: { ids?: string[] }) => {
+      for (const id of filter?.ids ?? [...registered.keys()]) registered.delete(id);
+    }),
+    executeScript: vi.fn(async () => []),
+  };
+}
+
+export function fakePermissions(): FakePermissions {
+  return permissions;
+}
+
+export function fakeScripting(): FakeScripting {
+  return scripting;
+}
+
 export function installFakeExtras(): void {
   downloads = {
     onDeterminingFilename: createFakeEvent(),
@@ -65,6 +153,9 @@ export function installFakeExtras(): void {
     search: vi.fn(async () => []),
   };
   (fakeBrowser as unknown as { downloads: FakeDownloads }).downloads = downloads;
+  permissions = createFakePermissions();
+  scripting = createFakeScripting();
+  Object.assign(fakeBrowser as unknown as Record<string, unknown>, { permissions, scripting });
   setPlatform('Win32');
 }
 

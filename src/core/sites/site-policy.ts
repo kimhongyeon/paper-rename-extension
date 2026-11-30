@@ -129,12 +129,32 @@ interface ParsedOrigin {
 
 const ORIGIN_PATTERN = /^(https?):\/\/(\*\.)?([a-z0-9.-]+)\/?$/i;
 
+/** 국가 코드 아래의 일반 2단계 이름(ac.kr, co.uk, com.au …). 이 아래 전체를 와일드카드로 허용하지 않는다. */
+const GENERIC_SECOND_LEVEL = /^(?:ac|co|go|or|re|ne|pe|ed|es|hs|ms|kg|mil|com|net|org|edu|gov)$/;
+
+/** `*.호스트`가 너무 넓은가: 최상위 도메인 하나(`*.com`)나 국가 코드 아래 일반 이름(`*.ac.kr`) 전체. */
+function isTooBroadWildcard(host: string): boolean {
+  const labels = host.split('.');
+  return labels.length < 2 || (labels.length === 2 && GENERIC_SECOND_LEVEL.test(labels[0]!));
+}
+
 export function parseAllowedOrigin(origin: string): ParsedOrigin | null {
   const m = ORIGIN_PATTERN.exec(String(origin || '').trim());
   if (!m) return null;
   const host = m[3]!.toLowerCase().replace(/\.$/, '');
   if (!host.includes('.') || host.startsWith('.') || host.includes('..')) return null;
-  return { scheme: `${m[1]!.toLowerCase()}:` as ParsedOrigin['scheme'], host, wildcard: Boolean(m[2]) };
+  const wildcard = Boolean(m[2]);
+  // 2.10(PLAN.md S8.3): 권한 요청과 콘텐츠 스크립트 등록의 단위가 되므로 너무 넓은 와일드카드는 받지 않는다.
+  if (wildcard && isTooBroadWildcard(host)) return null;
+  return { scheme: `${m[1]!.toLowerCase()}:` as ParsedOrigin['scheme'], host, wildcard };
+}
+
+/** 허용 항목이 덮는 매치 패턴. 와일드카드는 도메인 자신과 하위 도메인을 모두 넣는다. */
+export function allowedSitePatterns(origin: string): string[] {
+  const parsed = parseAllowedOrigin(origin);
+  if (!parsed) return [];
+  const base = `${parsed.scheme}//${parsed.host}/*`;
+  return parsed.wildcard ? [base, `${parsed.scheme}//*.${parsed.host}/*`] : [base];
 }
 
 /** 저장소에서 읽은 값을 검사해 올바른 항목만 남긴다. */

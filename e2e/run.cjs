@@ -265,6 +265,28 @@ const SCENARIOS = [
     expect: has(T2),
   },
   {
+    // 2.10(PLAN.md S8.2): 일회성 추출. 실제로는 팝업을 열 때 activeTab으로 넣는다(CDP는 툴바를 누를 수 없어
+    // 워커에서 같은 파일을 넣는다). --no-allow에서는 이 주입이 없으면 이름이 바뀌지 않는다(위 시나리오 참고).
+    // 허용 상태에서는 이미 들어간 스크립트와 겹쳐도 한 번만 시작하는지 본다.
+    name: 'one-shot-injection-unknown-journal',
+    run: async (b) => {
+      const p = await b.newPage('https://journal.example.org/article/ART2');
+      await sleep(800);
+      const sw = (await b.targets()).find((t) => t.type === 'service_worker' && t.url.endsWith('/background.js'));
+      const injected = await b.evalIn(
+        sw.targetId,
+        `chrome.tabs.query({ url: 'https://journal.example.org/*' }).then(([tab]) =>
+          chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['content-scripts/content.js'] })
+        ).then(() => true, (e) => String(e))`,
+      );
+      if (injected !== true) throw new Error(`주입 실패: ${injected}`);
+      await sleep(1200);
+      await b.click(p, '#j-dl');
+      return p;
+    },
+    expect: has(T2),
+  },
+  {
     name: 'nrich-report',
     run: async (b) => {
       const p = await b.newPage('https://portal.nrich.go.kr/kor/originalUsrView.do?menuIdx=1046');

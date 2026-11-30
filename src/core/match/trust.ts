@@ -7,9 +7,10 @@ import { isAllowedProxyUrl, isAllowedSiteUrl, isRegisteredSiteUrl } from '../sit
  * - registered: 등록 사이트(src/core/sites/registry.ts)
  * - proxy: 사용자가 허용한 프록시
  * - allowed: 사용자가 허용한 그 밖의 사이트
- * - other: 그 밖의 사이트(2.10에서 콘텐츠 스크립트 범위를 좁히면 일회성 추출만 남는다)
+ * - one-shot: 그 밖의 사이트. 2.10부터 콘텐츠 스크립트는 등록·허용 사이트에서만 돌므로, 이런 컨텍스트는 사용자가
+ *   팝업을 열어 한 번 넣은 스크립트(일회성 추출, PLAN.md S8.2)에서만 온다. 다른 사이트의 다운로드를 가져가지 못한다.
  */
-export type ContextTrust = 'registered' | 'proxy' | 'allowed' | 'other';
+export type ContextTrust = 'registered' | 'proxy' | 'allowed' | 'one-shot';
 
 /** 메시지 발신자. 크롬의 runtime.MessageSender 중 쓰는 부분. */
 export interface SenderLike {
@@ -79,7 +80,7 @@ export function classifyTrust(pageUrl: string): ContextTrust {
   if (isRegisteredSiteUrl(pageUrl)) return 'registered';
   if (isAllowedProxyUrl(pageUrl)) return 'proxy';
   if (isAllowedSiteUrl(pageUrl)) return 'allowed';
-  return 'other';
+  return 'one-shot';
 }
 
 /** 다른 사이트의 다운로드 주소를 컨텍스트에 붙여도 되는 등급. */

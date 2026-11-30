@@ -135,7 +135,7 @@ describe('guardMessage — 페이로드', () => {
     expect(r.ok && r.message.context).toMatchObject({
       pageUrl: 'https://evil.example/p',
       downloadUrl: '',
-      trust: 'other',
+      trust: 'one-shot',
     });
   });
 });

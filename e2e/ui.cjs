@@ -38,7 +38,12 @@ async function main() {
     if (!ok) failures.push(message);
   };
   try {
-    const worker = (await b.targets()).find((t) => t.type === 'service_worker' && t.url.endsWith('/background.js'));
+    // 브라우저를 막 띄운 직후에는 서비스 워커 대상이 아직 안 보일 수 있다(harness의 seedAllowedSites와 같다).
+    let worker;
+    for (let i = 0; i < 30 && !worker; i++) {
+      worker = (await b.targets()).find((t) => t.type === 'service_worker' && t.url.endsWith('/background.js'));
+      if (!worker) await sleep(100);
+    }
     if (!worker) throw new Error('확장 서비스 워커를 찾지 못했다');
     const extId = worker.url.split('/')[2];
 

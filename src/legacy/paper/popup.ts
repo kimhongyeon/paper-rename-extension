@@ -1,6 +1,7 @@
 // @ts-nocheck -- 1단계 이식 코드. 3단계 React 재설계(3.10·3.11)에서 대체된다.
 // 원본: legacy-paper/popup/popup.js. 1단계 이식: 즉시 실행 함수를 내보내는 함수로 바꾸고 전역 모듈 참조를 import로 바꿨다.
 // 공존 프로토콜 연결 표시(showCoopStatus)는 상대 확장이 없어져 지웠다. 그 밖의 본문은 그대로다.
+import { injectContentScript, ONE_SHOT_RETRIES, ONE_SHOT_RETRY_MS } from '../../core/ui/one-shot';
 import * as citation from './citation';
 import * as constants from './constants';
 import * as filename from './filename';
@@ -651,10 +652,29 @@ export function startPaperPopup() {
           applyPageInfo(response);
           return;
         }
-        chrome.tabs.sendMessage(tab.id, { type: constants.MESSAGES.GET_PAGE_INFO }, { frameId: 0 }, (page) => {
-          const pageError = chrome.runtime.lastError;
-          applyPageInfo(pageError ? null : page);
-        });
+        // 2.10(PLAN.md S8.2): 콘텐츠 스크립트가 없는 탭(지원 목록에 없고 허용하지 않은 사이트)이면
+        // 팝업을 연 지금 activeTab으로 한 번 넣고 다시 묻는다.
+        let injected = false;
+        const askPage = (attempt) => {
+          chrome.tabs.sendMessage(tab.id, { type: constants.MESSAGES.GET_PAGE_INFO }, { frameId: 0 }, (page) => {
+            const pageError = chrome.runtime.lastError;
+            if (!pageError) {
+              applyPageInfo(page);
+              return;
+            }
+            if (!injected) {
+              injected = true;
+              injectContentScript(chrome, tab.id).then((ok) => {
+                if (ok) setTimeout(() => askPage(attempt + 1), ONE_SHOT_RETRY_MS);
+                else applyPageInfo(null);
+              });
+              return;
+            }
+            if (attempt < ONE_SHOT_RETRIES) setTimeout(() => askPage(attempt + 1), ONE_SHOT_RETRY_MS);
+            else applyPageInfo(null);
+          });
+        };
+        askPage(0);
       });
     });
   }

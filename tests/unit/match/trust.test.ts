@@ -53,8 +53,8 @@ describe('classifyTrust', () => {
     expect(classifyTrust('https://www.riss.kr/x')).toBe('registered');
     expect(classifyTrust('https://www-riss-kr-ssl.openlib.uos.ac.kr/x')).toBe('proxy');
     expect(classifyTrust('https://journal.example.org/x')).toBe('allowed');
-    expect(classifyTrust('https://evil.example/x')).toBe('other');
-    expect(classifyTrust('')).toBe('other');
+    expect(classifyTrust('https://evil.example/x')).toBe('one-shot');
+    expect(classifyTrust('')).toBe('one-shot');
   });
 });
 
@@ -66,7 +66,11 @@ describe('applyTrust', () => {
       { pageUrl: 'https://www.riss.kr/a', trust: 'registered', origin: 'x' },
       sender('https://evil.example/p'),
     );
-    expect(result).toMatchObject({ pageUrl: 'https://evil.example/p', trust: 'other', origin: 'https://evil.example' });
+    expect(result).toMatchObject({
+      pageUrl: 'https://evil.example/p',
+      trust: 'one-shot',
+      origin: 'https://evil.example',
+    });
   });
 
   it('등록 사이트·허용 프록시가 아니면 다른 사이트의 다운로드 주소를 비운다', () => {

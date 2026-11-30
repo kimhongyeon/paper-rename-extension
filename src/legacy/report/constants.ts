@@ -8,9 +8,8 @@ const MESSAGES = {
   DOWNLOAD_CONTEXT: 'arch-report-download-context',
   PAGE_READY: 'arch-report-page-ready',
   START_EMINWON_QUEUE: 'arch-report-start-eminwon-download-queue',
-  EMINWON_CONTEXT_BRIDGE: 'arch-report-eminwon-context-bridge',
   EMINWON_CONTEXT_REQUEST: 'arch-report-eminwon-context-request',
-  EMINWON_QUEUE_BRIDGE: 'arch-report-eminwon-download-queue-bridge',
+  EMINWON_GET_CONTEXTS: 'arch-report-eminwon-get-contexts',
   EMINWON_QUEUE_DOWNLOAD_STARTED: 'arch-report-eminwon-queue-download-started',
   REPORT_METADATA_EXTRACTED: 'arch-report-metadata-extracted',
   GET_REPORT_TITLE: 'arch-report-get-title',
@@ -45,7 +44,6 @@ const TIMING = {
   EMINWON_QUEUE_ACK_TIMEOUT_MS: 10000,
   EMINWON_QUEUE_AFTER_ACK_DELAY_MS: 350,
   EMINWON_QUEUE_CLICK_DELAY_MS: 120,
-  EMINWON_CHILD_QUEUE_TIMEOUT_MS: 1200,
   PAGE_INIT_RETRY_DELAYS_MS: [1000, 3000, 6000],
 };
 

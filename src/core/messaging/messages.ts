@@ -35,10 +35,13 @@ export const REPORT_MESSAGES = {
   START_EMINWON_QUEUE: 'arch-report-start-eminwon-download-queue',
   /** 백그라운드 → 콘텐츠: 순차 다운로드 중 하나가 시작됨 */
   EMINWON_QUEUE_DOWNLOAD_STARTED: 'arch-report-eminwon-queue-download-started',
-  /** 프레임 ↔ 프레임(postMessage). 2.6에서 없앤다. */
-  EMINWON_CONTEXT_BRIDGE: 'arch-report-eminwon-context-bridge',
+  /**
+   * 콘텐츠(자식 프레임) → 백그라운드: 같은 탭 e-minwon 프레임의 컨텍스트를 달라. 응답 `{ contexts }`.
+   * 2.6(PLAN.md S4)에서 프레임 간 postMessage를 없애고 백그라운드가 중계한다.
+   */
   EMINWON_CONTEXT_REQUEST: 'arch-report-eminwon-context-request',
-  EMINWON_QUEUE_BRIDGE: 'arch-report-eminwon-download-queue-bridge',
+  /** 백그라운드 → 콘텐츠(e-minwon 프레임 지정): 이 프레임의 컨텍스트. 응답 `{ contexts }` */
+  EMINWON_GET_CONTEXTS: 'arch-report-eminwon-get-contexts',
 } as const;
 
 export type PaperMessageType = (typeof PAPER_MESSAGES)[keyof typeof PAPER_MESSAGES];

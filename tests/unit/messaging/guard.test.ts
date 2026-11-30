@@ -60,6 +60,25 @@ describe('guardMessage — 발신자', () => {
   });
 });
 
+describe('guardMessage — e-minwon 컨텍스트 요청 (2.6, S4)', () => {
+  const request = { type: 'arch-report-eminwon-context-request' };
+  it('보고서 프레임의 콘텐츠 스크립트에서 온 요청만 받고, 실린 것은 버린다', () => {
+    expect(
+      guardMessage({ ...request, contexts: [{ reportTitle: '가짜' }] }, content('https://www.e-minwon.go.kr/x'), SELF),
+    ).toEqual({ ok: true, message: request });
+    expect(guardMessage(request, content('https://evil.example/'), SELF)).toEqual({
+      ok: false,
+      reason: 'not-report-frame',
+    });
+    expect(guardMessage(request, page, SELF)).toEqual({ ok: false, reason: 'not-content-script' });
+  });
+  it('백그라운드 → 콘텐츠 방향의 컨텍스트 질의는 백그라운드가 받지 않는다', () => {
+    expect(
+      guardMessage({ type: 'arch-report-eminwon-get-contexts' }, content('https://www.e-minwon.go.kr/'), SELF),
+    ).toEqual({ ok: false, reason: 'unknown-type' });
+  });
+});
+
 describe('guardMessage — 페이로드', () => {
   it('지나치게 긴 문자열이나 이상한 모양은 거절한다', () => {
     const base = { pageUrl: 'https://www.riss.kr/a', metadata: { titleMain: '제목', authors: ['홍길동'] } };

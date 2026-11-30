@@ -32,6 +32,7 @@ const ACCEPTED: Record<string, Sender> = {
   [REPORT_MESSAGES.DOWNLOAD_CONTEXT]: 'content',
   [REPORT_MESSAGES.PAGE_READY]: 'content',
   [REPORT_MESSAGES.REPORT_METADATA_EXTRACTED]: 'content',
+  [REPORT_MESSAGES.EMINWON_CONTEXT_REQUEST]: 'content',
 };
 
 /** 보고서 쪽 콘텐츠 메시지: 보고서 프레임에서 온 것만 받는다(보고서 콘텐츠 스크립트는 거기서만 돈다). */
@@ -39,6 +40,7 @@ const REPORT_CONTENT_TYPES = new Set<string>([
   REPORT_MESSAGES.DOWNLOAD_CONTEXT,
   REPORT_MESSAGES.PAGE_READY,
   REPORT_MESSAGES.REPORT_METADATA_EXTRACTED,
+  REPORT_MESSAGES.EMINWON_CONTEXT_REQUEST,
 ]);
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -121,6 +123,9 @@ export function guardMessage(message: unknown, sender: SenderLike, runtimeId: st
         ok: true,
         message: { ...message, metadata: { ...message.metadata, url: resolvePageUrl(message.metadata.url, sender) } },
       };
+    case REPORT_MESSAGES.EMINWON_CONTEXT_REQUEST:
+      // 요청에는 실을 것이 없다. 어느 탭·프레임인지는 sender로만 정한다.
+      return { ok: true, message: { type: message.type } };
     case PAPER_MESSAGES.GET_TAB_PAGE_INFO:
       if (!Number.isInteger(message.tabId)) return { ok: false, reason: 'bad-payload' };
       return { ok: true, message };

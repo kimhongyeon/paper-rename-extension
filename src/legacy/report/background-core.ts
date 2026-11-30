@@ -3,6 +3,8 @@
 // 공존 프로토콜(coop.js)과 다운로드·메시지 리스너 등록을 뺐다. 그 밖의 본문은 그대로다.
 // chrome.* 콜백 호출과 hasChromeApi 검사는 2.18까지 그대로 둔다(크롬에서 WXT의 browser는 chrome과 같다).
 import { runDecisionWithCallback } from '../../core/download/run-decision';
+import { isSaneReportContext } from '../../core/messaging/guard';
+import { hostMatchesDomain } from '../../core/sites/registry';
 import * as constants from './constants';
 import * as filenameModule from './filename';
 
@@ -16,6 +18,9 @@ export function createReportBackground(options = {}) {
   const START_EMINWON_QUEUE_TYPE = constants.MESSAGES.START_EMINWON_QUEUE;
   const EMINWON_QUEUE_DOWNLOAD_STARTED_TYPE = constants.MESSAGES.EMINWON_QUEUE_DOWNLOAD_STARTED;
   const REPORT_METADATA_EXTRACTED_TYPE = constants.MESSAGES.REPORT_METADATA_EXTRACTED;
+  const EMINWON_CONTEXT_REQUEST_TYPE = constants.MESSAGES.EMINWON_CONTEXT_REQUEST;
+  const EMINWON_GET_CONTEXTS_TYPE = constants.MESSAGES.EMINWON_GET_CONTEXTS;
+  const EMINWON_RELAY_MAX_CONTEXTS = 50;
   const STORAGE_KEY = constants.SETTINGS_STORAGE_KEY;
   const CONTEXT_TTL_MS = 30 * 60 * 1000;
   const MAX_CONTEXTS = 30;
@@ -463,6 +468,62 @@ export function createReportBackground(options = {}) {
     } catch (error) {
       callback(error, null, frameId);
     }
+  }
+
+  // 2.6(PLAN.md S4): 자식 프레임이 e-minwon 컨텍스트를 달라고 하면, 같은 탭의 e-minwon 프레임에 프레임을 지정해 묻고
+  // 받은 컨텍스트를 돌려준다. 원래는 프레임끼리 postMessage로 주고받았는데, origin "null"을 믿고 대상이 "*"라
+  // 페이지가 가짜 컨텍스트를 넣거나 순차 다운로드를 시킬 수 있었다.
+  // 물어볼 프레임은 기록된 주소가 e-minwon 호스트인 프레임뿐이다. 기록된 주소는 관문이 발신 프레임과 같은 출처일 때만
+  // 받아 준 값이므로(resolvePageUrl), 그 프레임이 실제로 e-minwon 출처라는 뜻이다.
+  function isEminwonHostUrl(url) {
+    try {
+      const parsed = new URL(url);
+      return /^https?:$/.test(parsed.protocol) && hostMatchesDomain(parsed.hostname, EMINWON_HOST);
+    } catch (_error) {
+      return false;
+    }
+  }
+
+  function eminwonResponderFrameIds(tabId, requesterFrameId) {
+    const source = tabSource(tabId);
+    if (!source || !source.frames) {
+      return [];
+    }
+    return Object.entries(source.frames)
+      .filter(([frameId, frame]) => Number(frameId) !== requesterFrameId && frame && isEminwonHostUrl(frame.pageUrl))
+      .map(([frameId]) => Number(frameId))
+      .filter((frameId) => Number.isInteger(frameId) && frameId >= 0);
+  }
+
+  function sanitizeRelayedContexts(contexts) {
+    if (!Array.isArray(contexts)) {
+      return [];
+    }
+    return contexts.filter(isSaneReportContext).slice(0, EMINWON_RELAY_MAX_CONTEXTS);
+  }
+
+  function relayEminwonContexts(tabId, requesterFrameId, sendResponse) {
+    const targets = eminwonResponderFrameIds(tabId, requesterFrameId);
+    if (targets.length === 0 || !hasChromeApi(['tabs', 'sendMessage'])) {
+      sendResponse({ contexts: [] });
+      return false;
+    }
+    let remaining = targets.length;
+    let finished = false;
+    targets.forEach((frameId) => {
+      sendQueueMessage(tabId, frameId, { type: EMINWON_GET_CONTEXTS_TYPE }, (error, response) => {
+        if (finished) {
+          return;
+        }
+        const contexts = error ? [] : sanitizeRelayedContexts(response && response.contexts);
+        remaining -= 1;
+        if (contexts.length > 0 || remaining === 0) {
+          finished = true;
+          sendResponse({ contexts });
+        }
+      });
+    });
+    return true;
   }
 
   function requestEminwonQueue(downloadItem, callback) {
@@ -1022,6 +1083,10 @@ export function createReportBackground(options = {}) {
       return;
     }
 
+    if (message.type === EMINWON_CONTEXT_REQUEST_TYPE && sender && sender.tab) {
+      return relayEminwonContexts(sender.tab.id, sender.frameId, sendResponse);
+    }
+
     if (message.type === PAGE_READY_TYPE && sender && sender.tab) {
       rememberTabSource(sender.tab.id, message.source, message.pageUrl, sender.frameId);
       persistState();
@@ -1135,6 +1200,7 @@ export function createReportBackground(options = {}) {
     zipState,
     registerListeners,
     onMessage,
+    relayEminwonContexts,
     decide: decideReportFilename,
   };
 }

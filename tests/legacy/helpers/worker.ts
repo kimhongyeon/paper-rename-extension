@@ -116,7 +116,9 @@ export function createWorker(options = {}) {
         cb(options.tabs || [{ id: 22, windowId: 1 }]);
       },
       sendMessage(...args) {
-        args.at(-1)?.({});
+        // options.tabMessage(tabId, payload, options)가 주어지면 그 값을 콘텐츠 스크립트의 응답으로 쓴다.
+        const response = options.tabMessage ? options.tabMessage(args[0], args[1], args[2]) : {};
+        args.at(-1)?.(response);
       },
     },
     windows: {

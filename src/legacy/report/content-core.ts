@@ -11,9 +11,8 @@ export function startReportContent() {
   const MESSAGE_TYPE = constants && constants.MESSAGES.DOWNLOAD_CONTEXT;
   const PAGE_READY_TYPE = constants && constants.MESSAGES.PAGE_READY;
   const START_EMINWON_QUEUE_TYPE = constants && constants.MESSAGES.START_EMINWON_QUEUE;
-  const EMINWON_CONTEXT_BRIDGE_TYPE = constants && constants.MESSAGES.EMINWON_CONTEXT_BRIDGE;
   const EMINWON_CONTEXT_REQUEST_TYPE = constants && constants.MESSAGES.EMINWON_CONTEXT_REQUEST;
-  const EMINWON_QUEUE_BRIDGE_TYPE = constants && constants.MESSAGES.EMINWON_QUEUE_BRIDGE;
+  const EMINWON_GET_CONTEXTS_TYPE = constants && constants.MESSAGES.EMINWON_GET_CONTEXTS;
   const EMINWON_QUEUE_DOWNLOAD_STARTED_TYPE = constants && constants.MESSAGES.EMINWON_QUEUE_DOWNLOAD_STARTED;
   const REPORT_METADATA_EXTRACTED_TYPE = constants && constants.MESSAGES.REPORT_METADATA_EXTRACTED;
   const GET_REPORT_TITLE_TYPE = constants && constants.MESSAGES.GET_REPORT_TITLE;
@@ -21,7 +20,6 @@ export function startReportContent() {
   const EMINWON_QUEUE_ACK_TIMEOUT_MS = constants && constants.TIMING.EMINWON_QUEUE_ACK_TIMEOUT_MS;
   const EMINWON_QUEUE_AFTER_ACK_DELAY_MS = constants && constants.TIMING.EMINWON_QUEUE_AFTER_ACK_DELAY_MS;
   const EMINWON_QUEUE_CLICK_DELAY_MS = constants && constants.TIMING.EMINWON_QUEUE_CLICK_DELAY_MS;
-  const EMINWON_CHILD_QUEUE_TIMEOUT_MS = constants && constants.TIMING.EMINWON_CHILD_QUEUE_TIMEOUT_MS;
   const PAGE_INIT_RETRY_DELAYS_MS = constants && constants.TIMING.PAGE_INIT_RETRY_DELAYS_MS;
   const EMINWON_CONTROL_SELECTOR = 'a, button, input, [onclick]';
   const EMINWON_FILE_CHECKBOX_HEADER_PATTERN = /\uD30C\uC77C\s*\uC774\uB984/;
@@ -323,35 +321,21 @@ export function startReportContent() {
       .filter((doc) => doc && doc !== document);
   }
 
-  function broadcastEminwonContextsToChildFrames() {
-    if (!extensionEnabled || sourceName() !== constants.SOURCES.EMINWON) {
-      return 0;
-    }
-    const contexts = buildEminwonContexts();
-    if (contexts.length === 0) {
-      return 0;
-    }
-    const message = {
-      type: EMINWON_CONTEXT_BRIDGE_TYPE,
-      contexts: clonePlain(contexts) || contexts,
-    };
-    const frames = childFrames();
-    frames.forEach((frame) => {
-      frame.contentWindow.postMessage(message, '*');
-    });
-    return frames.length;
-  }
-
+  // 2.6(PLAN.md S4): 프레임 간 postMessage를 없앴다. 자식 프레임은 백그라운드에 요청하고, 백그라운드가 같은 탭의
+  // e-minwon 프레임에 물어 컨텍스트를 돌려준다. 부모가 자식에게 밀어 주던 방송은 이 요청(초기화 재시도마다)으로 대신한다.
   function requestEminwonContextsFromParent() {
     if (!extensionEnabled || sourceName() === constants.SOURCES.EMINWON || !window.parent || window.parent === window) {
       return;
     }
-    window.parent.postMessage(
-      {
-        type: EMINWON_CONTEXT_REQUEST_TYPE,
-      },
-      '*',
-    );
+    if (!chrome.runtime || !chrome.runtime.sendMessage) {
+      return;
+    }
+    chrome.runtime.sendMessage({ type: EMINWON_CONTEXT_REQUEST_TYPE }, (response) => {
+      void chrome.runtime.lastError;
+      if (extensionEnabled && response) {
+        storeBridgedEminwonContexts(response.contexts);
+      }
+    });
   }
 
   function getClosestText(element) {
@@ -873,121 +857,6 @@ export function startReportContent() {
     };
   }
 
-  function broadcastEminwonQueueToChildFrames(downloadId, callback) {
-    const done = typeof callback === 'function' ? callback : null;
-    if (!extensionEnabled) {
-      if (done) {
-        done({
-          started: false,
-          reason: 'extension-disabled',
-        });
-      }
-      return 0;
-    }
-
-    const frames = childFrames();
-    if (frames.length === 0) {
-      return 0;
-    }
-
-    const contexts = buildEminwonContexts();
-    let pending = frames.length;
-    let finished = false;
-    let lastResult = null;
-    const finish = (result) => {
-      if (finished) {
-        return;
-      }
-      finished = true;
-      if (done) {
-        done(result);
-      }
-    };
-
-    const timeoutId = done
-      ? window.setTimeout(() => {
-          finish(
-            lastResult || {
-              started: false,
-              reason: 'child-frame-timeout',
-              detail: {
-                childFrameCount: frames.length,
-              },
-            },
-          );
-        }, EMINWON_CHILD_QUEUE_TIMEOUT_MS)
-      : null;
-
-    frames.forEach((frame) => {
-      const message = {
-        type: EMINWON_QUEUE_BRIDGE_TYPE,
-        downloadId,
-        contexts: clonePlain(contexts) || contexts,
-        expectsResponse: Boolean(done),
-      };
-
-      if (done && typeof MessageChannel !== 'undefined') {
-        const channel = new MessageChannel();
-        channel.port1.onmessage = (event) => {
-          const result = event && event.data;
-          if (result && result.started) {
-            if (timeoutId) {
-              window.clearTimeout(timeoutId);
-            }
-            finish(result);
-            return;
-          }
-          lastResult = result || { started: false, reason: 'empty-child-response' };
-          pending -= 1;
-          if (pending === 0) {
-            if (timeoutId) {
-              window.clearTimeout(timeoutId);
-            }
-            finish(lastResult);
-          }
-        };
-        frame.contentWindow.postMessage(message, '*', [channel.port2]);
-        return;
-      }
-
-      frame.contentWindow.postMessage(message, '*');
-    });
-    return frames.length;
-  }
-
-  function startEminwonQueueOrBroadcast(downloadId, callback) {
-    const result = startEminwonQueueFromCurrentPage();
-    if (result.started) {
-      callback(result);
-      return;
-    }
-
-    const childFrameCount = broadcastEminwonQueueToChildFrames(downloadId, (childResult) => {
-      if (childResult && childResult.started) {
-        callback(
-          Object.assign({}, childResult, {
-            reason: childResult.reason || 'child-frame-started',
-          }),
-        );
-        return;
-      }
-      callback({
-        started: false,
-        reason: 'local-and-child-queue-failed',
-        detail: {
-          childFrameCount,
-          localReason: result.reason,
-          localDetail: result.detail,
-          childResult,
-        },
-      });
-    });
-
-    if (childFrameCount === 0) {
-      callback(result);
-    }
-  }
-
   function captureDownloadIntent(event) {
     if (!extensionEnabled) {
       return;
@@ -1214,96 +1083,6 @@ export function startReportContent() {
     true,
   );
 
-  function isTrustedBridgeMessage(event) {
-    if (!event) {
-      return false;
-    }
-    const childWindows = childFrames().map((frame) => frame.contentWindow);
-    const allowedSource =
-      event.source === window || event.source === window.parent || childWindows.includes(event.source);
-    if (!allowedSource) {
-      return false;
-    }
-    const origin = String(event.origin || '');
-    if (!origin || origin === 'null' || origin === location.origin) {
-      return true;
-    }
-    return Boolean(constants.sitePolicy && constants.sitePolicy.isReportSite(origin));
-  }
-
-  window.addEventListener('message', (event) => {
-    const data = event && event.data;
-    if (!data) {
-      return;
-    }
-    const isBridgeMessage =
-      data.type === EMINWON_CONTEXT_BRIDGE_TYPE ||
-      data.type === EMINWON_CONTEXT_REQUEST_TYPE ||
-      data.type === EMINWON_QUEUE_BRIDGE_TYPE;
-    if (!isBridgeMessage || !isTrustedBridgeMessage(event)) {
-      return;
-    }
-    if (!extensionEnabled) {
-      if (data.type === EMINWON_QUEUE_BRIDGE_TYPE && data.expectsResponse && event.ports && event.ports[0]) {
-        event.ports[0].postMessage({
-          started: false,
-          reason: 'extension-disabled',
-        });
-      }
-      return;
-    }
-
-    if (data.type === EMINWON_CONTEXT_BRIDGE_TYPE) {
-      storeBridgedEminwonContexts(data.contexts);
-      return;
-    }
-
-    if (data.type === EMINWON_CONTEXT_REQUEST_TYPE) {
-      if (!isEminwonContextFrame()) {
-        return;
-      }
-      const contexts = buildEminwonContexts();
-      if (contexts.length === 0 || !event.source || typeof event.source.postMessage !== 'function') {
-        return;
-      }
-      event.source.postMessage(
-        {
-          type: EMINWON_CONTEXT_BRIDGE_TYPE,
-          contexts: clonePlain(contexts) || contexts,
-        },
-        '*',
-      );
-      return;
-    }
-
-    if (data.type !== EMINWON_QUEUE_BRIDGE_TYPE) {
-      return;
-    }
-
-    storeBridgedEminwonContexts(data.contexts);
-    if (!isEminwonContextFrame()) {
-      const result = {
-        started: false,
-        reason: 'not-eminwon-frame',
-        detail: {
-          href: location.href,
-        },
-      };
-      if (data.expectsResponse && event.ports && event.ports[0]) {
-        event.ports[0].postMessage(result);
-      }
-      return;
-    }
-
-    const result = startEminwonQueueFromCurrentPage();
-    if (data.expectsResponse && event.ports && event.ports[0]) {
-      event.ports[0].postMessage(result);
-    }
-    if (!result.started) {
-      debugWarn('e-minwon child frame queue did not start', result);
-    }
-  });
-
   function sendAllPageContexts() {
     if (!extensionEnabled) {
       return;
@@ -1362,8 +1141,15 @@ export function startReportContent() {
         });
         return;
       }
-      startEminwonQueueOrBroadcast(message.downloadId, sendResponse);
-      return true;
+      // 2.6: 자식 프레임에 다시 방송하지 않는다. 백그라운드가 기록된 e-minwon 프레임마다 직접 보낸다.
+      sendResponse(startEminwonQueueFromCurrentPage());
+      return;
+    }
+
+    if (message && message.type === EMINWON_GET_CONTEXTS_TYPE) {
+      const contexts = extensionEnabled && isEminwonContextFrame() ? buildEminwonContexts() : [];
+      sendResponse({ contexts: clonePlain(contexts) || [] });
+      return;
     }
 
     if (message && message.type === GET_REPORT_TITLE_TYPE) {
@@ -1444,7 +1230,6 @@ export function startReportContent() {
     reportPageReady();
     extractAndReportMetadata();
     sendAllPageContexts();
-    broadcastEminwonContextsToChildFrames();
     installEminwonChildFrameInterceptors();
   }
 

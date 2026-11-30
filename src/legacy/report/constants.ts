@@ -1,5 +1,6 @@
 // 원본: legacy-archreport/src/constants.js. 1단계 이식: 본문 로직은 그대로 두고 모듈 형식만 바꿨다.
 import * as sitePolicy from '../../core/sites/site-policy';
+import { APP_NAME } from '../../core/config/app';
 
 const APP_TITLE = '\uAD6D\uAC00\uC720\uC0B0 \uBCF4\uACE0\uC11C \uD30C\uC77C\uBA85 \uC124\uC815';
 
@@ -59,7 +60,8 @@ const ACTION = {
 // 다른 확장 프로그램(예: 논문 PDF 인용식 파일명)과의 공존을 위한 설정.
 // 학술 DB 호스트와, 다른 확장이 직접 시작한 다운로드에 양보한다.
 const COEXISTENCE = {
-  OWN_EXTENSION_NAME: '국가유산 보고서 파일명 정리',
+  // 통합 확장의 이름과 같아야 한다(byExtensionName 비교용).
+  OWN_EXTENSION_NAME: APP_NAME,
 };
 
 export const SETTINGS_STORAGE_KEY = 'archReportSettings';

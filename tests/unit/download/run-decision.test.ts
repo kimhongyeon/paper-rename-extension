@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { runDecision } from '../../../src/core/download/run-decision';
+import { runDecision, runDecisionWithCallback } from '../../../src/core/download/run-decision';
 import { validSuggestion } from '../../../src/core/download/suggestion';
 
 describe('validSuggestion', () => {
@@ -69,5 +69,19 @@ describe('runDecision', () => {
         done({ filename: 'second.pdf' });
       }, {}),
     ).resolves.toMatchObject({ filename: 'first.pdf' });
+  });
+});
+
+describe('runDecisionWithCallback', () => {
+  it('결정 함수가 같은 틱에 답하면 콜백도 같은 틱에 불린다', () => {
+    let received: unknown = 'untouched';
+    runDecisionWithCallback(
+      (_i, done) => done({ filename: 'a.pdf' }),
+      {},
+      (s) => {
+        received = s;
+      },
+    );
+    expect(received).toEqual({ filename: 'a.pdf', conflictAction: 'uniquify' });
   });
 });

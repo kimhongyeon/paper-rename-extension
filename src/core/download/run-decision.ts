@@ -9,30 +9,39 @@ export type LegacyDecide<TItem> = (item: TItem, done: (suggestion?: unknown) => 
 export const DECIDE_GUARD_MS = 3800;
 
 /**
- * 결정 함수를 실행하고 검사를 통과한 제안을 돌려준다.
+ * 결정 함수를 실행하고 검사를 통과한 제안을 콜백으로 한 번 알린다.
+ * 결정 함수가 같은 틱에 답하면 콜백도 같은 틱에 불린다(원본 coop.js와 같은 타이밍).
  * - 상한 시간 안에 답이 없으면 제안 없음(undefined)
  * - 결정 함수가 예외를 던지면 제안 없음
- * - 콜백이 여러 번 불려도 처음 값만 쓴다
+ * - 결정 함수가 콜백을 여러 번 불러도 처음 값만 쓴다
  */
+export function runDecisionWithCallback<TItem>(
+  decide: LegacyDecide<TItem>,
+  item: TItem,
+  callback: (suggestion: FilenameSuggestion | undefined) => void,
+  guardMs: number = DECIDE_GUARD_MS,
+): void {
+  let settled = false;
+  const settle = (value: unknown) => {
+    if (settled) return;
+    settled = true;
+    clearTimeout(guard);
+    callback(validSuggestion(value) ?? undefined);
+  };
+  const guard = setTimeout(() => settle(undefined), guardMs);
+  try {
+    decide(item, settle);
+  } catch {
+    // 결정 함수의 오류로 다운로드를 붙잡지 않는다. 제안 없이 진행한다.
+    settle(undefined);
+  }
+}
+
+/** runDecisionWithCallback의 Promise 판. */
 export function runDecision<TItem>(
   decide: LegacyDecide<TItem>,
   item: TItem,
   guardMs: number = DECIDE_GUARD_MS,
 ): Promise<FilenameSuggestion | undefined> {
-  return new Promise((resolve) => {
-    let settled = false;
-    const settle = (value: unknown) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(guard);
-      resolve(validSuggestion(value) ?? undefined);
-    };
-    const guard = setTimeout(() => settle(undefined), guardMs);
-    try {
-      decide(item, settle);
-    } catch {
-      // 결정 함수의 오류로 다운로드를 붙잡지 않는다. 제안 없이 진행한다.
-      settle(undefined);
-    }
-  });
+  return new Promise((resolve) => runDecisionWithCallback(decide, item, resolve, guardMs));
 }

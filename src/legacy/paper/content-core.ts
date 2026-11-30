@@ -62,7 +62,8 @@ export function startPaperContent() {
     const url = pageUrl();
     if (constants.isBlacklistedSite(url)) return false;
     return (
-      constants.isAcademicSite(url) ||
+      // 2.10: 사용자가 허용한 일반 사이트는 서지 근거가 있어야 한다(isKnownAcademicSite는 그것을 넣지 않는다).
+      constants.isKnownAcademicSite(url) ||
       metadataModule.hasScholarlyMetadata(document) ||
       // 원 주소를 남기지 않는 학교 프록시: 학술 DB 고유의 경로 모양으로 알아본다.
       Boolean(metadataModule.pathSignatureSource && metadataModule.pathSignatureSource(url)) ||
@@ -81,7 +82,7 @@ export function startPaperContent() {
       const openerUrl = opener.location.href;
       if (constants.isBlacklistedSite(openerUrl)) return null;
       if (!(
-        constants.isAcademicSite(openerUrl) ||
+        constants.isKnownAcademicSite(openerUrl) ||
         metadataModule.hasScholarlyMetadata(doc) ||
         (metadataModule.pathSignatureSource && metadataModule.pathSignatureSource(openerUrl))
       )) {

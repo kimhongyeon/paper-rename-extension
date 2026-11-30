@@ -96,6 +96,7 @@ const KNOWN_HOST_PATTERNS = [
 ];
 
 const isAcademicSite = sitePolicy.isAcademicSite;
+const isKnownAcademicSite = sitePolicy.isKnownAcademicSite;
 
 // archreport(국가유산 보고서 파일명 정리) 확장이 파일명을 바꾸는 국가유산 사이트들과
 // 공존하기 위한 블랙리스트다. 이 도메인에서는 컨텍스트를 수집하지 않고,
@@ -113,6 +114,7 @@ export {
   DEFAULT_SETTINGS,
   DIAGNOSTICS_ENABLED_STORAGE_KEY,
   isAcademicSite,
+  isKnownAcademicSite,
   isBlacklistedSite,
   KNOWN_HOST_PATTERNS,
   MAX_CONTEXTS,

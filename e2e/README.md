@@ -1,6 +1,6 @@
 # 실제 브라우저 검증 (E2E)
 
-크로미움에 통합 확장(`.output/chrome-mv3`)을 올리고, 학술·국가유산 사이트를 흉내 낸 로컬 HTTPS 서버에서 실제로 파일을 내려받아 저장된 파일명을 확인한다. Chrome API 모의 환경(`tests/`)으로는 잡히지 않는 크롬 고유 동작(잠든 서비스 워커, 새 탭·팝업, iframe, blob 다운로드 등)을 확인하는 용도다.
+크로미움에 통합 확장의 e2e 빌드(`.output-e2e/chrome-mv3`)를 올리고, 학술·국가유산 사이트를 흉내 낸 로컬 HTTPS 서버에서 실제로 파일을 내려받아 저장된 파일명을 확인한다. Chrome API 모의 환경(`tests/`)으로는 잡히지 않는 크롬 고유 동작(잠든 서비스 워커, 새 탭·팝업, iframe, blob 다운로드 등)을 확인하는 용도다.
 
 크롬은 진짜 도메인(`www.kci.go.kr`, `www-riss-kr-ssl.openlib.uos.ac.kr` 등)으로 접속한다고 생각하지만 `--host-resolver-rules`로 모두 이 컴퓨터의 테스트 서버로 연결된다. 실제 사이트에는 접속하지 않는다.
 
@@ -22,15 +22,19 @@ pnpm test:e2e                          # 빌드 → 화면 확인 → 다운로�
 ```
 
 ```bash
-node e2e/ui.cjs                        # 팝업 두 탭과 옵션 페이지
-node e2e/run.cjs                       # 다운로드 경로 36가지
+node e2e/ui.cjs                        # 팝업 세 탭(논문·보고서·사이트)과 옵션 페이지
+node e2e/run.cjs                       # 다운로드 경로 38가지
+node e2e/run.cjs --no-allow            # 테스트용 학교 프록시·출판사를 허용하지 않은 상태
 node e2e/run.cjs --only kci-popup      # 이름에 kci-popup이 들어간 시나리오만
 node e2e/run.cjs --repeat 3            # 반복 실행. 끝에 시나리오별 실패 횟수를 보여 준다
 node e2e/sites.cjs                     # 지원 학술 사이트 13곳 × (직접 / 학교 프록시 호스트 / 경로 감싸기 프록시)
 node e2e/sites.cjs --only riss         # 한 사이트만
+node e2e/sites.cjs --no-allow          # 학교 프록시를 허용하지 않은 상태(프록시 경로는 이름이 바뀌지 않아야 정상)
 ```
 
-개별 스크립트는 `.output/chrome-mv3`가 있어야 한다(`pnpm build`). 다른 빌드를 쓰려면 `--ext <폴더>`.
+개별 스크립트는 `.output-e2e/chrome-mv3`가 있어야 한다(`pnpm build:e2e`). 다른 빌드를 쓰려면 `--ext <폴더>`.
+
+e2e 빌드(`WXT_E2E=1`)는 운영 빌드와 한 가지만 다르다: 테스트용 가짜 학교 프록시·출판사의 호스트 권한을 필수 권한으로 갖는다(허용 창을 자동으로 누를 수 없기 때문). 콘텐츠 스크립트는 운영과 같이 등록 사이트에만 manifest로 들어가고, 하네스가 허용 목록을 넣으면 백그라운드가 실제 허용 경로(`registerContentScripts`)로 그 호스트에 스크립트를 등록한다. 운영 빌드에 이 호스트가 섞이지 않았는지는 `pnpm check:build`가 확인한다.
 
 포트는 기본 8443이며 `E2E_PORT`로 바꿀 수 있다.
 

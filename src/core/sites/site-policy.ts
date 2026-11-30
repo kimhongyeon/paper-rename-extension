@@ -312,6 +312,16 @@ export function isAcademicSite(value: unknown): boolean {
   );
 }
 
+/**
+ * 서지 근거 없이도 논문 페이지로 볼 수 있는 주소인가: 등록된 학술 사이트, 또는 허용한 프록시를 풀어 나온 등록 학술 사이트.
+ * 사용자가 허용한 일반 사이트(kind 'site')는 넣지 않는다. 허용은 콘텐츠 스크립트를 돌리게 할 뿐, 그 사이트의
+ * 아무 페이지나 논문으로 보게 하지 않는다(서지 메타 태그나 ScholarlyArticle JSON-LD가 있어야 한다, 2.10 리뷰).
+ */
+export function isKnownAcademicSite(value: unknown): boolean {
+  if (looksLikeReportSite(value)) return false;
+  return trustedCandidates(value).some((url) => registeredKind(url) === 'paper');
+}
+
 /** 등록 사이트(논문·보고서)의 주소인가. 프록시는 풀지 않는다. 허용 목록을 기다릴 필요가 있는지 고를 때 쓴다. */
 export function isRegisteredSiteUrl(value: unknown): boolean {
   const url = toUrl(String(value || ''));

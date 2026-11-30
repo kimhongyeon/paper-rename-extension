@@ -395,7 +395,7 @@ const E2E_ALLOWED_SITES = [
   { origin: 'https://lib.opaque-univ.ac.kr', kind: 'proxy' },
   { origin: 'https://journal.example.org', kind: 'site' },
 ];
-async function seedAllowedSites(b) {
+async function seedAllowedSites(b, sites = E2E_ALLOWED_SITES) {
   // 브라우저를 막 띄운 직후에는 서비스 워커 대상이 아직 안 보일 수 있다. 잠깐 기다리며 다시 찾는다.
   let worker;
   for (let i = 0; i < 30 && !worker; i++) {
@@ -405,7 +405,7 @@ async function seedAllowedSites(b) {
   if (!worker) throw new Error('허용 목록을 넣을 서비스 워커가 없다');
   await b.evalIn(
     worker.targetId,
-    `chrome.storage.sync.set({ allowedSites: ${JSON.stringify(E2E_ALLOWED_SITES)} }).then(() => true)`,
+    `chrome.storage.sync.set({ allowedSites: ${JSON.stringify(sites)} }).then(() => true)`,
   );
   // 등록된 스크립트는 그 뒤에 여는 페이지에만 들어간다. 모두 등록될 때까지 기다린다.
   for (let i = 0; i < 50; i++) {
@@ -413,7 +413,7 @@ async function seedAllowedSites(b) {
       worker.targetId,
       `chrome.scripting.getRegisteredContentScripts().then((s) => s.filter((x) => x.id.startsWith('allowed-site:')).length)`,
     );
-    if (count === E2E_ALLOWED_SITES.length) return;
+    if (count === sites.length) return;
     await sleep(100);
   }
   throw new Error('허용 사이트의 콘텐츠 스크립트가 등록되지 않았다');

@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { afterEach, it as test, vi } from 'vitest';
 import { registeredMatchPatterns } from '../../src/core/sites/registry';
+import { isAcademicSite, isKnownAcademicSite, setAllowedSites } from '../../src/core/sites/site-policy';
 import contentScript from '../../src/entrypoints/content';
 import { startPaperContent } from '../../src/legacy/paper/content-core';
 import { createWorker as createLegacyWorker } from './helpers/worker';
@@ -242,4 +243,17 @@ test('detail pages on another origin are never fetched, and oversized responses 
   await vi.waitFor(() => assert.ok(fetchMock.mock.calls.length > 0));
   await new Promise((resolve) => setTimeout(resolve, 20));
   assert.ok(!messages.some((m) => m.context && String(m.context.pageUrl).includes('/srch/srchDetail/')));
+});
+
+// ── 2.10 리뷰: 사용자가 허용한 일반 사이트도 서지 근거가 있어야 논문 페이지다 ──
+test('allowed generic site needs scholarly metadata; allowing does not make title-only pages papers', () => {
+  setAllowedSites([{ origin: 'https://viewer.publisher.example', kind: 'site' }]);
+  const titleOnly =
+    '<html><head><title>Document Viewer</title></head><body><a href="/files/doc.pdf">Download</a></body></html>';
+  assert.equal(content(titleOnly, 'https://viewer.publisher.example/view?doc=1').messages.length, 0);
+  assert.equal(content(html, 'https://viewer.publisher.example/view?doc=1').messages.length, 1);
+  // 등록 학술 사이트는 전과 같다.
+  assert.equal(isKnownAcademicSite('https://www.riss.kr/search/detail/DetailView.do'), true);
+  assert.equal(isKnownAcademicSite('https://viewer.publisher.example/view'), false);
+  assert.equal(isAcademicSite('https://viewer.publisher.example/view'), true); // 다운로드 판정에는 그대로 쓴다
 });

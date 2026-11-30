@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { server } = require('./server.cjs');
-const { launch, sleep, seedAllowedSites } = require('./harness.cjs');
+const { launch, sleep, seedAllowedSites, E2E_ALLOWED_SITES } = require('./harness.cjs');
 
 const argv = process.argv.slice(2);
 const arg = (k, d) => {
@@ -436,6 +436,21 @@ const SCENARIOS = [
   {
     name: 'riss-popup-to-unknown-viewer-host',
     run: async (b) => {
+      const p = await b.newPage(RISS('ART2'));
+      await sleep(5000);
+      const pp = await clickOpensPage(b, p, '#riss-ext-viewer', 'viewer.publisher.example');
+      await sleep(1500);
+      await b.click(pp, '#ext-viewer-dl');
+      return p;
+    },
+    expect: has(T2),
+  },
+  {
+    // 2.10 리뷰: 사용자가 서지가 없는 뷰어 호스트를 사이트로 허용해도, 뷰어 페이지 제목("Document Viewer")이 아니라
+    // 부모 탭(RISS)의 서지로 이름을 정한다. 허용은 스크립트를 돌리게 할 뿐 아무 페이지나 논문으로 보게 하지 않는다.
+    name: 'riss-popup-to-allowed-viewer-host',
+    run: async (b) => {
+      await seedAllowedSites(b, [...E2E_ALLOWED_SITES, { origin: 'https://viewer.publisher.example', kind: 'site' }]);
       const p = await b.newPage(RISS('ART2'));
       await sleep(5000);
       const pp = await clickOpensPage(b, p, '#riss-ext-viewer', 'viewer.publisher.example');

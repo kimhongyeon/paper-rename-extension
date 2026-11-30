@@ -558,7 +558,7 @@ export function createPaperBackground(options = {}) {
     return (
       context &&
       !constants.isBlacklistedSite(context.pageUrl) &&
-      (constants.isAcademicSite(context.pageUrl) || context.scholarly === true) &&
+      (constants.isKnownAcademicSite(context.pageUrl) || context.scholarly === true) &&
       hasContextMetadata(context) &&
       Boolean(context.metadata.titleMain)
     );

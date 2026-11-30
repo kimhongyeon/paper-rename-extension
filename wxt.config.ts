@@ -17,6 +17,8 @@ const E2E_TEST_HOST_PATTERNS = [
   'https://libproxy.univ.ac.kr/*',
   'https://lib.opaque-univ.ac.kr/*',
   'https://journal.example.org/*',
+  // 허용 목록에는 기본으로 넣지 않는다. 뷰어를 허용한 경우를 보는 시나리오만 넣는다.
+  'https://viewer.publisher.example/*',
 ];
 
 export default defineConfig({

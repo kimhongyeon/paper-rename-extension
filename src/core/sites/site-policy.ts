@@ -299,3 +299,8 @@ export function isRegisteredSiteUrl(value: unknown): boolean {
   const target = url.protocol === 'blob:' ? toUrl(url.pathname) : url;
   return Boolean(target && (target.protocol === 'http:' || target.protocol === 'https:') && registeredKind(target));
 }
+
+/** 사용자가 허용한 일반 사이트(kind 'site')의 주소인가. */
+export function isAllowedSiteUrl(value: unknown): boolean {
+  return trustedCandidates(value).some((url) => Boolean(allowedEntryFor(url, 'site')));
+}

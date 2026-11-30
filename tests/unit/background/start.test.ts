@@ -107,7 +107,7 @@ function fakeApi() {
   const calls: string[] = [];
   const api: ExtensionApi = {
     downloads: { onDeterminingFilename: { addListener: (fn) => void (listeners.determining = fn) } },
-    runtime: { onMessage: { addListener: (fn) => void (listeners.message = fn) } },
+    runtime: { id: 'self', onMessage: { addListener: (fn) => void (listeners.message = fn) } },
     action: {
       setBadgeText: ({ text }) => void calls.push(`badge:${text}`),
       setBadgeBackgroundColor: () => undefined,
@@ -152,18 +152,30 @@ describe('startBackground', () => {
     expect(suggest).toHaveBeenCalledWith({ filename: '논문.pdf', conflictAction: 'uniquify' });
   });
 
-  it('메시지는 접두사에 맞는 쪽에만 넘기고 그쪽의 반환값(true면 비동기 응답)을 돌려준다', () => {
+  it('관문을 통과한 메시지만 접두사에 맞는 쪽에 넘기고 그쪽의 반환값(true면 비동기 응답)을 돌려준다', () => {
     const { api, listeners } = fakeApi();
     const paper = side();
     const report = { ...side(), onMessage: vi.fn(() => true) };
     startBackground(api, { paper, report });
     const sendResponse = vi.fn();
-    expect(listeners.message!({ type: 'arch-report-page-ready' }, {}, sendResponse)).toBe(true);
-    expect(report.onMessage).toHaveBeenCalledWith({ type: 'arch-report-page-ready' }, {}, sendResponse);
+    const reportFrame = { id: 'self', url: 'https://www.heritage.go.kr/x', tab: { id: 1 } };
+    const message = { type: 'arch-report-page-ready', source: 'heritage', pageUrl: 'https://www.heritage.go.kr/x' };
+    expect(listeners.message!(message, reportFrame, sendResponse)).toBe(true);
+    expect(report.onMessage).toHaveBeenCalledWith(message, reportFrame, sendResponse);
     expect(paper.onMessage).not.toHaveBeenCalled();
-    expect(listeners.message!({ type: 'paper-rename-download-context' }, {}, sendResponse)).toBe(false);
+    const paperFrame = { id: 'self', url: 'https://www.riss.kr/x', tab: { id: 1 } };
+    expect(
+      listeners.message!(
+        { type: 'paper-rename-download-context', context: { pageUrl: 'https://www.riss.kr/x' } },
+        paperFrame,
+        sendResponse,
+      ),
+    ).toBe(false);
     expect(paper.onMessage).toHaveBeenCalledTimes(1);
-    expect(listeners.message!({ type: 'unknown' }, {}, sendResponse)).toBe(false);
+    // 받지 않는 종류, 다른 확장, 탭 없는 콘텐츠 메시지는 넘기지 않는다
+    expect(listeners.message!({ type: 'unknown' }, paperFrame, sendResponse)).toBe(false);
+    expect(listeners.message!(message, { ...reportFrame, id: 'other' }, sendResponse)).toBe(false);
+    expect(listeners.message!(message, { id: 'self', url: reportFrame.url }, sendResponse)).toBe(false);
     expect(report.onMessage).toHaveBeenCalledTimes(1);
   });
 });

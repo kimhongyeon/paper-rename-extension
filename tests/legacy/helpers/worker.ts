@@ -152,7 +152,35 @@ export function createWorker(options = {}) {
   const report = createReportBackground({ onEnabledChange: (enabled) => actionState.report('report', enabled) });
   startBackground(chrome, { paper, report });
 
-  const message = (payload, sender = { tab: { id: 22 }, frameId: 0 }) => {
+  // 실제 크롬의 발신자 모양을 채운다(PLAN.md S9의 관문이 본다).
+  // - 콘텐츠 메시지: 같은 확장 ID, 탭, 그리고 프레임 주소 = 페이로드가 밝힌 페이지 주소(콘텐츠 스크립트는 자기 위치를 보낸다)
+  // - 팝업·진단 메시지(탭 없음): 확장 페이지 주소
+  // 테스트가 sender를 직접 주면 빠진 필드만 채운다(공격 시나리오는 url을 직접 준다).
+  const EXTENSION_PAGE_TYPES = new Set([
+    'paper-rename-get-tab-page-info',
+    'paper-rename-get-download-diagnostics',
+    'paper-rename-clear-download-diagnostics',
+    'paper-rename-set-download-diagnostics-enabled',
+  ]);
+  const claimedPageUrl = (payload) =>
+    (payload &&
+      ((payload.context && payload.context.pageUrl) ||
+        payload.pageUrl ||
+        (payload.metadata && payload.metadata.url))) ||
+    undefined;
+  const fillSender = (payload, sender) => {
+    if (payload && EXTENSION_PAGE_TYPES.has(payload.type) && (!sender || !sender.tab)) {
+      return {
+        id: chrome.runtime.id,
+        url: `chrome-extension://${chrome.runtime.id}/paper-panel.html`,
+        ...(sender || {}),
+      };
+    }
+    const base = sender || { tab: { id: 22 }, frameId: 0 };
+    return { id: chrome.runtime.id, url: claimedPageUrl(payload), ...base };
+  };
+  const message = (payload, rawSender) => {
+    const sender = fillSender(payload, rawSender);
     let response;
     chrome.runtime.onMessage.listeners.forEach((fn) =>
       fn(payload, sender, (value) => {

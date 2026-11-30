@@ -4,7 +4,9 @@ import { runDecision, type LegacyDecide } from '../download/run-decision';
 import type { FilenameSuggestion } from '../download/suggestion';
 import { ACTION_STATE } from '../config/app';
 import { ALLOWED_SITES_WAIT_MS } from '../config/timing';
+import { guardMessage } from '../messaging/guard';
 import { messageSide } from '../messaging/messages';
+import type { SenderLike } from '../match/trust';
 import { startAllowedSites, waitForAllowedSites, type StorageApi } from '../sites/allowed-sites';
 import { isRegisteredSiteUrl, looksLikeReportSite } from '../sites/site-policy';
 
@@ -90,6 +92,7 @@ export interface ExtensionApi {
     };
   };
   runtime: {
+    id?: string;
     onMessage: { addListener(fn: (message: unknown, sender: unknown, sendResponse: SendResponse) => unknown): void };
   };
   action?: {
@@ -148,11 +151,14 @@ export function startBackground(api: ExtensionApi, sides: Sides): void {
       });
     return true;
   });
-  // 메시지 종류의 접두사(paper-rename- / arch-report-)로 한쪽에만 넘긴다. 모르는 메시지는 무시한다.
+  // 관문(발신자·페이로드 검사, 컨텍스트 신뢰 규칙)을 통과한 메시지만 접두사(paper-rename- / arch-report-)에 맞는
+  // 한쪽에 넘긴다(PLAN.md S2, S9). 받지 않는 메시지는 조용히 무시한다.
   api.runtime.onMessage.addListener((message, sender, sendResponse) => {
-    const side = messageSide(message);
+    const guarded = guardMessage(message, (sender ?? {}) as SenderLike, api.runtime.id);
+    if (!guarded.ok) return false;
+    const side = messageSide(guarded.message);
     if (!side) return false;
-    return sides[side].onMessage(message, sender, sendResponse) === true;
+    return sides[side].onMessage(guarded.message, sender, sendResponse) === true;
   });
   sides.paper.registerListeners();
   sides.report.registerListeners();

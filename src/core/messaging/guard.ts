@@ -1,0 +1,130 @@
+// 백그라운드가 메시지를 받기 전의 관문(PLAN.md S2, S9).
+// 1) 같은 확장에서 온 메시지인지, 2) 종류마다 정해진 발신자(콘텐츠 스크립트·확장 페이지)인지,
+// 3) 페이로드 모양과 크기가 정상인지 본다. 컨텍스트의 주소 필드는 신뢰 규칙(trust.ts)으로 고친다.
+// 2단계에서는 손으로 쓴 검사다. 3단계에서 zod 스키마로 바꾼다(zod는 콘텐츠 스크립트에 넣지 않는다).
+import {
+  applyTrust,
+  isFromContentScript,
+  isFromExtensionPage,
+  isOwnExtension,
+  resolvePageUrl,
+  type SenderLike,
+} from '../match/trust';
+import { isReportFrameUrl } from '../sites/report-frame';
+import { PAPER_MESSAGES, REPORT_MESSAGES } from './messages';
+
+/** 페이로드 크기 상한. 정상 페이지에서는 나올 수 없는 크기만 거른다. */
+export const PAYLOAD_LIMITS = {
+  URL: 4096,
+  TEXT: 2000,
+  AUTHORS: 300,
+} as const;
+
+type Sender = 'content' | 'extension-page';
+
+/** 백그라운드가 받는 메시지 종류와 허용 발신자. 여기 없는 종류는 받지 않는다. */
+const ACCEPTED: Record<string, Sender> = {
+  [PAPER_MESSAGES.DOWNLOAD_CONTEXT]: 'content',
+  [PAPER_MESSAGES.GET_TAB_PAGE_INFO]: 'extension-page',
+  [PAPER_MESSAGES.GET_DOWNLOAD_DIAGNOSTICS]: 'extension-page',
+  [PAPER_MESSAGES.CLEAR_DOWNLOAD_DIAGNOSTICS]: 'extension-page',
+  [PAPER_MESSAGES.SET_DOWNLOAD_DIAGNOSTICS_ENABLED]: 'extension-page',
+  [REPORT_MESSAGES.DOWNLOAD_CONTEXT]: 'content',
+  [REPORT_MESSAGES.PAGE_READY]: 'content',
+  [REPORT_MESSAGES.REPORT_METADATA_EXTRACTED]: 'content',
+};
+
+/** 보고서 쪽 콘텐츠 메시지: 보고서 프레임에서 온 것만 받는다(보고서 콘텐츠 스크립트는 거기서만 돈다). */
+const REPORT_CONTENT_TYPES = new Set<string>([
+  REPORT_MESSAGES.DOWNLOAD_CONTEXT,
+  REPORT_MESSAGES.PAGE_READY,
+  REPORT_MESSAGES.REPORT_METADATA_EXTRACTED,
+]);
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+/** 문자열·숫자·불리언·null만 담긴 평평한 객체이고 문자열이 상한 이하인가(authors 같은 배열은 따로 본다). */
+function hasSaneFields(value: Record<string, unknown>, urlKeys: readonly string[]): boolean {
+  for (const [key, field] of Object.entries(value)) {
+    if (field === null || field === undefined || typeof field === 'number' || typeof field === 'boolean') continue;
+    if (typeof field === 'string') {
+      if (field.length > (urlKeys.includes(key) ? PAYLOAD_LIMITS.URL : PAYLOAD_LIMITS.TEXT)) return false;
+      continue;
+    }
+    if (Array.isArray(field)) {
+      if (field.length > PAYLOAD_LIMITS.AUTHORS) return false;
+      if (!field.every((item) => typeof item === 'string' && item.length <= PAYLOAD_LIMITS.TEXT)) return false;
+      continue;
+    }
+    if (isPlainObject(field)) continue; // 중첩 객체(논문 metadata)는 호출하는 쪽이 따로 본다.
+    return false;
+  }
+  return true;
+}
+
+const CONTEXT_URL_KEYS = ['pageUrl', 'downloadUrl', 'url'] as const;
+
+export function isSanePaperContext(context: unknown): context is Record<string, unknown> {
+  if (!isPlainObject(context) || !hasSaneFields(context, CONTEXT_URL_KEYS)) return false;
+  if (
+    context.metadata !== undefined &&
+    !(isPlainObject(context.metadata) && hasSaneFields(context.metadata, ['pageUrl', 'url']))
+  )
+    return false;
+  return Object.values(context).every((field) => !isPlainObject(field) || field === context.metadata);
+}
+
+export function isSaneReportContext(context: unknown): context is Record<string, unknown> {
+  return (
+    isPlainObject(context) &&
+    hasSaneFields(context, CONTEXT_URL_KEYS) &&
+    Object.values(context).every((f) => !isPlainObject(f))
+  );
+}
+
+function frameUrlOf(sender: SenderLike): string {
+  if (sender.url && /^https?:/i.test(sender.url)) return sender.url;
+  return sender.origin && sender.origin !== 'null' ? `${sender.origin}/` : '';
+}
+
+export type GuardResult = { ok: true; message: Record<string, unknown> } | { ok: false; reason: string };
+
+/**
+ * 메시지를 검사하고, 받아도 되면 주소 필드를 고친 사본을 돌려준다.
+ */
+export function guardMessage(message: unknown, sender: SenderLike, runtimeId: string | undefined): GuardResult {
+  if (!isPlainObject(message) || typeof message.type !== 'string') return { ok: false, reason: 'not-a-message' };
+  const expected = ACCEPTED[message.type];
+  if (!expected) return { ok: false, reason: 'unknown-type' };
+  if (!isOwnExtension(sender, runtimeId)) return { ok: false, reason: 'foreign-sender' };
+  if (expected === 'content' && !isFromContentScript(sender)) return { ok: false, reason: 'not-content-script' };
+  if (expected === 'extension-page' && !isFromExtensionPage(sender, runtimeId))
+    return { ok: false, reason: 'not-extension-page' };
+  if (REPORT_CONTENT_TYPES.has(message.type) && !isReportFrameUrl(frameUrlOf(sender)))
+    return { ok: false, reason: 'not-report-frame' };
+
+  switch (message.type) {
+    case PAPER_MESSAGES.DOWNLOAD_CONTEXT:
+      if (!isSanePaperContext(message.context)) return { ok: false, reason: 'bad-payload' };
+      return { ok: true, message: { ...message, context: applyTrust(message.context, sender) } };
+    case REPORT_MESSAGES.DOWNLOAD_CONTEXT:
+      if (!isSaneReportContext(message.context)) return { ok: false, reason: 'bad-payload' };
+      return { ok: true, message: { ...message, context: applyTrust(message.context, sender) } };
+    case REPORT_MESSAGES.PAGE_READY:
+      if (!hasSaneFields(message, ['pageUrl'])) return { ok: false, reason: 'bad-payload' };
+      return { ok: true, message: { ...message, pageUrl: resolvePageUrl(message.pageUrl, sender) } };
+    case REPORT_MESSAGES.REPORT_METADATA_EXTRACTED:
+      if (!isSaneReportContext(message.metadata)) return { ok: false, reason: 'bad-payload' };
+      return {
+        ok: true,
+        message: { ...message, metadata: { ...message.metadata, url: resolvePageUrl(message.metadata.url, sender) } },
+      };
+    case PAPER_MESSAGES.GET_TAB_PAGE_INFO:
+      if (!Number.isInteger(message.tabId)) return { ok: false, reason: 'bad-payload' };
+      return { ok: true, message };
+    default:
+      return { ok: true, message };
+  }
+}

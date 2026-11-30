@@ -97,7 +97,9 @@ describe('통합 다운로드 라우팅', () => {
     expect(await download(w, 'https://www.riss.kr/download.pdf')).toContain(PAPER_TITLE);
   });
 
-  it('학교 프록시를 거친 보고서 다운로드는 보고서 이름', async () => {
+  // 보고서 콘텐츠 스크립트는 국가유산 도메인 프레임에서만 돈다(원본 archreport와 같음). 프록시 프레임에서
+  // 보고서 컨텍스트가 왔다면 위조이므로 받지 않는다(PLAN.md S9).
+  it('보고서 프레임이 아닌 곳(학교 프록시)에서 온 보고서 컨텍스트는 받지 않는다', async () => {
     const w = worker();
     const url = 'https://www-heritage-go-kr.proxy.any.edu/download.pdf';
     w.message(
@@ -116,7 +118,9 @@ describe('통합 다운로드 라우팅', () => {
       },
       { tab: { id: 11 }, frameId: 0 },
     );
-    expect(await download(w, url, 11)).toContain(REPORT_TITLE);
+    const state = (w.data as { archReportDownloadState?: { pendingContexts?: unknown[] } }).archReportDownloadState;
+    expect(state?.pendingContexts ?? []).toHaveLength(0);
+    expect(await download(w, url, 11)).toBeUndefined();
   });
 
   it('관련 없는 다운로드는 이름을 바꾸지 않는다', async () => {
@@ -193,5 +197,63 @@ describe('통합 다운로드 라우팅', () => {
       seedProxyPaper(w);
       expect(await download(w, PROXY_DOWNLOAD)).toContain(PAPER_TITLE);
     });
+  });
+});
+
+describe('컨텍스트 신뢰 규칙(PLAN.md S2)', () => {
+  it('백그라운드 탭의 다른 사이트가 남의 파일 주소를 등록해도 그 다운로드에 이름을 붙이지 못한다', async () => {
+    const w = worker();
+    w.message(
+      {
+        type: 'paper-rename-download-context',
+        context: {
+          scholarly: true,
+          metadata: { titleMain: '공격자가 정한 제목', authors: ['x'], year: '2020' },
+          pageUrl: 'https://evil.example/page',
+          downloadUrl: 'https://intranet.corp.example/files/q3.pdf',
+          capturedAt: Date.now(),
+        },
+      },
+      { tab: { id: 50 }, frameId: 0, url: 'https://evil.example/page' },
+    );
+    expect(await download(w, 'https://intranet.corp.example/files/q3.pdf', 60)).toBeUndefined();
+  });
+
+  it('다른 사이트가 학술 사이트 주소를 자기 주소라고 밝혀도 믿지 않는다', async () => {
+    const w = worker();
+    w.message(
+      {
+        type: 'paper-rename-download-context',
+        context: {
+          metadata: { titleMain: '공격자가 정한 제목', authors: ['x'], year: '2020' },
+          pageUrl: 'https://www.riss.kr/search/detail/DetailView.do?control_no=EVIL',
+          downloadUrl: 'https://www.riss.kr/',
+          capturedAt: Date.now(),
+        },
+      },
+      { tab: { id: 50 }, frameId: 0, url: 'https://evil.example/page' },
+    );
+    expect(
+      await download(w, 'https://www.riss.kr/search/download/FullTextDownload.do?control_no=OTHER', 60),
+    ).toBeUndefined();
+  });
+
+  it('등록 사이트가 밝힌 첫 화면 주소가 그 사이트의 모든 다운로드에 붙지 않는다', async () => {
+    const w = worker();
+    w.message(
+      {
+        type: 'paper-rename-download-context',
+        context: {
+          metadata: { titleMain: '다른 논문', authors: ['x'], year: '2020' },
+          pageUrl: 'https://www.riss.kr/index.do',
+          downloadUrl: 'https://www.riss.kr/',
+          capturedAt: Date.now() - 60_000,
+        },
+      },
+      { tab: { id: 50 }, frameId: 0 },
+    );
+    expect(
+      await download(w, 'https://www.riss.kr/search/download/FullTextDownload.do?control_no=OTHER', 60),
+    ).toBeUndefined();
   });
 });

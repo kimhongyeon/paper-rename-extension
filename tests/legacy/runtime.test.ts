@@ -72,6 +72,8 @@ test('metadata-less academic download yields without requesting a report filenam
   assert.ok(results.every((value) => !value));
   assert.ok(worker.external.every(([id, message]) => /^[a-p]{32}$/.test(id) && message.type === 'decide'));
 });
+// 2.3(PLAN.md S2): 등록되지 않은 페이지는 다른 사이트(CDN)의 주소를 downloadUrl로 밝힐 수 없다(저장 시 비운다).
+// 원본은 주소 일치만으로 이름을 바꿨다. 이제는 그 페이지에서 시작된 다운로드(referrer)일 때만 바꾼다.
 test('unknown CDN downloads require an exact URL or page referrer, never just an active tab', async () => {
   const worker = createWorker(root);
   t.after(() => worker.dispose());
@@ -85,12 +87,20 @@ test('unknown CDN downloads require an exact URL or page referrer, never just an
       await worker.download({ id: 3, url: 'https://unrelated.example.org/download.pdf', filename: 'download.pdf' })
     ).every((value) => !value),
   );
+  // 주소만 같고 그 페이지에서 시작됐다는 근거가 없으면 바꾸지 않는다(다른 사이트가 남의 파일 주소를 등록하는 공격).
+  assert.ok(
+    (await worker.download({ id: 4, url: 'https://cdn.example.org/signed/123', filename: 'download.pdf' })).every(
+      (value) => !value,
+    ),
+  );
+  // 그 논문 페이지에서 누른 다운로드(referrer)는 바꾼다.
   const [result] = await worker.download({
-    id: 4,
+    id: 5,
     url: 'https://cdn.example.org/signed/123',
+    referrer: 'https://opaque.any.edu/article/123',
     filename: 'download.pdf',
   });
-  assert.ok(result.filename.includes(meta.titleMain));
+  assert.ok(result && result.filename.includes(meta.titleMain), JSON.stringify(result));
 });
 test('school-proxied report downloads remain archreport responsibility', async () => {
   const worker = createWorker(root);

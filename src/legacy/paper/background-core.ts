@@ -6,7 +6,11 @@ import * as constants from './constants';
 import * as filenameModule from './filename';
 import * as metadataModule from './metadata';
 
-export function createPaperBackground() {
+/**
+ * @param options.onEnabledChange 주어지면 updateActionState가 툴바를 직접 바꾸지 않고 켜짐 여부만 알린다.
+ *   통합 확장에서는 두 쪽의 상태를 합쳐 엔트리포인트가 툴바를 정한다(원본 테스트는 옵션 없이 원래 동작을 쓴다).
+ */
+export function createPaperBackground(options = {}) {
   let settingsCache = filenameModule.safeSettings();
   let pendingContexts = [];
   let pageContexts = [];
@@ -85,6 +89,10 @@ export function createPaperBackground() {
   }
 
   function updateActionState(settings) {
+    if (typeof options.onEnabledChange === 'function') {
+      options.onEnabledChange(filenameModule.safeSettings(settings).enabled !== false);
+      return;
+    }
     if (!hasChromeApi(['action'])) {
       return;
     }

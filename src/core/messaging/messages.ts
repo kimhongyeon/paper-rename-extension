@@ -1,0 +1,55 @@
+// 확장 내부 메시지의 종류와 모양. 원본 두 확장의 메시지를 그대로 옮겼다(PLAN.md 4.3).
+// 접두사로 어느 쪽(논문·보고서)의 메시지인지 가린다. 1.15에서 접두사가 없던 두 종류에 arch-report-를 붙였다.
+//
+// 페이로드의 세부 모양은 2단계(S9)에서 검증 함수와 함께, 3단계에서 zod 스키마로 정한다.
+// 지금은 종류 이름과 방향을 한곳에 모아 두는 것이 목적이다.
+
+export const PAPER_MESSAGE_PREFIX = 'paper-rename-';
+export const REPORT_MESSAGE_PREFIX = 'arch-report-';
+
+/** 논문 쪽 메시지(원본 legacy-paper/src/constants.js의 MESSAGES). */
+export const PAPER_MESSAGES = {
+  /** 콘텐츠 → 백그라운드: 페이지에서 만든 컨텍스트. `{ context }` */
+  DOWNLOAD_CONTEXT: 'paper-rename-download-context',
+  /** 팝업 → 콘텐츠: 현재 페이지의 서지. 응답 `{ success, academic, metadata }` */
+  GET_PAGE_INFO: 'paper-rename-get-page-info',
+  /** 팝업 → 백그라운드: 탭의 저장된 서지. `{ tabId }` → `{ success, academic?, metadata? }` */
+  GET_TAB_PAGE_INFO: 'paper-rename-get-tab-page-info',
+  /** 개발용(콘솔) → 백그라운드: 다운로드 진단 기록 */
+  GET_DOWNLOAD_DIAGNOSTICS: 'paper-rename-get-download-diagnostics',
+  CLEAR_DOWNLOAD_DIAGNOSTICS: 'paper-rename-clear-download-diagnostics',
+  SET_DOWNLOAD_DIAGNOSTICS_ENABLED: 'paper-rename-set-download-diagnostics-enabled',
+} as const;
+
+/** 보고서 쪽 메시지(원본 legacy-archreport/src/constants.js의 MESSAGES). */
+export const REPORT_MESSAGES = {
+  /** 콘텐츠 → 백그라운드: 다운로드 컨텍스트. `{ context }` */
+  DOWNLOAD_CONTEXT: 'arch-report-download-context',
+  /** 콘텐츠 → 백그라운드: 페이지 준비. `{ source, pageUrl }` */
+  PAGE_READY: 'arch-report-page-ready',
+  /** 콘텐츠 → 백그라운드: 팝업 인용용 메타데이터. `{ metadata }` (1.15 이전: report-metadata-extracted) */
+  REPORT_METADATA_EXTRACTED: 'arch-report-metadata-extracted',
+  /** 팝업 → 콘텐츠: 현재 보고서 제목 등. (1.15 이전: get-report-title) */
+  GET_REPORT_TITLE: 'arch-report-get-title',
+  /** 백그라운드 → 콘텐츠(프레임 지정): e-minwon 순차 다운로드 시작. `{ downloadId }` */
+  START_EMINWON_QUEUE: 'arch-report-start-eminwon-download-queue',
+  /** 백그라운드 → 콘텐츠: 순차 다운로드 중 하나가 시작됨 */
+  EMINWON_QUEUE_DOWNLOAD_STARTED: 'arch-report-eminwon-queue-download-started',
+  /** 프레임 ↔ 프레임(postMessage). 2.6에서 없앤다. */
+  EMINWON_CONTEXT_BRIDGE: 'arch-report-eminwon-context-bridge',
+  EMINWON_CONTEXT_REQUEST: 'arch-report-eminwon-context-request',
+  EMINWON_QUEUE_BRIDGE: 'arch-report-eminwon-download-queue-bridge',
+} as const;
+
+export type PaperMessageType = (typeof PAPER_MESSAGES)[keyof typeof PAPER_MESSAGES];
+export type ReportMessageType = (typeof REPORT_MESSAGES)[keyof typeof REPORT_MESSAGES];
+
+/** 메시지가 어느 쪽 것인지 접두사로 정한다. 모르는 메시지면 null. */
+export function messageSide(message: unknown): 'paper' | 'report' | null {
+  if (!message || typeof message !== 'object') return null;
+  const type = (message as { type?: unknown }).type;
+  if (typeof type !== 'string') return null;
+  if (type.startsWith(PAPER_MESSAGE_PREFIX)) return 'paper';
+  if (type.startsWith(REPORT_MESSAGE_PREFIX)) return 'report';
+  return null;
+}

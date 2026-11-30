@@ -12,8 +12,8 @@ const MESSAGES = {
   EMINWON_CONTEXT_REQUEST: 'arch-report-eminwon-context-request',
   EMINWON_QUEUE_BRIDGE: 'arch-report-eminwon-download-queue-bridge',
   EMINWON_QUEUE_DOWNLOAD_STARTED: 'arch-report-eminwon-queue-download-started',
-  REPORT_METADATA_EXTRACTED: 'report-metadata-extracted',
-  GET_REPORT_TITLE: 'get-report-title',
+  REPORT_METADATA_EXTRACTED: 'arch-report-metadata-extracted',
+  GET_REPORT_TITLE: 'arch-report-get-title',
   COOP_STATUS: 'arch-report-coop-status',
 };
 

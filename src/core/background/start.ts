@@ -3,6 +3,7 @@
 import { runDecision, type LegacyDecide } from '../download/run-decision';
 import type { FilenameSuggestion } from '../download/suggestion';
 import { ACTION_STATE } from '../config/app';
+import { messageSide } from '../messaging/messages';
 import { isReportSite } from '../sites/site-policy';
 
 /** 원본 coop.js의 LISTENER_DEADLINE_MS. 무슨 일이 있어도 다운로드를 이보다 오래 붙잡지 않는다. */
@@ -130,11 +131,11 @@ export function startBackground(api: ExtensionApi, sides: Sides): void {
     });
     return true;
   });
-  // 1.15 전까지는 메시지 종류를 접두사로 나누지 않고 양쪽에 모두 넘긴다(각자 모르는 종류는 무시한다).
+  // 메시지 종류의 접두사(paper-rename- / arch-report-)로 한쪽에만 넘긴다. 모르는 메시지는 무시한다.
   api.runtime.onMessage.addListener((message, sender, sendResponse) => {
-    const paper = sides.paper.onMessage(message, sender, sendResponse);
-    const report = sides.report.onMessage(message, sender, sendResponse);
-    return paper === true || report === true;
+    const side = messageSide(message);
+    if (!side) return false;
+    return sides[side].onMessage(message, sender, sendResponse) === true;
   });
   sides.paper.registerListeners();
   sides.report.registerListeners();

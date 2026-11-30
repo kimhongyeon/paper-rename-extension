@@ -7,6 +7,8 @@ import { isRegisteredSiteUrl } from '../core/sites/site-policy';
 import { startPaperContent } from '../legacy/paper/content-core';
 import { startReportContent } from '../legacy/report/content-core';
 
+export const CONTENT_STARTED_MARK = '__paperRenameContentStarted';
+
 // 1단계: 기존 논문 확장과 같이 모든 http/https 페이지·프레임에 주입한다(동작 보존).
 // 2.10에서 등록 사이트와 사용자가 허용한 사이트로 좁힌다(PLAN.md S8).
 export default defineContentScript({
@@ -16,6 +18,11 @@ export default defineContentScript({
   matchAboutBlank: true,
   matchOriginAsFallback: true,
   main() {
+    // 같은 스크립트가 manifest 등록, 허용 사이트 등록(registerContentScripts), 일회성 주입(executeScript)으로
+    // 한 프레임에 여러 번 들어올 수 있다. 셋은 같은 격리 환경을 공유하므로 전역 표식으로 한 번만 시작한다(PLAN.md S8.2).
+    const scope = globalThis as typeof globalThis & { [CONTENT_STARTED_MARK]?: boolean };
+    if (scope[CONTENT_STARTED_MARK]) return;
+    scope[CONTENT_STARTED_MARK] = true;
     const url = frameUrlForMatching(location);
     // 허용 목록(사용자가 허용한 프록시)을 읽기 시작한다. 이후의 판정은 읽힌 목록을 쓴다.
     const allowedSitesReady = startAllowedSites(browser as unknown as StorageApi);

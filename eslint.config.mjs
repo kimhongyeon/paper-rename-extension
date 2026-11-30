@@ -38,6 +38,7 @@ export default tseslint.config(
       'no-useless-escape': 'warn',
       'no-useless-assignment': 'warn',
       'no-regex-spaces': 'warn',
+      'prefer-const': 'warn',
       // 파일명에서 제어 문자를 지우는 정규식이 의도적으로 쓴다.
       'no-control-regex': 'off',
     },

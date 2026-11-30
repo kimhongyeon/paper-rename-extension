@@ -111,7 +111,6 @@ export function startReportContent() {
     if (
       host === constants.HOSTS.HERITAGE_IP ||
       host.includes(constants.HOSTS.HERITAGE) ||
-      host.includes(constants.HOSTS.CHA) ||
       host.includes(constants.HOSTS.KHS)
     ) {
       return constants.SOURCES.HERITAGE;

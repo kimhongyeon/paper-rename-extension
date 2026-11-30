@@ -68,8 +68,7 @@ export const SITES: readonly SiteEntry[] = [
   { id: 'nihc', kind: 'report', domains: ['nihc.go.kr'] },
   { id: 'gogung', kind: 'report', domains: ['gogung.go.kr'] },
   { id: 'khs', kind: 'report', domains: ['khs.go.kr'] },
-  { id: 'cha', kind: 'report', domains: ['cha.go.kr'] },
-  { id: 'nch', kind: 'report', domains: ['nch.go.kr'] },
+  // cha.go.kr(문화재청 시절 주소)와 nch.go.kr은 2026-11-30에 DNS 레코드가 없어 뺐다. 국가유산청은 khs.go.kr이다.
   { id: 'e-minwon', kind: 'report', domains: ['e-minwon.go.kr'] },
   { id: 'cihc', kind: 'report', domains: ['cihc.or.kr'] },
   { id: 'iha', kind: 'report', domains: ['iha.go.kr'] },

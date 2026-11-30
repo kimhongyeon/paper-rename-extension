@@ -18,7 +18,6 @@ const MESSAGES = {
 const HOSTS = {
   HERITAGE: 'heritage.go.kr',
   HERITAGE_IP: '116.67.83.213',
-  CHA: 'cha.go.kr',
   KHS: 'khs.go.kr',
   EMINWON: 'e-minwon.go.kr',
   NRICH: 'nrich.go.kr',

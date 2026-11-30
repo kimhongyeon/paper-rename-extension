@@ -12,7 +12,7 @@ import { hostMatchesDomain, siteForUrl, SITES, type SiteKind } from './registry'
 const ACADEMIC =
   /(?:^|\.)(?:riss\.kr|dbpia\.(?:co\.kr|com)|kiss\.kstudy\.com|kci\.go\.kr|earticle\.net|scholar\.kyobobook\.co\.kr|koreascience\.(?:or\.kr|kr)|scienceon\.kisti\.re\.kr|krm\.or\.kr|nanet\.go\.kr|nl\.go\.kr|scholar\.google\.[a-z.]+|dcollection(?:\.net|\.[a-z0-9.-]+)|history\.seoul\.go\.kr)(?:\.|$)/i;
 const REPORT =
-  /(?:^|\.)(?:heritage\.go\.kr|nrich\.go\.kr|nihc\.go\.kr|gogung\.go\.kr|khs\.go\.kr|cha\.go\.kr|nch\.go\.kr|e[.-]minwon\.go\.kr|cihc\.or\.kr|iha\.go\.kr|116\.67\.83\.213)(?:\.|$)/i;
+  /(?:^|\.)(?:heritage\.go\.kr|nrich\.go\.kr|nihc\.go\.kr|gogung\.go\.kr|khs\.go\.kr|e[.-]minwon\.go\.kr|cihc\.or\.kr|iha\.go\.kr|116\.67\.83\.213)(?:\.|$)/i;
 
 const URL_PARAM_KEYS = ['url', 'target', 'dest', 'destination', 'redirect', 'redirectUrl', 'redirect_uri', 'qurl'];
 

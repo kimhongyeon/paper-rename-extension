@@ -7,7 +7,6 @@ import { siteForHttpHost } from './registry';
 /** 도메인 자신과 그 하위 도메인(HTTPS). */
 const REPORT_DOMAINS = [
   'heritage.go.kr',
-  'cha.go.kr',
   'khs.go.kr',
   'e-minwon.go.kr',
   'nrich.go.kr',

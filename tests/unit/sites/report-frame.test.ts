@@ -9,7 +9,6 @@ describe('isReportFrameUrl', () => {
     'http://portal.nrich.go.kr/x',
     'https://www.e-minwon.go.kr/x',
     'https://digital.khs.go.kr/x',
-    'https://www.cha.go.kr/x',
     'https://www.cihc.or.kr/x',
     'https://www.iha.go.kr/x',
   ])('%s는 보고서 프레임이다', (url) => {

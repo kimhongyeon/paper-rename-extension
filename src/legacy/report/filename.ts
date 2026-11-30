@@ -1,5 +1,6 @@
 // @ts-nocheck -- 1단계 이식 코드. 타입은 해당 코드를 다시 쓰는 단계에서 붙인다(PLAN.md 6.4).
 // 원본: legacy-archreport/src/filename.js. 1단계 이식: 본문 로직은 그대로 두고 모듈 형식만 바꿨다.
+import * as coreSanitize from '../../core/format/sanitize';
 
 const FIELD_LABELS = {
   reportTitle: '보고서제목',
@@ -157,23 +158,14 @@ function truncateToByteLength(value, maxBytes) {
   return output;
 }
 
+// 2.8(PLAN.md S6): 공통 규칙(core/format/sanitize)을 쓴다. 보고서 쪽은 금지 문자를 지운다(원본 동작).
 function sanitizeFilenameBase(value, maxLength, maxBytes) {
-  const cleaned = stripKnownExtension(value)
-    .replace(/[<>:"/\\|?*\x00-\x1F]/g, '')
-    .replace(/\s+/g, ' ')
-    .replace(/[. ]+$/g, '')
-    .trim();
-
-  if (!cleaned) {
-    return '';
-  }
   const charLimit = Number.isFinite(Number(maxLength)) && Number(maxLength) > 0 ? Math.floor(Number(maxLength)) : 180;
-  let sliced = cleaned.slice(0, charLimit);
-  const byteLimit = Number(maxBytes);
-  if (Number.isFinite(byteLimit) && byteLimit > 0) {
-    sliced = truncateToByteLength(sliced, byteLimit);
-  }
-  return sliced.replace(/[. ]+$/g, '').trim();
+  return coreSanitize.sanitizeFilenameBase(stripKnownExtension(value), {
+    replacement: '',
+    maxChars: charLimit,
+    maxBytes: Number(maxBytes) || 0,
+  });
 }
 
 function resolveSeparator(token) {

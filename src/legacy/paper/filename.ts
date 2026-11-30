@@ -2,6 +2,7 @@
 // 원본: legacy-paper/src/filename.js. 1단계 이식: 본문 로직은 그대로 두고 모듈 형식만 바꿨다.
 import * as constants from './constants';
 import * as citation from './citation';
+import * as coreSanitize from '../../core/format/sanitize';
 
 const FIELD_LABELS = {
   authors: '저자',
@@ -263,17 +264,13 @@ function truncateToByteLength(value, maxBytes) {
 
 // 폴더 이름 한 조각을 안전하게 만든다. Chrome은 suggest()에 절대경로,
 // 상위 디렉터리(..), 예약 문자가 들어오면 제안을 통째로 무시한다.
+// 2.8(PLAN.md S6): 보이지 않는 문자 제거, NFC, Windows 예약 이름, 서로게이트 경계는 공통 규칙(core/format/sanitize)을 쓴다.
 function sanitizeFolderSegment(value) {
-  const cleaned = String(value || '')
-    .replace(/[<>:"|?*\\/\x00-\x1F]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .replace(/^[. ]+/, '')
-    .replace(/[. ]+$/, '')
-    .trim();
-  if (!cleaned || cleaned === '.' || cleaned === '..') {
+  const cleaned = coreSanitize.cleanFilenameText(value, { replacement: ' ' });
+  if (!cleaned) {
     return '';
   }
-  return cleaned.slice(0, 60);
+  return coreSanitize.fitFilenameBase(cleaned, { maxChars: 60 });
 }
 
 // 설정한 폴더 경로를 실제 접두사로 만든다. {year}는 발행연도로 바뀌고,
@@ -292,27 +289,15 @@ function renderFolderPrefix(meta, settings) {
   return segments.length ? `${segments.join('/')}/` : '';
 }
 
+// 문자 수 한도(사용자 설정, Windows에서 먼저 걸림)와 UTF-8 바이트 한도(macOS/리눅스에서 먼저 걸림)를 함께 적용한다.
+// 2.8(PLAN.md S6): 공통 규칙(core/format/sanitize)을 쓴다. 논문 쪽은 금지 문자를 공백으로 바꾸고 낫표·꺾쇠 안쪽 공백을 붙인다.
 function sanitizeFilenameBase(value, maxBaseLength, maxBaseBytes) {
-  const cleaned = stripKnownExtension(value)
-    .replace(/[<>:"/\\|?*\x00-\x1F]/g, ' ')
-    .replace(/\s+([」』〉》≫])/g, '$1')
-    .replace(/([「『〈《≪])\s+/g, '$1')
-    .replace(/\s+/g, ' ')
-    .replace(/[. ]+$/g, '')
-    .trim();
-
-  if (!cleaned) {
-    return '';
-  }
-  // 문자 수 한도(사용자 설정, Windows에서 먼저 걸림)와
-  // UTF-8 바이트 한도(macOS/리눅스에서 먼저 걸림)를 함께 적용한다.
-  const limit = Number(maxBaseLength) || 180;
-  let sliced = cleaned.slice(0, limit);
-  const byteLimit = Number(maxBaseBytes);
-  if (Number.isFinite(byteLimit) && byteLimit > 0) {
-    sliced = truncateToByteLength(sliced, byteLimit);
-  }
-  return sliced.replace(/[. ]+$/g, '').trim();
+  return coreSanitize.sanitizeFilenameBase(stripKnownExtension(value), {
+    replacement: ' ',
+    afterReplace: (text) => text.replace(/\s+([」』〉》≫])/g, '$1').replace(/([「『〈《≪])\s+/g, '$1'),
+    maxChars: Number(maxBaseLength) || 180,
+    maxBytes: Number(maxBaseBytes) || 0,
+  });
 }
 
 // maxBytes는 파일명 한 조각의 UTF-8 바이트 상한이다.

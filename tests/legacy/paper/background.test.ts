@@ -457,23 +457,17 @@ it('download diagnostics are opt-in and record matching reasons', () => {
   assert.equal(background._state.recentDiagnostics.length, 0);
 });
 
-it('background fetches dCollection detail metadata for direct public resource PDF', () =>
+// 2.4(PLAN.md S3): 서비스 워커는 더 이상 dCollection 상세 페이지를 가져오지 않는다(콘텐츠 스크립트가 미리 한다:
+// tests/legacy/content-runtime.test.ts). 컨텍스트가 없으면 제안하지 않는다.
+it('background never fetches dCollection detail pages for a direct public resource PDF', () =>
   new Promise((resolve, reject) => {
     background._state.reset();
     const originalFetch = global.fetch;
-    global.fetch = async (url) => {
-      try {
-        assert.equal(url, 'https://scholar.dcollection.net/srch/srchDetail/200000611177');
-        return {
-          ok: true,
-          text: async () => dcollectionDetailHtml,
-        };
-      } catch (error) {
-        reject(error);
-        return { ok: false, text: async () => '' };
-      }
+    let fetched = false;
+    global.fetch = async () => {
+      fetched = true;
+      return { ok: true, text: async () => dcollectionDetailHtml };
     };
-
     background.findContextEntry(
       {
         tabId: -1,
@@ -483,9 +477,8 @@ it('background fetches dCollection detail metadata for direct public resource PD
       (entry) => {
         global.fetch = originalFetch;
         try {
-          assert.ok(entry);
-          assert.equal(entry.context.metadata.titleMain, '경운궁 흥덕전의 조영 및 사용 연혁과 설행된 의례의 특징');
-          assert.equal(entry.context.metadata.journalName, '문화재');
+          assert.equal(entry, null);
+          assert.equal(fetched, false);
           resolve();
         } catch (error) {
           reject(error);

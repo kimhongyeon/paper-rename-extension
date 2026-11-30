@@ -40,7 +40,6 @@ export function createPaperBackground(options = {}) {
   const MAX_LINEAGE_DEPTH = 4;
   const OPENER_CONTEXT_COPY_WINDOW_MS = 5000;
   // onDeterminingFilename 안에서 fetch가 다운로드를 붙잡고 있지 않도록 상한을 둔다.
-  const DCOLLECTION_FETCH_TIMEOUT_MS = 1800;
   // 포커스/활성 탭 조회가 응답하지 않아도 다운로드가 멈추지 않도록 하는 상한.
   const FOCUS_INFO_TIMEOUT_MS = 700;
   // 파일명 한 조각의 UTF-8 바이트 상한을 OS에 맞춰 정한다.
@@ -604,31 +603,9 @@ export function createPaperBackground(options = {}) {
     return /(?:viewer|view|download|down|file|pdf|riss|kci|원문|다운로드)/i.test(text);
   }
 
+  // 2.4: 콘텐츠 스크립트도 쓰도록 metadata.ts로 옮겼다(본문 그대로).
   function extractDcollectionId(urlText) {
-    if (!urlText) {
-      return '';
-    }
-    const raw = String(urlText);
-    // 경로 패턴은 dCollection 주소에서만 본다. RISS 상세(/search/detail/DetailView.do)까지
-    // "DetailView"라는 같은 ID로 묶여 서로 다른 논문이 섞이던 문제가 있었다.
-    let host = '';
-    try {
-      host = new URL(raw).hostname;
-    } catch (_error) {}
-    const dcollectionHost = !host || /dcollection|dcoll/i.test(host);
-    const inlineMatch =
-      raw.match(/(?:streamdocsId|sItemId)[=;:'"]+([A-Za-z0-9_-]+)/i) ||
-      raw.match(/orgView\(\s*['"]?([A-Za-z0-9_-]+)/i) ||
-      raw.match(/\/public_resource\/pdf\/([A-Za-z0-9_-]+?)(?:[_\.]|$)/i) ||
-      (dcollectionHost &&
-        raw.match(
-          /\/(?:srch\/srchDetail|common\/orgView|search\/detail|public_resource\/detail)\/([A-Za-z0-9_-]+)/i,
-        )) ||
-      (dcollectionHost && raw.match(/\/handler\/[^/]+\/([A-Za-z0-9_-]+)/i));
-    if (inlineMatch) {
-      return inlineMatch[1];
-    }
-    return '';
+    return metadataModule.extractDcollectionId(urlText);
   }
 
   function extractPaperId(urlText) {
@@ -687,84 +664,9 @@ export function createPaperBackground(options = {}) {
     return '';
   }
 
-  function dcollectionDetailInfo(downloadItem) {
-    for (const value of downloadValues(downloadItem)) {
-      const itemId = extractDcollectionId(value);
-      if (!itemId) {
-        continue;
-      }
-      try {
-        const parsed = new URL(String(value));
-        if (/dcollection/i.test(parsed.hostname) && !/^viewer\.dcollection\.net$/i.test(parsed.hostname)) {
-          return {
-            itemId,
-            url: `${parsed.origin}/srch/srchDetail/${itemId}`,
-          };
-        }
-      } catch (_error) {}
-    }
-    return null;
-  }
-
-  function fetchDcollectionContext(downloadItem, callback) {
-    const detail = dcollectionDetailInfo(downloadItem);
-    if (
-      !detail ||
-      !metadataModule ||
-      typeof metadataModule.parseFixtureHtml !== 'function' ||
-      typeof fetch !== 'function'
-    ) {
-      callback(null);
-      return;
-    }
-    const controller = typeof AbortController === 'function' ? new AbortController() : null;
-    const timeoutId = controller ? setTimeout(() => controller.abort(), DCOLLECTION_FETCH_TIMEOUT_MS) : null;
-    const clearFetchTimeout = () => {
-      if (timeoutId) {
-        clearTimeout(timeoutId);
-      }
-    };
-    fetch(detail.url, { credentials: 'include', signal: controller ? controller.signal : undefined })
-      .then((response) => (response && response.ok ? response.text() : ''))
-      .then((html) => {
-        clearFetchTimeout();
-        if (!html) {
-          callback(null);
-          return;
-        }
-        const metadata = metadataModule.parseFixtureHtml(html, detail.url);
-        const context = {
-          metadata: Object.assign({}, metadata, {
-            originalFilename:
-              metadata.originalFilename || filenameModule.filenameFromUrl(downloadItem && downloadItem.filename),
-          }),
-          pageUrl: detail.url,
-          downloadUrl: (downloadItem && (downloadItem.finalUrl || downloadItem.url)) || '',
-          originalFilename: filenameModule.filenameFromUrl(downloadItem && downloadItem.filename),
-          source: constants.SOURCES.DCOLLECTION,
-          capturedAt: Date.now(),
-        };
-        callback(
-          hasContextMetadata(context)
-            ? {
-                context,
-                tabId: downloadItem && downloadItem.tabId,
-                frameId: 0,
-                diagnosticMatch: {
-                  score: 12,
-                  reason: 'dcollection-detail-fetch',
-                  itemId: `dcollection:${detail.itemId}`,
-                  contextId: `dcollection:${detail.itemId}`,
-                },
-              }
-            : null,
-        );
-      })
-      .catch(() => {
-        clearFetchTimeout();
-        callback(null);
-      });
-  }
+  // 2.4(PLAN.md S3): 서비스 워커가 dCollection 상세 페이지를 쿠키를 실어 가져와 정규식으로 파싱하던 마지막 수단을
+  // 지웠다. 같은 일을 dCollection 페이지의 콘텐츠 스크립트가 다운로드 버튼을 누를 때 같은 출처로 미리 한다
+  // (content-core.ts의 enrichDcollectionContextFromDetail).
 
   // 다운로드 시점에 "지금 사용자가 보고 있는 창/탭"을 확인한다.
   // tabId가 -1인 다운로드(팝업 창, window.open으로 연 원문 뷰어)에서는 sameTab 가산점이
@@ -1349,13 +1251,7 @@ export function createPaperBackground(options = {}) {
       callback(null);
       return;
     }
-    const finish = (entry) => {
-      if (entry) {
-        callback(entry);
-        return;
-      }
-      fetchDcollectionContext(downloadItem, callback);
-    };
+    const finish = (entry) => callback(entry || null);
     const now = Date.now();
     const first = selectContextEntry(downloadItem, now, focusInfo);
     if (shouldWaitForRissEnrichment(first, downloadItem, now)) {
@@ -1709,7 +1605,6 @@ export function createPaperBackground(options = {}) {
     cleanupContexts,
     contextScore,
     contextNeedsCrossref,
-    dcollectionDetailInfo,
     enrichContextWithCrossref,
     mergeCrossrefIntoMetadata,
     shouldQueryCrossref,
@@ -1718,7 +1613,6 @@ export function createPaperBackground(options = {}) {
     recordNavigation,
     recordTabTop,
     resolveDownloadTabId,
-    fetchDcollectionContext,
     findContextEntry,
     forgetTabContexts,
     handleTabRelation,

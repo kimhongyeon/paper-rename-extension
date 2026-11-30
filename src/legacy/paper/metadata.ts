@@ -1994,6 +1994,32 @@ function hasScholarlyMetadata(doc) {
   });
 }
 
+// dCollection 주소에서 항목 번호를 뽑는다. 원본: legacy-paper/src/background.js(2.4에서 옮김, 본문 그대로).
+function extractDcollectionId(urlText) {
+  if (!urlText) {
+    return '';
+  }
+  const raw = String(urlText);
+  // 경로 패턴은 dCollection 주소에서만 본다. RISS 상세(/search/detail/DetailView.do)까지
+  // "DetailView"라는 같은 ID로 묶여 서로 다른 논문이 섞이던 문제가 있었다.
+  let host = '';
+  try {
+    host = new URL(raw).hostname;
+  } catch (_error) {}
+  const dcollectionHost = !host || /dcollection|dcoll/i.test(host);
+  const inlineMatch =
+    raw.match(/(?:streamdocsId|sItemId)[=;:'"]+([A-Za-z0-9_-]+)/i) ||
+    raw.match(/orgView\(\s*['"]?([A-Za-z0-9_-]+)/i) ||
+    raw.match(/\/public_resource\/pdf\/([A-Za-z0-9_-]+?)(?:[_\.]|$)/i) ||
+    (dcollectionHost &&
+      raw.match(/\/(?:srch\/srchDetail|common\/orgView|search\/detail|public_resource\/detail)\/([A-Za-z0-9_-]+)/i)) ||
+    (dcollectionHost && raw.match(/\/handler\/[^/]+\/([A-Za-z0-9_-]+)/i));
+  if (inlineMatch) {
+    return inlineMatch[1];
+  }
+  return '';
+}
+
 function extractFromDocument(doc, url) {
   const pageUrl = url || (globalThis.location && globalThis.location.href) || '';
   let source = detectSource(pageUrl);
@@ -2866,6 +2892,7 @@ function parseCrossrefWork(payload) {
 }
 
 export {
+  extractDcollectionId,
   applyFactsToMetadata,
   blankMetadata,
   findCitationExportText,

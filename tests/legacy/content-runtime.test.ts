@@ -3,6 +3,7 @@
 // 여기서는 happy-dom 전역 문서를 바꾸고 startPaperContent()를 부른다. 타이머는 가짜 타이머로 원본처럼
 // "예약된 것을 한 번씩" 실행한다.
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { afterEach, it as test, vi } from 'vitest';
 import contentScript from '../../src/entrypoints/content';
 import { startPaperContent } from '../../src/legacy/paper/content-core';
@@ -161,4 +162,79 @@ test('non-scholarly pages never start the soft-navigation polling interval', () 
   vi.runOnlyPendingTimers();
   vi.useRealTimers();
   assert.equal(intervals.mock.calls.length, 0);
+});
+
+// ── 2.4(PLAN.md S3, S10): 상세 페이지는 콘텐츠 스크립트가 같은 출처로만 가져와 DOMParser로 읽는다 ──
+const DCOLLECTION_DETAIL = fs.readFileSync('e2e/fixtures/dcollection.html', 'utf8');
+function startOn(html, url) {
+  loadDocument(html, url);
+  const messages = [];
+  vi.stubGlobal('chrome', {
+    runtime: {
+      id: 'arbitrary-local-id',
+      sendMessage(message, cb) {
+        messages.push(message);
+        cb?.();
+      },
+      onMessage: { addListener() {} },
+    },
+  });
+  // 링크를 눌러도 happy-dom이 실제로 이동하지 않게 막는다(콘텐츠 스크립트의 캡처 단계 리스너는 먼저 돈다).
+  document.addEventListener('click', (event) => event.preventDefault());
+  startPaperContent();
+  return messages;
+}
+function click(selector) {
+  document.querySelector(selector).dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+}
+
+test('dCollection list click fetches the same-origin detail page and sends its metadata', async () => {
+  const fetchMock = vi.fn(async () => ({ ok: true, text: async () => DCOLLECTION_DETAIL }));
+  vi.stubGlobal('fetch', fetchMock);
+  const messages = startOn(
+    '<html><head><title>dCollection 검색</title></head><body><ul><li><a id="pdf" href="/public_resource/pdf/200000611177_20260616105509.pdf">원문보기</a></li></ul></body></html>',
+    'https://scholar.dcollection.net/srch/srchList?query=x',
+  );
+  click('#pdf');
+  await vi.waitFor(() =>
+    assert.ok(messages.some((m) => m.context && m.context.pageUrl.endsWith('/srch/srchDetail/200000611177'))),
+  );
+  assert.equal(fetchMock.mock.calls[0][0], 'https://scholar.dcollection.net/srch/srchDetail/200000611177');
+  assert.equal(fetchMock.mock.calls[0][1].credentials, 'same-origin');
+  const enriched = messages.find(
+    (m) => m.context && m.context.pageUrl.endsWith('/srch/srchDetail/200000611177'),
+  ).context;
+  assert.equal(enriched.metadata.titleMain, '경운궁 흥덕전의 조영 및 사용 연혁과 설행된 의례의 특징');
+  assert.equal(
+    enriched.downloadUrl,
+    'https://scholar.dcollection.net/public_resource/pdf/200000611177_20260616105509.pdf',
+  );
+  assert.equal(enriched.source, 'dCollection');
+});
+
+test('detail pages on another origin are never fetched, and oversized responses are ignored', async () => {
+  const fetchMock = vi.fn(async () => ({ ok: true, text: async () => 'x'.repeat(2_000_001) }));
+  vi.stubGlobal('fetch', fetchMock);
+  // RISS 목록에서 다른 출처의 상세 링크: 가져오지 않는다
+  let messages = startOn(
+    `<html><head><title>RISS 검색</title></head><body><div class="srchResultListW"><ul><li>
+      <p class="title"><a href="https://other.example/search/detail/DetailView.do?p_mat_type=1&control_no=X">백제 토기 연구</a></p>
+      <p class="etc"><span>홍길동</span><span>백제학회</span><span>2024</span></p>
+      <a id="dl" href="https://www.riss.kr/search/download/FullTextDownload.do?control_no=X">원문 다운로드</a>
+    </li></ul></div></body></html>`,
+    'https://www.riss.kr/search/Search.do?query=x',
+  );
+  click('#dl');
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.ok(fetchMock.mock.calls.every(([url]) => !String(url).startsWith('https://other.example')));
+  // dCollection 상세 응답이 너무 크면 쓰지 않는다
+  fetchMock.mockClear();
+  messages = startOn(
+    '<html><head><title>dCollection 검색</title></head><body><a id="pdf" href="/public_resource/pdf/200000611177_1.pdf">원문보기</a></body></html>',
+    'https://scholar.dcollection.net/srch/srchList?query=y',
+  );
+  click('#pdf');
+  await vi.waitFor(() => assert.ok(fetchMock.mock.calls.length > 0));
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.ok(!messages.some((m) => m.context && String(m.context.pageUrl).includes('/srch/srchDetail/')));
 });

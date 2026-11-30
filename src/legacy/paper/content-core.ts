@@ -535,38 +535,82 @@ export function startPaperContent() {
     return quoted ? absolutizeUrl(quoted[1]) : '';
   }
 
+  // 2.4(PLAN.md S3, S10): 상세 페이지를 가져올 때는 같은 출처만, 시간·크기 상한을 두고, 정규식 파서 대신
+  // DOMParser + extractFromDocument를 쓴다(두 파서의 결과가 RISS·dCollection 픽스처에서 같음을 확인했다).
+  const DETAIL_FETCH_TIMEOUT_MS = 1800;
+  const DETAIL_FETCH_MAX_CHARS = 2_000_000;
+
+  function fetchSameOriginDocument(url) {
+    let parsed;
+    try {
+      parsed = new URL(url, location.href);
+    } catch (_error) {
+      return Promise.resolve(null);
+    }
+    if (parsed.origin !== location.origin || typeof fetch !== 'function' || typeof DOMParser !== 'function') {
+      return Promise.resolve(null);
+    }
+    const controller = typeof AbortController === 'function' ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), DETAIL_FETCH_TIMEOUT_MS) : null;
+    return fetch(parsed.href, { credentials: 'same-origin', signal: controller ? controller.signal : undefined })
+      .then((response) => (response && response.ok ? response.text() : ''))
+      .then((html) => {
+        if (!html || html.length > DETAIL_FETCH_MAX_CHARS) return null;
+        return new DOMParser().parseFromString(html, 'text/html');
+      })
+      .catch(() => null)
+      .finally(() => {
+        if (timer) clearTimeout(timer);
+      });
+  }
+
   function enrichRissContextFromDetail(context, container) {
-    if (
-      !context ||
-      context.source !== constants.SOURCES.RISS ||
-      !/\/search\//i.test(location.pathname) ||
-      typeof fetch !== 'function'
-    ) {
+    if (!context || context.source !== constants.SOURCES.RISS || !/\/search\//i.test(location.pathname)) {
       return;
     }
     const detailUrl = detailUrlFromContainer(container);
     if (!detailUrl) {
       return;
     }
-    fetch(detailUrl, { credentials: 'include' })
-      .then((response) => (response.ok ? response.text() : ''))
-      .then((html) => {
-        if (!html) {
-          return;
-        }
-        const detailMetadata = metadataModule.parseFixtureHtml(html, detailUrl);
-        if (!hasUsefulMetadata(detailMetadata)) {
-          return;
-        }
-        sendContext(
-          Object.assign({}, context, {
-            metadata: mergeMetadata(context.metadata, detailMetadata),
-            pageUrl: detailUrl,
-            capturedAt: Date.now(),
+    fetchSameOriginDocument(detailUrl).then((doc) => {
+      if (!doc) return;
+      const detailMetadata = metadataModule.extractFromDocument(doc, detailUrl);
+      if (!hasUsefulMetadata(detailMetadata)) return;
+      sendContext(
+        Object.assign({}, context, {
+          metadata: mergeMetadata(context.metadata, detailMetadata),
+          pageUrl: detailUrl,
+          capturedAt: Date.now(),
+        }),
+      );
+    });
+  }
+
+  // dCollection 목록·검색 화면에서 원문 PDF를 누르면 그 항목의 상세 페이지를 같은 출처로 가져와 서지를 보낸다.
+  // 원본은 다운로드가 시작된 뒤 서비스 워커가 했다(PLAN.md S3에서 옮김).
+  function enrichDcollectionContextFromDetail(context, downloadUrl) {
+    if (!/dcollection/i.test(location.hostname) || /^viewer\.dcollection\.net$/i.test(location.hostname)) return;
+    const itemId = metadataModule.extractDcollectionId(downloadUrl);
+    if (!itemId) return;
+    const detailUrl = `${location.origin}/srch/srchDetail/${itemId}`;
+    if (constants.sitePolicy.sameUrl(detailUrl, location.href)) return; // 상세 페이지에서는 이미 페이지 정보를 보냈다.
+    fetchSameOriginDocument(detailUrl).then((doc) => {
+      if (!doc) return;
+      const detailMetadata = metadataModule.extractFromDocument(doc, detailUrl);
+      if (!hasUsefulMetadata(detailMetadata)) return;
+      sendContext(
+        Object.assign({}, context, {
+          metadata: Object.assign({}, detailMetadata, {
+            originalFilename:
+              detailMetadata.originalFilename || (context.metadata && context.metadata.originalFilename) || '',
           }),
-        );
-      })
-      .catch(() => {});
+          pageUrl: detailUrl,
+          downloadUrl,
+          source: constants.SOURCES.DCOLLECTION,
+          capturedAt: Date.now(),
+        }),
+      );
+    });
   }
 
   function sendDownloadContext(control) {
@@ -583,6 +627,15 @@ export function startPaperContent() {
     const container = nearbyContainer(control);
     const metadata = metadataFromControl(control, container);
     if (!hasUsefulMetadata(metadata)) {
+      // 목록 화면처럼 버튼 주변에 서지가 없어도 dCollection 항목이면 상세 페이지에서 가져온다.
+      enrichDcollectionContextFromDetail(
+        {
+          metadata: {},
+          scholarly: isScholarlyPage(),
+          originalFilename: originalFilenameFromControl(control, downloadUrl),
+        },
+        downloadUrl,
+      );
       return;
     }
     lastContextSentAt = now;
@@ -600,6 +653,7 @@ export function startPaperContent() {
     };
     sendContext(context);
     enrichRissContextFromDetail(context, container);
+    enrichDcollectionContextFromDetail(context, downloadUrl);
   }
 
   function handlePossibleDownload(event) {

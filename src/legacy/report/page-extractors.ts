@@ -1,5 +1,7 @@
 // @ts-nocheck -- 1단계 이식 코드. 타입은 해당 코드를 다시 쓰는 단계에서 붙인다(PLAN.md 6.4).
 // 원본: legacy-archreport/src/page-extractors.js. 1단계 이식: 본문 로직은 그대로 두고 모듈 형식만 바꿨다.
+import { capText, FIELD_TEXT_MAX_CHARS, PAGE_TEXT_MAX_CHARS } from '../../core/config/limits';
+import { findPdfName, isLineBreak } from '../../core/text/pdf-name';
 import * as filenameHelper from './filename';
 
 function normalizeSpaces(value) {
@@ -188,14 +190,32 @@ function extractYearFromText(text) {
   return '';
 }
 
+// 발행기관 라벨 뒤의 값을 다음 라벨·구분자·끝 앞까지 읽는다 (PLAN.md B3).
+// 원본은 다음 라벨 뒤에 \b를 붙였는데, 한글 뒤에는 \b가 생기지 않아(유니코드 플래그 없이 한글은 \W) 다음 라벨에서
+// 멈추지 못했다. 그래서 값이 '|' 없이 텍스트 끝까지 이어질 때만 맞았고, 라벨이 여러 번 나오면 시작점마다 끝까지 훑어
+// 20,000번 반복에 15초가 걸렸다. 경계는 '한글·영숫자가 아닌 글자'로 명시하고, 값은 거르는 길이(80자)를 조금 넘는
+// 81자까지만 읽어 시작점마다 드는 일을 상수로 묶는다. 띄어 쓴 다른 기관 라벨도 값의 끝으로 본다
+// ("발행기관 A 생산자 B"에서 A만 읽는다). 그래서 라벨이 촘촘히 반복돼도 각 시도가 다음 라벨에서 끝난다.
+const AGENCY_SOURCE_LABEL = '(?:발행기관|저작권자|생산자|발간기관|조사기관)';
+const AGENCY_STOP_LABEL =
+  '(?:발행년도|발행연도|형태사항|발행기관|저작권자|생산자|발간기관|조사기관|초록|목차|보고서|첨부파일|등록일|조회수)';
+const AGENCY_LABELED = new RegExp(
+  `${AGENCY_SOURCE_LABEL}\\s*[:：]?\\s*([^|•\\n\\r]{1,81}?)(?=\\s+${AGENCY_STOP_LABEL}(?![가-힣A-Za-z0-9])|\\s*[|•\\n\\r]|$)`,
+);
+const AGENCY_LABEL_ONLY = new RegExp(`^${AGENCY_SOURCE_LABEL}$`);
+const AGENCY_MAX_CHARS = 80;
+
 function extractAgencyFromText(text) {
-  const source = normalizeSpaces(text);
-  const labeled = source.match(
-    /(?:발행기관|저작권자|생산자|발간기관|조사기관)\s*[:：]?\s*([^|•\n\r]+?)(?=\s+(?:발행년도|발행연도|형태사항|저작권자|초록|목차|보고서|첨부파일|등록일|조회수)\b|$)/,
-  );
+  const source = normalizeSpaces(capText(text, PAGE_TEXT_MAX_CHARS));
+  const labeled = source.match(AGENCY_LABELED);
   if (labeled) {
     const candidate = normalizeSpaces(labeled[1]);
-    if (!candidate || candidate.length > 80 || AGENCY_REJECT_PATTERNS.some((pattern) => pattern.test(candidate))) {
+    if (
+      !candidate ||
+      candidate.length > AGENCY_MAX_CHARS ||
+      AGENCY_LABEL_ONLY.test(candidate) ||
+      AGENCY_REJECT_PATTERNS.some((pattern) => pattern.test(candidate))
+    ) {
       return '';
     }
     const agencyName = candidate.match(
@@ -644,9 +664,9 @@ function parseDownloadControl(control) {
     const item = control.closest && control.closest('li');
     const nearbyText = normalizeSpaces(item ? item.textContent : control.textContent);
     const titleText = control.getAttribute && control.getAttribute('title');
-    const bracketTitle = String(titleText || '').match(/\[([^\]]+\.pdf)\]/i);
-    const pdfText = nearbyText.match(/([^\n\r]+?\.pdf)\b/i);
-    const fileTitle = normalizeSpaces((bracketTitle && bracketTitle[1]) || (pdfText && pdfText[1]) || '');
+    const bracketTitle = capText(titleText || '', FIELD_TEXT_MAX_CHARS).match(/\[([^\]]+\.pdf)\]/i);
+    const pdfText = findPdfName(nearbyText, isLineBreak);
+    const fileTitle = normalizeSpaces((bracketTitle && bracketTitle[1]) || pdfText || '');
 
     return {
       sourceKind: 'nrich',

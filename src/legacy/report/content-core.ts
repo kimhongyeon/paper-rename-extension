@@ -1,6 +1,8 @@
 // @ts-nocheck -- 1단계 이식 코드. 2.18에서 나누며 타입을 붙인다(PLAN.md 8.1).
 // 원본: legacy-archreport/src/content.js. 1단계 이식: 즉시 실행 함수를 내보내는 함수로 바꾸고 전역 모듈 참조를 import로 바꿨다.
 // 본문은 그대로다. 리스너 등록 등 부수 효과는 이 함수를 부를 때 일어난다.
+import { capText, PAGE_TEXT_MAX_CHARS } from '../../core/config/limits';
+import { findPdfName, isFilenameForbidden } from '../../core/text/pdf-name';
 import * as constants from './constants';
 import * as extractors from './page-extractors';
 import * as filename from './filename';
@@ -237,9 +239,8 @@ export function startReportContent() {
   }
 
   function extractPdfFilenameFromText(text) {
-    const normalized = extractors.normalizeSpaces(text);
-    const match = normalized.match(/([^\\/:*?"<>|\r\n]+?\.pdf)\b/i);
-    return extractors.normalizeSpaces((match && match[1]) || '');
+    const normalized = extractors.normalizeSpaces(capText(text, PAGE_TEXT_MAX_CHARS));
+    return extractors.normalizeSpaces(findPdfName(normalized, isFilenameForbidden));
   }
 
   function buildEminwonContextsFromVisibleRows() {

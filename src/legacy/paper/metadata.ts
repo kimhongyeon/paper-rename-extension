@@ -25,8 +25,34 @@ function fixTypography(value) {
     .replace(/\.{3}/g, '…');
 }
 
+// 원본 /\([^가-힣]*\)/g 를 지우는 것과 같은 결과를 선형 시간에 낸다 (PLAN.md S3).
+// [^가-힣]*는 탐욕적이라, '('부터 다음 한글 앞까지의 구간에서 마지막 ')'까지 지운다.
+// 그 구간에 ')'가 없으면 구간 안의 다른 '('도 맞을 수 없으므로 구간 끝으로 건너뛴다.
+const isHangulSyllable = (ch) => ch >= '가' && ch <= '힣';
+
 function removeNonKoreanParen(value) {
-  return normalizeSpaces(value).replace(/\([^가-힣]*\)/g, '');
+  const text = normalizeSpaces(value);
+  let output = '';
+  let cursor = 0;
+  let from = 0;
+  for (;;) {
+    const open = text.indexOf('(', from);
+    if (open < 0) break;
+    let end = open + 1;
+    let lastClose = -1;
+    while (end < text.length && !isHangulSyllable(text.charAt(end))) {
+      if (text.charAt(end) === ')') lastClose = end;
+      end += 1;
+    }
+    if (lastClose >= 0) {
+      output += text.slice(cursor, open);
+      cursor = lastClose + 1;
+      from = lastClose + 1;
+    } else {
+      from = end;
+    }
+  }
+  return output + text.slice(cursor);
 }
 
 function cleanLabel(value) {
@@ -203,11 +229,32 @@ function splitJournalAndTrailingVolume(value) {
   };
 }
 
-const AUTHOR_AFFILIATION_PAREN =
-  /\([^)]*(?:대학교?|대학원|학과|학부|전공|연구소|연구원|연구단|박물관|학회|센터|병원|교수|강사|박사|석사|과정|학예|국립|시립|도립)[^)]*\)/g;
+const AFFILIATION_WORD =
+  /대학교?|대학원|학과|학부|전공|연구소|연구원|연구단|박물관|학회|센터|병원|교수|강사|박사|석사|과정|학예|국립|시립|도립/;
+
+// 원본 /\([^)]*(?:소속어)[^)]*\)/g 를 ' '로 바꾸는 것과 같은 결과를 선형 시간에 낸다 (PLAN.md S3).
+// 원본은 '('가 많고 ')'가 없는 입력에서 '('마다 끝까지 훑어 8,000자에 0.4초가 걸렸다.
+// - '(' 뒤 첫 ')'까지가 후보다(가운데 '('도 포함). 소속어가 있으면 지우고 ')' 다음부터 이어 찾는다.
+// - 없으면 그 사이의 다른 '('에서 시작하는 후보는 이 후보의 꼬리라 역시 소속어가 없다. ')' 다음으로 건너뛴다.
+// - 앞에 ')'가 더 없으면 이후 어느 '('도 맞을 수 없다.
+function removeAffiliationParens(text) {
+  let output = '';
+  let cursor = 0;
+  for (;;) {
+    const open = text.indexOf('(', cursor);
+    if (open < 0) break;
+    const close = text.indexOf(')', open + 1);
+    if (close < 0) break;
+    output += AFFILIATION_WORD.test(text.slice(open + 1, close))
+      ? `${text.slice(cursor, open)} `
+      : text.slice(cursor, close + 1);
+    cursor = close + 1;
+  }
+  return output + text.slice(cursor);
+}
 
 function stripAuthorAffiliations(value) {
-  return removeNonKoreanParen(String(value || '').replace(AUTHOR_AFFILIATION_PAREN, ' '));
+  return removeNonKoreanParen(removeAffiliationParens(String(value || '')));
 }
 
 function splitAuthors(value) {
@@ -2893,6 +2940,7 @@ function parseCrossrefWork(payload) {
 
 export {
   extractDcollectionId,
+  removeAffiliationParens,
   applyFactsToMetadata,
   blankMetadata,
   findCitationExportText,

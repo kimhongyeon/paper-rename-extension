@@ -143,7 +143,7 @@
 
 ## 🚀 설치 방법
 
-개발 중인 1.0.0은 소스에서 빌드해 설치합니다. [Node.js](https://nodejs.org/) 22 이상과 [pnpm](https://pnpm.io/)이 필요합니다(`corepack enable`이면 package.json에 적힌 pnpm 버전이 자동으로 쓰입니다).
+개발 중인 1.0.0은 소스에서 빌드해 설치합니다. [Node.js](https://nodejs.org/) 24 이상과 [pnpm](https://pnpm.io/)이 필요합니다(`corepack enable`이면 package.json에 적힌 pnpm 버전이 자동으로 쓰입니다).
 
 ```bash
 pnpm install

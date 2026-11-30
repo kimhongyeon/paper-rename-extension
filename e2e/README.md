@@ -8,7 +8,7 @@
 
 ## 준비
 
-- Node.js 22 이상
+- Node.js 24 이상
 - `openssl`(테스트용 자체 서명 인증서를 처음 한 번 만든다. `e2e/.key.pem`, `e2e/.cert.pem`, 커밋하지 않음)
 - 확장을 올릴 수 있는 크로미움. 정식 Google Chrome 137 이상은 `--load-extension`을 막으므로 Chromium(Chrome for Testing)을 쓴다.
   - `CHROME=/path/to/chrome`으로 지정하거나,

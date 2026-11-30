@@ -12,3 +12,4 @@ banner_source/
 .github/
 # 실제 사이트 저장본. 바이트 그대로 둔다.
 tests/fixtures/
+e2e/fixtures/

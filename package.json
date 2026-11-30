@@ -19,7 +19,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:e2e": "pnpm build && node e2e/ui.cjs && node e2e/run.cjs && node e2e/sites.cjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

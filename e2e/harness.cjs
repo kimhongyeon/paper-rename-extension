@@ -1,0 +1,387 @@
+// 원본: legacy-paper/tools/e2e/harness.js. 바뀐 점: 크로미움 경로 찾기, 프로세스 그룹째 정리(B15).
+// Minimal CDP harness: real Chromium + both extensions loaded, real downloads.
+const { spawn } = require('node:child_process');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+
+// 크로미움 실행 파일. CHROME 환경 변수가 우선이고, 없으면 Playwright가 내려받은 크로미움을 찾는다.
+// 정식 Google Chrome 137 이상은 --load-extension을 막으므로 Chromium(Chrome for Testing)을 쓴다.
+// 기준선(PLAN.md V1)은 Playwright chromium-1223(Chrome for Testing 148)으로 잡았다.
+function findChrome() {
+  if (process.env.CHROME) return process.env.CHROME;
+  const roots = [
+    path.join(os.homedir(), 'Library/Caches/ms-playwright'),
+    path.join(os.homedir(), '.cache/ms-playwright'),
+    '/opt/pw-browsers',
+  ];
+  const relatives = [
+    'chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing',
+    'chrome-mac/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing',
+    'chrome-mac/Chromium.app/Contents/MacOS/Chromium',
+    'chrome-linux64/chrome',
+    'chrome-linux/chrome',
+  ];
+  for (const root of roots) {
+    let dirs;
+    try {
+      dirs = fs
+        .readdirSync(root)
+        .filter((d) => /^chromium-\d+$/.test(d))
+        .sort((a, b) => Number(b.split('-')[1]) - Number(a.split('-')[1]));
+    } catch (_e) {
+      continue;
+    }
+    for (const dir of dirs)
+      for (const rel of relatives) {
+        const candidate = path.join(root, dir, rel);
+        if (fs.existsSync(candidate)) return candidate;
+      }
+  }
+  throw new Error(
+    '크로미움을 찾지 못했다. CHROME=<크로미움 경로>로 지정하거나 `pnpm dlx playwright install chromium`으로 설치한다.',
+  );
+}
+const CHROME = findChrome();
+
+// 실행 중인 브라우저를 모두 기억해 두었다가, 정상 종료·예외·Ctrl+C 어느 경우에도 정리한다(PLAN.md B15).
+// 원본은 메인 프로세스만 죽여 렌더러·GPU 하위 프로세스가 남았다. 프로세스 그룹째 죽인다.
+const live = new Set();
+function killBrowser(proc, userDir) {
+  try {
+    process.kill(-proc.pid, 'SIGKILL');
+  } catch (_e) {
+    try {
+      proc.kill('SIGKILL');
+    } catch (_e2) {
+      /* 이미 끝났다 */
+    }
+  }
+  try {
+    fs.rmSync(userDir, { recursive: true, force: true });
+  } catch (_e) {
+    /* 지울 수 없으면 남겨 둔다 */
+  }
+}
+function cleanupAll() {
+  for (const entry of live) killBrowser(entry.proc, entry.userDir);
+  live.clear();
+}
+process.on('exit', cleanupAll);
+for (const signal of ['SIGINT', 'SIGTERM'])
+  process.on(signal, () => {
+    cleanupAll();
+    process.exit(130);
+  });
+process.on('uncaughtException', (error) => {
+  cleanupAll();
+  console.error(error);
+  process.exit(1);
+});
+const PORT = Number(process.env.E2E_PORT || 8443);
+const HOSTS = [
+  '*.kci.go.kr',
+  '*.riss.kr',
+  '*.openlib.uos.ac.kr',
+  'journal.example.org',
+  '*.nrich.go.kr',
+  '*.heritage.go.kr',
+  'www.example-blog.com',
+  '*.dbpia.co.kr',
+  'libproxy.univ.ac.kr',
+  'lib.opaque-univ.ac.kr',
+  'scholar.google.co.kr',
+  'viewer.publisher.example',
+  'cdn.files.example',
+];
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+class CDP {
+  constructor(ws) {
+    this.ws = ws;
+    this.id = 0;
+    this.pending = new Map();
+    this.listeners = [];
+    ws.addEventListener('message', (ev) => {
+      const msg = JSON.parse(ev.data);
+      if (msg.id && this.pending.has(msg.id)) {
+        const { resolve, reject } = this.pending.get(msg.id);
+        this.pending.delete(msg.id);
+        msg.error ? reject(new Error(JSON.stringify(msg.error))) : resolve(msg.result);
+      } else if (msg.method) this.listeners.forEach((l) => l(msg));
+    });
+  }
+  static async connect(url) {
+    const ws = new WebSocket(url);
+    await new Promise((res, rej) => {
+      ws.addEventListener('open', res);
+      ws.addEventListener('error', rej);
+    });
+    return new CDP(ws);
+  }
+  send(method, params = {}, sessionId) {
+    const id = ++this.id;
+    this.ws.send(JSON.stringify({ id, method, params, sessionId }));
+    return new Promise((resolve, reject) => {
+      this.pending.set(id, { resolve, reject });
+      setTimeout(() => {
+        if (this.pending.has(id)) {
+          this.pending.delete(id);
+          reject(new Error(`timeout ${method}`));
+        }
+      }, 20000);
+    });
+  }
+  on(fn) {
+    this.listeners.push(fn);
+  }
+  close() {
+    try {
+      this.ws.close();
+    } catch (_e) {}
+  }
+}
+
+async function launch({ extensions, downloadDir, hostRules }) {
+  const userDir = fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-profile-'));
+  fs.mkdirSync(path.join(userDir, 'Default'), { recursive: true });
+  fs.writeFileSync(
+    path.join(userDir, 'Default', 'Preferences'),
+    JSON.stringify({
+      download: { default_directory: downloadDir, prompt_for_download: false, directory_upgrade: true },
+      savefile: { default_directory: downloadDir },
+    }),
+  );
+  const port = 9300 + Math.floor(Math.random() * 600);
+  const args = [
+    '--headless=new',
+    '--no-sandbox',
+    '--ignore-certificate-errors',
+    '--no-proxy-server',
+    '--no-first-run',
+    '--no-default-browser-check',
+    `--remote-debugging-port=${port}`,
+    `--user-data-dir=${userDir}`,
+    ...(extensions.length
+      ? [`--disable-extensions-except=${extensions.join(',')}`, `--load-extension=${extensions.join(',')}`]
+      : []),
+    `--host-resolver-rules=${hostRules || HOSTS.map((h) => `MAP ${h} 127.0.0.1:${PORT}`).join(', ')}`,
+    '--disable-features=HttpsUpgrades,HttpsFirstModeV2ForEngagedSites,HttpsFirstBalancedMode',
+    'about:blank',
+  ];
+  const proc = spawn(CHROME, args, {
+    detached: true,
+    stdio: ['ignore', 'ignore', 'pipe'],
+    env: Object.assign({}, process.env, { LANG: 'C.UTF-8', LC_ALL: 'C.UTF-8' }),
+  });
+  const entry = { proc, userDir };
+  live.add(entry);
+  let stderr = '';
+  proc.stderr.on('data', (d) => {
+    stderr += d;
+  });
+  let version;
+  for (let i = 0; i < 100; i++) {
+    try {
+      version = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json();
+      break;
+    } catch (_e) {
+      await sleep(100);
+    }
+  }
+  if (!version) throw new Error('chrome failed to start\n' + stderr.slice(-2000));
+  const cdp = await CDP.connect(version.webSocketDebuggerUrl);
+  await cdp.send('Target.setDiscoverTargets', { discover: true });
+  const b = new Browser(cdp, proc, userDir, downloadDir, entry);
+  if (extensions.length) await b.waitForWorkers(extensions.length);
+  return b;
+}
+
+class Browser {
+  constructor(cdp, proc, userDir, downloadDir, entry) {
+    this.cdp = cdp;
+    this.proc = proc;
+    this.userDir = userDir;
+    this.downloadDir = downloadDir;
+    this.entry = entry;
+  }
+  async targets() {
+    return (await this.cdp.send('Target.getTargets')).targetInfos;
+  }
+  async waitForWorkers(n) {
+    for (let i = 0; i < 50; i++) {
+      const sw = (await this.targets()).filter(
+        (t) => t.type === 'service_worker' && t.url.startsWith('chrome-extension://'),
+      );
+      if (sw.length >= n) {
+        this.extIds = {};
+        for (const t of sw) {
+          const id = t.url.split('/')[2];
+          this.extIds[t.url.includes('src/background.js') ? id : id] = t.url;
+        }
+        return sw;
+      }
+      await sleep(100);
+    }
+    return [];
+  }
+  async extensionId(manifestNameFragment) {
+    // Evaluate chrome.runtime.getManifest() in each worker.
+    for (const t of (await this.targets()).filter((t) => t.type === 'service_worker')) {
+      let r = '';
+      try {
+        r = await this.evalIn(t.targetId, 'chrome.runtime.getManifest().name');
+      } catch (_e) {}
+      if (String(r).includes(manifestNameFragment)) return t.url.split('/')[2];
+    }
+    return null;
+  }
+  async attach(targetId) {
+    const { sessionId } = await this.cdp.send('Target.attachToTarget', { targetId, flatten: true });
+    return sessionId;
+  }
+  async evalIn(targetId, expression) {
+    const s = await this.attach(targetId);
+    try {
+      await this.cdp.send('Runtime.enable', {}, s).catch(() => {});
+      for (let i = 0; i < 30; i++) {
+        const probe = await this.cdp
+          .send(
+            'Runtime.evaluate',
+            {
+              expression: "typeof chrome !== 'undefined' && !!chrome.runtime && !!chrome.runtime.id",
+              returnByValue: true,
+            },
+            s,
+          )
+          .catch(() => null);
+        if (probe && probe.result && probe.result.value === true) break;
+        await sleep(100);
+      }
+      const r = await this.cdp.send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }, s);
+      if (r.exceptionDetails) throw new Error(JSON.stringify(r.exceptionDetails).slice(0, 500));
+      return r.result.value;
+    } finally {
+      await this.cdp.send('Target.detachFromTarget', { sessionId: s }).catch(() => {});
+    }
+  }
+  async workerTarget(extId) {
+    return (await this.targets()).find(
+      (t) => t.type === 'service_worker' && t.url.startsWith(`chrome-extension://${extId}/`),
+    );
+  }
+  // Evaluate inside an extension context. If the worker is asleep, wake it by opening an extension page.
+  async evalExt(extId, expression) {
+    let t = await this.workerTarget(extId);
+    if (!t) {
+      const page = await this.newPage(`chrome-extension://${extId}/manifest.json`);
+      await sleep(300);
+      const r = await this.evalPage(page, expression);
+      await this.closePage(page);
+      return r;
+    }
+    return this.evalIn(t.targetId, expression);
+  }
+  async stopWorkers() {
+    for (const t of (await this.targets()).filter((t) => t.type === 'service_worker')) {
+      await this.cdp.send('Target.closeTarget', { targetId: t.targetId }).catch(() => {});
+    }
+    for (let i = 0; i < 50; i++) {
+      if (!(await this.targets()).some((t) => t.type === 'service_worker')) return true;
+      await sleep(100);
+    }
+    return false;
+  }
+  async newPage(url) {
+    const { targetId } = await this.cdp.send('Target.createTarget', { url: 'about:blank' });
+    const sessionId = await this.attach(targetId);
+    await this.cdp.send('Page.enable', {}, sessionId);
+    await this.cdp.send('Runtime.enable', {}, sessionId);
+    const p = { targetId, sessionId };
+    if (url !== 'about:blank') await this.goto(p, url);
+    return p;
+  }
+  async goto(p, url) {
+    await this.cdp.send('Page.navigate', { url }, p.sessionId);
+    // 다운로드로 끝나는 이동은 문서가 바뀌지 않는다. 문서 준비 상태를 직접 확인한다.
+    const target = url.split('#')[0];
+    for (let i = 0; i < 100; i++) {
+      await sleep(100);
+      const state = await this.cdp
+        .send(
+          'Runtime.evaluate',
+          { expression: '[document.readyState, location.href]', returnByValue: true },
+          p.sessionId,
+        )
+        .catch(() => null);
+      const value = state && state.result && state.result.value;
+      if (value && value[0] === 'complete' && (value[1] === target || i > 30)) return;
+    }
+  }
+  async evalPage(p, expression) {
+    const r = await this.cdp.send(
+      'Runtime.evaluate',
+      { expression, awaitPromise: true, returnByValue: true },
+      p.sessionId,
+    );
+    if (r.exceptionDetails) throw new Error(JSON.stringify(r.exceptionDetails).slice(0, 500));
+    return r.result.value;
+  }
+  async click(p, selector) {
+    const box = await this.evalPage(
+      p,
+      `(() => { const e = document.querySelector(${JSON.stringify(selector)}); if (!e) return null; e.scrollIntoView({block:'center'}); const r = e.getBoundingClientRect(); return {x: r.x + r.width/2, y: r.y + r.height/2}; })()`,
+    );
+    if (!box) throw new Error(`no element ${selector}`);
+    for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) {
+      await this.cdp.send(
+        'Input.dispatchMouseEvent',
+        { type, x: box.x, y: box.y, button: 'left', clickCount: 1 },
+        p.sessionId,
+      );
+    }
+  }
+  async closePage(p) {
+    await this.cdp.send('Target.closeTarget', { targetId: p.targetId }).catch(() => {});
+  }
+  async pageTargets() {
+    return (await this.targets()).filter((t) => t.type === 'page');
+  }
+  async close() {
+    this.cdp.close();
+    live.delete(this.entry);
+    killBrowser(this.proc, this.userDir);
+    await sleep(200);
+  }
+}
+
+// 테스트용 자체 서명 인증서(없으면 만든다). 크로미움은 --ignore-certificate-errors로 띄운다.
+function tlsOptions() {
+  const key = path.join(__dirname, '.key.pem'),
+    cert = path.join(__dirname, '.cert.pem');
+  if (!fs.existsSync(key) || !fs.existsSync(cert)) {
+    require('node:child_process').execFileSync(
+      'openssl',
+      [
+        'req',
+        '-x509',
+        '-newkey',
+        'rsa:2048',
+        '-nodes',
+        '-keyout',
+        key,
+        '-out',
+        cert,
+        '-days',
+        '30',
+        '-subj',
+        '/CN=localhost',
+      ],
+      { stdio: 'ignore' },
+    );
+  }
+  return { key: fs.readFileSync(key), cert: fs.readFileSync(cert) };
+}
+
+module.exports = { launch, sleep, tlsOptions, PORT };

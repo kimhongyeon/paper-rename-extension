@@ -1,0 +1,97 @@
+// node e2e/ui.cjs [--ext DIR]
+// 팝업·설정 화면을 실제 크로미움에서 열어 본다. 콘솔 오류·예외가 없고, 팝업의 두 탭이 제 화면을 보이는지 확인한다.
+// (1.16에서 손으로 확인하던 것을 옮겼다.)
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { launch, sleep } = require('./harness.cjs');
+
+const argv = process.argv.slice(2);
+const arg = (k, d) => {
+  const i = argv.indexOf(k);
+  return i >= 0 ? argv[i + 1] : d;
+};
+const EXT = path.resolve(arg('--ext', path.join(__dirname, '../.output/chrome-mv3')));
+if (!fs.existsSync(path.join(EXT, 'manifest.json'))) {
+  console.error(`빌드 결과가 없다: ${EXT}. 먼저 pnpm build를 실행한다.`);
+  process.exit(2);
+}
+
+function collectErrors(b, sessionId) {
+  const errors = [];
+  b.cdp.on((msg) => {
+    if (msg.sessionId !== sessionId) return;
+    if (msg.method === 'Runtime.exceptionThrown')
+      errors.push('예외: ' + (msg.params.exceptionDetails.exception?.description || msg.params.exceptionDetails.text));
+    if (msg.method === 'Runtime.consoleAPICalled' && msg.params.type === 'error')
+      errors.push('console.error: ' + msg.params.args.map((a) => a.value ?? a.description).join(' '));
+  });
+  return errors;
+}
+
+async function main() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-ui-'));
+  const b = await launch({ extensions: [EXT], downloadDir: dir });
+  const failures = [];
+  const check = (ok, message) => {
+    console.log(`${ok ? 'PASS' : 'FAIL'}  ${message}`);
+    if (!ok) failures.push(message);
+  };
+  try {
+    const worker = (await b.targets()).find((t) => t.type === 'service_worker' && t.url.endsWith('/background.js'));
+    if (!worker) throw new Error('확장 서비스 워커를 찾지 못했다');
+    const extId = worker.url.split('/')[2];
+
+    const popup = await b.newPage('about:blank');
+    const popupErrors = collectErrors(b, popup.sessionId);
+    await b.goto(popup, `chrome-extension://${extId}/popup.html`);
+    await sleep(1500);
+    const state = () =>
+      b
+        .evalPage(
+          popup,
+          `JSON.stringify({
+      selected: [...document.querySelectorAll('[aria-selected=true]')].map(e => e.dataset.panel),
+      width: document.body.clientWidth,
+      frames: [...document.querySelectorAll('iframe')].map(f => ({ panel: f.dataset.panel, loaded: !!f.getAttribute('src'), visible: !f.hidden && f.offsetHeight > 0, title: f.contentDocument && f.contentDocument.title })) })`,
+        )
+        .then(JSON.parse);
+    let s = await state();
+    check(s.selected.join() === 'paper', `팝업 기본 탭이 논문이다 (${s.selected})`);
+    check(s.width === 400, `논문 탭 폭 400px (${s.width})`);
+    const paper = s.frames.find((f) => f.panel === 'paper');
+    check(
+      paper && paper.loaded && paper.visible && paper.title === '논문 PDF 인용식 파일명',
+      `논문 화면이 보인다 (${JSON.stringify(paper)})`,
+    );
+    check(!s.frames.find((f) => f.panel === 'report').visible, '보고서 화면은 숨겨져 있다');
+
+    await b.evalPage(popup, "document.querySelector('button[data-panel=report]').click()");
+    await sleep(1500);
+    s = await state();
+    check(s.selected.join() === 'report', `보고서 탭으로 바뀐다 (${s.selected})`);
+    check(s.width === 480, `보고서 탭 폭 480px (${s.width})`);
+    const report = s.frames.find((f) => f.panel === 'report');
+    check(
+      report && report.loaded && report.visible && report.title === '국가유산 보고서 파일명 설정',
+      `보고서 화면이 보인다 (${JSON.stringify(report)})`,
+    );
+    check(!s.frames.find((f) => f.panel === 'paper').visible, '논문 화면은 숨겨진다');
+    check(popupErrors.length === 0, `팝업에 콘솔 오류가 없다 ${JSON.stringify(popupErrors)}`);
+
+    const options = await b.newPage('about:blank');
+    const optionErrors = collectErrors(b, options.sessionId);
+    await b.goto(options, `chrome-extension://${extId}/options.html`);
+    await sleep(1500);
+    const title = await b.evalPage(options, 'document.title');
+    check(title === '국가유산 보고서 파일명 설정', `옵션 페이지가 열린다 (${title})`);
+    check(optionErrors.length === 0, `옵션 페이지에 콘솔 오류가 없다 ${JSON.stringify(optionErrors)}`);
+  } catch (error) {
+    check(false, error.message);
+  }
+  await b.close();
+  fs.rmSync(dir, { recursive: true, force: true });
+  console.log(`\n${failures.length ? 'FAIL' : 'PASS'}: 화면 확인 ${failures.length}건 실패`);
+  process.exit(failures.length ? 1 : 0);
+}
+main();

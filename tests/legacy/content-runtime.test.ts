@@ -1,0 +1,164 @@
+// @ts-nocheck -- 1단계 이식 테스트. 원본: legacy-paper/tests/runtime.test.cjs 중 콘텐츠 스크립트를 쓰는 6개.
+// 원본은 linkedom 문서와 vm 컨텍스트에 manifest의 스크립트들을 차례로 실행했다.
+// 여기서는 happy-dom 전역 문서를 바꾸고 startPaperContent()를 부른다. 타이머는 가짜 타이머로 원본처럼
+// "예약된 것을 한 번씩" 실행한다.
+import assert from 'node:assert/strict';
+import { afterEach, it as test, vi } from 'vitest';
+import contentScript from '../../src/entrypoints/content';
+import { startPaperContent } from '../../src/legacy/paper/content-core';
+import { createWorker as createLegacyWorker } from './helpers/worker';
+
+const workers = [];
+afterEach(() => {
+  workers.splice(0).forEach((w) => w.dispose());
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+function createWorker(_root, options) {
+  const worker = createLegacyWorker(options);
+  workers.push(worker);
+  return worker;
+}
+const root = '.';
+const t = { after() {} };
+
+function parseHTML(html) {
+  const document = new DOMParser().parseFromString(html, 'text/html');
+  return { document, window: document.defaultView };
+}
+
+function loadDocument(html, url) {
+  window.happyDOM.setURL(url);
+  const parsed = new DOMParser().parseFromString(html, 'text/html');
+  // happy-dom은 문서 루트 교체를 거부한다. head·body의 자식을 바꿔 넣는다.
+  document.head.replaceChildren(...[...parsed.head.childNodes].map((node) => document.importNode(node, true)));
+  document.body.replaceChildren(...[...parsed.body.childNodes].map((node) => document.importNode(node, true)));
+}
+
+function content(html, url, options = {}) {
+  loadDocument(html, url);
+  const messages = [];
+  const listeners = [];
+  vi.stubGlobal('chrome', {
+    runtime: {
+      id: 'arbitrary-local-id',
+      sendMessage(message, cb) {
+        messages.push(message);
+        cb?.();
+      },
+      onMessage: {
+        addListener(fn) {
+          listeners.push(fn);
+        },
+      },
+    },
+  });
+  vi.useFakeTimers();
+  startPaperContent();
+  if (options.afterLoad) options.afterLoad(document);
+  vi.runOnlyPendingTimers();
+  vi.useRealTimers();
+  return { document, messages, listeners };
+}
+
+const meta = {
+  authors: ['홍길동'],
+  year: '2025',
+  titleMain: '학교 프록시를 통한 논문 다운로드',
+  journalName: '학술지',
+  source: 'unknown',
+};
+function seed(worker, context, frameId = 0) {
+  worker.message(
+    { type: 'paper-rename-download-context', context: { metadata: meta, capturedAt: Date.now(), ...context } },
+    { tab: { id: 22 }, frameId },
+  );
+}
+const html = `<!doctype html><html><head><title>논문 제목</title>
+<meta name="citation_title" content="학교 프록시를 통한 논문 다운로드">
+<meta name="citation_author" content="홍길동"><meta name="citation_publication_date" content="2025">
+<meta name="citation_journal_title" content="학술지"><meta name="citation_pdf_url" content="/pdf/123">
+</head><body><a href="/pdf/123">PDF 다운로드</a></body></html>`;
+
+test('opaque university proxy with scholarly meta tags publishes usable download context', async () => {
+  const page = content(html, 'https://opaque.proxy.any-school.edu/article/123');
+  assert.equal(page.messages.length, 1);
+  const captured = page.messages[0].context;
+  assert.equal(captured.scholarly, true);
+  assert.equal(captured.metadata.titleMain, meta.titleMain);
+  assert.equal(captured.downloadUrl, 'https://opaque.proxy.any-school.edu/pdf/123');
+  const worker = createWorker(root);
+  t.after(() => worker.dispose());
+  seed(worker, captured, 7);
+  const [result] = await worker.download({
+    id: 1,
+    url: captured.downloadUrl,
+    filename: 'download.pdf',
+    mime: 'application/pdf',
+  });
+  assert.ok(result.filename.includes(meta.titleMain));
+  assert.ok(
+    worker.external.every(
+      ([id, message]) => /^[a-p]{32}$/.test(id) && message.protocol === 'kr-download-filename-coop',
+    ),
+  );
+});
+test('unknown publisher in HTTP iframe can be read by popup through its tab cache', () => {
+  const page = content(html, 'http://journal.proxy.different-college.edu/article/123');
+  assert.equal(page.messages.length, 1);
+  const worker = createWorker(root);
+  t.after(() => worker.dispose());
+  seed(worker, page.messages[0].context, 4);
+  const info = worker.message({ type: 'paper-rename-get-tab-page-info', tabId: 22 });
+  assert.equal(info.academic, true);
+  assert.equal(info.metadata.titleMain, meta.titleMain);
+  assert.equal(worker.message({ type: 'paper-rename-get-tab-page-info', tabId: 23 }).success, false);
+  // 원본은 manifest.json의 content_scripts[0]을 봤다. 이제는 엔트리포인트 정의를 본다.
+  const script = contentScript;
+  assert.ok(script.allFrames && script.matchAboutBlank && script.matchOriginAsFallback);
+  assert.ok(script.matches.includes('http://*/*'));
+});
+test('scholarly JSON-LD on an unknown publisher is accepted, news Article is not', () => {
+  const make = (type) =>
+    `<html><head><script type="application/ld+json">${JSON.stringify({ '@type': type, headline: meta.titleMain, author: { '@type': 'Person', name: '홍길동' }, datePublished: '2025', isPartOf: { name: '학술지' } })}</script></head><body></body></html>`;
+  assert.equal(content(make('ScholarlyArticle'), 'https://opaque.school.example/paper/1').messages.length, 1);
+  assert.equal(content(make('Article'), 'https://news.example/article/1').messages.length, 0);
+});
+test('ordinary pages, portal login screens and report pages never publish paper contexts', () => {
+  assert.equal(
+    content(
+      '<html><head><title>일반 문서</title><meta property="og:title" content="일반 문서"></head><body>Hello</body></html>',
+      'https://ordinary.example/page',
+    ).messages.length,
+    0,
+  );
+  assert.equal(content(html, 'https://portal.any-school.edu/login').messages.length, 0);
+  assert.equal(content(html, 'https://www.heritage.go.kr/article/123').messages.length, 0);
+});
+test('late scholarly metadata starts capture without school-domain configuration', () => {
+  const page = content(
+    '<html><head><title>Loading</title></head><body></body></html>',
+    'https://opaque.other.edu/article/123',
+    {
+      afterLoad(doc) {
+        // 원본: doc.head.innerHTML = parseHTML(html).document.head.innerHTML. 같은 결과를 DOM API로 만든다.
+        doc.head.replaceChildren(
+          ...[...parseHTML(html).document.head.childNodes].map((node) => doc.importNode(node, true)),
+        );
+      },
+    },
+  );
+  assert.equal(page.messages.length, 1);
+  assert.equal(page.messages[0].context.metadata.titleMain, meta.titleMain);
+});
+test('non-scholarly pages never start the soft-navigation polling interval', () => {
+  loadDocument('<html><head><title>일반 포털</title></head><body>안녕하세요</body></html>', 'https://www.example.com/');
+  const intervals = vi.spyOn(globalThis, 'setInterval');
+  vi.stubGlobal('chrome', { runtime: { id: 'test-id', sendMessage() {}, onMessage: { addListener() {} } } });
+  vi.useFakeTimers();
+  startPaperContent();
+  vi.runOnlyPendingTimers();
+  vi.useRealTimers();
+  assert.equal(intervals.mock.calls.length, 0);
+});

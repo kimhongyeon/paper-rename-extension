@@ -1052,7 +1052,18 @@ export function createReportBackground(options = {}) {
 
     // 다운로드 링크를 누르는 순간에도 탭은 "loading"이 된다. 그때 지우면 방금 담은 정보가
     // 사라질 수 있으므로, 실제로 다른 주소로 옮겨 갔을 때만 팝업용 페이지 정보를 비운다.
-    chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
+    chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
+      // 2.10b(PLAN.md S8.4 5번): tabs 권한이 없으면 등록·허용 사이트가 아닌 페이지의 주소는 오지 않는다.
+      // 그런 페이지가 다 뜨면(status complete인데 주소가 없다) 보고서 사이트를 떠난 것으로 본다. 보고서 사이트는 모두
+      // 등록 사이트라 주소가 보인다. 링크를 누르는 순간의 loading으로는 판단하지 않는다.
+      if (changeInfo && !changeInfo.url && changeInfo.status === 'complete' && tab && !tab.url) {
+        chrome.storage.local.remove([`reportMetadata_${tabId}`]);
+        if (tabSources[String(tabId)]) {
+          delete tabSources[String(tabId)];
+          persistState();
+        }
+        return;
+      }
       if (changeInfo && changeInfo.url) {
         chrome.storage.local.remove([`reportMetadata_${tabId}`]);
         const source = tabSources[String(tabId)];

@@ -43,6 +43,7 @@ const updated = (
   changeInfo: { status?: string; url?: string },
   tab: Tab = { id: tabId },
 ) => worker.chrome.tabs.onUpdated.listeners.forEach((fn: Listener) => fn(tabId, changeInfo, tab));
+const localValue = (worker: Worker, key: string) => (worker.stores.local as Record<string, unknown>)[key];
 const pageInfo = (worker: Worker) =>
   (worker.message({ type: 'paper-rename-get-tab-page-info', tabId: 22 }, undefined) ?? {}) as { success?: boolean };
 const suggestedName = async (worker: Worker, item: Item) => {
@@ -142,4 +143,14 @@ it('a page that finished loading with a visible address is not treated as hidden
   seedPaper(worker, 22);
   updated(worker, 22, { status: 'complete' }, { id: 22, url: RISS_PAGE });
   assert.equal(pageInfo(worker).success, true);
+});
+
+it('the report popup cache is cleared when the tab lands on a page whose address is hidden', () => {
+  const worker = start({ data: { reportMetadata_22: { title: '경주 월성 발굴조사 보고서' } } });
+  updated(worker, 22, { status: 'loading' });
+  assert.ok(localValue(worker, 'reportMetadata_22'));
+  updated(worker, 22, { status: 'complete' }, { id: 22, url: 'https://portal.nrich.go.kr/kor/view.do' });
+  assert.ok(localValue(worker, 'reportMetadata_22'));
+  updated(worker, 22, { status: 'complete' });
+  assert.equal(localValue(worker, 'reportMetadata_22'), undefined);
 });

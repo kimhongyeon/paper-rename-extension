@@ -1168,14 +1168,14 @@ it("the download's tab is found without a tabId (Chrome's DownloadItem has none)
   };
   assert.equal(background.resolveDownloadTabId(viewerDownload), 41);
 
-  // 주소로 이동한 것이 다운로드가 된 경우(탭 주소는 그대로): 이동 기록으로 탭을 찾는다.
-  background.recordNavigation(40, 'https://www.riss.kr/search/download/FullTextDownload.do?control_no=A1', now);
+  // 2.10b(PLAN.md S8.4): 원본은 webNavigation 이동 기록으로 "다운로드 주소로 막 이동한 탭"도 찾았다(recordNavigation).
+  // 권한을 빼며 그 기록이 없어졌다. 출처가 없고 탭 주소와도 맞지 않으면 탭을 정하지 않는다.
   assert.equal(
     background.resolveDownloadTabId({
       url: 'https://www.riss.kr/search/download/FullTextDownload.do?control_no=A1',
       referrer: '',
     }),
-    40,
+    -1,
   );
 });
 

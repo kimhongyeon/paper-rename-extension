@@ -21,11 +21,6 @@ export function createPaperBackground(options = {}) {
   // 탭의 최상위 문서 URL이 마지막으로 바뀐 시각. 같은 탭에서 다른 페이지로 옮긴 뒤 받은
   // 파일에 이전 논문 이름이 붙는 것을 막는 데 쓴다. { [tabId]: { url, at } }
   let tabTops = {};
-  // 최근 탭 이동 기록. 크롬의 DownloadItem에는 탭 ID가 없으므로, "어느 탭에서 이 주소로 이동했는가"로
-  // 다운로드가 시작된 탭을 알아낸다(주소 직접 입력, JS 이동, 숨은 iframe 등). [{ tabId, url, at }]
-  let recentNavigations = [];
-  const NAVIGATION_TTL_MS = 2 * 60 * 1000;
-  const MAX_NAVIGATIONS = 60;
   let recentDiagnostics = [];
   let diagnosticsEnabled = false;
   let contextsRestored = false;
@@ -216,7 +211,7 @@ export function createPaperBackground(options = {}) {
       {
         [RECENT_CONTEXTS_STORAGE_KEY]: pendingContexts,
         [PAGE_CONTEXTS_STORAGE_KEY]: pageContexts,
-        [TAB_GRAPH_STORAGE_KEY]: { parents: tabParents, tops: tabTops, navigations: recentNavigations },
+        [TAB_GRAPH_STORAGE_KEY]: { parents: tabParents, tops: tabTops },
       },
       () => {
         consumeLastError();
@@ -316,15 +311,7 @@ export function createPaperBackground(options = {}) {
         // 메모리에 있는 최신 관계가 저장본보다 우선한다.
         tabParents = Object.assign({}, graph.parents || {}, tabParents);
         tabTops = Object.assign({}, graph.tops || {}, tabTops);
-        if (Array.isArray(graph.navigations)) {
-          const now = Date.now();
-          const known = new Set(recentNavigations.map((nav) => `${nav.tabId} ${nav.url} ${nav.at}`));
-          recentNavigations = graph.navigations
-            .filter((nav) => nav && !known.has(`${nav.tabId} ${nav.url} ${nav.at}`))
-            .concat(recentNavigations)
-            .filter((nav) => now - nav.at < NAVIGATION_TTL_MS)
-            .slice(-MAX_NAVIGATIONS);
-        }
+        // 2.10b 전 저장본의 graph.navigations(webNavigation 이동 기록)는 읽지 않는다. 다음 저장 때 사라진다.
         pruneTabGraph(Date.now());
       }
       const stored =
@@ -856,18 +843,11 @@ export function createPaperBackground(options = {}) {
     return siteKey(top.url) !== siteKey(entry.context.pageUrl) && !constants.isAcademicSite(top.url);
   }
 
-  function recordNavigation(tabId, url, at) {
-    if (!validTabId(tabId) || !/^https?:/i.test(String(url || ''))) return;
-    const now = Number(at) || Date.now();
-    recentNavigations = recentNavigations.filter((nav) => now - nav.at < NAVIGATION_TTL_MS);
-    recentNavigations.push({ tabId, url: String(url), at: now });
-    recentNavigations = recentNavigations.slice(-MAX_NAVIGATIONS);
-  }
-
   // 크롬의 DownloadItem에는 탭 ID가 없다. 다운로드가 어느 탭에서 시작됐는지 알아낸다.
   //   1) referrer(다운로드를 시작한 페이지)가 지금 어느 탭의 주소이거나, 어느 탭에서 담은 페이지인가
-  //   2) 다운로드 주소로 막 이동한 탭이 있는가(링크·JS 이동·주소 입력이 다운로드로 바뀐 경우)
-  //   3) 그 PDF를 띄워 둔 탭이 있는가(PDF 뷰어에서 저장)
+  //   2) 그 PDF를 띄워 둔 탭이 있는가(PDF 뷰어에서 저장)
+  // 탭 주소는 등록·허용 사이트에서만 보인다(2.10b, tabs 권한 없음). 2.10b 전에는 webNavigation으로 "다운로드 주소로
+  // 막 이동한 탭"도 찾았지만 권한을 빼며 없앴다. 그런 다운로드는 컨텍스트의 주소·논문 ID 일치로 짝짓는다.
   function resolveDownloadTabId(downloadItem) {
     if (!downloadItem) return -1;
     if (validTabId(downloadItem.tabId)) return downloadItem.tabId;
@@ -888,19 +868,8 @@ export function createPaperBackground(options = {}) {
           .map((entry) => ({ tabId: entry.tabId, at: entry.context.capturedAt })),
       );
       if (byContext) return byContext.tabId;
-      const byNav = newest(
-        recentNavigations.filter((nav) => same(nav.url, referrer)).map((nav) => Object.assign({}, nav)),
-      );
-      if (byNav) return byNav.tabId;
     }
     const urls = [downloadItem.url, downloadItem.finalUrl].filter(Boolean);
-    const now = Date.now();
-    const byDownloadNav = newest(
-      recentNavigations
-        .filter((nav) => now - nav.at < 60000 && urls.some((url) => same(nav.url, url)))
-        .map((nav) => Object.assign({}, nav)),
-    );
-    if (byDownloadNav) return byDownloadNav.tabId;
     const byViewer = newest(
       Object.entries(tabTops)
         .filter(([, top]) => top && urls.some((url) => same(top.url, url)))
@@ -1470,18 +1439,9 @@ export function createPaperBackground(options = {}) {
     if (hasChromeApi(['tabs', 'onCreated'])) {
       chrome.tabs.onCreated.addListener(handleTabRelation);
     }
-    // window.open 팝업, target=_blank, 리디렉션으로 열린 탭까지 출발 탭을 정확히 알려준다.
-    if (hasChromeApi(['webNavigation', 'onCreatedNavigationTarget'])) {
-      chrome.webNavigation.onCreatedNavigationTarget.addListener((details) => {
-        if (details) recordTabParent(details.tabId, details.sourceTabId, details.timeStamp || Date.now());
-      });
-    }
-    // 이동이 다운로드로 바뀌면 탭 주소는 그대로라 tabs.onUpdated로는 알 수 없다. 이동 시작을 기록해 둔다.
-    if (hasChromeApi(['webNavigation', 'onBeforeNavigate'])) {
-      chrome.webNavigation.onBeforeNavigate.addListener((details) => {
-        if (details) recordNavigation(details.tabId, details.url, details.timeStamp || Date.now());
-      });
-    }
+    // 2.10b(PLAN.md S8.4 1번): 출발 탭은 tabs.onCreated의 openerTabId로만 안다(webNavigation 권한 없음).
+    // 크로미움 148에서 target=_blank, noopener, noreferrer, window.open 새 탭·새 창 모두 채워졌다(V9).
+    // openerTabId는 onCreated 시점에만 믿을 수 있어(나중에 다시 읽으면 사라진다) 바로 기록한다.
     if (hasChromeApi(['tabs', 'onUpdated'])) {
       // 예전에는 탭이 로딩을 시작하면 그 탭의 논문 정보를 지웠다. 그런데 다운로드 링크를 누르는
       // 순간에도 탭은 로딩 상태가 되기 때문에, 클릭 정보가 먼저 도착하면 지워지고 늦게 도착하면
@@ -1666,7 +1626,6 @@ export function createPaperBackground(options = {}) {
         pageContexts = [];
         tabParents = {};
         tabTops = {};
-        recentNavigations = [];
         recentDiagnostics = [];
         diagnosticsEnabled = false;
         contextsRestored = false;
@@ -1694,7 +1653,6 @@ export function createPaperBackground(options = {}) {
     shouldQueryCrossref,
     extractDcollectionId,
     extractPaperId,
-    recordNavigation,
     recordTabTop,
     recordHiddenTop,
     resolveDownloadTabId,

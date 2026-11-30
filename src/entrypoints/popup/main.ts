@@ -1,6 +1,6 @@
 import { browser } from 'wxt/browser';
 import { ALLOWED_SITES_KEY } from '../../core/sites/allowed-sites';
-import { recordAllowIntent, type RegistrationApi } from '../../core/sites/allowed-registration';
+import { applyAllowGrant, recordAllowIntent, type RegistrationApi } from '../../core/sites/allowed-registration';
 import {
   allowedSitePatterns,
   normalizeAllowedSites,
@@ -66,12 +66,14 @@ async function grantedMap(sites: AllowedSite[]): Promise<Map<string, boolean>> {
  * 허용 창이 뜨면 팝업이 닫힐 수 있어, 목록·등록·주입은 백그라운드가 permissions.onAdded에서 의도를 보고 한다.
  */
 function requestAllow(origin: string, kind: AllowedSiteKind): void {
-  void recordAllowIntent(browser as unknown as RegistrationApi, { origin, kind, tabId: activeTab.id });
+  const api = browser as unknown as RegistrationApi;
+  const grant = { origin, kind, tabId: activeTab.id };
+  void recordAllowIntent(api, grant);
   browser.permissions
     .request({ origins: allowedSitePatterns(origin) })
-    .then((granted) => {
-      if (granted) setTimeout(() => void renderSitePanel(), 300);
-    })
+    // 이미 권한이 있었으면 허용 창도 onAdded도 없다. 팝업이 열려 있는 이 경우에는 여기서 마무리한다.
+    .then((granted) => (granted ? applyAllowGrant(api, grant) : undefined))
+    .then(() => renderSitePanel())
     .catch(() => undefined);
 }
 

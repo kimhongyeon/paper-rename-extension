@@ -11,6 +11,7 @@
 //    허용 목록은 동기화되지만 권한은 기기마다 따로다. 이 기기에 권한이 없는 항목은 지우지 않고 등록만 하지 않는다
 //    (화면에는 "이 기기에서 허용 필요"로 보인다).
 import { ALLOWED_SITES_KEY } from './allowed-sites';
+import { registeredMatchPatterns } from './registry';
 import {
   allowedSitePatterns,
   normalizeAllowedSites,
@@ -174,33 +175,65 @@ async function readIntent(api: RegistrationApi): Promise<AllowIntent | null> {
   return intent;
 }
 
-export async function handlePermissionsAdded(api: RegistrationApi, permissions: Permissions): Promise<void> {
-  const granted = permissions?.origins ?? [];
-  if (!granted.length) return;
-  const intent = await readIntent(api);
-  const intentMatched = Boolean(intent && allowedSitePatterns(intent.origin).every((p) => granted.includes(p)));
-  const additions: AllowedSite[] = intentMatched
-    ? [{ origin: intent!.origin, kind: intent!.kind }]
-    : originsFromGrant(granted).map((origin) => ({ origin, kind: 'site' as const }));
-  if (intentMatched) {
-    if (api.storage.session.remove) await api.storage.session.remove(ALLOW_INTENT_KEY);
-    else await api.storage.session.set({ [ALLOW_INTENT_KEY]: null });
-  }
-  if (additions.length) {
-    const sites = await readAllowedSites(api);
-    for (const addition of additions) {
-      const existing = sites.find((site) => site.origin === addition.origin);
-      if (existing) existing.kind = addition.kind;
-      else sites.push(addition);
+async function upsertAllowedSites(api: RegistrationApi, additions: AllowedSite[]): Promise<void> {
+  if (!additions.length) return;
+  const sites = await readAllowedSites(api);
+  let changed = false;
+  for (const addition of additions) {
+    const existing = sites.find((site) => site.origin === addition.origin);
+    if (!existing) {
+      sites.push(addition);
+      changed = true;
+    } else if (existing.kind !== addition.kind) {
+      existing.kind = addition.kind;
+      changed = true;
     }
-    await writeAllowedSites(api, sites);
   }
+  if (changed) await writeAllowedSites(api, sites);
+}
+
+/**
+ * 권한을 받은 뒤의 일: 허용 목록에 넣고, 등록을 맞추고, 의도한 탭에 한 번 넣는다. 여러 번 불러도 결과가 같다.
+ * 두 곳에서 부른다:
+ * - 백그라운드 onAdded: 허용 창이 떠서 팝업이 닫혔을 수 있는 경우
+ * - 팝업의 permissions.request가 true로 끝난 뒤: 이미 권한이 있으면(크롬의 "모든 사이트에서" 등) 허용 창도
+ *   onAdded도 없이 바로 true가 오므로, 팝업이 직접 해야 한다
+ * 둘 다 돌아도 괜찮다(목록 넣기는 같은 값이면 쓰지 않고, 맞추기는 한 번에 하나씩, 주입은 콘텐츠 스크립트 표식이 막는다).
+ */
+export async function applyAllowGrant(
+  api: RegistrationApi,
+  grant: { origin: string; kind: AllowedSiteKind; tabId?: number },
+): Promise<void> {
+  if (!parseAllowedOrigin(grant.origin)) return;
+  const granted = await api.permissions.contains({ origins: allowedSitePatterns(grant.origin) }).catch(() => false);
+  if (!granted) return;
+  await upsertAllowedSites(api, [{ origin: grant.origin, kind: grant.kind }]);
   await reconcileAllowedSites(api);
-  if (intentMatched && Number.isInteger(intent!.tabId)) {
+  if (Number.isInteger(grant.tabId)) {
     await api.scripting
-      .executeScript({ target: { tabId: intent!.tabId!, allFrames: true }, files: [CONTENT_SCRIPT_FILE] })
+      .executeScript({ target: { tabId: grant.tabId!, allFrames: true }, files: [CONTENT_SCRIPT_FILE] })
       .catch(() => undefined);
   }
+}
+
+export async function handlePermissionsAdded(api: RegistrationApi, permissions: Permissions): Promise<void> {
+  // 등록 사이트의 패턴은 필수 권한이다. 사용자가 크롬에서 사이트 액세스를 "클릭 시"로 했다가 되돌리면
+  // 필수 권한이 다시 들어오며 onAdded가 올 수 있다. 이것을 허용 사이트로 적지 않는다.
+  const registered = new Set(registeredMatchPatterns());
+  const granted = (permissions?.origins ?? []).filter((pattern) => !registered.has(pattern));
+  if (!granted.length) return;
+  const intent = await readIntent(api);
+  if (intent && allowedSitePatterns(intent.origin).every((p) => granted.includes(p))) {
+    if (api.storage.session.remove) await api.storage.session.remove(ALLOW_INTENT_KEY);
+    else await api.storage.session.set({ [ALLOW_INTENT_KEY]: null });
+    await applyAllowGrant(api, intent);
+    return;
+  }
+  await upsertAllowedSites(
+    api,
+    originsFromGrant(granted).map((origin) => ({ origin, kind: 'site' as const })),
+  );
+  await reconcileAllowedSites(api);
 }
 
 export async function handlePermissionsRemoved(api: RegistrationApi, permissions: Permissions): Promise<void> {

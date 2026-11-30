@@ -1,7 +1,7 @@
 // WXT 가짜 브라우저(@webext-core/fake-browser)에 없는 API를 보충한다.
 // 구현돼 있는 것: storage(영역별 분리), runtime 메시지, tabs, windows, webNavigation(리스너만), action 일부.
 // 없는 것: downloads, scripting, permissions. 이 파일이 셋을 채운다(scripting·permissions는 2.10, PLAN.md 6.6).
-import { vi } from 'vitest';
+import { vi, type Mock } from 'vitest';
 import type { Browser } from 'wxt/browser';
 import { fakeBrowser } from 'wxt/testing/fake-browser';
 
@@ -64,8 +64,8 @@ export interface FakeRegisteredScript {
 export interface FakePermissions {
   granted: Set<string>;
   contains: (p: Origins) => Promise<boolean>;
-  request: ReturnType<typeof vi.fn>;
-  remove: ReturnType<typeof vi.fn>;
+  request: Mock<(p: Origins) => Promise<boolean>>;
+  remove: Mock<(p: Origins) => Promise<boolean>>;
   onAdded: FakeEvent<[Origins]>;
   onRemoved: FakeEvent<[Origins]>;
   grant(origins: string[]): void;

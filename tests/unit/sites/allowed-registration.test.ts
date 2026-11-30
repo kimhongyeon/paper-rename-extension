@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeBrowser } from 'wxt/testing/fake-browser';
 import {
   ALLOW_INTENT_KEY,
+  applyAllowGrant,
   CONTENT_SCRIPT_FILE,
   handlePermissionsAdded,
   originFromPattern,
@@ -12,6 +13,7 @@ import {
   startAllowedRegistration,
   type RegistrationApi,
 } from '../../../src/core/sites/allowed-registration';
+import { registeredMatchPatterns } from '../../../src/core/sites/registry';
 import { allowedSitePatterns, parseAllowedOrigin } from '../../../src/core/sites/site-policy';
 import { fakePermissions, fakeScripting } from '../../helpers/fake-extras';
 
@@ -139,5 +141,45 @@ describe('허용 흐름', () => {
     expect(statuses).toEqual([{ origin: SITE, kind: 'site', granted: false }]);
     expect(fakeScripting().registered.size).toBe(0);
     expect(await allowedSites()).toEqual([{ origin: SITE, kind: 'site' }]);
+  });
+});
+
+describe('리뷰에서 찾은 경우', () => {
+  it('등록 사이트의 필수 권한이 다시 들어와도(크롬 사이트 액세스 전환) 허용 목록에 적지 않는다', async () => {
+    await handlePermissionsAdded(api(), { origins: registeredMatchPatterns() });
+    expect(await allowedSites()).toBeUndefined();
+    expect(fakeScripting().registered.size).toBe(0);
+  });
+
+  it('이미 권한이 있는 출처를 허용하면(허용 창·onAdded 없음) 팝업 쪽 마무리로 목록·등록·주입이 된다', async () => {
+    startAllowedRegistration(api());
+    fakePermissions().granted.add(`${SITE}/*`);
+    await recordAllowIntent(api(), { origin: SITE, kind: 'site', tabId: 9 });
+    expect(await fakePermissions().request({ origins: [`${SITE}/*`] })).toBe(true);
+    expect(fakePermissions().onAdded.listeners()).toHaveLength(1); // 리스너는 있지만
+    expect(await allowedSites()).toBeUndefined(); // 새 권한이 아니라 onAdded가 오지 않았다
+    await applyAllowGrant(api(), { origin: SITE, kind: 'site', tabId: 9 });
+    expect(await allowedSites()).toEqual([{ origin: SITE, kind: 'site' }]);
+    expect(fakeScripting().registered.has(scriptIdFor(SITE))).toBe(true);
+    expect(fakeScripting().executeScript).toHaveBeenCalledWith({
+      target: { tabId: 9, allFrames: true },
+      files: [CONTENT_SCRIPT_FILE],
+    });
+  });
+
+  it('권한이 없으면 applyAllowGrant는 아무것도 하지 않는다', async () => {
+    await applyAllowGrant(api(), { origin: SITE, kind: 'site', tabId: 9 });
+    expect(await allowedSites()).toBeUndefined();
+    expect(fakeScripting().executeScript).not.toHaveBeenCalled();
+  });
+
+  it('onAdded와 팝업 마무리가 둘 다 돌아도 결과가 같다', async () => {
+    startAllowedRegistration(api());
+    await recordAllowIntent(api(), { origin: PROXY, kind: 'proxy', tabId: 3 });
+    fakePermissions().grant(PROXY_PATTERNS);
+    await applyAllowGrant(api(), { origin: PROXY, kind: 'proxy', tabId: 3 });
+    await vi.waitFor(async () => expect(await allowedSites()).toEqual([{ origin: PROXY, kind: 'proxy' }]));
+    await flush();
+    expect([...fakeScripting().registered.keys()]).toEqual([scriptIdFor(PROXY)]);
   });
 });

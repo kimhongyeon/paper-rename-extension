@@ -534,6 +534,17 @@ export function createPaperBackground(options = {}) {
     return /국가유산\s*보고서\s*파일명\s*정리|archreport/i.test(extensionName);
   }
 
+  function downloadUrlMatches(contextUrl, itemUrl) {
+    if (itemUrl === contextUrl) return true;
+    try {
+      const context = new URL(contextUrl);
+      const item = new URL(itemUrl);
+      return context.origin === item.origin && context.pathname.length > 1 && itemUrl.startsWith(contextUrl);
+    } catch (_error) {
+      return false;
+    }
+  }
+
   function hasExplicitContextMatch(context, item) {
     if (!context || !item) return false;
     const same = constants.sitePolicy.sameUrl;
@@ -1107,11 +1118,10 @@ export function createPaperBackground(options = {}) {
     if (lineageValid) {
       score += lineage.depth === 1 ? 8 : 6;
     }
-    if (
-      contextUrl &&
-      itemUrl &&
-      (itemUrl === contextUrl || itemUrl.includes(contextUrl) || contextUrl.includes(itemUrl))
-    ) {
+    // 2.3(PLAN.md S2): 원본은 두 주소가 서로를 부분 문자열로 포함하기만 해도 가산했다. 그래서 컨텍스트가
+    // 사이트 첫 화면(https://www.riss.kr/) 같은 주소를 밝히면 그 사이트의 모든 다운로드에 붙었다.
+    // 이제는 정확히 같거나, 같은 출처에서 루트가 아닌 경로로 시작하는 경우(예: 뒤에 ?download=1이 붙음)만 인정한다.
+    if (contextUrl && itemUrl && downloadUrlMatches(contextUrl, itemUrl)) {
       score += 8;
     }
     if (

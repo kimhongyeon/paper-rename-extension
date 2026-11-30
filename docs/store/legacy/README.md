@@ -5,3 +5,4 @@
 
 - `paper-release-notes-0.2.0.txt` ← paper-rename-extension `tools/release-notes-0.2.0.txt`
 - `archreport-*.txt` ← archreport `webstore/`
+- `archreport-CITATION.cff` ← archreport `CITATION.cff`(통합 후 인용 표기는 원작자와 정한다, PLAN.md 15절 D2·D4)

@@ -22,7 +22,7 @@ const unsafeHtml = [
 ];
 
 export default tseslint.config(
-  { ignores: ['legacy-paper/', 'legacy-archreport/', '.output/', '.wxt/', 'node_modules/'] },
+  { ignores: ['.output/', '.wxt/', 'node_modules/'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {

@@ -4,5 +4,5 @@
     "strict": true,
     "noUncheckedIndexedAccess": true
   },
-  "exclude": ["legacy-paper", "legacy-archreport", ".output", "node_modules"]
+  "exclude": [".output", "node_modules"]
 }

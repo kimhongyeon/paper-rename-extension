@@ -2,6 +2,7 @@
 // 원본: legacy-paper/src/background.js. 1단계 이식: 모듈 최상위 상태를 팩토리 안으로 옮기고,
 // 공존 프로토콜(coop.js)과 다운로드·메시지 리스너 등록을 뺐다. 그 밖의 본문은 그대로다.
 // chrome.* 콜백 호출과 hasChromeApi 검사는 2.18까지 그대로 둔다(크롬에서 WXT의 browser는 chrome과 같다).
+import { readBoundedText } from '../../core/net/bounded-text';
 import { typeAllowsRename } from '../../core/download/document-type';
 import * as constants from './constants';
 import * as filenameModule from './filename';
@@ -1365,6 +1366,7 @@ export function createPaperBackground(options = {}) {
   // 공개 API에 대한 예의이자 낭비 방지 차원에서 최근 조회한 DOI는 건너뛴다.
   const crossrefQueriedDois = new Map();
   const CROSSREF_REQUERY_INTERVAL_MS = 10 * 60 * 1000;
+  const CROSSREF_RESPONSE_MAX_BYTES = 1_000_000;
 
   function shouldQueryCrossref(doi, now) {
     const at = crossrefQueriedDois.get(doi);
@@ -1402,7 +1404,16 @@ export function createPaperBackground(options = {}) {
       headers: { Accept: 'application/json' },
       signal: controller ? controller.signal : undefined,
     })
-      .then((response) => (response && response.ok ? response.json() : null))
+      // 2.11: 응답 크기 상한(1MB)을 두고 읽는다. Crossref 작업 하나는 수십 KB다.
+      .then((response) => (response && response.ok ? readBoundedText(response, CROSSREF_RESPONSE_MAX_BYTES) : null))
+      .then((text) => {
+        if (!text) return null;
+        try {
+          return JSON.parse(text);
+        } catch (_error) {
+          return null;
+        }
+      })
       .then((payload) => {
         clearFetchTimeout();
         if (!payload) {

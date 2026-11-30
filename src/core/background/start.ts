@@ -4,7 +4,7 @@ import { runDecision, type LegacyDecide } from '../download/run-decision';
 import type { FilenameSuggestion } from '../download/suggestion';
 import { ACTION_STATE } from '../config/app';
 import { messageSide } from '../messaging/messages';
-import { isReportSite } from '../sites/site-policy';
+import { looksLikeReportSite } from '../sites/site-policy';
 
 /** 원본 coop.js의 LISTENER_DEADLINE_MS. 무슨 일이 있어도 다운로드를 이보다 오래 붙잡지 않는다. */
 export const LISTENER_DEADLINE_MS = 7000;
@@ -34,9 +34,12 @@ export interface Sides {
   report: BackgroundSide;
 }
 
-/** 보고서 사이트에서 시작된 다운로드면 보고서 쪽이 먼저다(원본 chooseFinal과 같은 규칙). */
+/**
+ * 보고서 사이트에서 시작된 다운로드면 보고서 쪽이 먼저다(원본 chooseFinal과 같은 규칙).
+ * 순서만 정하므로 느슨한 판정을 쓴다. 실제로 가져갈지는 각 쪽이 엄격한 판정으로 정한다(PLAN.md S1).
+ */
 export function isReportFirst(item: DownloadItemLike): boolean {
-  return [item.url, item.finalUrl, item.referrer].some((value) => Boolean(value) && isReportSite(value));
+  return [item.url, item.finalUrl, item.referrer].some((value) => Boolean(value) && looksLikeReportSite(value));
 }
 
 /**

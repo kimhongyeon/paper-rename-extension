@@ -166,8 +166,9 @@ export function startReportOptions() {
   function isSupportedPageUrl(url) {
     if (
       constants.sitePolicy &&
-      typeof constants.sitePolicy.isReportSite === 'function' &&
-      constants.sitePolicy.isReportSite(url)
+      // 2.1: 화면 안내용이라 느슨한 판정을 쓴다.
+      typeof constants.sitePolicy.looksLikeReportSite === 'function' &&
+      constants.sitePolicy.looksLikeReportSite(url)
     ) {
       return true;
     }

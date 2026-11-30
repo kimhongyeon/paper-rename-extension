@@ -608,7 +608,8 @@ export function startPaperPopup() {
         return;
       }
       const tabUrl = tab.url || '';
-      const isAcademic = constants.isAcademicSite(tabUrl);
+      // 2.1: 화면 안내용이라 느슨한 판정을 쓴다.
+      const isAcademic = constants.sitePolicy.looksLikeAcademicSite(tabUrl);
       if (els.academicWarning) {
         els.academicWarning.style.display = isAcademic ? 'none' : 'flex';
       }

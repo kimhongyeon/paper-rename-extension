@@ -1,8 +1,14 @@
-// 원본: legacy-paper/src/site-policy.js (archreport와 동일했던 파일). 1단계 이식: 로직은 그대로 두고 형식과 타입만 바꿨다.
-// 유사 호스트가 통과하는 문제(PLAN.md S1)는 2.1에서 고친다.
+// 사이트 판정. 두 종류가 있다(PLAN.md S1).
 //
-// A proxy can encode the original hostname, wrap a URL, or serve a blob.
-// Inspect URL hosts rather than arbitrary words in filenames/search queries.
+// 1) 엄격한 판정 — isAcademicSite, isReportSite
+//    등록 사이트(registry.ts)와의 정확한 호스트 비교, 그리고 사용자가 허용한 프록시에서만 프록시 주소를 풀어 본다.
+//    다운로드·컨텍스트를 "가져가는" 판단에 쓴다.
+// 2) 느슨한 판정 — looksLikeAcademicSite, looksLikeReportSite, academicSourceUrl, urlCandidates
+//    원본(legacy-paper/src/site-policy.js) 그대로. 어느 호스트에서든 하이픈 호스트·URL 파라미터·경로에 박힌 주소를 풀어 본다.
+//    유사 호스트에 속을 수 있으므로 "손을 떼는" 판단(상대 쪽에 양보, 순서 정하기)과 파서 힌트에만 쓴다.
+//    손을 떼는 판단은 속아도 결과가 "이름을 안 바꿈"이라 안전하다.
+import { hostMatchesDomain, siteForHost, SITES, type SiteKind } from './registry';
+
 const ACADEMIC =
   /(?:^|\.)(?:riss\.kr|dbpia\.(?:co\.kr|com)|kiss\.kstudy\.com|kci\.go\.kr|earticle\.net|scholar\.kyobobook\.co\.kr|koreascience\.(?:or\.kr|kr)|scienceon\.kisti\.re\.kr|krm\.or\.kr|nanet\.go\.kr|nl\.go\.kr|scholar\.google\.[a-z.]+|dcollection(?:\.net|\.[a-z0-9.-]+)|history\.seoul\.go\.kr)(?:\.|$)/i;
 const REPORT =
@@ -66,14 +72,17 @@ function matches(url: URL, pattern: RegExp): boolean {
   return pattern.test(url.hostname) || pattern.test(normalizedHost(url));
 }
 
-export function isReportSite(value: unknown): boolean {
+/** 느슨한 판정(원본 isReportSite). 손을 떼는 판단에만 쓴다. */
+export function looksLikeReportSite(value: unknown): boolean {
   return urlCandidates(value).some((url) => matches(url, REPORT));
 }
 
-export function isAcademicSite(value: unknown): boolean {
-  return !isReportSite(value) && urlCandidates(value).some((url) => matches(url, ACADEMIC));
+/** 느슨한 판정(원본 isAcademicSite). 손을 떼는 판단과 화면 표시에만 쓴다. */
+export function looksLikeAcademicSite(value: unknown): boolean {
+  return !looksLikeReportSite(value) && urlCandidates(value).some((url) => matches(url, ACADEMIC));
 }
 
+/** 프록시 주소에서 원래 학술 사이트 주소를 짐작한다(느슨함). 사이트별 파서를 고르는 힌트로만 쓴다. */
 export function academicSourceUrl(value: unknown): string {
   const candidates = urlCandidates(value);
   const url = candidates
@@ -97,4 +106,196 @@ export function sameUrl(left: unknown, right: unknown): boolean {
   } catch {
     return false;
   }
+}
+
+// ── 사용자가 허용한 사이트·프록시 ──
+
+export type AllowedSiteKind = 'site' | 'proxy';
+
+/**
+ * 사용자가 허용한 사이트. origin은 `https://lib.example.ac.kr`(그 호스트만) 또는
+ * `https://*.openlib.uos.ac.kr`(그 도메인과 하위 도메인) 형식이다. 권한 요청 흐름은 2.10(S8.3)에서 만든다.
+ */
+export interface AllowedSite {
+  origin: string;
+  kind: AllowedSiteKind;
+}
+
+interface ParsedOrigin {
+  scheme: 'http:' | 'https:';
+  host: string;
+  wildcard: boolean;
+}
+
+const ORIGIN_PATTERN = /^(https?):\/\/(\*\.)?([a-z0-9.-]+)\/?$/i;
+
+export function parseAllowedOrigin(origin: string): ParsedOrigin | null {
+  const m = ORIGIN_PATTERN.exec(String(origin || '').trim());
+  if (!m) return null;
+  const host = m[3]!.toLowerCase().replace(/\.$/, '');
+  if (!host.includes('.') || host.startsWith('.') || host.includes('..')) return null;
+  return { scheme: `${m[1]!.toLowerCase()}:` as ParsedOrigin['scheme'], host, wildcard: Boolean(m[2]) };
+}
+
+/** 저장소에서 읽은 값을 검사해 올바른 항목만 남긴다. */
+export function normalizeAllowedSites(value: unknown): AllowedSite[] {
+  if (!Array.isArray(value)) return [];
+  const result: AllowedSite[] = [];
+  for (const item of value) {
+    if (!item || typeof item !== 'object') continue;
+    const { origin, kind } = item as { origin?: unknown; kind?: unknown };
+    if (typeof origin !== 'string' || (kind !== 'site' && kind !== 'proxy')) continue;
+    if (!parseAllowedOrigin(origin)) continue;
+    result.push({ origin, kind });
+  }
+  return result;
+}
+
+let allowedSites: AllowedSite[] = [];
+
+/** 허용 목록을 바꾼다. 저장소에서 읽는 일은 allowed-sites.ts가 한다. */
+export function setAllowedSites(value: unknown): void {
+  allowedSites = normalizeAllowedSites(value);
+}
+
+export function getAllowedSites(): readonly AllowedSite[] {
+  return allowedSites;
+}
+
+function originMatches(url: URL, parsed: ParsedOrigin): boolean {
+  if (url.protocol !== parsed.scheme) return false;
+  const host = url.hostname.toLowerCase();
+  return parsed.wildcard ? hostMatchesDomain(host, parsed.host) : host === parsed.host;
+}
+
+function allowedEntryFor(url: URL, kind?: AllowedSiteKind): (AllowedSite & { parsed: ParsedOrigin }) | undefined {
+  for (const entry of allowedSites) {
+    if (kind && entry.kind !== kind) continue;
+    const parsed = parseAllowedOrigin(entry.origin);
+    if (parsed && originMatches(url, parsed)) return { ...entry, parsed };
+  }
+  return undefined;
+}
+
+/** 사용자가 허용한 프록시의 주소인가. */
+export function isAllowedProxyUrl(value: unknown): boolean {
+  return trustedCandidates(value).some((url) => Boolean(allowedEntryFor(url, 'proxy')));
+}
+
+function toUrl(value: string): URL | null {
+  try {
+    return new URL(value);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * 허용한 프록시 호스트 이름에 담긴 원래 호스트를 찾는다.
+ * 예: 프록시 `*.openlib.uos.ac.kr`에서 `www-riss-kr-ssl.openlib.uos.ac.kr` → 등록 사이트 `riss.kr`.
+ * 등록 도메인을 하이픈 형식으로 바꿔 정확히 비교하므로 `e-minwon` 같은 하이픈 도메인도 맞는다.
+ */
+function decodeProxyHost(host: string, proxyDomain: string): string | null {
+  if (!host.endsWith(`.${proxyDomain}`)) return null;
+  const label = host.slice(0, -(proxyDomain.length + 1)).replace(/-ssl$/, '');
+  if (!label || label.includes('.')) return null;
+  for (const site of SITES) {
+    for (const domain of site.domains) {
+      const hyphenated = domain.replace(/\./g, '-');
+      if (label === hyphenated) return domain;
+      if (label.endsWith(`-${hyphenated}`))
+        return `${label.slice(0, -(hyphenated.length + 1)).replace(/-/g, '.')}.${domain}`;
+    }
+  }
+  return null;
+}
+
+const MAX_TRUSTED_CANDIDATES = 12;
+
+/**
+ * 엄격한 판정에 쓰는 주소 후보. blob 주소는 만든 쪽 출처로 풀고(다른 사이트가 위조할 수 없다),
+ * 사용자가 허용한 프록시에서만 하이픈 호스트·URL 파라미터·경로에 박힌 주소를 푼다.
+ */
+function trustedCandidates(value: unknown): URL[] {
+  const result: URL[] = [];
+  const seen = new Set<string>();
+  const queue: { value: string; depth: number }[] = [{ value: String(value || ''), depth: 0 }];
+  while (queue.length && result.length < MAX_TRUSTED_CANDIDATES) {
+    const next = queue.shift()!;
+    if (next.depth > 3 || seen.has(next.value)) continue;
+    seen.add(next.value);
+    const url = toUrl(next.value);
+    if (!url) continue;
+    if (url.protocol === 'blob:') {
+      queue.push({ value: url.pathname, depth: next.depth + 1 });
+      continue;
+    }
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') continue;
+    result.push(url);
+    const proxy = allowedEntryFor(url, 'proxy');
+    if (!proxy) continue;
+    // 허용한 프록시: 원래 주소를 풀어 본다.
+    if (proxy.parsed.wildcard) {
+      const decodedHost = decodeProxyHost(url.hostname.toLowerCase(), proxy.parsed.host);
+      if (decodedHost) {
+        const decoded = new URL(url.href);
+        decoded.protocol = 'https:';
+        decoded.hostname = decodedHost;
+        decoded.port = '';
+        queue.push({ value: decoded.href, depth: next.depth + 1 });
+      }
+    }
+    for (const key of URL_PARAM_KEYS) {
+      let embedded = url.searchParams.get(key) || '';
+      for (let i = 0; i < 2 && !/^https?:\/\//i.test(embedded); i++) {
+        try {
+          embedded = decodeURIComponent(embedded);
+        } catch {
+          break;
+        }
+      }
+      if (/^https?:\/\//i.test(embedded)) queue.push({ value: embedded, depth: next.depth + 1 });
+    }
+    let pathname = url.pathname;
+    try {
+      pathname = decodeURIComponent(pathname);
+    } catch {
+      // 잘못된 퍼센트 인코딩이면 원래 경로를 그대로 쓴다.
+    }
+    const embeddedPath = pathname.match(/https?:\/\/[^\s]+/i);
+    if (embeddedPath) queue.push({ value: embeddedPath[0], depth: next.depth + 1 });
+  }
+  return result;
+}
+
+function registeredKind(url: URL): SiteKind | undefined {
+  return siteForHost(url.hostname)?.kind;
+}
+
+/**
+ * 엄격한 판정: 등록된 국가유산 사이트(또는 허용한 프록시를 거친 주소)인가.
+ * 다운로드·컨텍스트를 가져가는 판단에 쓴다.
+ */
+export function isReportSite(value: unknown): boolean {
+  return trustedCandidates(value).some((url) => registeredKind(url) === 'report');
+}
+
+/**
+ * 엄격한 판정: 등록된 학술 사이트, 허용한 프록시를 거친 학술 사이트 주소, 또는 사용자가 허용한 사이트인가.
+ * 보고서 사이트는 모두 등록돼 있으므로 사용자가 허용한 사이트(kind 'site')는 논문 쪽으로 본다.
+ * 보고서 사이트처럼 보이는 주소는 제외한다(원본과 같이 보고서 쪽에 양보).
+ */
+export function isAcademicSite(value: unknown): boolean {
+  if (looksLikeReportSite(value)) return false;
+  return trustedCandidates(value).some(
+    (url) => registeredKind(url) === 'paper' || Boolean(allowedEntryFor(url, 'site')),
+  );
+}
+
+/** 등록 사이트(논문·보고서)의 주소인가. 프록시는 풀지 않는다. 허용 목록을 기다릴 필요가 있는지 고를 때 쓴다. */
+export function isRegisteredSiteUrl(value: unknown): boolean {
+  const url = toUrl(String(value || ''));
+  if (!url) return false;
+  const target = url.protocol === 'blob:' ? toUrl(url.pathname) : url;
+  return Boolean(target && (target.protocol === 'http:' || target.protocol === 'https:') && registeredKind(target));
 }

@@ -101,7 +101,8 @@ const isAcademicSite = sitePolicy.isAcademicSite;
 // 공존하기 위한 블랙리스트다. 이 도메인에서는 컨텍스트를 수집하지 않고,
 // 다운로드 파일명 변경에도 개입하지 않는다.
 
-const isBlacklistedSite = sitePolicy.isReportSite;
+// 2.1: 논문 쪽이 손을 떼는 판단이라 느슨한 판정을 쓴다(PLAN.md S1).
+const isBlacklistedSite = sitePolicy.looksLikeReportSite;
 
 export {
   sitePolicy,

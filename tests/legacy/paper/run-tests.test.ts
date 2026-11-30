@@ -802,14 +802,12 @@ it('hasUsefulMetadata returns true with single field present', () => {
   assert.ok(!hasUsefulMetadata({}));
 });
 
+// 2.1(PLAN.md S1): 학교 프록시와 대학별 dCollection은 사용자가 허용했을 때만 학술 사이트로 본다.
+// 원본 단언은 "허용한 경우"로 옮기고, "허용하지 않은 경우"를 더했다.
 it('isAcademicSite accurately filters domestic academic URLs', () => {
   assert.ok(constants.isAcademicSite('https://www.dbpia.co.kr/journal/articleDetail?nodeId=NODE00832805'));
-  assert.ok(
-    constants.isAcademicSite('https://dbpia-co-kr-ssl.openlib.uos.ac.kr/journal/articleDetail?nodeId=NODE00832805'),
-  );
   assert.ok(constants.isAcademicSite('https://www.riss.kr/search/detail/DetailView.do?p_mat_type=1'));
   assert.ok(constants.isAcademicSite('https://scholar.google.co.kr/scholar?hl=ko&q=test'));
-  assert.ok(constants.isAcademicSite('https://dcollection.uos.ac.kr/jsp/common/DcResultDownload.jsp?id=123'));
   assert.ok(constants.isAcademicSite('blob:https://scienceon.kisti.re.kr/64f0d0aa-8b57-4d5f-a1d6-a5da2a0e2c0a'));
 
   // Non-academic sites should return false
@@ -819,6 +817,27 @@ it('isAcademicSite accurately filters domestic academic URLs', () => {
   );
   assert.ok(!constants.isAcademicSite('https://www.google.com/search?q=test'));
   assert.ok(!constants.isAcademicSite('https://example.com/downloads/scienceon-report.pdf'));
+});
+
+it('isAcademicSite accepts a university proxy and dCollection only after the user allows them', () => {
+  const proxied = 'https://dbpia-co-kr-ssl.openlib.uos.ac.kr/journal/articleDetail?nodeId=NODE00832805';
+  const dcollection = 'https://dcollection.uos.ac.kr/jsp/common/DcResultDownload.jsp?id=123';
+  // 허용하지 않은 경우: 엄격한 판정은 거부하고, 느슨한 판정(손을 떼는 판단용)은 원본처럼 알아본다.
+  assert.ok(!constants.isAcademicSite(proxied));
+  assert.ok(!constants.isAcademicSite(dcollection));
+  assert.ok(constants.sitePolicy.looksLikeAcademicSite(proxied));
+  assert.ok(constants.sitePolicy.looksLikeAcademicSite(dcollection));
+  // 허용한 경우: 원본과 같은 결과.
+  constants.sitePolicy.setAllowedSites([
+    { origin: 'https://*.openlib.uos.ac.kr', kind: 'proxy' },
+    { origin: 'https://dcollection.uos.ac.kr', kind: 'site' },
+  ]);
+  try {
+    assert.ok(constants.isAcademicSite(proxied));
+    assert.ok(constants.isAcademicSite(dcollection));
+  } finally {
+    constants.sitePolicy.setAllowedSites([]);
+  }
 });
 
 it('default settings has includePages as false', () => {
@@ -996,13 +1015,25 @@ it('constants.isBlacklistedSite returns true for blacklisted domains', () => {
   assert.ok(!constants.isBlacklistedSite('https://www.riss.kr/search/detail/DetailView.do'));
 });
 
+// 2.1(PLAN.md S1): 프록시는 사용자가 허용했을 때만 푼다. 원본 단언은 "허용한 경우"로 옮겼다.
 it('constants.isAcademicSite recognizes university proxy hosts', () => {
-  assert.ok(constants.isAcademicSite('https://scholar-kyobobook-co-kr-ssl.openlib.uos.ac.kr/article/detail/123'));
-  assert.ok(constants.isAcademicSite('https://riss-kr.proxy.univ.ac.kr/search/detail/DetailView.do'));
-  assert.ok(
-    constants.isAcademicSite('https://proxy.univ.ac.kr/login?url=https://www.riss.kr/search/detail/DetailView.do'),
-  );
-  assert.ok(!constants.isAcademicSite('https://www.example.com/download/paper.pdf'));
+  const urls = [
+    'https://scholar-kyobobook-co-kr-ssl.openlib.uos.ac.kr/article/detail/123',
+    'https://riss-kr.proxy.univ.ac.kr/search/detail/DetailView.do',
+    'https://proxy.univ.ac.kr/login?url=https://www.riss.kr/search/detail/DetailView.do',
+  ];
+  for (const url of urls) assert.ok(!constants.isAcademicSite(url), `허용 전: ${url}`);
+  constants.sitePolicy.setAllowedSites([
+    { origin: 'https://*.openlib.uos.ac.kr', kind: 'proxy' },
+    { origin: 'https://*.proxy.univ.ac.kr', kind: 'proxy' },
+    { origin: 'https://proxy.univ.ac.kr', kind: 'proxy' },
+  ]);
+  try {
+    for (const url of urls) assert.ok(constants.isAcademicSite(url), `허용 후: ${url}`);
+    assert.ok(!constants.isAcademicSite('https://www.example.com/download/paper.pdf'));
+  } finally {
+    constants.sitePolicy.setAllowedSites([]);
+  }
 });
 
 it('kci search rows ignore badges and pick the article title', () => {
@@ -1323,16 +1354,29 @@ it('byte budget leaves room for the extension', () => {
 
 // ── 닫힌 탭 컨텍스트 정리 ──
 
+// 2.1(PLAN.md S1): 프록시는 사용자가 허용했을 때만 학술 사이트로 본다. 원본 단언은 "허용한 경우"로 옮겼다.
 it('isAcademicSite keeps proxies in and everyday sites out', () => {
   assert.ok(constants.isAcademicSite('https://www.riss.kr/search/detail/DetailView.do'));
-  assert.ok(constants.isAcademicSite('https://scholar-kyobobook-co-kr-ssl.openlib.uos.ac.kr/article/detail/1'));
-  assert.ok(constants.isAcademicSite('https://www-dbpia-co-kr.eproxy.yonsei.ac.kr/journal/articleDetail?nodeId=1'));
-  assert.ok(constants.isAcademicSite('https://lib.example.ac.kr/login?url=https://www.riss.kr/index.do'));
-
-  assert.ok(!constants.isAcademicSite('https://www.naver.com/'));
-  assert.ok(!constants.isAcademicSite('https://mail.google.com/mail/u/0/'));
-  assert.ok(!constants.isAcademicSite('https://github.com/lzpxilfe/paper-rename-extension'));
-  assert.ok(!constants.isAcademicSite('https://example.com/docs/riss-guide.pdf'));
+  const proxies = [
+    'https://scholar-kyobobook-co-kr-ssl.openlib.uos.ac.kr/article/detail/1',
+    'https://www-dbpia-co-kr.eproxy.yonsei.ac.kr/journal/articleDetail?nodeId=1',
+    'https://lib.example.ac.kr/login?url=https://www.riss.kr/index.do',
+  ];
+  for (const url of proxies) assert.ok(!constants.isAcademicSite(url), `허용 전: ${url}`);
+  constants.sitePolicy.setAllowedSites([
+    { origin: 'https://*.openlib.uos.ac.kr', kind: 'proxy' },
+    { origin: 'https://*.eproxy.yonsei.ac.kr', kind: 'proxy' },
+    { origin: 'https://lib.example.ac.kr', kind: 'proxy' },
+  ]);
+  try {
+    for (const url of proxies) assert.ok(constants.isAcademicSite(url), `허용 후: ${url}`);
+    assert.ok(!constants.isAcademicSite('https://www.naver.com/'));
+    assert.ok(!constants.isAcademicSite('https://mail.google.com/mail/u/0/'));
+    assert.ok(!constants.isAcademicSite('https://github.com/lzpxilfe/paper-rename-extension'));
+    assert.ok(!constants.isAcademicSite('https://example.com/docs/riss-guide.pdf'));
+  } finally {
+    constants.sitePolicy.setAllowedSites([]);
+  }
 });
 
 // ── BibTeX / RIS 파싱 (사이트가 제공하는 정규 서지) ──

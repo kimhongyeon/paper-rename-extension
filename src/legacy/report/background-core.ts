@@ -336,7 +336,8 @@ export function createReportBackground(options = {}) {
   }
 
   function isAcademicHostDownload(item) {
-    return downloadValues(item).some((value) => constants.sitePolicy.isAcademicSite(value));
+    // 2.1: 보고서 쪽이 손을 떼는 판단이라 느슨한 판정을 쓴다(PLAN.md S1).
+    return downloadValues(item).some((value) => constants.sitePolicy.looksLikeAcademicSite(value));
   }
 
   function hasEminwonQueueContext() {

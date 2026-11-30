@@ -36,16 +36,32 @@ function seed(worker, context, frameId = 0) {
   );
 }
 
+// 2.1(PLAN.md S1): 사이트별 파서 힌트(detectSource)는 원본처럼 느슨하게 알아보고, 학술 사이트 판정은
+// 프록시를 허용했을 때만 참이다. 원본 단언은 "허용한 경우"로 옮기고 "허용하지 않은 경우"를 더했다.
 test('normalization is shared across source-specific parsers and site classification', () => {
-  for (const url of [
+  const proxied = [
     'https://www-kci-go-kr-ssl.proxy.any.edu/kciportal/ci/article?artiId=1',
     'https://gateway.other.edu/route?url=https%3A%2F%2Fwww.kci.go.kr%2Fkciportal%2Fci%2Farticle%3FartiId%3D1',
-  ]) {
-    assert.equal(policy.isAcademicSite(url), true);
+  ];
+  const blob = 'blob:https://www-riss-kr-ssl.any-school.edu/id';
+  for (const url of proxied) {
     assert.equal(metadata.detectSource(url), 'KCI');
+    assert.equal(policy.isAcademicSite(url), false, `허용 전: ${url}`);
+    assert.equal(policy.looksLikeAcademicSite(url), true);
   }
   assert.equal(metadata.detectSource('https://krm-or-kr.proxy.any.edu/article'), 'KRM');
-  assert.equal(policy.isAcademicSite('blob:https://www-riss-kr-ssl.any-school.edu/id'), true);
+  assert.equal(policy.isAcademicSite(blob), false);
+  policy.setAllowedSites([
+    { origin: 'https://*.proxy.any.edu', kind: 'proxy' },
+    { origin: 'https://gateway.other.edu', kind: 'proxy' },
+    { origin: 'https://*.any-school.edu', kind: 'proxy' },
+  ]);
+  try {
+    for (const url of proxied) assert.equal(policy.isAcademicSite(url), true, `허용 후: ${url}`);
+    assert.equal(policy.isAcademicSite(blob), true);
+  } finally {
+    policy.setAllowedSites([]);
+  }
   assert.equal(policy.isAcademicSite('https://example.org/search?q=https://www.riss.kr/'), false);
   assert.equal(policy.isAcademicSite('https://example.org/download/scienceon-report.pdf'), false);
 });
@@ -279,14 +295,32 @@ test('report context survives a service worker restart', async () => {
   const [result] = await restarted.download({ id: 4, url, finalUrl: url, filename: 'download.pdf' });
   assert.equal(result && result.filename, '기관, 2026, 보고서 제목.pdf');
 });
+// 2.1(PLAN.md S1): blob은 만든 쪽 출처라 그대로 인정하고, 프록시·감싼 주소는 허용했을 때만 보고서 사이트다.
+// 손을 떼는 판단용 느슨한 판정은 원본처럼 알아본다.
 test('report scope follows blob, wrapped URLs and university proxies', () => {
-  for (const url of [
-    'blob:https://www.e-minwon.go.kr/id',
+  const blob = 'blob:https://www.e-minwon.go.kr/id';
+  const proxied = [
     'https://e-minwon-go-kr-ssl.proxy.any.edu/file',
     'https://proxy.other.edu/route?url=https%3A%2F%2Fportal.nrich.go.kr%2Ffile',
-  ]) {
-    assert.equal(policy.isReportSite(url), true, url);
+  ];
+  assert.equal(policy.isReportSite(blob), true);
+  assert.equal(policy.isAcademicSite(blob), false);
+  for (const url of proxied) {
+    assert.equal(policy.isReportSite(url), false, `허용 전: ${url}`);
+    assert.equal(policy.looksLikeReportSite(url), true, url);
     assert.equal(policy.isAcademicSite(url), false, url);
+  }
+  policy.setAllowedSites([
+    { origin: 'https://*.proxy.any.edu', kind: 'proxy' },
+    { origin: 'https://proxy.other.edu', kind: 'proxy' },
+  ]);
+  try {
+    for (const url of proxied) {
+      assert.equal(policy.isReportSite(url), true, `허용 후: ${url}`);
+      assert.equal(policy.isAcademicSite(url), false, url);
+    }
+  } finally {
+    policy.setAllowedSites([]);
   }
 });
 test('async storage hydration does not clobber existing report contexts and tabSources on worker wake-up', async () => {

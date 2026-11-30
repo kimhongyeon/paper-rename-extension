@@ -384,4 +384,20 @@ function tlsOptions() {
   return { key: fs.readFileSync(key), cert: fs.readFileSync(cert) };
 }
 
-module.exports = { launch, sleep, tlsOptions, PORT };
+// 테스트용 가짜 학교 프록시를 "사용자가 허용한 프록시"로 넣는다(PLAN.md S1, 2.2).
+// 실제 사용자는 팝업의 허용 버튼(2.10)으로 넣는다. --no-allow로 실행하면 넣지 않는다.
+const E2E_ALLOWED_SITES = [
+  { origin: 'https://*.openlib.uos.ac.kr', kind: 'proxy' },
+  { origin: 'https://libproxy.univ.ac.kr', kind: 'proxy' },
+  { origin: 'https://lib.opaque-univ.ac.kr', kind: 'proxy' },
+];
+async function seedAllowedSites(b) {
+  const worker = (await b.targets()).find((t) => t.type === 'service_worker' && t.url.endsWith('/background.js'));
+  if (!worker) throw new Error('허용 목록을 넣을 서비스 워커가 없다');
+  await b.evalIn(
+    worker.targetId,
+    `chrome.storage.sync.set({ allowedSites: ${JSON.stringify(E2E_ALLOWED_SITES)} }).then(() => true)`,
+  );
+}
+
+module.exports = { launch, sleep, tlsOptions, PORT, seedAllowedSites, E2E_ALLOWED_SITES };

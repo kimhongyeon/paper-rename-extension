@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { server } = require('./server.cjs');
-const { launch, sleep } = require('./harness.cjs');
+const { launch, sleep, seedAllowedSites } = require('./harness.cjs');
 
 const argv = process.argv.slice(2);
 const arg = (k, d) => {
@@ -16,6 +16,8 @@ const arg = (k, d) => {
 const EXT = path.resolve(arg('--ext', path.join(__dirname, '../.output/chrome-mv3')));
 const ONLY = arg('--only', '');
 const REPEAT = Number(arg('--repeat', '1'));
+// 기본은 테스트용 학교 프록시를 허용한 상태로 돈다. --no-allow면 허용하지 않은 상태.
+const ALLOW = !argv.includes('--no-allow');
 if (!fs.existsSync(path.join(EXT, 'manifest.json'))) {
   console.error(`빌드 결과가 없다: ${EXT}. 먼저 pnpm build를 실행한다.`);
   process.exit(2);
@@ -487,6 +489,7 @@ async function main() {
           (t) => t.type === 'service_worker' && t.url.endsWith('/background.js'),
         );
         if (workers.length !== 1) throw new Error(`확장 서비스 워커가 ${workers.length}개다(1개여야 한다)`);
+        if (ALLOW) await seedAllowedSites(b);
         await sc.run(b);
         const t0 = Date.now();
         const files = await waitForDownload(dir, 15000);
@@ -530,7 +533,7 @@ async function main() {
     console.log('\n시나리오별 실패 횟수(' + REPEAT + '회 중):');
     for (const [name, count] of byName) if (count) console.log(`  ${name}: ${count}`);
   }
-  console.log(`\n${results.length - failed}/${results.length} passed (unified)`);
+  console.log(`\n${results.length - failed}/${results.length} passed (unified${ALLOW ? '' : ', no-allow'})`);
   server.close();
   process.exit(failed ? 1 : 0);
 }

@@ -5,7 +5,9 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const https = require('node:https');
-const { launch, sleep } = require('./harness.cjs');
+const { launch, sleep, seedAllowedSites } = require('./harness.cjs');
+// 기본은 테스트용 학교 프록시를 허용한 상태로 돈다. --no-allow면 허용하지 않은 상태.
+const ALLOW = !process.argv.includes('--no-allow');
 
 const argv = process.argv.slice(2);
 const arg = (k, d) => {
@@ -124,6 +126,7 @@ async function main() {
       let name = '',
         err = '';
       try {
+        if (ALLOW) await seedAllowedSites(b);
         const p = await b.newPage(url);
         await sleep(1200);
         await b.click(p, '#site-dl');
@@ -140,7 +143,7 @@ async function main() {
       );
     }
   }
-  console.log(`\n${pass}/${total} passed (unified)`);
+  console.log(`\n${pass}/${total} passed (unified${ALLOW ? '' : ', no-allow'})`);
   server.close();
   process.exit(pass === total ? 0 : 1);
 }

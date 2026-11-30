@@ -2,3 +2,8 @@
 *.zip
 
 node_modules/
+
+# 편집기·OS
+.idea/
+.vscode/
+.DS_Store

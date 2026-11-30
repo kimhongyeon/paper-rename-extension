@@ -236,13 +236,60 @@ test('detail pages on another origin are never fetched, and oversized responses 
   // dCollection 상세 응답이 너무 크면 쓰지 않는다
   fetchMock.mockClear();
   messages = startOn(
-    '<html><head><title>dCollection 검색</title></head><body><a id="pdf" href="/public_resource/pdf/200000611177_1.pdf">원문보기</a></body></html>',
+    '<html><head><title>dCollection 검색</title></head><body><a id="pdf" href="/public_resource/pdf/200000611179_1.pdf">원문보기</a></body></html>',
     'https://scholar.dcollection.net/srch/srchList?query=y',
   );
   click('#pdf');
   await vi.waitFor(() => assert.ok(fetchMock.mock.calls.length > 0));
   await new Promise((resolve) => setTimeout(resolve, 20));
   assert.ok(!messages.some((m) => m.context && String(m.context.pageUrl).includes('/srch/srchDetail/')));
+});
+
+// ── 2.11(PLAN.md S10): 쿠키를 싣는 상세 페이지 요청을 더 좁힌다 ──
+function rissRow(detailHref) {
+  return `<html><head><title>RISS 검색</title></head><body><div class="srchResultListW"><ul><li>
+      <p class="title"><a href="${detailHref}">백제 토기 연구</a></p>
+      <p class="etc"><span>홍길동</span><span>백제학회</span><span>2024</span></p>
+      <a id="dl" href="https://www.riss.kr/search/download/FullTextDownload.do?control_no=X">원문 다운로드</a>
+    </li></ul></div></body></html>`;
+}
+
+test('a RISS row link to a same-origin non-detail path is never fetched with cookies', async () => {
+  const fetchMock = vi.fn(async () => ({ ok: true, text: async () => DCOLLECTION_DETAIL }));
+  vi.stubGlobal('fetch', fetchMock);
+  startOn(rissRow('/member/logout.do?next=DetailView.do&p_mat_type=1'), 'https://www.riss.kr/search/Search.do?query=x');
+  click('#dl');
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.equal(fetchMock.mock.calls.length, 0);
+});
+
+test('detail responses that redirected elsewhere or are not HTML are ignored', async () => {
+  // 앞 테스트에서 시작한 콘텐츠 스크립트도 같은 문서에 남아 있어, 시나리오마다 다른 항목 번호를 쓴다(가져오기 기억이 섞이지 않게).
+  const cases = [
+    { id: '200000611180', url: 'https://sso.example/login', type: 'text/html' },
+    {
+      id: '200000611181',
+      url: 'https://scholar.dcollection.net/srch/srchDetail/200000611181',
+      type: 'application/json',
+    },
+  ];
+  for (const { id, url, type } of cases) {
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      url,
+      headers: new Headers({ 'content-type': type }),
+      text: async () => DCOLLECTION_DETAIL,
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+    const messages = startOn(
+      `<html><head><title>dCollection 검색</title></head><body><a id="pdf" href="/public_resource/pdf/${id}_1.pdf">원문보기</a></body></html>`,
+      `https://scholar.dcollection.net/srch/srchList?query=${id}`,
+    );
+    click('#pdf');
+    await vi.waitFor(() => assert.ok(fetchMock.mock.calls.length > 0));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    assert.ok(!messages.some((m) => m.context && String(m.context.pageUrl).includes(`/srch/srchDetail/${id}`)), url);
+  }
 });
 
 // ── 2.10 리뷰: 사용자가 허용한 일반 사이트도 서지 근거가 있어야 논문 페이지다 ──

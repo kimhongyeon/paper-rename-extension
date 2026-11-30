@@ -1,6 +1,12 @@
 // @ts-nocheck -- 1단계 이식 코드. 2.18에서 나누며 타입을 붙인다(PLAN.md 8.1).
 // 원본: legacy-paper/src/content.js. 1단계 이식: 즉시 실행 함수를 내보내는 함수로 바꾸고 전역 모듈 참조를 import로 바꿨다.
 // 본문은 그대로다. 리스너 등록 등 부수 효과는 이 함수를 부를 때 일어난다.
+import {
+  DETAIL_RESPONSE_MAX_BYTES,
+  isHtmlContentType,
+  readBoundedText,
+  redirectedToOtherOrigin,
+} from '../../core/net/bounded-text';
 import * as constants from './constants';
 import * as filenameModule from './filename';
 import * as metadataModule from './metadata';
@@ -538,8 +544,9 @@ export function startPaperContent() {
 
   // 2.4(PLAN.md S3, S10): 상세 페이지를 가져올 때는 같은 출처만, 시간·크기 상한을 두고, 정규식 파서 대신
   // DOMParser + extractFromDocument를 쓴다(두 파서의 결과가 RISS·dCollection 픽스처에서 같음을 확인했다).
+  // 2.11(S10): 응답은 끝까지 메모리에 올리기 전에 크기 상한으로 멈추고(core/net/bounded-text), 리디렉션 끝이 다른 출처이거나
+  // HTML이 아니면 버린다.
   const DETAIL_FETCH_TIMEOUT_MS = 1800;
-  const DETAIL_FETCH_MAX_CHARS = 2_000_000;
 
   function fetchSameOriginDocument(url) {
     let parsed;
@@ -553,16 +560,31 @@ export function startPaperContent() {
     }
     const controller = typeof AbortController === 'function' ? new AbortController() : null;
     const timer = controller ? setTimeout(() => controller.abort(), DETAIL_FETCH_TIMEOUT_MS) : null;
-    return fetch(parsed.href, { credentials: 'same-origin', signal: controller ? controller.signal : undefined })
-      .then((response) => (response && response.ok ? response.text() : ''))
-      .then((html) => {
-        if (!html || html.length > DETAIL_FETCH_MAX_CHARS) return null;
-        return new DOMParser().parseFromString(html, 'text/html');
+    return fetch(parsed.href, {
+      credentials: 'same-origin',
+      signal: controller ? controller.signal : undefined,
+    })
+      .then((response) => {
+        if (!response || !response.ok) return null;
+        if (redirectedToOtherOrigin(response, location.origin)) return null;
+        if (!isHtmlContentType(response.headers && response.headers.get('content-type'))) return null;
+        return readBoundedText(response, DETAIL_RESPONSE_MAX_BYTES);
       })
+      .then((html) => (html ? new DOMParser().parseFromString(html, 'text/html') : null))
       .catch(() => null)
       .finally(() => {
         if (timer) clearTimeout(timer);
       });
+  }
+
+  // RISS 목록 행의 상세 링크는 페이지가 준 값이다. 쿠키를 싣고 가져오므로 상세 화면 주소(…/DetailView.do)만 허용한다
+  // (같은 출처의 다른 주소, 예를 들어 상태를 바꾸는 주소에 "DetailView.do"를 쿼리로 붙인 링크를 가져오지 않게).
+  function isRissDetailUrl(url) {
+    try {
+      return /\/DetailView\.do$/i.test(new URL(url, location.href).pathname);
+    } catch (_error) {
+      return false;
+    }
   }
 
   function enrichRissContextFromDetail(context, container) {
@@ -570,7 +592,7 @@ export function startPaperContent() {
       return;
     }
     const detailUrl = detailUrlFromContainer(container);
-    if (!detailUrl) {
+    if (!detailUrl || !isRissDetailUrl(detailUrl)) {
       return;
     }
     fetchSameOriginDocument(detailUrl).then((doc) => {

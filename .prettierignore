@@ -1,0 +1,12 @@
+legacy-paper/
+legacy-archreport/
+.output/
+.wxt/
+pnpm-lock.yaml
+PLAN.md
+# 원작자 문서·디자인 파일. 형식만 바꾸는 변경을 만들지 않는다.
+README.md
+CITATION.cff
+banner_source/
+# 1.19에서 교체할 때까지 그대로 둔다.
+.github/

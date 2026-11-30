@@ -392,7 +392,12 @@ const E2E_ALLOWED_SITES = [
   { origin: 'https://lib.opaque-univ.ac.kr', kind: 'proxy' },
 ];
 async function seedAllowedSites(b) {
-  const worker = (await b.targets()).find((t) => t.type === 'service_worker' && t.url.endsWith('/background.js'));
+  // 브라우저를 막 띄운 직후에는 서비스 워커 대상이 아직 안 보일 수 있다. 잠깐 기다리며 다시 찾는다.
+  let worker;
+  for (let i = 0; i < 30 && !worker; i++) {
+    worker = (await b.targets()).find((t) => t.type === 'service_worker' && t.url.endsWith('/background.js'));
+    if (!worker) await sleep(100);
+  }
   if (!worker) throw new Error('허용 목록을 넣을 서비스 워커가 없다');
   await b.evalIn(
     worker.targetId,

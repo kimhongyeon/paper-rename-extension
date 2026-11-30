@@ -478,7 +478,7 @@ export function createReportBackground(options = {}) {
   function isEminwonHostUrl(url) {
     try {
       const parsed = new URL(url);
-      return /^https?:$/.test(parsed.protocol) && hostMatchesDomain(parsed.hostname, EMINWON_HOST);
+      return parsed.protocol === 'https:' && !parsed.port && hostMatchesDomain(parsed.hostname, EMINWON_HOST);
     } catch (_error) {
       return false;
     }

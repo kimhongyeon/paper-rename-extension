@@ -1,8 +1,10 @@
 // 이 프레임에서 보고서 쪽 콘텐츠 스크립트를 돌릴지 정한다.
-// 원본 archreport manifest의 content_scripts.matches와 같은 범위다(1단계 동작 보존).
-// 범위를 정확한 도메인으로 좁히고 HTTP·IP를 정리하는 것은 2단계(S1, S5)에서 한다.
+// 도메인은 원본 archreport manifest의 content_scripts.matches와 같다.
+// 2.7(PLAN.md S5): HTTPS 주소만 해당하고, HTTP는 등록 목록의 `httpHosts`(HTTPS로 넘겨 주지 않는 페이지 호스트)만 받는다.
+// 파일 서버 116.67.83.213은 페이지가 없으므로 넣지 않는다.
+import { siteForHttpHost } from './registry';
 
-/** `*://*.도메인/*`과 같은 범위: 도메인 자신과 그 하위 도메인, http·https. */
+/** 도메인 자신과 그 하위 도메인(HTTPS). */
 const REPORT_DOMAINS = [
   'heritage.go.kr',
   'cha.go.kr',
@@ -13,9 +15,6 @@ const REPORT_DOMAINS = [
   'iha.go.kr',
 ] as const;
 
-/** `http://116.67.83.213/*`: 이 주소는 HTTP일 때만 해당한다. */
-const REPORT_HTTP_HOSTS = ['116.67.83.213'] as const;
-
 export function isReportFrameUrl(value: string): boolean {
   let url: URL;
   try {
@@ -24,9 +23,10 @@ export function isReportFrameUrl(value: string): boolean {
     return false;
   }
   const host = url.hostname.toLowerCase();
-  if (url.protocol === 'http:' && (REPORT_HTTP_HOSTS as readonly string[]).includes(host)) return true;
-  if (url.protocol !== 'http:' && url.protocol !== 'https:') return false;
-  return REPORT_DOMAINS.some((domain) => host === domain || host.endsWith(`.${domain}`));
+  const inDomains = REPORT_DOMAINS.some((domain) => host === domain || host.endsWith(`.${domain}`));
+  if (!inDomains || url.port) return false;
+  if (url.protocol === 'https:') return true;
+  return url.protocol === 'http:' && siteForHttpHost(host)?.kind === 'report';
 }
 
 /**

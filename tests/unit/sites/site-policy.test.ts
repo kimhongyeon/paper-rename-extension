@@ -153,3 +153,39 @@ describe('isRegisteredSiteUrl', () => {
     expect(isRegisteredSiteUrl('not a url')).toBe(false);
   });
 });
+
+describe('HTTP·IP 주소 (2.7, PLAN.md S5)', () => {
+  it('등록 사이트는 HTTPS 주소만 해당한다', () => {
+    expect(isAcademicSite('https://www.kci.go.kr/a')).toBe(true);
+    expect(isAcademicSite('http://www.kci.go.kr/a')).toBe(false);
+    expect(isReportSite('http://www.heritage.go.kr/a')).toBe(false);
+    expect(isReportSite('http://www.e-minwon.go.kr/a')).toBe(false);
+    expect(isRegisteredSiteUrl('http://www.dbpia.co.kr/a')).toBe(false);
+  });
+
+  it('HTTPS로 넘겨 주지 않는 호스트는 정확한 호스트만 HTTP로도 받는다', () => {
+    expect(isAcademicSite('http://www.riss.kr/search/detail/DetailView.do')).toBe(true);
+    expect(isReportSite('http://portal.nrich.go.kr/kor/originalUsrView.do')).toBe(true);
+    // 같은 사이트라도 예외 목록에 없는 하위 호스트는 HTTP로 받지 않는다
+    expect(isAcademicSite('http://evil.riss.kr/a')).toBe(false);
+    expect(isReportSite('http://www.nrich.go.kr/a')).toBe(false);
+  });
+
+  it('보고서 PDF 파일 서버 IP는 HTTP 다운로드 주소로만 인식한다', () => {
+    const pdf = 'http://116.67.83.213/NEW_PDF/경주 월성 시ㆍ발굴조사보고서 1권(시굴조사).pdf';
+    expect(isReportSite(pdf)).toBe(true);
+    expect(isReportSite('https://116.67.83.213/NEW_PDF/a.pdf')).toBe(false);
+    expect(isReportSite('http://116.67.83.214/NEW_PDF/a.pdf')).toBe(false);
+    expect(isReportSite('http://x.116.67.83.213/a.pdf')).toBe(false);
+  });
+
+  it('기본이 아닌 포트는 등록 사이트로 보지 않는다', () => {
+    expect(isAcademicSite('https://www.kci.go.kr:8443/a')).toBe(false);
+    expect(isReportSite('http://116.67.83.213:8080/a.pdf')).toBe(false);
+  });
+
+  it('느슨한 판정(팝업 표시·논문 쪽 양보)은 그대로다', () => {
+    expect(looksLikeReportSite('http://116.67.83.213/a.pdf')).toBe(true);
+    expect(looksLikeReportSite('http://www.heritage.go.kr/a')).toBe(true);
+  });
+});

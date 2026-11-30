@@ -1,5 +1,7 @@
 // 확장이 기본으로 인식하는 사이트 목록. 호스트 판정은 이 목록과의 정확한 비교로만 한다(PLAN.md S1).
-// 도메인 d는 호스트가 d와 같거나 `.d`로 끝날 때 해당한다(manifest 매치 패턴 `*://*.d/*`와 같은 범위).
+// 도메인 d는 호스트가 d와 같거나 `.d`로 끝날 때 해당한다.
+// 등록 사이트는 HTTPS 주소만 해당한다(PLAN.md S5). HTTP로만 열리고 HTTPS로 넘겨 주지 않는 호스트는
+// `httpHosts`에 정확한 호스트로 따로 적는다(하위 도메인은 포함하지 않는다).
 // 1.0.0 기본 등록 범위는 PLAN.md 2.2절에 확정돼 있다. 목록에 없는 사이트는 사용자가 허용해야 한다.
 
 export type SiteKind = 'paper' | 'report';
@@ -8,6 +10,11 @@ export interface SiteEntry {
   id: string;
   kind: SiteKind;
   domains: readonly string[];
+  /**
+   * HTTP로도 받아 주는 정확한 호스트. 2026-11-30에 확인한 것만 적는다(PLAN.md V6):
+   * HTTP 주소가 HTTPS로 넘겨 주지 않고(리디렉션 없음, HSTS 없음) 그대로 페이지를 내준다.
+   */
+  httpHosts?: readonly string[];
 }
 
 /** 구글 스칼라 국가별 도메인. `scholar.google.<아무 문자열>` 패턴은 쓰지 않는다. */
@@ -40,7 +47,7 @@ const GOOGLE_SCHOLAR_DOMAINS = [
 
 export const SITES: readonly SiteEntry[] = [
   // 국내 학술 DB (원본 site-policy.js의 ACADEMIC 정규식에서 옮김)
-  { id: 'riss', kind: 'paper', domains: ['riss.kr'] },
+  { id: 'riss', kind: 'paper', domains: ['riss.kr'], httpHosts: ['www.riss.kr', 'riss.kr'] },
   { id: 'dbpia', kind: 'paper', domains: ['dbpia.co.kr', 'dbpia.com'] },
   { id: 'kiss', kind: 'paper', domains: ['kiss.kstudy.com'] },
   { id: 'kci', kind: 'paper', domains: ['kci.go.kr'] },
@@ -57,7 +64,7 @@ export const SITES: readonly SiteEntry[] = [
   { id: 'google-scholar', kind: 'paper', domains: GOOGLE_SCHOLAR_DOMAINS },
   // 국가유산 (원본 REPORT 정규식에서 옮김. nihc·gogung·nch는 콘텐츠 스크립트가 없었지만 논문 쪽이 손을 떼는 대상이다)
   { id: 'heritage', kind: 'report', domains: ['heritage.go.kr'] },
-  { id: 'nrich', kind: 'report', domains: ['nrich.go.kr'] },
+  { id: 'nrich', kind: 'report', domains: ['nrich.go.kr'], httpHosts: ['portal.nrich.go.kr'] },
   { id: 'nihc', kind: 'report', domains: ['nihc.go.kr'] },
   { id: 'gogung', kind: 'report', domains: ['gogung.go.kr'] },
   { id: 'khs', kind: 'report', domains: ['khs.go.kr'] },
@@ -66,8 +73,10 @@ export const SITES: readonly SiteEntry[] = [
   { id: 'e-minwon', kind: 'report', domains: ['e-minwon.go.kr'] },
   { id: 'cihc', kind: 'report', domains: ['cihc.or.kr'] },
   { id: 'iha', kind: 'report', domains: ['iha.go.kr'] },
-  // HTTP·IP 주소 처리는 2.7(S5)에서 정한다. 그때까지 원본과 같이 둔다.
-  { id: 'heritage-ip', kind: 'report', domains: ['116.67.83.213'] },
+  // 국가유산청 보고서 PDF 파일 서버. 문화유산 페이지의 다운로드 링크가 `http://116.67.83.213/NEW_PDF/…`를 가리킨다.
+  // 2026-11-30 확인: HTTP로 실제 PDF를 내주고(200), HTTPS는 응답하지 않으며, 웹 페이지는 없다(다른 경로는 500).
+  // 그래서 HTTP 다운로드 주소로만 인식하고, 콘텐츠 스크립트를 돌릴 프레임으로는 보지 않는다(report-frame.ts).
+  { id: 'heritage-files', kind: 'report', domains: [], httpHosts: ['116.67.83.213'] },
 ];
 
 /** 호스트가 도메인과 같거나 그 하위 도메인인가. */
@@ -76,7 +85,24 @@ export function hostMatchesDomain(host: string, domain: string): boolean {
   return h === domain || h.endsWith(`.${domain}`);
 }
 
-/** 호스트에 해당하는 등록 사이트. 없으면 undefined. */
+/** 호스트에 해당하는 등록 사이트(HTTPS 기준). 없으면 undefined. */
 export function siteForHost(host: string): SiteEntry | undefined {
   return SITES.find((site) => site.domains.some((domain) => hostMatchesDomain(host, domain)));
+}
+
+/** HTTP 주소로 받아 주는 등록 사이트(정확한 호스트). 없으면 undefined. */
+export function siteForHttpHost(host: string): SiteEntry | undefined {
+  const h = host.toLowerCase();
+  return SITES.find((site) => site.httpHosts?.includes(h));
+}
+
+/**
+ * 주소에 해당하는 등록 사이트. HTTPS는 도메인과 하위 도메인, HTTP는 `httpHosts`의 정확한 호스트만 본다.
+ * 포트가 붙은 주소는 기본 포트가 아니면 해당하지 않는다.
+ */
+export function siteForUrl(url: URL): SiteEntry | undefined {
+  if (url.port) return undefined;
+  if (url.protocol === 'https:') return siteForHost(url.hostname);
+  if (url.protocol === 'http:') return siteForHttpHost(url.hostname);
+  return undefined;
 }

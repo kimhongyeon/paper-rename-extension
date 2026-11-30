@@ -7,7 +7,7 @@
 //    원본(legacy-paper/src/site-policy.js) 그대로. 어느 호스트에서든 하이픈 호스트·URL 파라미터·경로에 박힌 주소를 풀어 본다.
 //    유사 호스트에 속을 수 있으므로 "손을 떼는" 판단(상대 쪽에 양보, 순서 정하기)과 파서 힌트에만 쓴다.
 //    손을 떼는 판단은 속아도 결과가 "이름을 안 바꿈"이라 안전하다.
-import { hostMatchesDomain, siteForHost, SITES, type SiteKind } from './registry';
+import { hostMatchesDomain, siteForUrl, SITES, type SiteKind } from './registry';
 
 const ACADEMIC =
   /(?:^|\.)(?:riss\.kr|dbpia\.(?:co\.kr|com)|kiss\.kstudy\.com|kci\.go\.kr|earticle\.net|scholar\.kyobobook\.co\.kr|koreascience\.(?:or\.kr|kr)|scienceon\.kisti\.re\.kr|krm\.or\.kr|nanet\.go\.kr|nl\.go\.kr|scholar\.google\.[a-z.]+|dcollection(?:\.net|\.[a-z0-9.-]+)|history\.seoul\.go\.kr)(?:\.|$)/i;
@@ -269,7 +269,7 @@ function trustedCandidates(value: unknown): URL[] {
 }
 
 function registeredKind(url: URL): SiteKind | undefined {
-  return siteForHost(url.hostname)?.kind;
+  return siteForUrl(url)?.kind;
 }
 
 /**
@@ -297,7 +297,7 @@ export function isRegisteredSiteUrl(value: unknown): boolean {
   const url = toUrl(String(value || ''));
   if (!url) return false;
   const target = url.protocol === 'blob:' ? toUrl(url.pathname) : url;
-  return Boolean(target && (target.protocol === 'http:' || target.protocol === 'https:') && registeredKind(target));
+  return Boolean(target && registeredKind(target));
 }
 
 /** 사용자가 허용한 일반 사이트(kind 'site')의 주소인가. */

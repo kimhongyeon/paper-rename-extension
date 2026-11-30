@@ -1,0 +1,52 @@
+/*
+ * 안쪽 화면이 원래 두 확장의 팝업 크기를 그대로 갖도록 한다.
+ * 논문: 가로 400px, 보고서: 가로 480px(원본 options.css의 body.is-popup), 세로는 둘 다 550px.
+ * 탭 줄(37px)만큼 전체 높이를 늘린다(크롬 팝업 최대 높이 600px 안).
+ */
+html,
+body {
+  margin: 0;
+  width: 400px;
+  height: 587px;
+  overflow: hidden;
+  font-family: system-ui, sans-serif;
+  background: #f6f7f9;
+}
+
+body[data-panel='report'] {
+  width: 480px;
+}
+
+.panel-tabs {
+  display: flex;
+  height: 36px;
+  border-bottom: 1px solid #d9dee8;
+  background: #ffffff;
+}
+
+.panel-tabs button {
+  flex: 1;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 13px;
+  color: #697386;
+  cursor: pointer;
+}
+
+.panel-tabs button[aria-selected='true'] {
+  color: #20242c;
+  font-weight: 600;
+  box-shadow: inset 0 -2px 0 #0b6bcb;
+}
+
+.panel-frame {
+  display: block;
+  width: 100%;
+  height: 550px;
+  border: 0;
+}
+
+.panel-frame[hidden] {
+  display: none;
+}

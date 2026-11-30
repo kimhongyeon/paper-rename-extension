@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>논문·보고서 PDF 인용식 파일명</title>
+    <link rel="stylesheet" href="./style.css" />
+    <script type="module" src="./main.ts"></script>
+  </head>
+  <body>
+    <!-- 1단계: 원래 두 확장의 팝업 화면을 탭으로 나란히 둔다. 3단계에서 React로 다시 만든다. -->
+    <nav class="panel-tabs" role="tablist">
+      <button type="button" role="tab" data-panel="paper" aria-selected="false">논문</button>
+      <button type="button" role="tab" data-panel="report" aria-selected="false">보고서</button>
+    </nav>
+    <iframe class="panel-frame" data-panel="paper" title="논문" hidden></iframe>
+    <iframe class="panel-frame" data-panel="report" title="보고서" hidden></iframe>
+  </body>
+</html>

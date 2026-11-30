@@ -2,6 +2,7 @@
 // 원본: legacy-paper/src/background.js. 1단계 이식: 모듈 최상위 상태를 팩토리 안으로 옮기고,
 // 공존 프로토콜(coop.js)과 다운로드·메시지 리스너 등록을 뺐다. 그 밖의 본문은 그대로다.
 // chrome.* 콜백 호출과 hasChromeApi 검사는 2.18까지 그대로 둔다(크롬에서 WXT의 browser는 chrome과 같다).
+import { typeAllowsRename } from '../../core/download/document-type';
 import * as constants from './constants';
 import * as filenameModule from './filename';
 import * as metadataModule from './metadata';
@@ -571,6 +572,15 @@ export function createPaperBackground(options = {}) {
     // 이름은 이미 그쪽에서 정했고, 여기서 다시 논문 파일명을 씌우면 확장자가 어긋난다.
     const ownId = typeof chrome !== 'undefined' && chrome.runtime ? chrome.runtime.id : '';
     if (ownId && downloadItem.byExtensionId === ownId) {
+      return false;
+    }
+    // 2.9(PLAN.md S7): 문서(.pdf 등)일 때만 개입한다. .ris·.csv·이미지는 건드리지 않는다.
+    // 형식을 알 수 없으면(이름에 확장자가 없고 MIME도 octet-stream 등) 등록 사이트의 다운로드일 때만 개입한다(.pdf가 붙는다).
+    if (
+      !typeAllowsRename(downloadItem, () =>
+        downloadValues(downloadItem).some((value) => constants.isAcademicSite(value)),
+      )
+    ) {
       return false;
     }
     return (

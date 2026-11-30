@@ -96,7 +96,7 @@ function chooseExtension(originalFilename, downloadItem) {
   const candidates = [
     extensionFromFilename(item.filename),
     MIME_EXTENSIONS[mime] || '',
-    extensionFromFilename(originalFilename),
+    // 2.9(PLAN.md S7): 페이지가 보낸 originalFilename은 형식 판정에 쓰지 않는다(페이지가 형식을 속일 수 있다).
     extensionFromFilename(item.finalUrl || item.url),
   ];
   return candidates.find((ext) => ext && DOCUMENT_EXTENSIONS.test(ext)) || '.pdf';

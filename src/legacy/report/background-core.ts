@@ -2,6 +2,7 @@
 // 원본: legacy-archreport/src/background.js. 1단계 이식: 모듈 최상위 상태를 팩토리 안으로 옮기고,
 // 공존 프로토콜(coop.js)과 다운로드·메시지 리스너 등록을 뺐다. 그 밖의 본문은 그대로다.
 // chrome.* 콜백 호출과 hasChromeApi 검사는 2.18까지 그대로 둔다(크롬에서 WXT의 browser는 chrome과 같다).
+import { typeAllowsRename } from '../../core/download/document-type';
 import { runDecisionWithCallback } from '../../core/download/run-decision';
 import { isSaneReportContext } from '../../core/messaging/guard';
 import { hostMatchesDomain } from '../../core/sites/registry';
@@ -928,6 +929,16 @@ export function createReportBackground(options = {}) {
       }
 
       if (maybeCancelEminwonZip(downloadItem)) {
+        safeSuggest();
+        return;
+      }
+
+      // 2.9(PLAN.md S7): 문서일 때만 개입한다. 형식을 모르면 등록 보고서 사이트의 다운로드일 때만.
+      if (
+        !typeAllowsRename(downloadItem, () =>
+          downloadValues(downloadItem).some((value) => constants.sitePolicy.isReportSite(value)),
+        )
+      ) {
         safeSuggest();
         return;
       }

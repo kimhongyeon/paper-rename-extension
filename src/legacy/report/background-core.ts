@@ -1058,7 +1058,11 @@ export function createReportBackground(options = {}) {
       // 등록 사이트라 주소가 보인다. 링크를 누르는 순간의 loading으로는 판단하지 않는다.
       if (changeInfo && !changeInfo.url && changeInfo.status === 'complete' && tab && !tab.url) {
         chrome.storage.local.remove([`reportMetadata_${tabId}`]);
-        if (tabSources[String(tabId)]) {
+        // 이 이벤트로 워커가 막 깨어났으면 복원이 끝난 뒤에 지운다(onRemoved와 같다).
+        if (!stateRestored) {
+          forgottenTabsDuringRestore.add(String(tabId));
+          persistState();
+        } else if (tabSources[String(tabId)]) {
           delete tabSources[String(tabId)];
           persistState();
         }

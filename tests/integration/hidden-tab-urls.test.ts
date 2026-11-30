@@ -154,3 +154,91 @@ it('the report popup cache is cleared when the tab lands on a page whose address
   updated(worker, 22, { status: 'complete' });
   assert.equal(localValue(worker, 'reportMetadata_22'), undefined);
 });
+
+const VIEWER_DOWNLOAD = {
+  url: 'https://viewer.unlisted.example/files/doc.pdf',
+  referrer: 'https://viewer.unlisted.example/view?doc=A2',
+  filename: 'doc.pdf',
+  mime: 'application/pdf',
+};
+
+it('a later hidden load in the viewer (the download click) does not count as a page that loaded much later', async () => {
+  const worker = start({ tabs: [{ id: 41, windowId: 1, active: true }] });
+  seedPaper(worker, 40);
+  opened(worker, { id: 41, openerTabId: 40 });
+  updated(worker, 41, { status: 'complete' });
+  // 20초 읽은 뒤 링크를 누르며 다시 complete가 왔다.
+  worker.paper.recordHiddenTop(41, Date.now() + 20000);
+  const name = await suggestedName(worker, { id: 6, ...VIEWER_DOWNLOAD });
+  assert.ok(name && name.includes('고구려 산성의 축조 기법'), String(name));
+});
+
+it('a slow viewer whose first load finishes long after it opened still gets the paper name', async () => {
+  const worker = start({ tabs: [{ id: 41, windowId: 1, active: true }] });
+  seedPaper(worker, 40);
+  opened(worker, { id: 41, openerTabId: 40 });
+  worker.paper.recordHiddenTop(41, Date.now() + 20000);
+  const name = await suggestedName(worker, { id: 7, ...VIEWER_DOWNLOAD });
+  assert.ok(name && name.includes('고구려 산성의 축조 기법'), String(name));
+});
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+const sessionValue = (worker: Worker, key: string) => (worker.stores.session as Record<string, unknown>)[key];
+
+it('the popup page cache stays cleared when the hidden load is what wakes the worker', async () => {
+  const first = start();
+  seedPaper(first, 22);
+  const data = structuredClone(first.stores.session);
+  const woken = start({ data, asyncStorage: true });
+  updated(woken, 22, { status: 'complete' });
+  await wait(80);
+  const pages = (sessionValue(woken, 'paperRenamePageContexts') || []) as Array<{ tabId: number }>;
+  assert.equal(pages.filter((entry) => entry.tabId === 22).length, 0);
+});
+
+it('report tab sources stay cleared when the hidden load is what wakes the worker', async () => {
+  const data = {
+    archReportDownloadState: {
+      pendingContexts: [],
+      tabSources: {
+        '22': {
+          source: 'nrich',
+          pageUrl: 'https://portal.nrich.go.kr/kor/view.do',
+          frames: {},
+          capturedAt: Date.now(),
+        },
+      },
+    },
+  };
+  const woken = start({ data, asyncStorage: true });
+  updated(woken, 22, { status: 'complete' });
+  await wait(80);
+  const state = sessionValue(woken, 'archReportDownloadState') as { tabSources: Record<string, unknown> };
+  assert.equal(state.tabSources['22'], undefined);
+});
+
+it('a one-shot page whose address is hidden still names downloads started from it', async () => {
+  // 허용하지 않은 학술지 페이지가 다 뜬 뒤(주소 안 보임) 사용자가 툴바 아이콘으로 한 번 추출했다.
+  const worker = start({ tabs: [{ id: 40, windowId: 1, active: true }] });
+  updated(worker, 40, { status: 'complete' });
+  worker.message(
+    {
+      type: 'paper-rename-download-context',
+      context: {
+        metadata: meta,
+        scholarly: true,
+        pageUrl: 'https://journal.unlisted.example/article/2',
+        capturedAt: Date.now() + 5,
+      },
+    },
+    { tab: { id: 40 }, frameId: 0 },
+  );
+  const name = await suggestedName(worker, {
+    id: 8,
+    url: 'https://journal.unlisted.example/article/2/pdf',
+    referrer: 'https://journal.unlisted.example/article/2',
+    filename: 'article.pdf',
+    mime: 'application/pdf',
+  });
+  assert.ok(name && name.includes('고구려 산성의 축조 기법'), String(name));
+});

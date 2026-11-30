@@ -763,21 +763,31 @@ export function createPaperBackground(options = {}) {
 
   // 2.10b(PLAN.md S8.4 5번): tabs 권한이 없으면 등록·허용 사이트가 아닌 페이지의 주소가 보이지 않는다.
   // 그런 페이지가 탭에 다 뜨면(status complete인데 url이 없다) "허용 범위 밖의 페이지에 있다"고만 기록한다.
-  // at은 그 페이지가 뜬 시각, firstSite·firstUrl은 그 전에 보였던 첫 주소를 이어받는다.
+  // at은 주소가 보이던(또는 기록이 없던) 탭이 처음 숨은 페이지에 들어간 시각이다. 이미 숨은 페이지에 있던 탭은
+  // at을 바꾸지 않는다: 다운로드 링크를 누를 때의 로딩이나 뷰어 안의 이동을 "한참 뒤에 뜬 페이지"로 보지 않기 위해서다.
+  // firstSite·firstUrl은 그 전에 보였던 첫 주소를 이어받는다.
   function recordHiddenTop(tabId, at) {
     if (!validTabId(tabId)) {
       return;
     }
+    const now = Number(at) || Date.now();
     const previous = tabTops[String(tabId)];
     tabTops[String(tabId)] = {
       url: '',
       hidden: true,
-      at: Number(at) || Date.now(),
+      at: previous && previous.hidden ? previous.at : now,
       firstSite: previous && previous.firstSite ? previous.firstSite : '',
       firstUrl: previous && previous.firstUrl ? previous.firstUrl : '',
     };
     // 팝업에 보여 줄 "지금 페이지 정보"는 그 탭이 떠난 페이지의 것이므로 비운다. 다운로드 매칭용 정보는 남긴다.
-    pageContexts = pageContexts.filter((entry) => !entry || entry.tabId !== tabId);
+    // 서비스 워커가 이 이벤트로 막 깨어났으면 저장본이 아직 복원되지 않았다. 복원이 끝난 뒤에 지워야 저장본이 되살리지 않는다.
+    restoreContexts(() => {
+      const before = pageContexts.length;
+      pageContexts = pageContexts.filter(
+        (entry) => !entry || entry.tabId !== tabId || !entry.context || entry.context.capturedAt > now,
+      );
+      if (before !== pageContexts.length) persistContexts();
+    });
     persistContexts();
   }
 
@@ -948,8 +958,14 @@ export function createPaperBackground(options = {}) {
   function childStayedOnViewer(downloadItem, link) {
     const top = tabTops[String(downloadItem && downloadItem.tabId)];
     if (!top || !link || top.at - link.at <= 15000) return true;
-    // 2.10b: 주소가 보이지 않는 페이지가 한참 뒤에 떴다. 다운로드를 시작한 페이지(referrer)가 학술 사이트일 때만 뷰어로 본다.
-    if (top.hidden) return Boolean(downloadItem.referrer && constants.isAcademicSite(downloadItem.referrer));
+    // 2.10b: 주소가 보이지 않는 페이지가 한참 뒤에 떴다.
+    // - 처음부터 주소가 보이지 않은 탭(허용하지 않은 뷰어)은 언제 열렸는지 알 수 없으므로(첫 로딩이 느릴 수 있다)
+    //   시간으로 거르지 않고 뷰어 모양 판정(childLooksLikeViewer, referrer 기준)에 맡긴다.
+    // - 주소가 보이던 탭이 나중에 숨은 페이지로 갔으면, 다운로드를 시작한 페이지가 학술 사이트일 때만 뷰어로 본다.
+    if (top.hidden) {
+      if (!top.firstUrl) return true;
+      return Boolean(downloadItem.referrer && constants.isAcademicSite(downloadItem.referrer));
+    }
     // 같은 사이트 안에서 주소만 바뀐 것(뷰어의 쪽 넘김 등)이거나 학술 사이트면 계속 뷰어로 본다.
     return siteKey(top.url) === top.firstSite || constants.isAcademicSite(top.url);
   }

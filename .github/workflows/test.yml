@@ -2,25 +2,37 @@ name: test
 
 on:
   push:
-    branches: ["**"]
+    branches: ['**']
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
-  unit:
-    runs-on: ubuntu-latest
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          node-version: "20"
-      - name: 테스트 의존성 설치
-        run: npm ci
-      - name: 단위 테스트
-        run: npm test
-      - name: manifest.json 형식 검사
-        run: node -e "JSON.parse(require('fs').readFileSync('manifest.json','utf8'))"
-      - name: 소스 구문 검사
-        run: |
-          for f in src/*.js popup/popup.js; do
-            node --check "$f"
-          done
+          persist-credentials: false
+      # pnpm 버전은 package.json의 packageManager를 따른다.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          cache: pnpm
+      - name: 의존성 설치
+        run: pnpm install --frozen-lockfile
+      - name: 타입 검사
+        run: pnpm typecheck
+      - name: 린트
+        run: pnpm lint
+      - name: 형식 검사
+        run: pnpm format:check
+      - name: 단위·통합 테스트
+        run: pnpm test
+      - name: 운영 빌드
+        run: pnpm build
+      - name: 빌드 검사(권한·콘텐츠 스크립트)
+        run: pnpm check:build

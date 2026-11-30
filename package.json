@@ -20,7 +20,8 @@
     "format:check": "prettier --check .",
     "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test",
     "test": "vitest run",
-    "test:e2e": "pnpm build && node e2e/ui.cjs && node e2e/run.cjs && node e2e/sites.cjs"
+    "test:e2e": "pnpm build && node e2e/ui.cjs && node e2e/run.cjs && node e2e/sites.cjs",
+    "check:build": "node scripts/check-build.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

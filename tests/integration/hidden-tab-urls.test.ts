@@ -1,0 +1,145 @@
+// 콜백식 chrome 모의 워커(tests/legacy/helpers/worker.ts)를 쓴다.
+// 2.10b(PLAN.md S8.4): tabs·webNavigation 권한 없이 탭 관계를 추적한다. 권한이 없으면 등록·허용 사이트가 아닌
+// 페이지의 주소는 탭 정보(tab.url)와 onUpdated(changeInfo.url)에 나오지 않는다. 이 파일은 그 상태를 흉내 낸다:
+// 주소가 보이지 않는 페이지는 onUpdated가 { status: 'complete' }만, 탭 정보는 { id }만 준다.
+import assert from 'node:assert/strict';
+import { afterEach, it } from 'vitest';
+import { createWorker } from '../legacy/helpers/worker';
+
+type Worker = ReturnType<typeof createWorker>;
+type Tab = { id: number; openerTabId?: number; url?: string };
+type Item = { id: number; url: string; referrer: string; filename: string; mime: string };
+type Listener = (...args: unknown[]) => void;
+
+const workers: Worker[] = [];
+afterEach(() => {
+  workers.splice(0).forEach((w) => w.dispose());
+});
+function start(options: Record<string, unknown> = {}): Worker {
+  const worker = createWorker({ fastTimeouts: true, ...options });
+  workers.push(worker);
+  return worker;
+}
+
+const RISS_PAGE = 'https://www.riss.kr/search/detail/DetailView.do?control_no=A2';
+const meta = {
+  authors: ['이영희', '박민수'],
+  year: '2023',
+  titleMain: '고구려 산성의 축조 기법',
+  journalName: '고구려발해연구',
+  source: 'RISS',
+};
+
+function seedPaper(worker: Worker, tabId: number, pageUrl = RISS_PAGE) {
+  worker.message(
+    { type: 'paper-rename-download-context', context: { metadata: meta, pageUrl, capturedAt: Date.now() - 3000 } },
+    { tab: { id: tabId }, frameId: 0 },
+  );
+}
+const opened = (worker: Worker, tab: Tab) => worker.chrome.tabs.onCreated.listeners.forEach((fn: Listener) => fn(tab));
+const updated = (
+  worker: Worker,
+  tabId: number,
+  changeInfo: { status?: string; url?: string },
+  tab: Tab = { id: tabId },
+) => worker.chrome.tabs.onUpdated.listeners.forEach((fn: Listener) => fn(tabId, changeInfo, tab));
+const pageInfo = (worker: Worker) =>
+  (worker.message({ type: 'paper-rename-get-tab-page-info', tabId: 22 }, undefined) ?? {}) as { success?: boolean };
+const suggestedName = async (worker: Worker, item: Item) => {
+  const results = (await worker.download(item)) as Array<{ filename?: string } | undefined>;
+  return results.map((value) => value && value.filename).find(Boolean) || null;
+};
+
+it('a download in an unallowed viewer window opened by a paper tab gets the paper name', async () => {
+  // RISS 탭(40)이 허용하지 않은 뷰어 창(41)을 열었다. 뷰어 탭의 주소는 보이지 않고, 사용자는 그 창을 보고 있다.
+  const worker = start({ tabs: [{ id: 41, windowId: 1, active: true }] });
+  seedPaper(worker, 40);
+  opened(worker, { id: 41, openerTabId: 40 });
+  updated(worker, 41, { status: 'complete' });
+  const name = await suggestedName(worker, {
+    id: 1,
+    url: 'https://viewer.unlisted.example/files/doc.pdf',
+    referrer: 'https://viewer.unlisted.example/view?doc=A2',
+    filename: 'doc.pdf',
+    mime: 'application/pdf',
+  });
+  assert.ok(name && name.includes('고구려 산성의 축조 기법'), String(name));
+});
+
+it('a child tab that went straight to an unrelated page does not borrow the paper name', async () => {
+  const worker = start({ tabs: [{ id: 41, windowId: 1, active: true }] });
+  seedPaper(worker, 40);
+  opened(worker, { id: 41, openerTabId: 40 });
+  updated(worker, 41, { status: 'complete' });
+  const name = await suggestedName(worker, {
+    id: 2,
+    url: 'https://www.example-blog.com/manual.pdf',
+    referrer: 'https://www.example-blog.com/post',
+    filename: 'manual.pdf',
+    mime: 'application/pdf',
+  });
+  assert.equal(name, null);
+});
+
+it('the focused tab is not taken as the download tab when its own address is visible', async () => {
+  // 사용자가 보고 있는 탭(50)은 주소가 보이는 KCI 페이지다. 다운로드를 시작한 페이지(뷰어)는 그 탭이 아니다.
+  const worker = start({ tabs: [{ id: 50, windowId: 1, active: true }] });
+  seedPaper(worker, 40);
+  opened(worker, { id: 50, openerTabId: 40 });
+  updated(worker, 50, { status: 'loading', url: 'https://www.kci.go.kr/kciportal/main.kci' });
+  const name = await suggestedName(worker, {
+    id: 3,
+    url: 'https://viewer.unlisted.example/files/doc.pdf',
+    referrer: 'https://viewer.unlisted.example/view?doc=A2',
+    filename: 'doc.pdf',
+    mime: 'application/pdf',
+  });
+  assert.equal(name, null);
+});
+
+it('without a referrer the focused hidden tab is not guessed as the download tab', async () => {
+  const worker = start({ tabs: [{ id: 41, windowId: 1, active: true }] });
+  seedPaper(worker, 40);
+  opened(worker, { id: 41, openerTabId: 40 });
+  updated(worker, 41, { status: 'complete' });
+  const name = await suggestedName(worker, {
+    id: 5,
+    url: 'https://viewer.unlisted.example/files/doc.pdf',
+    referrer: '',
+    filename: 'doc.pdf',
+    mime: 'application/pdf',
+  });
+  assert.equal(name, null);
+});
+
+it('a paper tab that moved to an unallowed page does not name files from that page', async () => {
+  const worker = start({ tabs: [{ id: 40, windowId: 1, active: true }] });
+  seedPaper(worker, 40);
+  updated(worker, 40, { status: 'complete' });
+  const name = await suggestedName(worker, {
+    id: 4,
+    url: 'https://files.unlisted.example/report.pdf',
+    referrer: 'https://files.unlisted.example/list',
+    filename: 'report.pdf',
+    mime: 'application/pdf',
+  });
+  assert.equal(name, null);
+});
+
+it('the popup page cache is cleared when the tab lands on a page whose address is hidden', () => {
+  const worker = start();
+  seedPaper(worker, 22);
+  assert.equal(pageInfo(worker).success, true);
+  // 다운로드 링크를 누르는 순간의 loading으로는 지우지 않는다(0.2.0).
+  updated(worker, 22, { status: 'loading' });
+  assert.equal(pageInfo(worker).success, true);
+  updated(worker, 22, { status: 'complete' });
+  assert.equal(pageInfo(worker).success, false);
+});
+
+it('a page that finished loading with a visible address is not treated as hidden', () => {
+  const worker = start();
+  seedPaper(worker, 22);
+  updated(worker, 22, { status: 'complete' }, { id: 22, url: RISS_PAGE });
+  assert.equal(pageInfo(worker).success, true);
+});

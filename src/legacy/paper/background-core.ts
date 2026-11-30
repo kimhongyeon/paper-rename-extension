@@ -774,6 +774,26 @@ export function createPaperBackground(options = {}) {
     persistContexts();
   }
 
+  // 2.10b(PLAN.md S8.4 5번): tabs 권한이 없으면 등록·허용 사이트가 아닌 페이지의 주소가 보이지 않는다.
+  // 그런 페이지가 탭에 다 뜨면(status complete인데 url이 없다) "허용 범위 밖의 페이지에 있다"고만 기록한다.
+  // at은 그 페이지가 뜬 시각, firstSite·firstUrl은 그 전에 보였던 첫 주소를 이어받는다.
+  function recordHiddenTop(tabId, at) {
+    if (!validTabId(tabId)) {
+      return;
+    }
+    const previous = tabTops[String(tabId)];
+    tabTops[String(tabId)] = {
+      url: '',
+      hidden: true,
+      at: Number(at) || Date.now(),
+      firstSite: previous && previous.firstSite ? previous.firstSite : '',
+      firstUrl: previous && previous.firstUrl ? previous.firstUrl : '',
+    };
+    // 팝업에 보여 줄 "지금 페이지 정보"는 그 탭이 떠난 페이지의 것이므로 비운다. 다운로드 매칭용 정보는 남긴다.
+    pageContexts = pageContexts.filter((entry) => !entry || entry.tabId !== tabId);
+    persistContexts();
+  }
+
   // childTabId에서 부모 쪽으로 올라가며 ancestorTabId를 찾는다.
   // 찾으면 { depth, at }을 돌려준다. at은 ancestor 바로 아래 탭이 열린 시각이다.
   function lineageLink(childTabId, ancestorTabId) {
@@ -819,6 +839,11 @@ export function createPaperBackground(options = {}) {
     const same = constants.sitePolicy.sameUrl;
     if (!top || entry.context.capturedAt >= top.at || same(top.url, entry.context.pageUrl)) {
       return false;
+    }
+    // 2.10b: 컨텍스트를 담은 뒤 탭이 주소가 보이지 않는 페이지로 옮겨 갔다. 다운로드가 그 논문 페이지나
+    // 학술 사이트에서 시작된 것이 아니면 예전 논문과 무관하다고 본다(출처를 모르면 옮겨 간 쪽으로 본다).
+    if (top.hidden) {
+      return !(referrer && (same(referrer, entry.context.pageUrl) || constants.isAcademicSite(referrer)));
     }
     // 탭이 그 PDF 자체를 띄우고 있다(상세페이지 → PDF로 이동 → 저장). 이건 같은 논문이다.
     if (same(top.url, downloadItem.url) || same(top.url, downloadItem.finalUrl)) {
@@ -890,6 +915,30 @@ export function createPaperBackground(options = {}) {
     return validTabId(tabId) ? Object.assign({}, downloadItem, { tabId, tabIdResolved: true }) : downloadItem;
   }
 
+  // 2.10b(PLAN.md S8.4 2번): 다운로드를 시작한 페이지의 주소가 보이지 않으면(허용하지 않은 뷰어 등)
+  // referrer로 탭을 찾을 수 없다. 그때는 다운로드 순간 사용자가 보고 있는 탭을 그 탭으로 본다. 단 다음이 모두 맞을 때만:
+  // - 다운로드에 referrer가 있다(어느 페이지에서 시작했는지 모르면 활성 탭만으로 정하지 않는다)
+  // - 그 탭이 주소가 보이지 않는 페이지에 있다는 기록이 있다. 주소가 보이는 탭이었다면 referrer로 찾았을 것이다.
+  function withFocusedTab(downloadItem, focusInfo) {
+    if (!downloadItem || validTabId(downloadItem.tabId) || !downloadItem.referrer) return downloadItem;
+    const tabId = focusInfo && focusInfo.focusedTabId;
+    if (!validTabId(tabId)) return downloadItem;
+    const top = tabTops[String(tabId)];
+    if (!top || !top.hidden) return downloadItem;
+    return Object.assign({}, downloadItem, { tabId, tabIdResolved: true, tabIdFromFocus: true });
+  }
+
+  // 지금 보고 있는 탭으로 다운로드의 탭을 정해야 할 수도 있는가(포커스 조회를 문 앞에서 먼저 할지).
+  function mayNeedFocusedTab(downloadItem) {
+    return Boolean(
+      downloadItem &&
+      !validTabId(downloadItem.tabId) &&
+      downloadItem.referrer &&
+      isDocumentDownload(downloadItem) &&
+      pendingContexts.some((entry) => entry && isTrustedPaperContext(entry.context)),
+    );
+  }
+
   const DOCUMENT_DOWNLOAD_PATTERN = /\.(?:pdf|hwp|hwpx|doc|docx|epub|djvu|zip)(?:$|[?#])/i;
 
   function isDocumentDownload(downloadItem) {
@@ -930,6 +979,8 @@ export function createPaperBackground(options = {}) {
   function childStayedOnViewer(downloadItem, link) {
     const top = tabTops[String(downloadItem && downloadItem.tabId)];
     if (!top || !link || top.at - link.at <= 15000) return true;
+    // 2.10b: 주소가 보이지 않는 페이지가 한참 뒤에 떴다. 다운로드를 시작한 페이지(referrer)가 학술 사이트일 때만 뷰어로 본다.
+    if (top.hidden) return Boolean(downloadItem.referrer && constants.isAcademicSite(downloadItem.referrer));
     // 같은 사이트 안에서 주소만 바뀐 것(뷰어의 쪽 넘김 등)이거나 학술 사이트면 계속 뷰어로 본다.
     return siteKey(top.url) === top.firstSite || constants.isAcademicSite(top.url);
   }
@@ -941,7 +992,8 @@ export function createPaperBackground(options = {}) {
 
   function childLooksLikeViewer(downloadItem, entry) {
     const top = tabTops[String(downloadItem && downloadItem.tabId)];
-    const first = top && (top.firstUrl || top.url);
+    // 2.10b: 탭의 주소가 한 번도 보이지 않았으면(허용하지 않은 뷰어) 다운로드를 시작한 페이지 주소(referrer)로 판단한다.
+    const first = (top && (top.firstUrl || top.url)) || (downloadItem && downloadItem.referrer) || '';
     if (!first) return true;
     if (
       constants.isAcademicSite(first) ||
@@ -1446,6 +1498,9 @@ export function createPaperBackground(options = {}) {
           );
           if (before !== pageContexts.length) persistContexts();
           recordTabTop(tabId, changeInfo.url, Date.now());
+        } else if (changeInfo && changeInfo.status === 'complete' && tab && !tab.url) {
+          // 2.10b: 허용 범위 밖의 페이지가 다 떴다(주소가 보이지 않는다). 링크를 누르는 순간의 loading으로는 판단하지 않는다.
+          recordHiddenTop(tabId, Date.now());
         }
       });
     }
@@ -1539,13 +1594,22 @@ export function createPaperBackground(options = {}) {
         restoreContexts(() => {
           if (finished) return;
           downloadItem = withResolvedTab(rawDownloadItem);
-          if (settingsCache.enabled === false || !isPotentialPaperDownload(downloadItem)) {
+          if (settingsCache.enabled === false) {
             recordDownloadDiagnostic({ status: 'skipped', reason: skipReason(downloadItem), downloadItem });
             done();
             return;
           }
-          collectFocusInfo((focusInfo) => {
+          // 2.10b: 탭을 찾지 못한 문서 다운로드는 포커스 조회를 먼저 해 지금 보고 있는 탭을 다운로드의 탭으로 쓴다.
+          // 포커스 조회는 원래도 결정 경로에 있던 대기(700ms 상한)라 새 대기가 아니다.
+          const focusFirst = mayNeedFocusedTab(downloadItem);
+          const afterFocus = (focusInfo) => {
             if (finished) return;
+            downloadItem = withFocusedTab(downloadItem, focusInfo);
+            if (focusFirst && !isPotentialPaperDownload(downloadItem)) {
+              recordDownloadDiagnostic({ status: 'skipped', reason: skipReason(downloadItem), downloadItem });
+              done();
+              return;
+            }
             findContextEntry(
               downloadItem,
               (entry) => {
@@ -1571,7 +1635,17 @@ export function createPaperBackground(options = {}) {
               },
               focusInfo,
             );
-          });
+          };
+          if (focusFirst) {
+            collectFocusInfo(afterFocus);
+            return;
+          }
+          if (!isPotentialPaperDownload(downloadItem)) {
+            recordDownloadDiagnostic({ status: 'skipped', reason: skipReason(downloadItem), downloadItem });
+            done();
+            return;
+          }
+          collectFocusInfo(afterFocus);
         }),
       );
     } catch (_error) {
@@ -1622,7 +1696,9 @@ export function createPaperBackground(options = {}) {
     extractPaperId,
     recordNavigation,
     recordTabTop,
+    recordHiddenTop,
     resolveDownloadTabId,
+    withFocusedTab,
     findContextEntry,
     forgetTabContexts,
     handleTabRelation,

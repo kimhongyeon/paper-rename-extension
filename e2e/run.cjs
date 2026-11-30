@@ -434,11 +434,12 @@ const SCENARIOS = [
     expect: (name) => name.includes('경주 월성 발굴조사 보고서') && !name.startsWith('download'),
   },
   {
+    // 2.10b: viewer.unlisted.example은 e2e 빌드도 권한이 없어 운영처럼 뷰어 탭의 주소가 보이지 않는다.
     name: 'riss-popup-to-unknown-viewer-host',
     run: async (b) => {
       const p = await b.newPage(RISS('ART2'));
       await sleep(5000);
-      const pp = await clickOpensPage(b, p, '#riss-ext-viewer', 'viewer.publisher.example');
+      const pp = await clickOpensPage(b, p, '#riss-unlisted-viewer', 'viewer.unlisted.example');
       await sleep(1500);
       await b.click(pp, '#ext-viewer-dl');
       return p;

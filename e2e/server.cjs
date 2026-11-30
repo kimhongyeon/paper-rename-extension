@@ -152,7 +152,8 @@ function rissDetail(id, base) {
   <a id="riss-provider" href="javascript:void(0)" onclick="window.open('https://www.dbpia.co.kr/pdf/pdfView.do?nodeId=NODE${id.slice(3)}','orgView','width=900,height=700')">원문보기</a>
   <a id="riss-detail-dl" href="${base || ''}/search/download/FullTextDownload.do?control_no=${id}">원문 PDF 다운로드</a>
   <a id="riss-wander" href="https://www.example-blog.com/post" target="_blank">관련 블로그</a>
-  <a id="riss-ext-viewer" href="javascript:void(0)" onclick="window.open('https://viewer.publisher.example/view?doc=${id}','extView','width=900,height=700')">외부 원문보기</a>`,
+  <a id="riss-ext-viewer" href="javascript:void(0)" onclick="window.open('https://viewer.publisher.example/view?doc=${id}','extView','width=900,height=700')">외부 원문보기</a>
+  <a id="riss-unlisted-viewer" href="javascript:void(0)" onclick="window.open('https://viewer.unlisted.example/view?doc=${id}','unlistedView','width=900,height=700')">다른 외부 원문보기</a>`,
   );
 }
 
@@ -216,7 +217,7 @@ const server = http.createServer(require('./harness.cjs').tlsOptions(), (req, re
     if (path.startsWith('/pdf/download.do')) return sendPdf(res, `${url.searchParams.get('nodeId')}.pdf`);
   }
   if (host === 'scholar.google.co.kr') return sendHtml(res, scholarList());
-  if (host === 'viewer.publisher.example') {
+  if (host === 'viewer.publisher.example' || host === 'viewer.unlisted.example') {
     if (path === '/view')
       return sendHtml(
         res,

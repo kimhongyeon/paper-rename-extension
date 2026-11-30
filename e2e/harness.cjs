@@ -92,6 +92,7 @@ const HOSTS = [
   'lib.opaque-univ.ac.kr',
   'scholar.google.co.kr',
   'viewer.publisher.example',
+  'viewer.unlisted.example',
   'cdn.files.example',
 ];
 
@@ -388,7 +389,8 @@ function tlsOptions() {
 // 실제 사용자는 팝업의 허용 버튼으로 넣는다. e2e 빌드는 이 호스트의 권한을 미리 갖고 있어(wxt.config.ts),
 // 목록을 넣으면 백그라운드가 실제 등록 경로로 콘텐츠 스크립트를 등록한다. --no-allow로 실행하면 넣지 않는다.
 // 넣지 않는 가짜 호스트: www.example-blog.com(관련 없는 사이트), cdn.files.example(파일 서버),
-// viewer.publisher.example(사용자가 허용하지 않은 뷰어. 부모 탭의 서지로 이름을 정하는지 보는 시나리오다).
+// viewer.publisher.example(뷰어를 허용한 경우를 보는 시나리오만 넣는다), viewer.unlisted.example(e2e 빌드도 권한이
+// 없는 뷰어. 운영처럼 탭 주소가 보이지 않는 상태에서 부모 탭의 서지로 이름을 정하는지 본다, 2.10b).
 const E2E_ALLOWED_SITES = [
   { origin: 'https://*.openlib.uos.ac.kr', kind: 'proxy' },
   { origin: 'https://libproxy.univ.ac.kr', kind: 'proxy' },

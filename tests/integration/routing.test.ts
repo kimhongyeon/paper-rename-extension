@@ -152,4 +152,46 @@ describe('통합 다운로드 라우팅', () => {
     });
     expect(both.badges.at(-1)).toBe('OFF');
   });
+
+  describe('허용한 프록시(PLAN.md S1, 2.2)', () => {
+    const PROXY_PAGE = 'https://www-riss-kr-ssl.openlib.uos.ac.kr/search/detail/DetailView.do?control_no=PX1';
+    const PROXY_DOWNLOAD =
+      'https://www-riss-kr-ssl.openlib.uos.ac.kr/search/download/FullTextDownload.do?control_no=PX1';
+    function seedProxyPaper(w: Worker): void {
+      // 서지 메타 태그가 없는 프록시 페이지(scholarly 아님): 프록시를 허용해야만 학술 사이트로 본다.
+      w.message(
+        {
+          type: 'paper-rename-download-context',
+          context: {
+            metadata: { titleMain: PAPER_TITLE, authors: ['논문저자'], year: '2025', source: 'RISS' },
+            pageUrl: PROXY_PAGE,
+            downloadUrl: '',
+            capturedAt: Date.now(),
+          },
+        },
+        { tab: { id: 22 }, frameId: 0 },
+      );
+    }
+
+    it('허용하지 않은 프록시의 다운로드는 이름을 바꾸지 않는다', async () => {
+      const w = worker();
+      seedProxyPaper(w);
+      expect(await download(w, PROXY_DOWNLOAD)).toBeUndefined();
+    });
+
+    it('허용한 프록시의 다운로드는 논문 이름', async () => {
+      const w = worker({ data: { allowedSites: [{ origin: 'https://*.openlib.uos.ac.kr', kind: 'proxy' }] } });
+      seedProxyPaper(w);
+      expect(await download(w, PROXY_DOWNLOAD)).toContain(PAPER_TITLE);
+    });
+
+    it('워커가 막 깨어나 저장소가 늦어도(비동기) 허용 목록을 읽은 뒤 판정한다', async () => {
+      const w = worker({
+        asyncStorage: true,
+        data: { allowedSites: [{ origin: 'https://*.openlib.uos.ac.kr', kind: 'proxy' }] },
+      });
+      seedProxyPaper(w);
+      expect(await download(w, PROXY_DOWNLOAD)).toContain(PAPER_TITLE);
+    });
+  });
 });

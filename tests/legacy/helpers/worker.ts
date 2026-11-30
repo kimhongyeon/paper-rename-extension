@@ -12,7 +12,7 @@ import { createReportBackground } from '../../../src/legacy/report/background-co
 const realSetTimeout = globalThis.setTimeout;
 const realClearTimeout = globalThis.clearTimeout;
 
-const SYNC_KEYS = new Set(['paperRenameSettings', 'paperRenameCustomPresets', 'archReportSettings']);
+const SYNC_KEYS = new Set(['paperRenameSettings', 'paperRenameCustomPresets', 'archReportSettings', 'allowedSites']);
 const SESSION_KEYS = new Set([
   'paperRenameRecentContexts',
   'paperRenamePageContexts',

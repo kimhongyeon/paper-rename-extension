@@ -3,6 +3,7 @@ import {
   createActionState,
   decideFilename,
   isReportFirst,
+  needsAllowedSites,
   startBackground,
   type BackgroundSide,
   type DownloadItemLike,
@@ -29,6 +30,16 @@ describe('isReportFirst', () => {
     expect(isReportFirst({ url: 'https://cdn.example/a.pdf', referrer: 'https://portal.nrich.go.kr/x' })).toBe(true);
     expect(isReportFirst({ url: 'https://www.riss.kr/a.pdf' })).toBe(false);
     expect(isReportFirst({})).toBe(false);
+  });
+});
+
+describe('needsAllowedSites', () => {
+  it('등록 사이트에서 시작된 다운로드는 허용 목록을 기다리지 않는다', () => {
+    expect(needsAllowedSites({ url: 'https://www.kci.go.kr/a.pdf' })).toBe(false);
+    expect(needsAllowedSites({ url: 'https://cdn.example/a.pdf', referrer: 'https://www.riss.kr/x' })).toBe(false);
+    expect(needsAllowedSites({ url: 'blob:https://www.heritage.go.kr/x' })).toBe(false);
+    expect(needsAllowedSites({ url: 'https://www-riss-kr-ssl.openlib.uos.ac.kr/a.pdf' })).toBe(true);
+    expect(needsAllowedSites({ url: 'https://example.org/a.pdf' })).toBe(true);
   });
 });
 

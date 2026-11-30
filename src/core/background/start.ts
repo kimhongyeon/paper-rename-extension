@@ -3,8 +3,10 @@
 import { runDecision, type LegacyDecide } from '../download/run-decision';
 import type { FilenameSuggestion } from '../download/suggestion';
 import { ACTION_STATE } from '../config/app';
+import { ALLOWED_SITES_WAIT_MS } from '../config/timing';
 import { messageSide } from '../messaging/messages';
-import { looksLikeReportSite } from '../sites/site-policy';
+import { startAllowedSites, waitForAllowedSites, type StorageApi } from '../sites/allowed-sites';
+import { isRegisteredSiteUrl, looksLikeReportSite } from '../sites/site-policy';
 
 /** 원본 coop.js의 LISTENER_DEADLINE_MS. 무슨 일이 있어도 다운로드를 이보다 오래 붙잡지 않는다. */
 export const LISTENER_DEADLINE_MS = 7000;
@@ -123,15 +125,27 @@ export function createActionState(api: ExtensionApi) {
 /**
  * 리스너를 등록한다. 서비스 워커가 깨어날 때 이벤트를 놓치지 않도록 반드시 동기적으로 끝난다.
  */
+/** 등록 사이트에서 시작된 다운로드는 허용 목록 없이 판정할 수 있다. 그 밖에는 목록을 먼저 읽어야 한다. */
+export function needsAllowedSites(item: DownloadItemLike): boolean {
+  return ![item.url, item.finalUrl, item.referrer].some((value) => Boolean(value) && isRegisteredSiteUrl(value));
+}
+
 export function startBackground(api: ExtensionApi, sides: Sides): void {
+  const allowedSitesReady = startAllowedSites(api as StorageApi);
   api.downloads.onDeterminingFilename.addListener((item, suggest) => {
-    decideFilename(item, sides).then((suggestion) => {
-      try {
-        suggest(suggestion);
-      } catch {
-        // 다운로드가 이미 끝났거나 취소됐으면 suggest가 오류를 낸다. 할 수 있는 일이 없다.
-      }
-    });
+    // 등록 사이트는 기다리지 않는다(기존 시간 그대로). 그 밖에는 워커가 막 깨어났을 때만 잠깐 기다린다.
+    const ready = needsAllowedSites(item)
+      ? waitForAllowedSites(allowedSitesReady, ALLOWED_SITES_WAIT_MS)
+      : Promise.resolve();
+    ready
+      .then(() => decideFilename(item, sides))
+      .then((suggestion) => {
+        try {
+          suggest(suggestion);
+        } catch {
+          // 다운로드가 이미 끝났거나 취소됐으면 suggest가 오류를 낸다. 할 수 있는 일이 없다.
+        }
+      });
     return true;
   });
   // 메시지 종류의 접두사(paper-rename- / arch-report-)로 한쪽에만 넘긴다. 모르는 메시지는 무시한다.

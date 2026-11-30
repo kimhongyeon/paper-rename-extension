@@ -10,4 +10,5 @@ node_modules/
 
 # WXT
 .output/
+.output-e2e/
 .wxt/

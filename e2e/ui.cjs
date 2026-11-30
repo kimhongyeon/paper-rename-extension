@@ -11,7 +11,7 @@ const arg = (k, d) => {
   const i = argv.indexOf(k);
   return i >= 0 ? argv[i + 1] : d;
 };
-const EXT = path.resolve(arg('--ext', path.join(__dirname, '../.output/chrome-mv3')));
+const EXT = path.resolve(arg('--ext', path.join(__dirname, '../.output-e2e/chrome-mv3')));
 if (!fs.existsSync(path.join(EXT, 'manifest.json'))) {
   console.error(`빌드 결과가 없다: ${EXT}. 먼저 pnpm build를 실행한다.`);
   process.exit(2);

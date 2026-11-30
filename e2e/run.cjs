@@ -1,5 +1,5 @@
 // node e2e/run.cjs [--ext DIR] [--only name] [--repeat N]
-// 원본: legacy-paper/tools/e2e/run.js. 두 확장 대신 통합 빌드(.output/chrome-mv3) 하나를 올린다.
+// 원본: legacy-paper/tools/e2e/run.js. 두 확장 대신 통합 e2e 빌드(.output-e2e/chrome-mv3, pnpm build:e2e) 하나를 올린다.
 // 설치 순서(--order), 한쪽만(--solo), 서로 찾기(--discover) 옵션은 확장이 하나라 없앴다.
 // 실행 전에 `pnpm build`가 필요하다(package.json의 test:e2e가 한다).
 const fs = require('node:fs');
@@ -13,7 +13,7 @@ const arg = (k, d) => {
   const i = argv.indexOf(k);
   return i >= 0 ? argv[i + 1] : d;
 };
-const EXT = path.resolve(arg('--ext', path.join(__dirname, '../.output/chrome-mv3')));
+const EXT = path.resolve(arg('--ext', path.join(__dirname, '../.output-e2e/chrome-mv3')));
 const ONLY = arg('--only', '');
 const REPEAT = Number(arg('--repeat', '1'));
 // 기본은 테스트용 학교 프록시를 허용한 상태로 돈다. --no-allow면 허용하지 않은 상태.

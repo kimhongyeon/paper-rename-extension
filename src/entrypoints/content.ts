@@ -3,16 +3,17 @@ import { browser } from 'wxt/browser';
 import { ALLOWED_SITES_WAIT_MS } from '../core/config/timing';
 import { startAllowedSites, waitForAllowedSites, type StorageApi } from '../core/sites/allowed-sites';
 import { frameUrlForMatching, isReportFrameUrl } from '../core/sites/report-frame';
+import { registeredMatchPatterns } from '../core/sites/registry';
 import { isRegisteredSiteUrl } from '../core/sites/site-policy';
 import { startPaperContent } from '../legacy/paper/content-core';
 import { startReportContent } from '../legacy/report/content-core';
 
 export const CONTENT_STARTED_MARK = '__paperRenameContentStarted';
 
-// 1단계: 기존 논문 확장과 같이 모든 http/https 페이지·프레임에 주입한다(동작 보존).
-// 2.10에서 등록 사이트와 사용자가 허용한 사이트로 좁힌다(PLAN.md S8).
+// 2.10(PLAN.md S8): manifest로는 등록 사이트에만 들어간다. 사용자가 허용한 사이트에는 백그라운드가
+// registerContentScripts로 같은 파일을 등록하고(allowed-registration), 미등록 사이트에서 팝업을 열면 한 번 주입한다.
 export default defineContentScript({
-  matches: ['https://*/*', 'http://*/*'],
+  matches: registeredMatchPatterns(),
   allFrames: true,
   runAt: 'document_idle',
   matchAboutBlank: true,

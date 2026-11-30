@@ -22,7 +22,7 @@ const unsafeHtml = [
 ];
 
 export default tseslint.config(
-  { ignores: ['.output/', '.wxt/', 'node_modules/'] },
+  { ignores: ['.output/', '.output-e2e/', '.wxt/', 'node_modules/'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {

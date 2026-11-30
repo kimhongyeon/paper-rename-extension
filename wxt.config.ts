@@ -1,15 +1,35 @@
 import { defineConfig } from 'wxt';
 import { APP_DESCRIPTION, APP_NAME } from './src/core/config/app';
+import { registeredMatchPatterns } from './src/core/sites/registry';
 
-// 1단계 값: 기존 두 확장 manifest의 합집합이다(동작 보존). 권한 축소는 2.10에서 한다.
+// 2.10(PLAN.md S8.1): 콘텐츠 스크립트와 필수 호스트 권한은 등록 사이트로 한정한다.
+// 그 밖의 사이트는 사용자가 팝업에서 허용할 때 선택 권한(optional_host_permissions)으로 받는다.
+// tabs·webNavigation은 2.10b에서 뺀다.
+//
+// e2e 전용 빌드(WXT_E2E=1): 테스트용 가짜 호스트를 필수 호스트 권한에만 더한다. e2e는 허용 창을 누를 수 없으므로
+// 권한을 미리 갖게 하고, 허용 목록을 넣으면 실제 등록 경로(allowed-registration)로 스크립트가 등록된다.
+// 콘텐츠 스크립트 matches에는 넣지 않는다. 결과는 .output-e2e에 따로 두어 운영 zip에 섞이지 않게 한다.
+// check:build가 운영 빌드에 이 호스트가 없는지 확인한다.
+const E2E = process.env.WXT_E2E === '1';
+const E2E_TEST_HOST_PATTERNS = [
+  'https://openlib.uos.ac.kr/*',
+  'https://*.openlib.uos.ac.kr/*',
+  'https://libproxy.univ.ac.kr/*',
+  'https://lib.opaque-univ.ac.kr/*',
+  'https://journal.example.org/*',
+];
+
 export default defineConfig({
   srcDir: 'src',
+  outDir: E2E ? '.output-e2e' : '.output',
   imports: false,
   manifest: {
     name: APP_NAME,
     description: APP_DESCRIPTION,
-    permissions: ['downloads', 'storage', 'tabs', 'webNavigation'],
-    host_permissions: ['https://*/*', 'http://*/*'],
+    permissions: ['downloads', 'storage', 'tabs', 'webNavigation', 'activeTab', 'scripting'],
+    host_permissions: [...registeredMatchPatterns(), ...(E2E ? E2E_TEST_HOST_PATTERNS : [])],
+    // HTTP는 HTTP 학교 프록시와 로컬 LLM 주소(11.8) 때문이다.
+    optional_host_permissions: ['https://*/*', 'http://*/*'],
     icons: {
       16: 'icons/icon-16.png',
       32: 'icons/icon-32.png',

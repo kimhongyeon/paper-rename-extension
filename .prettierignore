@@ -1,4 +1,5 @@
 .output/
+.output-e2e/
 .wxt/
 pnpm-lock.yaml
 PLAN.md

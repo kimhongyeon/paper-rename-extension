@@ -384,12 +384,16 @@ function tlsOptions() {
   return { key: fs.readFileSync(key), cert: fs.readFileSync(cert) };
 }
 
-// 테스트용 가짜 학교 프록시를 "사용자가 허용한 프록시"로 넣는다(PLAN.md S1, 2.2).
-// 실제 사용자는 팝업의 허용 버튼(2.10)으로 넣는다. --no-allow로 실행하면 넣지 않는다.
+// 테스트용 가짜 학교 프록시·출판사를 "사용자가 허용한 사이트"로 넣는다(PLAN.md S1, S8.5).
+// 실제 사용자는 팝업의 허용 버튼으로 넣는다. e2e 빌드는 이 호스트의 권한을 미리 갖고 있어(wxt.config.ts),
+// 목록을 넣으면 백그라운드가 실제 등록 경로로 콘텐츠 스크립트를 등록한다. --no-allow로 실행하면 넣지 않는다.
+// 넣지 않는 가짜 호스트: www.example-blog.com(관련 없는 사이트), cdn.files.example(파일 서버),
+// viewer.publisher.example(사용자가 허용하지 않은 뷰어. 부모 탭의 서지로 이름을 정하는지 보는 시나리오다).
 const E2E_ALLOWED_SITES = [
   { origin: 'https://*.openlib.uos.ac.kr', kind: 'proxy' },
   { origin: 'https://libproxy.univ.ac.kr', kind: 'proxy' },
   { origin: 'https://lib.opaque-univ.ac.kr', kind: 'proxy' },
+  { origin: 'https://journal.example.org', kind: 'site' },
 ];
 async function seedAllowedSites(b) {
   // 브라우저를 막 띄운 직후에는 서비스 워커 대상이 아직 안 보일 수 있다. 잠깐 기다리며 다시 찾는다.
@@ -403,6 +407,16 @@ async function seedAllowedSites(b) {
     worker.targetId,
     `chrome.storage.sync.set({ allowedSites: ${JSON.stringify(E2E_ALLOWED_SITES)} }).then(() => true)`,
   );
+  // 등록된 스크립트는 그 뒤에 여는 페이지에만 들어간다. 모두 등록될 때까지 기다린다.
+  for (let i = 0; i < 50; i++) {
+    const count = await b.evalIn(
+      worker.targetId,
+      `chrome.scripting.getRegisteredContentScripts().then((s) => s.filter((x) => x.id.startsWith('allowed-site:')).length)`,
+    );
+    if (count === E2E_ALLOWED_SITES.length) return;
+    await sleep(100);
+  }
+  throw new Error('허용 사이트의 콘텐츠 스크립트가 등록되지 않았다');
 }
 
 module.exports = { launch, sleep, tlsOptions, PORT, seedAllowedSites, E2E_ALLOWED_SITES };

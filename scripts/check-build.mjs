@@ -8,13 +8,23 @@ import path from 'node:path';
 
 const OUT = path.resolve(process.argv[2] || '.output/chrome-mv3');
 
-// 1단계 기대값: 기존 두 확장 manifest의 합집합.
+// 2.10 기대값(PLAN.md S8.6). 등록 사이트 패턴은 손으로 관리하는 스냅샷과 비교한다(레지스트리에서 다시 만들지 않는다:
+// 레지스트리에 사이트가 실수로 더해지면 여기서 걸려야 한다). tabs·webNavigation은 2.10b에서 뺀다.
+const REGISTERED = JSON.parse(fs.readFileSync(new URL('./expected-registered-patterns.json', import.meta.url), 'utf8'));
 const EXPECTED = {
-  permissions: ['downloads', 'storage', 'tabs', 'webNavigation'],
-  host_permissions: ['http://*/*', 'https://*/*'],
-  optional_host_permissions: [],
-  content_script_matches: ['http://*/*', 'https://*/*'],
+  permissions: ['activeTab', 'downloads', 'scripting', 'storage', 'tabs', 'webNavigation'],
+  host_permissions: REGISTERED,
+  optional_host_permissions: ['http://*/*', 'https://*/*'],
+  content_script_matches: REGISTERED,
 };
+
+// e2e 전용 빌드(WXT_E2E=1)에만 들어가야 하는 테스트용 가짜 호스트.
+const E2E_ONLY_HOSTS = ['openlib.uos.ac.kr', 'univ.ac.kr', 'opaque-univ.ac.kr', 'example.org', 'publisher.example'];
+
+// 허용 사이트 등록·일회성 주입에 쓰는 콘텐츠 스크립트 경로 상수(src/core/sites/allowed-registration.ts).
+const CONTENT_SCRIPT_FILE = fs
+  .readFileSync(new URL('../src/core/sites/allowed-registration.ts', import.meta.url), 'utf8')
+  .match(/export const CONTENT_SCRIPT_FILE = '([^']+)'/)?.[1];
 
 // 1단계 완료 시점 콘텐츠 스크립트 크기(112,020바이트) + 20%.
 const CONTENT_SCRIPT_MAX_BYTES = 134_500;
@@ -31,6 +41,7 @@ const FORBIDDEN_IN_CONTENT = [
 const failures = [];
 const sorted = (list) => [...(list || [])].sort();
 const same = (a, b) => JSON.stringify(sorted(a)) === JSON.stringify(sorted(b));
+const matchesAll = (list) => (list || []).some((p) => p === '<all_urls>' || /^(\*|https?):\/\/\*\//.test(p));
 function check(ok, message) {
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${message}`);
   if (!ok) failures.push(message);
@@ -49,17 +60,31 @@ check(
 );
 check(
   same(manifest.host_permissions, EXPECTED.host_permissions),
-  `host_permissions = ${JSON.stringify(sorted(manifest.host_permissions))}`,
+  `host_permissions = 등록 사이트 스냅샷(${(manifest.host_permissions || []).length}개)`,
 );
 check(
   same(manifest.optional_host_permissions, EXPECTED.optional_host_permissions),
   `optional_host_permissions = ${JSON.stringify(sorted(manifest.optional_host_permissions))}`,
 );
 check(!('key' in manifest), 'manifest에 key가 없다');
+const manifestText = JSON.stringify(manifest);
+for (const host of E2E_ONLY_HOSTS) check(!manifestText.includes(host), `manifest에 e2e 전용 호스트 ${host}가 없다`);
+check(
+  !matchesAll(manifest.host_permissions) && !matchesAll(manifest.content_scripts?.flatMap((c) => c.matches || [])),
+  '필수 호스트 권한과 콘텐츠 스크립트 matches에 모든 사이트 패턴이 없다',
+);
 
 const contentScripts = manifest.content_scripts || [];
 const matches = contentScripts.flatMap((script) => script.matches || []);
-check(same(matches, EXPECTED.content_script_matches), `content_scripts.matches = ${JSON.stringify(sorted(matches))}`);
+check(
+  same(matches, EXPECTED.content_script_matches),
+  `content_scripts.matches = 등록 사이트 스냅샷(${matches.length}개)`,
+);
+const scriptFiles = contentScripts.flatMap((script) => script.js || []);
+check(
+  scriptFiles.length === 1 && scriptFiles[0] === CONTENT_SCRIPT_FILE,
+  `CONTENT_SCRIPT_FILE(${CONTENT_SCRIPT_FILE})이 manifest의 콘텐츠 스크립트(${scriptFiles.join(', ')})와 같다`,
+);
 
 for (const file of contentScripts.flatMap((script) => script.js || [])) {
   const code = fs.readFileSync(path.join(OUT, file), 'utf8');

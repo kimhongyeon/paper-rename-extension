@@ -5,6 +5,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { afterEach, it as test, vi } from 'vitest';
+import { registeredMatchPatterns } from '../../src/core/sites/registry';
 import contentScript from '../../src/entrypoints/content';
 import { startPaperContent } from '../../src/legacy/paper/content-core';
 import { createWorker as createLegacyWorker } from './helpers/worker';
@@ -118,7 +119,11 @@ test('unknown publisher in HTTP iframe can be read by popup through its tab cach
   // 원본은 manifest.json의 content_scripts[0]을 봤다. 이제는 엔트리포인트 정의를 본다.
   const script = contentScript;
   assert.ok(script.allFrames && script.matchAboutBlank && script.matchOriginAsFallback);
-  assert.ok(script.matches.includes('http://*/*'));
+  // 2.10(PLAN.md S8.5): 원본은 모든 http 페이지에 들어갔다(matches에 'http://*/*').
+  // 이제 manifest로는 등록 사이트에만 들어가고, 이런 출판사는 사용자가 허용해야 등록 스크립트로 들어간다.
+  // 위의 추출·탭 캐시 동작은 허용된 사이트에서 그대로다.
+  assert.ok(!script.matches.includes('http://*/*') && !script.matches.includes('https://*/*'));
+  assert.deepEqual(script.matches, registeredMatchPatterns());
 });
 test('scholarly JSON-LD on an unknown publisher is accepted, news Article is not', () => {
   const make = (type) =>

@@ -4,11 +4,9 @@ import * as reportConstants from '../../../src/legacy/report/constants';
 import { messageSide, PAPER_MESSAGES, REPORT_MESSAGES } from '../../../src/core/messaging/messages';
 
 describe('messages', () => {
-  it('이식한 코드의 메시지 이름과 같다(공존 프로토콜용 COOP_STATUS 제외)', () => {
-    const { COOP_STATUS: _p, ...paper } = paperConstants.MESSAGES;
-    const { COOP_STATUS: _r, ...report } = reportConstants.MESSAGES;
-    expect(paper).toEqual(PAPER_MESSAGES);
-    expect(report).toEqual(REPORT_MESSAGES);
+  it('이식한 코드의 메시지 이름과 같다', () => {
+    expect(paperConstants.MESSAGES).toEqual(PAPER_MESSAGES);
+    expect(reportConstants.MESSAGES).toEqual(REPORT_MESSAGES);
   });
 
   it('모든 메시지 이름에 쪽을 가리는 접두사가 있다', () => {

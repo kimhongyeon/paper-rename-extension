@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>논문 PDF 인용식 파일명</title>
+    <link rel="stylesheet" href="./style.css" />
+    <script type="module" src="./main.ts"></script>
+  </head>
+  <body>
+    <main class="shell">
+      <header class="topbar">
+        <div>
+          <h1>파일명 조립</h1>
+          <p id="page-source">샘플 논문</p>
+        </div>
+        <label class="switch">
+          <input id="enabled-toggle" type="checkbox" />
+          <span class="switch-track" aria-hidden="true"></span>
+          <span id="enabled-label">켜짐</span>
+        </label>
+      </header>
+
+      <div id="academic-warning" class="academic-warning-banner" style="display: none">
+        ⚠️ 이 페이지는 학술 사이트가 아닙니다. 정보가 추출되지 않으므로 필요 시 수동으로 입력해 주세요.
+      </div>
+
+      <div class="tabs">
+        <button type="button" class="tab-btn active" data-tab="settings-tab">⚙️ 설정</button>
+        <button type="button" class="tab-btn" data-tab="meta-tab">📑 서지정보</button>
+      </div>
+
+      <section class="preview-panel">
+        <label for="preview-output">미리보기</label>
+        <output id="preview-output"></output>
+      </section>
+
+      <div id="settings-tab" class="tab-content active">
+        <section class="preset-panel">
+          <div class="preset-head">
+            <label for="preset-select">포맷 프리셋</label>
+            <div class="preset-controls">
+              <select id="preset-select">
+                <option value="custom">-- 사용자 정의 --</option>
+                <option value="default">기본 확장 양식 (저자, 연도, 제목...)</option>
+                <option value="academic">표준 학술지 양식 (저자, 제목... 연도)</option>
+                <option value="apa">APA 인용 양식 (저자 (연도)...)</option>
+                <option value="chicago">Chicago 인용 양식 (저자, 연도...)</option>
+                <option value="ieee">IEEE 인용 양식 (저자, 「제목」, vol...)</option>
+                <option value="year-first">연도 우선 정렬 (연도, 저자, 제목)</option>
+              </select>
+              <button type="button" id="save-preset" title="현재 포맷을 새 프리셋으로 저장">저장</button>
+              <button type="button" id="delete-preset" title="현재 선택된 사용자 프리셋 삭제" style="display: none">
+                삭제
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <section class="recipe-panel">
+          <div class="section-head">
+            <h2>현재 순서</h2>
+            <button type="button" id="reset-template">기본값</button>
+          </div>
+          <div id="recipe-list" class="recipe-list" aria-label="현재 파일명 순서"></div>
+        </section>
+
+        <section class="palette-panel">
+          <h2>항목</h2>
+          <div id="field-palette" class="palette-grid"></div>
+          <h2>구분</h2>
+          <div id="separator-palette" class="palette-grid compact"></div>
+        </section>
+
+        <section class="settings-row">
+          <label class="checkbox-row">
+            <input id="include-pages" type="checkbox" />
+            <span>쪽수 포함</span>
+          </label>
+          <label class="length-row">
+            <span>최대 길이</span>
+            <input id="max-length" type="number" min="40" max="240" step="10" />
+          </label>
+        </section>
+
+        <section class="settings-row">
+          <label class="folder-row">
+            <span>저장 폴더</span>
+            <input id="download-folder" type="text" placeholder="비우면 다운로드 폴더에 바로 저장" />
+          </label>
+          <p class="settings-hint">
+            다운로드 폴더 기준 하위 경로입니다. <code>{year}</code>를 쓰면 발행연도별로 나뉩니다. 예) <code>논문</code>,
+            <code>논문/{year}</code>
+          </p>
+        </section>
+
+        <section class="settings-row">
+          <label class="checkbox-row">
+            <input id="use-crossref" type="checkbox" />
+            <span>DOI로 부족한 서지 채우기 (Crossref)</span>
+          </label>
+          <p class="settings-hint">
+            사이트에서 못 읽은 칸이 있을 때만 DOI를 Crossref에 조회해 <strong>빈 칸만</strong> 채웁니다. 사이트가 준
+            한글 제목·학술지명은 덮어쓰지 않습니다. 켜면 어떤 논문을 보는지가 Crossref에 전달되므로 기본값은 꺼짐입니다.
+          </p>
+        </section>
+        <section class="settings-row select-settings">
+          <label class="select-row">
+            <span>논문 제목 기호</span>
+            <select id="title-bracket-mode">
+              <option value="single">홑낫표 「」 (기본값)</option>
+              <option value="double">겹낫표 『』</option>
+              <option value="angle">화살꺾쇠 〈〉</option>
+              <option value="doubleAngle">겹화살꺾쇠 ≪≫</option>
+              <option value="none">기호 없음</option>
+            </select>
+          </label>
+          <label class="select-row">
+            <span>학술지명 기호</span>
+            <select id="journal-bracket-mode">
+              <option value="double">겹낫표 『』 (기본값)</option>
+              <option value="single">홑낫표 「」</option>
+              <option value="angle">화살꺾쇠 〈〉</option>
+              <option value="doubleAngle">겹화살꺾쇠 ≪≫</option>
+              <option value="none">기호 없음</option>
+            </select>
+          </label>
+          <label class="select-row">
+            <span>학위논문 학과 표시</span>
+            <select id="thesis-dept-mode">
+              <option value="none">표시 안 함 (기본값)</option>
+              <option value="plain">학과명 표시</option>
+            </select>
+          </label>
+          <label class="select-row">
+            <span>학위논문 제목 기호</span>
+            <select id="thesis-title-bracket-mode">
+              <option value="double">겹낫표 『』 (기본값)</option>
+              <option value="single">홑낫표 「」</option>
+              <option value="angle">화살꺾쇠 〈〉</option>
+              <option value="doubleAngle">겹화살꺾쇠 ≪≫</option>
+              <option value="none">기호 없음</option>
+            </select>
+          </label>
+        </section>
+      </div>
+
+      <div id="meta-tab" class="tab-content">
+        <div class="meta-container">
+          <div class="meta-fields">
+            <div class="meta-row">
+              <label for="meta-authors">저자</label>
+              <div class="input-group">
+                <input id="meta-authors" type="text" placeholder="저자1, 저자2" />
+                <button type="button" class="copy-btn" data-target="meta-authors">복사</button>
+              </div>
+            </div>
+            <div class="meta-row">
+              <label for="meta-title-main">본제목</label>
+              <div class="input-group">
+                <input id="meta-title-main" type="text" placeholder="본제목" />
+                <button type="button" class="copy-btn" data-target="meta-title-main">복사</button>
+              </div>
+            </div>
+            <div class="meta-row">
+              <label for="meta-title-sub">부제목</label>
+              <div class="input-group">
+                <input id="meta-title-sub" type="text" placeholder="부제목" />
+                <button type="button" class="copy-btn" data-target="meta-title-sub">복사</button>
+              </div>
+            </div>
+            <div class="meta-row">
+              <label for="meta-journal">학술지명</label>
+              <div class="input-group">
+                <input id="meta-journal" type="text" placeholder="학술지명" />
+                <button type="button" class="copy-btn" data-target="meta-journal">복사</button>
+              </div>
+            </div>
+            <div class="meta-row-group">
+              <div class="meta-row compact">
+                <label for="meta-volume">권</label>
+                <div class="input-group">
+                  <input id="meta-volume" type="text" placeholder="권" />
+                  <button type="button" class="copy-btn" data-target="meta-volume">복사</button>
+                </div>
+              </div>
+              <div class="meta-row compact">
+                <label for="meta-issue">호</label>
+                <div class="input-group">
+                  <input id="meta-issue" type="text" placeholder="호" />
+                  <button type="button" class="copy-btn" data-target="meta-issue">복사</button>
+                </div>
+              </div>
+            </div>
+            <div class="meta-row">
+              <label for="meta-publisher">발행기관</label>
+              <div class="input-group">
+                <input id="meta-publisher" type="text" placeholder="발행기관" />
+                <button type="button" class="copy-btn" data-target="meta-publisher">복사</button>
+              </div>
+            </div>
+            <div class="meta-row">
+              <label for="meta-year">발행연도</label>
+              <div class="input-group">
+                <input id="meta-year" type="text" placeholder="발행연도" />
+                <button type="button" class="copy-btn" data-target="meta-year">복사</button>
+              </div>
+            </div>
+            <div class="meta-row-group">
+              <div class="meta-row compact">
+                <label for="meta-page-first">시작 쪽</label>
+                <div class="input-group">
+                  <input id="meta-page-first" type="text" placeholder="시작" />
+                  <button type="button" class="copy-btn" data-target="meta-page-first">복사</button>
+                </div>
+              </div>
+              <div class="meta-row compact">
+                <label for="meta-page-last">끝 쪽</label>
+                <div class="input-group">
+                  <input id="meta-page-last" type="text" placeholder="끝" />
+                  <button type="button" class="copy-btn" data-target="meta-page-last">복사</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="citation-box">
+            <label for="citation-output">조합된 인용 표기</label>
+            <div class="citation-output-group">
+              <textarea id="citation-output" readonly placeholder="인용 표기"></textarea>
+              <button type="button" id="copy-citation">인용 표기 복사</button>
+            </div>
+          </div>
+
+          <div class="citation-box">
+            <label>서지 내보내기 (Zotero · EndNote)</label>
+            <div class="export-buttons">
+              <button type="button" id="copy-bibtex">BibTeX 복사</button>
+              <button type="button" id="copy-ris">RIS 복사</button>
+              <button type="button" id="save-bibtex">.bib 저장</button>
+              <button type="button" id="save-ris">.ris 저장</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <footer>
+        <span id="save-status" role="status">저장됨</span>
+      </footer>
+    </main>
+  </body>
+</html>

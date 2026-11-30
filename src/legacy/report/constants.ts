@@ -14,7 +14,6 @@ const MESSAGES = {
   EMINWON_QUEUE_DOWNLOAD_STARTED: 'arch-report-eminwon-queue-download-started',
   REPORT_METADATA_EXTRACTED: 'arch-report-metadata-extracted',
   GET_REPORT_TITLE: 'arch-report-get-title',
-  COOP_STATUS: 'arch-report-coop-status',
 };
 
 const HOSTS = {

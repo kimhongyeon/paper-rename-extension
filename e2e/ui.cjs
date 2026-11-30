@@ -77,6 +77,28 @@ async function main() {
       `보고서 화면이 보인다 (${JSON.stringify(report)})`,
     );
     check(!s.frames.find((f) => f.panel === 'paper').visible, '논문 화면은 숨겨진다');
+
+    // 2.10(PLAN.md S8.3): 사이트 탭. 이 하네스에서는 팝업이 탭으로 열려 현재 탭이 확장 페이지라 "쓸 수 없음" 상태다.
+    await b.evalPage(popup, "document.querySelector('button[data-panel=site]').click()");
+    await sleep(500);
+    const site = await b
+      .evalPage(
+        popup,
+        `JSON.stringify({ selected: document.querySelector('[aria-selected=true]').dataset.panel,
+          visible: !document.querySelector('.site-panel').hidden && document.querySelector('.site-panel').offsetHeight > 0,
+          text: document.querySelector('.site-panel').innerText,
+          framesHidden: [...document.querySelectorAll('iframe')].every((f) => f.hidden) })`,
+      )
+      .then(JSON.parse);
+    check(site.selected === 'site' && site.visible && site.framesHidden, `사이트 탭이 보인다 (${site.selected})`);
+    check(
+      site.text.includes('허용한 사이트') && site.text.includes('쓸 수 없습니다'),
+      '사이트 탭에 상태와 목록이 있다',
+    );
+    if (process.env.E2E_SCREENSHOT) {
+      const shot = await b.cdp.send('Page.captureScreenshot', { format: 'png' }, popup.sessionId);
+      fs.writeFileSync(process.env.E2E_SCREENSHOT, Buffer.from(shot.data, 'base64'));
+    }
     check(popupErrors.length === 0, `팝업에 콘솔 오류가 없다 ${JSON.stringify(popupErrors)}`);
 
     const options = await b.newPage('about:blank');

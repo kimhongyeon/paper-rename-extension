@@ -12,8 +12,11 @@
     <nav class="panel-tabs" role="tablist">
       <button type="button" role="tab" data-panel="paper" aria-selected="false">논문</button>
       <button type="button" role="tab" data-panel="report" aria-selected="false">보고서</button>
+      <button type="button" role="tab" data-panel="site" aria-selected="false">사이트</button>
     </nav>
     <iframe class="panel-frame" data-panel="paper" title="논문" hidden></iframe>
     <iframe class="panel-frame" data-panel="report" title="보고서" hidden></iframe>
+    <!-- 2.10(PLAN.md S8.3): 사이트 허용. 3.11에서 다시 다듬는다. -->
+    <section class="site-panel" data-panel="site" hidden aria-live="polite"></section>
   </body>
 </html>

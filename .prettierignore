@@ -10,3 +10,5 @@ CITATION.cff
 banner_source/
 # 1.19에서 교체할 때까지 그대로 둔다.
 .github/
+# 실제 사이트 저장본. 바이트 그대로 둔다.
+tests/fixtures/

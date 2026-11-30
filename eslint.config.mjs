@@ -29,7 +29,7 @@ export default tseslint.config(
   {
     // 1단계에서 그대로 옮긴 코드. 2~4단계에서 해소하며 줄여 간다.
     // 코드를 고치지 않고 옮기는 것이 원칙이라 원본에 있던 문제는 경고로만 남긴다.
-    files: ['src/legacy/**'],
+    files: ['src/legacy/**', 'tests/legacy/**'],
     rules: {
       'no-empty': 'warn',
       '@typescript-eslint/no-explicit-any': 'warn',
@@ -37,6 +37,7 @@ export default tseslint.config(
       '@typescript-eslint/ban-ts-comment': ['error', { 'ts-nocheck': false }],
       'no-useless-escape': 'warn',
       'no-useless-assignment': 'warn',
+      'no-regex-spaces': 'warn',
       // 파일명에서 제어 문자를 지우는 정규식이 의도적으로 쓴다.
       'no-control-regex': 'off',
     },

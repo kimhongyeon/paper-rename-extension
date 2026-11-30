@@ -1,0 +1,141 @@
+// 서비스 워커 배선: 논문·보고서 두 쪽을 하나의 다운로드 리스너와 메시지 리스너로 묶는다.
+// 두 확장이 따로 있던 시절 coop.js의 chooseFinal·handleDetermining이 하던 일을 한 확장 안에서 한다.
+import { runDecision, type LegacyDecide } from '../download/run-decision';
+import type { FilenameSuggestion } from '../download/suggestion';
+import { ACTION_STATE } from '../config/app';
+import { isReportSite } from '../sites/site-policy';
+
+/** 원본 coop.js의 LISTENER_DEADLINE_MS. 무슨 일이 있어도 다운로드를 이보다 오래 붙잡지 않는다. */
+export const LISTENER_DEADLINE_MS = 7000;
+
+export interface DownloadItemLike {
+  id?: number;
+  url?: string;
+  finalUrl?: string;
+  referrer?: string;
+  filename?: string;
+  mime?: string;
+  byExtensionId?: string;
+  byExtensionName?: string;
+}
+
+type SendResponse = (response?: unknown) => void;
+
+/** 한쪽(논문 또는 보고서) 백그라운드가 엔트리포인트에 내놓는 것. */
+export interface BackgroundSide {
+  decide: LegacyDecide<DownloadItemLike>;
+  onMessage(message: unknown, sender: unknown, sendResponse: SendResponse): boolean | void;
+  registerListeners(): void;
+}
+
+export interface Sides {
+  paper: BackgroundSide;
+  report: BackgroundSide;
+}
+
+/** 보고서 사이트에서 시작된 다운로드면 보고서 쪽이 먼저다(원본 chooseFinal과 같은 규칙). */
+export function isReportFirst(item: DownloadItemLike): boolean {
+  return [item.url, item.finalUrl, item.referrer].some((value) => Boolean(value) && isReportSite(value));
+}
+
+/**
+ * 두 쪽의 결정을 동시에 시작하고, 우선순위가 높은 쪽의 제안을 쓴다. 그쪽이 제안하지 않으면 다른 쪽을 쓴다.
+ * 둘 다 없으면 undefined(원래 이름 유지). 전체가 LISTENER_DEADLINE_MS를 넘으면 그때까지 나온 것으로 정한다.
+ */
+export function decideFilename(
+  item: DownloadItemLike,
+  sides: Sides,
+  deadlineMs: number = LISTENER_DEADLINE_MS,
+): Promise<FilenameSuggestion | undefined> {
+  const order: (keyof Sides)[] = isReportFirst(item) ? ['report', 'paper'] : ['paper', 'report'];
+  const results: Partial<Record<keyof Sides, FilenameSuggestion | undefined>> = {};
+  const pick = () => {
+    for (const side of order) {
+      const suggestion = results[side];
+      if (suggestion) return suggestion;
+    }
+    return undefined;
+  };
+  return new Promise((resolve) => {
+    let finished = false;
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      clearTimeout(deadline);
+      resolve(pick());
+    };
+    const deadline = setTimeout(finish, deadlineMs);
+    let pending = order.length;
+    for (const side of order) {
+      runDecision(sides[side].decide, item).then((suggestion) => {
+        results[side] = suggestion;
+        pending -= 1;
+        if (pending === 0) finish();
+      });
+    }
+  });
+}
+
+/** 엔트리포인트가 넘기는 확장 API. 크롬에서는 WXT의 browser(= chrome)이고, 테스트에서는 콜백식 모의 객체다. */
+export interface ExtensionApi {
+  downloads: {
+    onDeterminingFilename: {
+      addListener(fn: (item: DownloadItemLike, suggest: (s?: FilenameSuggestion) => void) => boolean | void): void;
+    };
+  };
+  runtime: {
+    onMessage: { addListener(fn: (message: unknown, sender: unknown, sendResponse: SendResponse) => unknown): void };
+  };
+  action?: {
+    setBadgeText?(details: { text: string }): unknown;
+    setBadgeBackgroundColor?(details: { color: string }): unknown;
+    setTitle?(details: { title: string }): unknown;
+  };
+}
+
+/**
+ * 두 쪽의 켜짐 여부를 합쳐 툴바를 정한다. 둘 다 꺼졌을 때만 OFF 배지를 띄운다(PLAN.md 6.13).
+ * 아직 상태를 알리지 않은 쪽은 켜진 것으로 본다.
+ */
+export function createActionState(api: ExtensionApi) {
+  const enabled = { paper: true, report: true };
+  const apply = () => {
+    const off = !enabled.paper && !enabled.report;
+    api.action?.setBadgeText?.({ text: off ? ACTION_STATE.OFF_BADGE_TEXT : '' });
+    api.action?.setBadgeBackgroundColor?.({ color: ACTION_STATE.OFF_BADGE_COLOR });
+    api.action?.setTitle?.({ title: off ? ACTION_STATE.DISABLED_TITLE : ACTION_STATE.DEFAULT_TITLE });
+  };
+  return {
+    report: (side: keyof Sides, value: boolean) => {
+      enabled[side] = value;
+      apply();
+    },
+    get enabled() {
+      return { ...enabled };
+    },
+  };
+}
+
+/**
+ * 리스너를 등록한다. 서비스 워커가 깨어날 때 이벤트를 놓치지 않도록 반드시 동기적으로 끝난다.
+ */
+export function startBackground(api: ExtensionApi, sides: Sides): void {
+  api.downloads.onDeterminingFilename.addListener((item, suggest) => {
+    decideFilename(item, sides).then((suggestion) => {
+      try {
+        suggest(suggestion);
+      } catch {
+        // 다운로드가 이미 끝났거나 취소됐으면 suggest가 오류를 낸다. 할 수 있는 일이 없다.
+      }
+    });
+    return true;
+  });
+  // 1.15 전까지는 메시지 종류를 접두사로 나누지 않고 양쪽에 모두 넘긴다(각자 모르는 종류는 무시한다).
+  api.runtime.onMessage.addListener((message, sender, sendResponse) => {
+    const paper = sides.paper.onMessage(message, sender, sendResponse);
+    const report = sides.report.onMessage(message, sender, sendResponse);
+    return paper === true || report === true;
+  });
+  sides.paper.registerListeners();
+  sides.report.registerListeners();
+}

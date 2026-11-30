@@ -1,4 +1,13 @@
 import { defineBackground } from '#imports';
+import { browser } from 'wxt/browser';
+import { createActionState, startBackground, type ExtensionApi } from '../core/background/start';
+import { createPaperBackground } from '../legacy/paper/background-core';
+import { createReportBackground } from '../legacy/report/background-core';
 
-// 1.12~1.13에서 두 확장의 백그라운드를 이식해 채운다. 그 전까지는 빈 껍데기다.
-export default defineBackground(() => {});
+export default defineBackground(() => {
+  const api = browser as unknown as ExtensionApi;
+  const action = createActionState(api);
+  const paper = createPaperBackground({ onEnabledChange: (enabled: boolean) => action.report('paper', enabled) });
+  const report = createReportBackground({ onEnabledChange: (enabled: boolean) => action.report('report', enabled) });
+  startBackground(api, { paper, report });
+});

@@ -1,0 +1,154 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  createActionState,
+  decideFilename,
+  isReportFirst,
+  startBackground,
+  type BackgroundSide,
+  type DownloadItemLike,
+  type ExtensionApi,
+} from '../../../src/core/background/start';
+
+function side(answer?: unknown, delayMs = 0): BackgroundSide {
+  return {
+    decide: vi.fn((_item, done) => {
+      if (delayMs) setTimeout(() => done(answer), delayMs);
+      else done(answer);
+    }),
+    onMessage: vi.fn(() => false),
+    registerListeners: vi.fn(),
+  };
+}
+
+const PAPER = { filename: '논문.pdf' };
+const REPORT = { filename: '보고서.pdf' };
+
+describe('isReportFirst', () => {
+  it('주소·최종 주소·referrer 중 하나가 보고서 사이트면 보고서가 먼저다', () => {
+    expect(isReportFirst({ url: 'https://www.heritage.go.kr/a.pdf' })).toBe(true);
+    expect(isReportFirst({ url: 'https://cdn.example/a.pdf', referrer: 'https://portal.nrich.go.kr/x' })).toBe(true);
+    expect(isReportFirst({ url: 'https://www.riss.kr/a.pdf' })).toBe(false);
+    expect(isReportFirst({})).toBe(false);
+  });
+});
+
+describe('decideFilename', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('논문 사이트에서는 논문 쪽 제안을 쓴다', async () => {
+    await expect(
+      decideFilename({ url: 'https://www.riss.kr/a.pdf' }, { paper: side(PAPER), report: side(REPORT) }),
+    ).resolves.toEqual({ filename: '논문.pdf', conflictAction: 'uniquify' });
+  });
+
+  it('보고서 사이트에서는 보고서 쪽 제안을 쓴다', async () => {
+    await expect(
+      decideFilename({ url: 'https://www.heritage.go.kr/a.pdf' }, { paper: side(PAPER), report: side(REPORT) }),
+    ).resolves.toMatchObject({ filename: '보고서.pdf' });
+  });
+
+  it('우선 쪽이 제안하지 않으면 다른 쪽을 쓴다', async () => {
+    await expect(
+      decideFilename({ url: 'https://www.heritage.go.kr/a.pdf' }, { paper: side(PAPER), report: side() }),
+    ).resolves.toMatchObject({ filename: '논문.pdf' });
+  });
+
+  it('둘 다 제안하지 않으면 undefined', async () => {
+    await expect(decideFilename({ url: 'https://x.test/a.pdf' }, { paper: side(), report: side() })).resolves.toBe(
+      undefined,
+    );
+  });
+
+  it('검사를 통과하지 못한 제안은 버린다', async () => {
+    await expect(
+      decideFilename(
+        { url: 'https://www.riss.kr/a.pdf' },
+        { paper: side({ filename: '../x.pdf' }), report: side(REPORT) },
+      ),
+    ).resolves.toMatchObject({ filename: '보고서.pdf' });
+  });
+
+  it('두 쪽 결정을 동시에 시작한다', async () => {
+    const paper = side(PAPER, 50);
+    const report = side(REPORT, 50);
+    const pending = decideFilename({ url: 'https://www.riss.kr/a.pdf' }, { paper, report });
+    expect(paper.decide).toHaveBeenCalledTimes(1);
+    expect(report.decide).toHaveBeenCalledTimes(1);
+    await pending;
+  });
+
+  it('전체 상한이 지나면 그때까지 나온 제안으로 정한다', async () => {
+    vi.useFakeTimers();
+    const never: BackgroundSide = { ...side(), decide: vi.fn() };
+    const pending = decideFilename({ url: 'https://www.riss.kr/a.pdf' }, { paper: never, report: side(REPORT) }, 1000);
+    await vi.advanceTimersByTimeAsync(1000);
+    await expect(pending).resolves.toMatchObject({ filename: '보고서.pdf' });
+  });
+});
+
+function fakeApi() {
+  const listeners: {
+    determining?: (item: DownloadItemLike, suggest: (s?: unknown) => void) => boolean | void;
+    message?: (message: unknown, sender: unknown, sendResponse: (r?: unknown) => void) => unknown;
+  } = {};
+  const calls: string[] = [];
+  const api: ExtensionApi = {
+    downloads: { onDeterminingFilename: { addListener: (fn) => void (listeners.determining = fn) } },
+    runtime: { onMessage: { addListener: (fn) => void (listeners.message = fn) } },
+    action: {
+      setBadgeText: ({ text }) => void calls.push(`badge:${text}`),
+      setBadgeBackgroundColor: () => undefined,
+      setTitle: ({ title }) => void calls.push(`title:${title}`),
+    },
+  };
+  return { api, listeners, calls };
+}
+
+describe('createActionState', () => {
+  it('둘 다 꺼졌을 때만 OFF 배지를 띄운다', () => {
+    const { api, calls } = fakeApi();
+    const state = createActionState(api);
+    state.report('paper', false);
+    expect(calls.at(-2)).toBe('badge:');
+    state.report('report', false);
+    expect(calls.at(-2)).toBe('badge:OFF');
+    expect(calls.at(-1)).toMatch(/꺼짐$/);
+    state.report('paper', true);
+    expect(calls.at(-2)).toBe('badge:');
+  });
+});
+
+describe('startBackground', () => {
+  it('리스너를 하나씩 등록하고 양쪽 registerListeners를 부른다', () => {
+    const { api, listeners } = fakeApi();
+    const paper = side();
+    const report = side();
+    startBackground(api, { paper, report });
+    expect(listeners.determining).toBeTypeOf('function');
+    expect(listeners.message).toBeTypeOf('function');
+    expect(paper.registerListeners).toHaveBeenCalledTimes(1);
+    expect(report.registerListeners).toHaveBeenCalledTimes(1);
+  });
+
+  it('다운로드 리스너는 비동기 응답(true)을 알리고 suggest를 한 번 부른다', async () => {
+    const { api, listeners } = fakeApi();
+    startBackground(api, { paper: side(PAPER), report: side() });
+    const suggest = vi.fn();
+    expect(listeners.determining!({ url: 'https://www.riss.kr/a.pdf' }, suggest)).toBe(true);
+    await vi.waitFor(() => expect(suggest).toHaveBeenCalledTimes(1));
+    expect(suggest).toHaveBeenCalledWith({ filename: '논문.pdf', conflictAction: 'uniquify' });
+  });
+
+  it('메시지는 양쪽에 모두 넘기고, 한쪽이라도 true면 true를 돌려준다', () => {
+    const { api, listeners } = fakeApi();
+    const paper = side();
+    const report = { ...side(), onMessage: vi.fn(() => true) };
+    startBackground(api, { paper, report });
+    const sendResponse = vi.fn();
+    expect(listeners.message!({ type: 'x' }, {}, sendResponse)).toBe(true);
+    expect(paper.onMessage).toHaveBeenCalledWith({ type: 'x' }, {}, sendResponse);
+    expect(report.onMessage).toHaveBeenCalledWith({ type: 'x' }, {}, sendResponse);
+  });
+});

@@ -66,6 +66,8 @@ export interface ControlRule {
   args?: { url?: number; filename?: number };
   /** 컨트롤의 글자에 맞을 패턴 */
   text?: PatternSpec;
+  /** 컨트롤의 글자에 맞으면 다운로드 컨트롤이 아니다("마이 페이지" 등, legacy iha·디지털 국가유산 판정) */
+  notText?: PatternSpec;
 }
 
 /** 확장에 들어 있는 코드 모듈의 이름. 어댑터는 이 이름으로만 코드를 고른다 */

@@ -238,10 +238,11 @@ function checkDownload(value: unknown, errors: Errors): void {
       return;
     }
     const keys = Object.keys(control);
-    const unknown = keys.filter((key) => !['selector', 'call', 'args', 'text'].includes(key));
+    const unknown = keys.filter((key) => !['selector', 'call', 'args', 'text', 'notText'].includes(key));
     if (unknown.length) errors.add(at, `모르는 칸 ${unknown.join(', ')}`);
     if (!control.selector && !control.call && control.text === undefined) errors.add(at, '조건이 하나도 없다');
     if (control.text !== undefined) compilePattern(control.text, `${at}.text`, errors);
+    if (control.notText !== undefined) compilePattern(control.notText, `${at}.notText`, errors);
     if (control.call !== undefined && (typeof control.call !== 'string' || !/^[A-Za-z_$][\w$]*$/.test(control.call)))
       errors.add(`${at}.call`, '함수 이름');
   });

@@ -39,7 +39,10 @@ describe('compileAdapter', () => {
       labels: { 저자: 'author', 발행기관: 'publisher' },
       defaults: { publisher: '예시편찬원' },
       download: {
-        controls: [{ call: 'fn_getDownLode', args: { url: 0, filename: 1 } }],
+        controls: [
+          { call: 'fn_getDownLode', args: { url: 0, filename: 1 } },
+          { text: '다운로드', notText: '마이' },
+        ],
         idParams: ['id'],
         relaxedText: true,
       },
@@ -71,6 +74,9 @@ describe('compileAdapter', () => {
     expect(errorsOf({ ...base, modules: ['eval'] })).toEqual(['modules[0]: 모르는 모듈 eval']);
     expect(errorsOf({ ...base, pages: { home: [] } })).toEqual(['pages.home: 모르는 화면 종류']);
     expect(errorsOf({ ...base, match: { urls: [{}] } })).toEqual(['match.urls[0]: 조건이 하나도 없다']);
+    expect(errorsOf({ ...base, download: { controls: [{ text: 'x', notText: '(' }] } })).toEqual([
+      'download.controls[0].notText: 정규식이 아니다',
+    ]);
     expect(errorsOf({ ...base, download: { controls: [{ call: 'a(); b' }] } })).toEqual([
       'download.controls[0].call: 함수 이름',
     ]);

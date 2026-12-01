@@ -127,6 +127,7 @@ const DETAILS: ReadonlyArray<readonly [string, AdapterDetails]> = [
       language: 'ko',
       legacySource: 'KRM',
       match: { urls: [{ host: 'krm\\.or\\.kr' }], titles: ['\\bKRM\\b|기초학문자료센터'] },
+      titleHints: ['.title', '.tit', '.subject', 'h1', 'h2'],
     },
   ],
   [

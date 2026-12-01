@@ -1,5 +1,6 @@
 import js from '@eslint/js';
 import prettier from 'eslint-config-prettier';
+import reactHooks from 'eslint-plugin-react-hooks';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
@@ -25,6 +26,23 @@ export default tseslint.config(
   { ignores: ['.output/', '.output-e2e/', '.wxt/', 'node_modules/'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
+  // 3.8(PLAN.md 9.5): 팝업·옵션 화면(React). 훅 규칙을 지킨다. dangerouslySetInnerHTML은 아래에서 막는다.
+  {
+    files: ['src/ui/**/*.{ts,tsx}', 'src/entrypoints/**/*.tsx', 'tests/**/*.tsx'],
+    ...reactHooks.configs.flat.recommended,
+  },
+  {
+    files: ['**/*.tsx'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: "JSXAttribute[name.name='dangerouslySetInnerHTML']",
+          message: '페이지에서 온 글자를 HTML로 넣지 않는다.',
+        },
+      ],
+    },
+  },
   {
     languageOptions: {
       globals: { ...globals.browser, ...globals.webextensions, ...globals.node },

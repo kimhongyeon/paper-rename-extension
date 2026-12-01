@@ -1,3 +1,4 @@
+import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'wxt';
 import { APP_DESCRIPTION, APP_NAME } from './src/core/config/app';
 import { registeredMatchPatterns } from './src/core/sites/registry';
@@ -25,6 +26,10 @@ export default defineConfig({
   srcDir: 'src',
   outDir: E2E ? '.output-e2e' : '.output',
   imports: false,
+  // 3.8(PLAN.md 9.5): 팝업·옵션 화면은 React로 쓴다. 콘텐츠 스크립트·백그라운드에서는 React를 import하지 않는다.
+  modules: ['@wxt-dev/module-react'],
+  // Tailwind CSS v4: tailwindcss를 import하는 CSS(src/ui/styles/app.css)만 처리한다. 콘텐츠 스크립트에는 CSS를 넣지 않는다.
+  vite: () => ({ plugins: [tailwindcss()] }),
   manifest: {
     name: APP_NAME,
     description: APP_DESCRIPTION,

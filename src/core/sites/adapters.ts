@@ -38,6 +38,12 @@ const DETAILS: ReadonlyArray<readonly [string, AdapterDetails]> = [
         paths: [cs('(?:^|/)kciportal/(?:ci|po|landing)/')],
         titles: ['\\bKCI\\b|한국학술지\\s*인용색인'],
       },
+      pages: {
+        main: [{ pathIs: ['/', '/kciportal/main.kci', '/kciportal/land.kci'] }],
+        list: [{ path: '(?:searlist|artilist|artisear|ciseresearch)\\.kci$' }],
+      },
+      titleHints: ['#artiTitle', '.article-title'],
+      modules: ['kci-dom', 'kci-citation'],
     },
   ],
   [

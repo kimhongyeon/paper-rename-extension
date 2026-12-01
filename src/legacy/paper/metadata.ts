@@ -328,8 +328,6 @@ function isAcademicMainPage(url) {
     const path = parsed.pathname.toLowerCase();
     if (/dbpia/i.test(host) && (path === '/' || path === '/index.do')) return true;
     if (/kiss.*kstudy/i.test(host) && (path === '/' || path === '/index' || path === '/index.do')) return true;
-    if (/kci\.go\.kr/i.test(host) && (path === '/' || path === '/kciportal/main.kci' || path === '/kciportal/land.kci'))
-      return true;
     if (/earticle/i.test(host) && (path === '/' || path === '/index.html')) return true;
     if (/scholar.*kyobobook/i.test(host) && (path === '/' || path === '/main.ink')) return true;
     if (/scienceon/i.test(host) && (path === '/' || path === '/main/mainform.do')) return true;
@@ -355,14 +353,6 @@ function isAcademicListPage(url, knownSource) {
     const is = (hostPattern, sourceKey) =>
       hostPattern.test(host) || (knownSource && knownSource === SOURCES[sourceKey]);
     if (is(/dcollection/i, 'DCOLLECTION') && /^\/search(?:\/|$)/i.test(path)) return true;
-    // KCI 검색 결과 화면은 페이지 전체 추출이 사이트 문구로 오염되므로
-    // 목록 페이지로 간주해 행(row) 단위 파싱만 사용한다.
-    // (path는 소문자화된 값이다. 논문 상세는 ciSereArtiView.kci)
-    if (
-      /(?:searlist|artilist|artisear|ciseresearch)\.kci$/i.test(path) &&
-      (/kci\.go\.kr/i.test(host) || /\/kciportal\//.test(path))
-    )
-      return true;
     if (is(/dbpia/i, 'DBPIA') && /^\/search\//i.test(path)) return true;
     if (/scholar\.google/i.test(host) && /^\/scholar$/i.test(path)) return true;
   } catch (_e) {

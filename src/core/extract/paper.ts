@@ -10,6 +10,7 @@ import { splitAuthors } from '../locale/ko/text';
 import { detectPageLanguage } from './page-language';
 import { runExtractors, type ExtractResult } from './pipeline';
 import { textRulesOf } from './text-rules';
+import { adapterByLegacySource } from '../sites/adapter-match';
 import type { ExtractInput, Extractor } from './types';
 import { bodyYear, extractAuthorsBySelector, extractTitle } from './heuristic/fallback';
 import { applyFactsToMetadata, collectFactsFromDocument } from './heuristic/table-labels';
@@ -55,12 +56,15 @@ function textRoot(document: BodyDocument): unknown {
 export function siteDomExtractor(siteSource: string): Extractor {
   return {
     id: 'site-adapter',
-    extract: ({ document }) => {
+    extract: ({ document, adapter }) => {
+      // 4.6: 사이트 코드 모듈은 어댑터의 modules로 고른다(어댑터가 없으면 legacy 출처 이름의 내장 어댑터).
+      const modules = adapter?.modules ?? adapterByLegacySource(siteSource)?.spec.modules ?? [];
       let fields: PaperFields = {};
-      if (siteSource === 'KCI') {
+      if (modules.includes('kci-dom') || modules.includes('kci-citation')) {
+        // legacy와 같이 DOM 다음 인용 문구가 덮어쓴다.
         fields = mergePreferExtra(
-          parseKciDom(document),
-          parseKciCitationText(textOf(textRoot(document as BodyDocument))),
+          modules.includes('kci-dom') ? parseKciDom(document) : {},
+          modules.includes('kci-citation') ? parseKciCitationText(textOf(textRoot(document as BodyDocument))) : {},
         );
       } else if (siteSource === 'dCollection') {
         fields = parseDcollectionDom(document);

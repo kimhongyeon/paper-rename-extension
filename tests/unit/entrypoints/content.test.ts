@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 const startPaperContent = vi.fn();
 const startReportContent = vi.fn();
 vi.mock('../../../src/core/capture/paper-content', () => ({ startPaperContent }));
-vi.mock('../../../src/legacy/report/content-core', () => ({ startReportContent }));
+vi.mock('../../../src/core/capture/report-content', () => ({ startReportContent }));
 
 const { default: contentScript, CONTENT_STARTED_MARK } = await import('../../../src/entrypoints/content');
 

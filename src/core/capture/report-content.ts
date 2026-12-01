@@ -1,7 +1,9 @@
-// @ts-nocheck -- 1단계 이식 코드. 2.18에서 나누며 타입을 붙인다(PLAN.md 8.1).
-// 원본: legacy-archreport/src/content.js. 1단계 이식: 즉시 실행 함수를 내보내는 함수로 바꾸고 전역 모듈 참조를 import로 바꿨다.
-// 본문은 그대로다. 리스너 등록 등 부수 효과는 이 함수를 부를 때 일어난다.
-import { findBulkDownloadTargets } from '../../core/capture/report-capture';
+// 보고서 페이지의 콘텐츠 스크립트 런타임: 켜짐 확인, 보고서 정보 모으기·전송, 다운로드 클릭 가로채기,
+// e-minwon 순차 다운로드 진행, 팝업 제목 응답 (PLAN.md 8.1).
+// 원본: legacy-archreport/src/content.js → src/legacy/report/content-core.ts(1단계) → 여기(2.18, 타입을 붙여 옮김).
+// 일괄 다운로드 대상 찾기는 core/capture/report-capture, 순차 다운로드의 DOM 조작은 core/sites/modules/eminwon-queue에 있다.
+// 리스너 등록 순서는 그대로 둔다(window 캡처가 document보다 먼저, B2). @ts-nocheck인 legacy 모듈은 쓰는 함수의 모양을 적어 쓴다.
+import { findBulkDownloadTargets } from './report-capture';
 import {
   activateElement,
   checkedFileIndexes,
@@ -12,12 +14,98 @@ import {
   restoreCheckboxes,
   setCheckboxChecked,
   uniqueDocuments,
-} from '../../core/sites/modules/eminwon-queue';
-import { capText, PAGE_TEXT_MAX_CHARS } from '../../core/config/limits';
-import { findPdfName, isFilenameForbidden } from '../../core/text/pdf-name';
-import * as constants from './constants';
-import * as extractors from './page-extractors';
-import * as filename from './filename';
+} from '../sites/modules/eminwon-queue';
+import { capText, PAGE_TEXT_MAX_CHARS } from '../config/limits';
+import { findPdfName, isFilenameForbidden } from '../text/pdf-name';
+import * as constants from '../../legacy/report/constants';
+import * as legacyExtractors from '../../legacy/report/page-extractors';
+import * as legacyFilename from '../../legacy/report/filename';
+import type { ChromeApi } from '../browser/chrome-api';
+
+// 전역 chrome(테스트에서는 가짜 객체)을 부를 때 읽는다. 타입만 붙인다(2.18).
+declare const chrome: ChromeApi;
+
+/** 이 파일이 다루는 보고서 정보(컨텍스트) */
+interface ReportPageContext {
+  source?: string;
+  pageUrl?: string;
+  reportTitle?: string;
+  fileTitle?: string;
+  originalFilename?: string;
+  downloadUrl?: string;
+  sequenceNumber?: string;
+  capturedAt?: number;
+  [key: string]: unknown;
+}
+
+/** 다운로드 컨트롤에서 읽은 값(page-extractors.parseDownloadControl) */
+interface ControlData {
+  sourceKind?: string;
+  downloadUrl?: string;
+  fileIdx?: string;
+  menuIdx?: string;
+  originalFilename?: string;
+  fileTitle?: string;
+  sequenceNumber?: string;
+  agency?: string;
+  [key: string]: unknown;
+}
+
+/** 표에서 읽은 사실(page-extractors.extractTableFactsFromDocument) */
+interface TableFacts {
+  reportTitle?: string;
+  year?: string;
+  agency?: string;
+  permitNumber?: string;
+  siteName?: string;
+  province?: string;
+  district?: string;
+  submittedDate?: string;
+  [key: string]: unknown;
+}
+
+/** legacy/report/page-extractors.ts(@ts-nocheck)에서 쓰는 함수의 모양 */
+interface ReportExtractorsApi {
+  chooseEminwonDownloadTargetIndexes(...args: unknown[]): number[];
+  classifyEminwonDownloadControl(control: unknown): string;
+  controlSearchText(control: unknown): string;
+  deriveReportTitleFromUploadedFiles(files: unknown): string;
+  extractAgencyFromText(text: unknown): string;
+  extractEminwonContextsFromDocument(doc: unknown): ReportPageContext[];
+  extractReportTitleFromDocument(doc: unknown): string;
+  extractTableFactsFromDocument(doc: unknown): TableFacts;
+  extractYearFromText(text: unknown): string;
+  inferSequenceNumberForDownload(controlData: unknown, siblings: unknown): string;
+  isDownloadControl(control: unknown): boolean;
+  normalizeSpaces(value: unknown): string;
+  parseDownloadControl(control: unknown): ControlData | null;
+}
+/** legacy/report/filename.ts(@ts-nocheck)에서 쓰는 함수의 모양 */
+interface ReportFilenameApi {
+  deriveAttachmentTitle(reportTitle: unknown, fileTitle?: unknown, originalFilename?: unknown): string;
+  mergeSettings(stored?: unknown): { enabled?: boolean };
+  withDerivedContext(context: unknown): ReportPageContext;
+}
+const extractors = legacyExtractors as unknown as ReportExtractorsApi;
+
+/** e-minwon 순차 다운로드 계획 */
+interface EminwonPlan {
+  ok: true;
+  contexts: ReportPageContext[];
+  checkboxes: HTMLInputElement[];
+  downloadButton: Element;
+  targetIndexes: number[];
+  triggerKind: string;
+  queueBatchId?: string;
+}
+type EminwonPlanResult = EminwonPlan | import('../sites/modules/eminwon-queue').PlanFailure;
+interface QueueWaiter {
+  queueBatchId: unknown;
+  queueOrder: unknown;
+  timeoutId: number;
+  done: (result: Record<string, unknown>) => void;
+}
+const filename = legacyFilename as unknown as ReportFilenameApi;
 
 export function startReportContent() {
   const MESSAGE_TYPE = constants && constants.MESSAGES.DOWNLOAD_CONTEXT;
@@ -37,10 +125,10 @@ export function startReportContent() {
   const DEBUG_PREFIX = '[archreport]';
   let eminwonDownloadQueueRunning = false;
   let eminwonQueueClickInProgress = false;
-  let eminwonQueueWaiter = null;
-  let bridgedEminwonContexts = [];
+  let eminwonQueueWaiter: QueueWaiter | null = null;
+  let bridgedEminwonContexts: ReportPageContext[] = [];
   let extensionEnabled = true;
-  let lastCapturedControl = null;
+  let lastCapturedControl: Element | null = null;
   let lastCapturedAt = 0;
   const INTENT_DEBOUNCE_MS = 250;
 
@@ -56,7 +144,7 @@ export function startReportContent() {
       classifyEminwonDownloadControl: (control) => extractors.classifyEminwonDownloadControl(control),
     });
 
-  function debugWarn(message, detail) {
+  function debugWarn(message: string, detail?: unknown) {
     if (typeof console === 'undefined' || !console.warn) {
       return;
     }
@@ -71,19 +159,19 @@ export function startReportContent() {
     console.warn(`${DEBUG_PREFIX} ${message}${suffix}`);
   }
 
-  function hasChromeApi(path) {
-    let current = typeof chrome !== 'undefined' ? chrome : null;
+  function hasChromeApi(path: string[]): boolean {
+    let current: unknown = typeof chrome !== 'undefined' ? chrome : null;
     for (const key of path) {
-      current = current && current[key];
+      current = current && (current as Record<string, unknown>)[key];
     }
     return Boolean(current);
   }
 
-  function applyStoredSettings(stored) {
+  function applyStoredSettings(stored: unknown) {
     extensionEnabled = filename.mergeSettings(stored).enabled !== false;
   }
 
-  function loadExtensionSettings(callback) {
+  function loadExtensionSettings(callback?: () => void) {
     const done = typeof callback === 'function' ? callback : () => {};
     if (!hasChromeApi(['storage', 'sync', 'get'])) {
       done();
@@ -135,7 +223,7 @@ export function startReportContent() {
     return constants.SOURCES.UNKNOWN;
   }
 
-  function hasRaonUploadControls(doc) {
+  function hasRaonUploadControls(doc?: Document | null): boolean {
     const root = doc || document;
     return Boolean(
       root.getElementById('button_download') ||
@@ -151,7 +239,7 @@ export function startReportContent() {
     );
   }
 
-  function clonePlain(value) {
+  function clonePlain<T>(value: T): T | null {
     try {
       return JSON.parse(JSON.stringify(value));
     } catch (_error) {
@@ -159,24 +247,24 @@ export function startReportContent() {
     }
   }
 
-  function normalizeEminwonContext(context) {
+  function normalizeEminwonContext(context: unknown): ReportPageContext | null {
     if (!context || typeof context !== 'object') {
       return null;
     }
     return filename.withDerivedContext(
       Object.assign({}, context, {
         source: constants.SOURCES.EMINWON,
-        pageUrl: context.pageUrl || location.href,
+        pageUrl: (context as ReportPageContext).pageUrl || location.href,
         capturedAt: Date.now(),
       }),
     );
   }
 
-  function storeBridgedEminwonContexts(contexts) {
+  function storeBridgedEminwonContexts(contexts: unknown): boolean {
     if (!Array.isArray(contexts) || contexts.length === 0) {
       return false;
     }
-    const normalized = contexts.map(normalizeEminwonContext).filter(Boolean);
+    const normalized = contexts.map(normalizeEminwonContext).filter(Boolean) as ReportPageContext[];
     if (normalized.length === 0) {
       return false;
     }
@@ -189,7 +277,7 @@ export function startReportContent() {
     return document.body ? document.body.innerText : '';
   }
 
-  function buildContext(control) {
+  function buildContext(control: Element): ReportPageContext | null {
     const controlData = extractors.parseDownloadControl(control);
     if (!controlData) {
       return null;
@@ -235,7 +323,7 @@ export function startReportContent() {
     });
   }
 
-  function buildEminwonContexts() {
+  function buildEminwonContexts(): ReportPageContext[] {
     let detailContexts = extractors.extractEminwonContextsFromDocument(document);
     if ((!detailContexts || detailContexts.length === 0) && bridgedEminwonContexts.length > 0) {
       detailContexts = bridgedEminwonContexts;
@@ -247,18 +335,20 @@ export function startReportContent() {
       return [];
     }
 
-    return detailContexts.map(normalizeEminwonContext).filter(Boolean);
+    return detailContexts.map(normalizeEminwonContext).filter(Boolean) as ReportPageContext[];
   }
 
-  function extractPdfFilenameFromText(text) {
+  function extractPdfFilenameFromText(text: unknown): string {
     const normalized = extractors.normalizeSpaces(capText(text, PAGE_TEXT_MAX_CHARS));
     return extractors.normalizeSpaces(findPdfName(normalized, isFilenameForbidden));
   }
 
-  function buildEminwonContextsFromVisibleRows() {
+  function buildEminwonContextsFromVisibleRows(): ReportPageContext[] {
     const facts = extractors.extractTableFactsFromDocument(document);
-    const checkboxes = Array.from(document.querySelectorAll("input[type='checkbox']")).filter(isFileCheckbox);
-    const files = [];
+    const checkboxes = Array.from(document.querySelectorAll<HTMLInputElement>("input[type='checkbox']")).filter(
+      isFileCheckbox,
+    );
+    const files: Array<{ fileTitle: string }> = [];
 
     checkboxes.forEach((checkbox) => {
       const fileTitle = extractPdfFilenameFromText(getClosestText(checkbox));
@@ -288,7 +378,7 @@ export function startReportContent() {
     );
   }
 
-  function sendContext(context) {
+  function sendContext(context: ReportPageContext | null | undefined) {
     if (!extensionEnabled || !context || !chrome.runtime || !chrome.runtime.sendMessage) {
       return;
     }
@@ -319,20 +409,22 @@ export function startReportContent() {
     );
   }
 
-  function childFrames() {
-    return Array.from(document.querySelectorAll('iframe, frame')).filter((frame) => frame && frame.contentWindow);
+  function childFrames(): HTMLIFrameElement[] {
+    return Array.from(document.querySelectorAll<HTMLIFrameElement>('iframe, frame')).filter(
+      (frame) => frame && frame.contentWindow,
+    );
   }
 
-  function accessibleChildDocuments() {
+  function accessibleChildDocuments(): Document[] {
     return childFrames()
       .map((frame) => {
         try {
-          return frame.contentDocument || frame.contentWindow.document;
+          return frame.contentDocument || (frame.contentWindow as Window).document;
         } catch (_error) {
           return null;
         }
       })
-      .filter((doc) => doc && doc !== document);
+      .filter((doc) => doc && doc !== document) as Document[];
   }
 
   // 2.6(PLAN.md S4): 프레임 간 postMessage를 없앴다. 자식 프레임은 백그라운드에 요청하고, 백그라운드가 같은 탭의
@@ -347,12 +439,12 @@ export function startReportContent() {
     chrome.runtime.sendMessage({ type: EMINWON_CONTEXT_REQUEST_TYPE }, (response) => {
       void chrome.runtime.lastError;
       if (extensionEnabled && response) {
-        storeBridgedEminwonContexts(response.contexts);
+        storeBridgedEminwonContexts((response as { contexts?: unknown }).contexts);
       }
     });
   }
 
-  function eminwonControlDocuments(control) {
+  function eminwonControlDocuments(control: Element | null | undefined): Document[] {
     const docs = [];
     if (control && control.ownerDocument) {
       docs.push(control.ownerDocument);
@@ -362,7 +454,12 @@ export function startReportContent() {
     return uniqueDocuments(docs);
   }
 
-  function buildEminwonDownloadPlanInDocument(rootDoc, control, forcedTriggerKind, contexts) {
+  function buildEminwonDownloadPlanInDocument(
+    rootDoc: Document,
+    control: Element | null | undefined,
+    forcedTriggerKind: string | null | undefined,
+    contexts: ReportPageContext[],
+  ): EminwonPlanResult {
     const triggerKind = forcedTriggerKind || extractors.classifyEminwonDownloadControl(control);
     if (!triggerKind) {
       return createPlanFailure('not-download-control');
@@ -407,7 +504,10 @@ export function startReportContent() {
     });
   }
 
-  function buildEminwonDownloadPlan(control, forcedTriggerKind) {
+  function buildEminwonDownloadPlan(
+    control: Element | null | undefined,
+    forcedTriggerKind?: string | null,
+  ): EminwonPlanResult {
     const triggerKind = forcedTriggerKind || extractors.classifyEminwonDownloadControl(control);
     if (!triggerKind) {
       return createPlanFailure('not-download-control');
@@ -430,7 +530,7 @@ export function startReportContent() {
     return lastFailure || createPlanFailure('no-control-document');
   }
 
-  function sendSingleEminwonContextForNativeDownload(control) {
+  function sendSingleEminwonContextForNativeDownload(control: Element | null | undefined) {
     if (!extensionEnabled || eminwonDownloadQueueRunning) {
       return;
     }
@@ -453,7 +553,7 @@ export function startReportContent() {
     } else if (triggerKind === 'download') {
       const selected = checkedFileIndexes(checkboxes).filter((index) => index < fileCount);
       if (selected.length === 1) {
-        targetIndex = selected[0];
+        targetIndex = selected[0] as number;
       }
     }
 
@@ -462,7 +562,7 @@ export function startReportContent() {
     }
   }
 
-  function eminwonMetadataFromContext(context) {
+  function eminwonMetadataFromContext(context: ReportPageContext | null | undefined) {
     if (!context || !context.reportTitle) {
       return null;
     }
@@ -480,7 +580,7 @@ export function startReportContent() {
     };
   }
 
-  function contextForQueueDownload(plan, targetIndex, position) {
+  function contextForQueueDownload(plan: EminwonPlan, targetIndex: number, position: number): ReportPageContext {
     const context = Object.assign({}, plan.contexts[targetIndex]);
     if (plan.targetIndexes.length > 1) {
       context.sequenceNumber = String(position + 1);
@@ -492,7 +592,7 @@ export function startReportContent() {
     return context;
   }
 
-  function stopDownloadEvent(event) {
+  function stopDownloadEvent(event: Event) {
     event.preventDefault();
     if (event.stopImmediatePropagation) {
       event.stopImmediatePropagation();
@@ -501,7 +601,7 @@ export function startReportContent() {
     }
   }
 
-  function clickEminwonDownloadButton(button) {
+  function clickEminwonDownloadButton(button: Element) {
     eminwonQueueClickInProgress = true;
     try {
       activateElement(button);
@@ -510,7 +610,7 @@ export function startReportContent() {
     }
   }
 
-  function settleEminwonQueueWaiter(result) {
+  function settleEminwonQueueWaiter(result?: Record<string, unknown>): boolean {
     if (!eminwonQueueWaiter) {
       return false;
     }
@@ -529,7 +629,7 @@ export function startReportContent() {
     eminwonQueueWaiter = null;
   }
 
-  function matchesEminwonQueueWaiter(message) {
+  function matchesEminwonQueueWaiter(message: Record<string, unknown> | null | undefined): boolean {
     if (!eminwonQueueWaiter || !message) {
       return false;
     }
@@ -539,7 +639,10 @@ export function startReportContent() {
     );
   }
 
-  function waitForEminwonQueueDownloadStart(context, done) {
+  function waitForEminwonQueueDownloadStart(
+    context: ReportPageContext,
+    done: (result: Record<string, unknown>) => void,
+  ) {
     clearEminwonQueueWaiter();
     const timeoutId = window.setTimeout(() => {
       settleEminwonQueueWaiter({
@@ -556,7 +659,7 @@ export function startReportContent() {
     };
   }
 
-  function runEminwonDownloadQueue(plan, options) {
+  function runEminwonDownloadQueue(plan: EminwonPlan, options?: { immediateFirstClick?: boolean }) {
     const opts = options || {};
     plan.queueBatchId = plan.queueBatchId || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
     eminwonDownloadQueueRunning = true;
@@ -571,7 +674,7 @@ export function startReportContent() {
         return;
       }
 
-      const targetIndex = plan.targetIndexes[position];
+      const targetIndex = plan.targetIndexes[position] as number;
       plan.checkboxes.forEach((checkbox, index) => {
         setCheckboxChecked(checkbox, index === targetIndex);
       });
@@ -595,12 +698,15 @@ export function startReportContent() {
     runNext();
   }
 
-  function handleEminwonDownloadIntercept(event) {
+  function handleEminwonDownloadIntercept(event: Event): boolean {
     if (!extensionEnabled) {
       return false;
     }
 
-    const control = event.target && event.target.closest ? event.target.closest(EMINWON_CONTROL_SELECTOR) : null;
+    const control =
+      (event.target as Element | null) && (event.target as Element).closest
+        ? (event.target as Element).closest(EMINWON_CONTROL_SELECTOR)
+        : null;
 
     if (eminwonDownloadQueueRunning) {
       if (eminwonQueueClickInProgress) {
@@ -616,12 +722,13 @@ export function startReportContent() {
     const triggerKind = extractors.classifyEminwonDownloadControl(control);
     const plan = buildEminwonDownloadPlan(control);
 
+    const failure = plan as Partial<import('../sites/modules/eminwon-queue').PlanFailure> & Partial<EminwonPlan>;
     if (!plan.ok || plan.targetIndexes.length <= 1) {
       if (triggerKind === 'all') {
         debugWarn('e-minwon ZIP trigger observed without local queue plan', {
-          reason: plan.reason || 'single-target',
-          detail: plan.detail || {
-            targetCount: plan.targetIndexes && plan.targetIndexes.length,
+          reason: failure.reason || 'single-target',
+          detail: failure.detail || {
+            targetCount: failure.targetIndexes && failure.targetIndexes.length,
           },
           localContextCount: buildEminwonContexts().length,
           href: location.href,
@@ -675,14 +782,14 @@ export function startReportContent() {
     };
   }
 
-  function captureDownloadIntent(event) {
+  function captureDownloadIntent(event: Event) {
     if (!extensionEnabled) {
       return;
     }
 
     const control =
-      event.target && event.target.closest
-        ? event.target.closest('a, button, input, [onclick], [data-url], [data-filename]')
+      (event.target as Element | null) && (event.target as Element).closest
+        ? (event.target as Element).closest('a, button, input, [onclick], [data-url], [data-filename]')
         : null;
 
     const now = Date.now();
@@ -701,7 +808,7 @@ export function startReportContent() {
       return;
     }
 
-    const context = buildContext(control);
+    const context = buildContext(control as Element);
     sendContext(context);
   }
 
@@ -710,15 +817,18 @@ export function startReportContent() {
   // 같은 버튼을 짧은 시간에 다시 누른 것은 무시한다. pointerdown·mousedown은 원래처럼 사이트의 ZIP 시작만 막는다.
   // keydown은 막지 않는다(막으면 브라우저가 click을 만들지 않는다).
   const ZIP_INTERCEPT_DEBOUNCE_MS = 1000;
-  let lastZipIntercept = { control: null, at: 0 };
+  let lastZipIntercept: { control: Element | null; at: number } = { control: null, at: 0 };
 
-  function handleZipDownloadIntercept(event) {
+  function handleZipDownloadIntercept(event: Event) {
     const suppressOnly = event && (event.type === 'pointerdown' || event.type === 'mousedown');
     if (!extensionEnabled || !event || (event.type !== 'click' && !suppressOnly)) {
       return;
     }
 
-    const control = event.target && event.target.closest ? event.target.closest(EMINWON_CONTROL_SELECTOR) : null;
+    const control =
+      (event.target as Element | null) && (event.target as Element).closest
+        ? (event.target as Element).closest(EMINWON_CONTROL_SELECTOR)
+        : null;
 
     if (!control) {
       return;
@@ -752,13 +862,13 @@ export function startReportContent() {
     let delay = 0;
     targetButtons.forEach((btn) => {
       window.setTimeout(() => {
-        btn.click();
+        (btn as HTMLElement).click();
       }, delay);
       delay += 300;
     });
   }
 
-  function handleDownloadIntercept(event) {
+  function handleDownloadIntercept(event: Event) {
     if (!extensionEnabled) {
       return;
     }
@@ -781,10 +891,11 @@ export function startReportContent() {
     let installed = 0;
     accessibleChildDocuments().forEach((doc) => {
       const view = doc.defaultView;
-      if (!view || !hasRaonUploadControls(doc) || doc[EMINWON_CHILD_INTERCEPT_MARK]) {
+      const marked = doc as Document & Record<string, unknown>;
+      if (!view || !hasRaonUploadControls(doc) || marked[EMINWON_CHILD_INTERCEPT_MARK]) {
         return;
       }
-      doc[EMINWON_CHILD_INTERCEPT_MARK] = true;
+      marked[EMINWON_CHILD_INTERCEPT_MARK] = true;
 
       doc.addEventListener('pointerdown', handleDownloadIntercept, true);
       doc.addEventListener('mousedown', handleDownloadIntercept, true);
@@ -858,7 +969,8 @@ export function startReportContent() {
   }
 
   // Listen for citation requests from the extension popup
-  chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  chrome.runtime.onMessage.addListener((rawMessage, sender, sendResponse) => {
+    const message = rawMessage as Record<string, unknown> | null | undefined;
     if (message && message.type === EMINWON_QUEUE_DOWNLOAD_STARTED_TYPE) {
       const matched = matchesEminwonQueueWaiter(message);
       if (matched) {

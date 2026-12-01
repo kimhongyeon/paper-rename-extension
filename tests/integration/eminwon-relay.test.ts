@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createWorker } from '../legacy/helpers/worker';
-import { startReportContent } from '../../src/legacy/report/content-core';
+import { startReportContent } from '../../src/core/capture/report-content';
 
 const EMINWON_PAGE = 'https://www.e-minwon.go.kr/ge/ee/getLinkGrndsRptp.do?id=1';
 const CHILD_PAGE = 'https://www.heritage.go.kr/upload/frame.html';

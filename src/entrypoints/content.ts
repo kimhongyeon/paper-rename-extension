@@ -6,7 +6,7 @@ import { frameUrlForMatching, isReportFrameUrl } from '../core/sites/report-fram
 import { registeredMatchPatterns } from '../core/sites/registry';
 import { isRegisteredSiteUrl } from '../core/sites/site-policy';
 import { startPaperContent } from '../core/capture/paper-content';
-import { startReportContent } from '../legacy/report/content-core';
+import { startReportContent } from '../core/capture/report-content';
 
 export const CONTENT_STARTED_MARK = '__paperRenameContentStarted';
 

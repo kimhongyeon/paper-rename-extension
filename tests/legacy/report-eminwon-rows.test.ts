@@ -2,7 +2,7 @@
 // 이 경로는 다른 테스트가 지나지 않아, 코어 분해 때 함수 연결이 빠진 것을 잡지 못했다.
 // startReportContent()는 window·document에 리스너를 남기므로 이 파일은 한 인스턴스만 띄운다.
 import { afterEach, expect, it, vi } from 'vitest';
-import { startReportContent } from '../../src/legacy/report/content-core';
+import { startReportContent } from '../../src/core/capture/report-content';
 
 afterEach(() => {
   vi.unstubAllGlobals();

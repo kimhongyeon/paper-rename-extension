@@ -2,7 +2,7 @@
 // 원본은 pointerdown·mousedown·click 모두에서 우회를 돌려, 한 번 누르면 각 행의 다운로드 버튼이 여러 번 눌렸다.
 // startReportContent()는 window·document에 리스너를 남기므로 이 파일은 한 인스턴스만 띄운다.
 import { afterEach, expect, it, vi } from 'vitest';
-import { startReportContent } from '../../src/legacy/report/content-core';
+import { startReportContent } from '../../src/core/capture/report-content';
 
 afterEach(() => {
   vi.useRealTimers();

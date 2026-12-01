@@ -1,7 +1,7 @@
 // B16(PLAN.md 8절): 표 제목도 페이지 제목도 없는 보고서 페이지에서 첨부 파일 이름으로 제목을 채운다.
 // 원본은 page-extractors에 없는 deriveAttachmentTitle을 불러 TypeError로 컨텍스트 생성이 멈췄다.
 import { afterEach, expect, it, vi } from 'vitest';
-import { startReportContent } from '../../src/legacy/report/content-core';
+import { startReportContent } from '../../src/core/capture/report-content';
 
 afterEach(() => {
   vi.useRealTimers();

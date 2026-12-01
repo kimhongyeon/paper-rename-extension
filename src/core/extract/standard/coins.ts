@@ -2,13 +2,14 @@
 // 참고문헌 도구(Zotero 등)용 OpenURL ContextObject다. 값은 legacy 논문 메타데이터의 모양으로 낸다(다른 표준 파서와 같이).
 import { normalizeDoi } from './doi';
 import { cleanValue, isUsableTitle, parsePages, parseYear, qAll, type ParentNodeLike } from '../text';
-import { splitAuthors, splitTitle } from '../../locale/ko/text';
+import { koTextRules } from '../../locale/ko/rules';
+import type { TextRules } from '../text-rules';
 import type { PaperFields } from './meta-tags';
 
 /** 학위논문이라고 밝힌 경우(rft.genre=dissertation 또는 dissertation 형식) */
 export const COINS_THESIS = '__coinsThesis';
 
-export function parseCoins(doc: ParentNodeLike): PaperFields {
+export function parseCoins(doc: ParentNodeLike, rules: TextRules = koTextRules): PaperFields {
   // 4.3: 참고문헌 목록·검색 결과·위키 문서는 COinS를 여러 개 담는다. 그 가운데 어느 것도 이 페이지의 글이라 할 수 없어
   // 페이지에 하나만 있을 때만 읽는다.
   const spans = qAll(doc, 'span.Z3988[title]');
@@ -24,7 +25,7 @@ export function parseCoins(doc: ParentNodeLike): PaperFields {
   const get = (key: string) => cleanValue(params.get(key));
   const out: PaperFields = {};
   const title = get('rft.atitle') || get('rft.title') || get('rft.btitle');
-  if (title && isUsableTitle(title)) Object.assign(out, splitTitle(title));
+  if (title && isUsableTitle(title)) Object.assign(out, rules.splitTitle(title));
   const authors = params.getAll('rft.au').map(cleanValue).filter(Boolean);
   if (!authors.length) {
     const last = get('rft.aulast');
@@ -32,7 +33,7 @@ export function parseCoins(doc: ParentNodeLike): PaperFields {
     const name = /[가-힣]/.test(`${last}${first}`) ? `${last}${first}` : [first, last].filter(Boolean).join(' ');
     if (name) authors.push(name);
   }
-  if (authors.length) out.authors = splitAuthors(authors.join(';'));
+  if (authors.length) out.authors = rules.authorsFromList(authors);
   const journal = get('rft.jtitle') || get('rft.stitle');
   if (journal) out.journalName = journal;
   const publisher = get('rft.pub') || get('rft.inst');

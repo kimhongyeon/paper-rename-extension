@@ -3,7 +3,8 @@
 // JSON 값은 모양을 알 수 없어 이 파일은 any를 쓴다(읽는 쪽에서 typeof로 확인한다).
 /* eslint-disable @typescript-eslint/no-explicit-any -- 위 이유 */
 import { isUsableTitle, parsePages, parseYear, qAll, type ParentNodeLike } from '../text';
-import { removeNonKoreanParen, splitAuthors, splitTitle } from '../../locale/ko/text';
+import { koTextRules } from '../../locale/ko/rules';
+import type { TextRules } from '../text-rules';
 import type { PaperFields } from './meta-tags';
 
 export const NON_ARTICLE_LD_TYPES =
@@ -39,7 +40,7 @@ function flattenJsonLdCandidates(node: any, output: any[]): void {
   output.push(node);
 }
 
-export function extractFromJsonLdObject(obj: any): PaperFields | null {
+export function extractFromJsonLdObject(obj: any, rules: TextRules = koTextRules): PaperFields | null {
   if (!obj) return null;
   if (Array.isArray(obj) || (obj['@graph'] && Array.isArray(obj['@graph']))) {
     const candidates: any[] = [];
@@ -50,7 +51,7 @@ export function extractFromJsonLdObject(obj: any): PaperFields | null {
       return !preferred.includes(item) && (!types.length || !types.every((t) => NON_ARTICLE_LD_TYPES.test(t)));
     });
     for (const item of preferred.concat(fallback)) {
-      const res = extractFromJsonLdObject(item);
+      const res = extractFromJsonLdObject(item, rules);
       if (hasJsonLdFields(res)) {
         return res;
       }
@@ -70,7 +71,7 @@ export function extractFromJsonLdObject(obj: any): PaperFields | null {
   const out: PaperFields = {};
   const headline = obj.headline || obj.name;
   if (headline && typeof headline === 'string' && isUsableTitle(headline)) {
-    Object.assign(out, splitTitle(headline));
+    Object.assign(out, rules.splitTitle(headline));
   }
 
   const authors: string[] = [];
@@ -92,7 +93,7 @@ export function extractFromJsonLdObject(obj: any): PaperFields | null {
     });
   }
   if (authors.length) {
-    out.authors = splitAuthors(authors.join(';'));
+    out.authors = rules.authorsFromList(authors);
   }
 
   const date = obj.datePublished || obj.dateCreated || obj.dateModified;
@@ -106,20 +107,20 @@ export function extractFromJsonLdObject(obj: any): PaperFields | null {
   const publisher = obj.publisher;
   if (publisher) {
     if (typeof publisher === 'string') {
-      out.publisher = removeNonKoreanParen(publisher);
+      out.publisher = rules.cleanName(publisher);
     } else if (typeof publisher === 'object' && publisher.name) {
-      out.publisher = removeNonKoreanParen(publisher.name);
+      out.publisher = rules.cleanName(publisher.name);
     }
   }
 
   const isPartOf = obj.isPartOf;
   if (isPartOf) {
     if (typeof isPartOf === 'string') {
-      out.journalName = removeNonKoreanParen(isPartOf);
+      out.journalName = rules.cleanName(isPartOf);
     } else if (typeof isPartOf === 'object') {
       const partName = isPartOf.name || isPartOf.headline;
       if (partName) {
-        out.journalName = removeNonKoreanParen(partName);
+        out.journalName = rules.cleanName(partName);
       }
     }
   }
@@ -142,14 +143,14 @@ export function extractFromJsonLdObject(obj: any): PaperFields | null {
   return out;
 }
 
-export function parseJsonLd(doc: ParentNodeLike): PaperFields {
+export function parseJsonLd(doc: ParentNodeLike, rules: TextRules = koTextRules): PaperFields {
   const scripts = qAll(doc, "script[type='application/ld+json']");
   for (const script of scripts) {
     try {
       const text = script.textContent || (script as HTMLElement).innerText;
       if (!text) continue;
       const parsed = JSON.parse(text);
-      const meta = extractFromJsonLdObject(parsed);
+      const meta = extractFromJsonLdObject(parsed, rules);
       if (meta && hasJsonLdFields(meta)) {
         return meta;
       }

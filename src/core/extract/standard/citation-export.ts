@@ -3,7 +3,8 @@
 // 파싱한 필드 묶음은 모양이 정해지지 않아 이 파일은 any를 쓴다.
 /* eslint-disable @typescript-eslint/no-explicit-any -- 위 이유 */
 import { cleanValue, parsePages, parseYear, type ParentNodeLike } from '../text';
-import { splitTitle } from '../../locale/ko/text';
+import { koTextRules } from '../../locale/ko/rules';
+import type { TextRules } from '../text-rules';
 import { normalizeDoi } from './doi';
 import type { PaperFields } from './meta-tags';
 
@@ -134,7 +135,7 @@ function bibtexAuthors(value: unknown): string[] {
     .filter(Boolean);
 }
 
-export function parseBibtex(text: unknown): PaperFields {
+export function parseBibtex(text: unknown, rules: TextRules = koTextRules): PaperFields {
   const fields = parseBibtexFields(text as string);
   if (!fields || !Object.keys(fields).length) {
     return {};
@@ -145,7 +146,7 @@ export function parseBibtex(text: unknown): PaperFields {
     out.authors = authors;
   }
   if (fields.title) {
-    Object.assign(out, splitTitle(cleanValue(fields.title)));
+    Object.assign(out, rules.splitTitle(cleanValue(fields.title)));
   }
   const journal = fields.journal || fields.booktitle || fields.series;
   if (journal) {
@@ -182,7 +183,7 @@ export function parseBibtex(text: unknown): PaperFields {
   return out;
 }
 
-export function parseRis(text: unknown): PaperFields {
+export function parseRis(text: unknown, rules: TextRules = koTextRules): PaperFields {
   const source = String(text || '');
   if (!RIS_ENTRY_PATTERN.test(source)) {
     return {};
@@ -222,7 +223,7 @@ export function parseRis(text: unknown): PaperFields {
   }
   const title = tags.TI || tags.T1;
   if (title) {
-    Object.assign(out, splitTitle(title));
+    Object.assign(out, rules.splitTitle(title));
   }
   const journal = tags.T2 || tags.JO || tags.JF || tags.J2;
   if (journal) {

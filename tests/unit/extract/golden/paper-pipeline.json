@@ -998,50 +998,45 @@
   "tests/fixtures/standard/en-journal-article.html @ unknown": {
     "metadata": {
       "authors": [
-        "Smith",
-        "John",
-        "Doe",
-        "Jane A.",
-        "García-López",
-        "María"
+        "John Smith",
+        "Jane A. Doe",
+        "María García-López"
       ],
       "doi": "10.1016/j.jas.2021.105123",
       "issue": "7",
-      "journalName": "Journal of Archaeological Science",
+      "journalName": "Journal of Archaeological Science (JAS)",
       "language": "en",
       "originalFilename": "",
       "pageFirst": "101",
       "pageLast": "118",
       "pageUrl": "https://journal.example.org/article/view/1",
-      "publisher": "Elsevier",
+      "publisher": "Elsevier (Amsterdam)",
       "source": "unknown",
       "thesisDegree": "",
       "thesisDept": "",
       "thesisInstitution": "",
-      "titleMain": "Energy",
-      "titleSub": "",
+      "titleMain": "Energy = Mass",
+      "titleSub": "Revisiting Mortar Chemistry in Roman Concrete",
       "volume": "",
       "year": "2021"
     },
     "filename": {
-      "builtin:default": "Smith 외 5명, 2021, 「Energy」, 『Journal of Archaeological Science』 제7호, Elsevier",
-      "builtin:academic": "Smith 외 5명, 「Energy」, 『Journal of Archaeological Science』 제7호, Elsevier, 2021",
-      "builtin:apa": "Smith 외 5명 (2021), 「Energy」, 『Journal of Archaeological Science』, 제7호",
-      "builtin:chicago": "Smith 외 5명, 2021, 「Energy」, 『Journal of Archaeological Science』, 제7호, Elsevier",
-      "builtin:ieee": "Smith 외 5명, 「Energy」, 『Journal of Archaeological Science』, 제7호, 2021",
-      "builtin:year-first": "2021, Smith 외 5명, 「Energy」"
+      "builtin:default": "John Smith·Jane A. Doe·María García-López, 2021, 「Energy = Mass: Revisiting Mortar Chemistry in Roman Concrete」, 『Journal of Archaeological Science (JAS)』 제7호, Elsevier (Amsterdam)",
+      "builtin:academic": "John Smith·Jane A. Doe·María García-López, 「Energy = Mass: Revisiting Mortar Chemistry in Roman Concrete」, 『Journal of Archaeological Science (JAS)』 제7호, Elsevier (Amsterdam), 2021",
+      "builtin:apa": "John Smith·Jane A. Doe·María García-López (2021), 「Energy = Mass: Revisiting Mortar Chemistry in Roman Concrete」, 『Journal of Archaeological Science (JAS)』, 제7호",
+      "builtin:chicago": "John Smith·Jane A. Doe·María García-López, 2021, 「Energy = Mass: Revisiting Mortar Chemistry in Roman Concrete」, 『Journal of Archaeological Science (JAS)』, 제7호, Elsevier (Amsterdam)",
+      "builtin:ieee": "John Smith·Jane A. Doe·María García-López, 「Energy = Mass: Revisiting Mortar Chemistry in Roman Concrete」, 『Journal of Archaeological Science (JAS)』, 제7호, 2021",
+      "builtin:year-first": "2021, John Smith·Jane A. Doe·María García-López, 「Energy = Mass: Revisiting Mortar Chemistry in Roman Concrete」"
     },
-    "citation": "Smith 외 5명, 2021, 「Energy」, 『Journal of Archaeological Science』 제7호, Elsevier, 101-118쪽",
-    "filenameEn": "Smith et al., 2021, “Energy”, Journal of Archaeological Science no. 7, Elsevier",
-    "citationEn": "Smith 외 5명, 2021, 「Energy」, 『Journal of Archaeological Science』 제7호, Elsevier, 101-118쪽"
+    "citation": "John Smith·Jane A. Doe·María García-López, 2021, 「Energy = Mass: Revisiting Mortar Chemistry in Roman Concrete」, 『Journal of Archaeological Science (JAS)』 제7호, Elsevier (Amsterdam), 101-118쪽",
+    "filenameEn": "John Smith & Jane A. Doe & María García-López, 2021, “Energy = Mass: Revisiting Mortar Chemistry in Roman Concrete”, Journal of Archaeological Science (JAS) no. 7, Elsevier (Amsterdam)",
+    "citationEn": "John Smith·Jane A. Doe·María García-López, 2021, 「Energy = Mass: Revisiting Mortar Chemistry in Roman Concrete」, 『Journal of Archaeological Science (JAS)』 제7호, Elsevier (Amsterdam), 101-118쪽"
   },
   "tests/fixtures/standard/en-long-title.html @ unknown": {
     "metadata": {
       "authors": [
-        "Ionescu",
-        "Andrei",
-        "Weber",
-        "Katrin"
+        "Andrei Ionescu",
+        "Katrin Weber"
       ],
       "doi": "",
       "issue": "3",
@@ -1062,25 +1057,23 @@
       "year": "2022"
     },
     "filename": {
-      "builtin:default": "Ionescu·Andrei·Weber·Katrin, 2022, 「Journal of Heritage Science」, 『Journal of Heritage Science』 10(3)",
-      "builtin:academic": "Ionescu·Andrei·Weber·Katrin, 「Journal of Heritage Science」, 『Journal of Heritage Science』 10(3), 2022",
-      "builtin:apa": "Ionescu·Andrei·Weber·Katrin (2022), 「Journal of Heritage Science」, 『Journal of Heritage Science』, 10(3)",
-      "builtin:chicago": "Ionescu·Andrei·Weber·Katrin, 2022, 「Journal of Heritage Science」, 『Journal of Heritage Science』, 10(3)",
-      "builtin:ieee": "Ionescu·Andrei·Weber·Katrin, 「Journal of Heritage Science」, 『Journal of Heritage Science』, 10(3), 2022",
-      "builtin:year-first": "2022, Ionescu·Andrei·Weber·Katrin, 「Journal of Heritage Science」"
+      "builtin:default": "Andrei Ionescu·Katrin Weber, 2022, 「Journal of Heritage Science」, 『Journal of Heritage Science』 10(3)",
+      "builtin:academic": "Andrei Ionescu·Katrin Weber, 「Journal of Heritage Science」, 『Journal of Heritage Science』 10(3), 2022",
+      "builtin:apa": "Andrei Ionescu·Katrin Weber (2022), 「Journal of Heritage Science」, 『Journal of Heritage Science』, 10(3)",
+      "builtin:chicago": "Andrei Ionescu·Katrin Weber, 2022, 「Journal of Heritage Science」, 『Journal of Heritage Science』, 10(3)",
+      "builtin:ieee": "Andrei Ionescu·Katrin Weber, 「Journal of Heritage Science」, 『Journal of Heritage Science』, 10(3), 2022",
+      "builtin:year-first": "2022, Andrei Ionescu·Katrin Weber, 「Journal of Heritage Science」"
     },
-    "citation": "Ionescu·Andrei·Weber·Katrin, 2022, 「Journal of Heritage Science」, 『Journal of Heritage Science』 10(3)",
-    "filenameEn": "Ionescu & Andrei & Weber & Katrin, 2022, “Journal of Heritage Science”, Journal of Heritage Science 10(3)",
-    "citationEn": "Ionescu·Andrei·Weber·Katrin, 2022, 「Journal of Heritage Science」, 『Journal of Heritage Science』 10(3)"
+    "citation": "Andrei Ionescu·Katrin Weber, 2022, 「Journal of Heritage Science」, 『Journal of Heritage Science』 10(3)",
+    "filenameEn": "Andrei Ionescu & Katrin Weber, 2022, “Journal of Heritage Science”, Journal of Heritage Science 10(3)",
+    "citationEn": "Andrei Ionescu·Katrin Weber, 2022, 「Journal of Heritage Science」, 『Journal of Heritage Science』 10(3)"
   },
   "tests/fixtures/standard/en-og-only.html @ unknown": {
     "metadata": {
-      "authors": [
-        "Example Science News Staff"
-      ],
+      "authors": [],
       "doi": "",
       "issue": "",
-      "journalName": "Example Science News",
+      "journalName": "",
       "language": "en",
       "originalFilename": "",
       "pageFirst": "",
@@ -1094,19 +1087,19 @@
       "titleMain": "New light on Bronze Age trade routes",
       "titleSub": "",
       "volume": "",
-      "year": "1998"
+      "year": ""
     },
     "filename": {
-      "builtin:default": "Example Science News Staff, 1998, 「New light on Bronze Age trade routes」, 『Example Science News』",
-      "builtin:academic": "Example Science News Staff, 「New light on Bronze Age trade routes」, 『Example Science News』, 1998",
-      "builtin:apa": "Example Science News Staff (1998), 「New light on Bronze Age trade routes」, 『Example Science News』",
-      "builtin:chicago": "Example Science News Staff, 1998, 「New light on Bronze Age trade routes」, 『Example Science News』",
-      "builtin:ieee": "Example Science News Staff, 「New light on Bronze Age trade routes」, 『Example Science News』, 1998",
-      "builtin:year-first": "1998, Example Science News Staff, 「New light on Bronze Age trade routes」"
+      "builtin:default": "「New light on Bronze Age trade routes」",
+      "builtin:academic": "「New light on Bronze Age trade routes」",
+      "builtin:apa": "「New light on Bronze Age trade routes」",
+      "builtin:chicago": "「New light on Bronze Age trade routes」",
+      "builtin:ieee": "「New light on Bronze Age trade routes」",
+      "builtin:year-first": "「New light on Bronze Age trade routes」"
     },
-    "citation": "Example Science News Staff, 1998, 「New light on Bronze Age trade routes」, 『Example Science News』",
-    "filenameEn": "Example Science News Staff, 1998, “New light on Bronze Age trade routes”, Example Science News",
-    "citationEn": "Example Science News Staff, 1998, 「New light on Bronze Age trade routes」, 『Example Science News』"
+    "citation": "「New light on Bronze Age trade routes」",
+    "filenameEn": "“New light on Bronze Age trade routes”",
+    "citationEn": "「New light on Bronze Age trade routes」"
   },
   "tests/fixtures/standard/jsonld-article-only.html @ unknown": {
     "metadata": {

@@ -75,7 +75,7 @@ function withPaperSettings(partial: unknown): PaperSettings {
 interface PaperMetadataApi {
   isUsableTitle(title: unknown): boolean;
   extractDcollectionId(url: string): string;
-  parseCrossrefWork(work: unknown): StoredMetadata;
+  parseCrossrefWork(work: unknown, language?: unknown): StoredMetadata;
 }
 const metadataModule = legacyMetadata as unknown as PaperMetadataApi;
 
@@ -925,7 +925,9 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
         if (!payload) {
           return;
         }
-        if (mergeCrossrefIntoMetadata(metadata, metadataModule.parseCrossrefWork(payload))) {
+        // 4.4: 페이지 글의 언어로 제목을 나눈다(영어 논문의 "A = B: …"를 대등제목으로 자르지 않게).
+        const work = metadataModule.parseCrossrefWork(payload, (metadata as StoredMetadata).language);
+        if (mergeCrossrefIntoMetadata(metadata, work)) {
           persistContexts();
         }
       })

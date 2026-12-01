@@ -3,11 +3,12 @@
 // 응답 JSON의 모양을 알 수 없어 이 파일은 any를 쓴다.
 /* eslint-disable @typescript-eslint/no-explicit-any -- 위 이유 */
 import { cleanValue, parsePages, parseYear } from '../text';
-import { splitTitle } from '../../locale/ko/text';
+import { textRulesFor } from '../text-rules';
 import { normalizeDoi } from './doi';
 import type { PaperFields } from './meta-tags';
 
-export function parseCrossrefWork(payload: any): PaperFields {
+/** language는 그 논문을 찾은 페이지 글의 언어(4.4). 제목을 나누는 규칙을 고른다. 없으면 한국어 규칙(4.4 전과 같다). */
+export function parseCrossrefWork(payload: any, language?: unknown): PaperFields {
   const message = payload && (payload.message || payload);
   if (!message || typeof message !== 'object') {
     return {};
@@ -15,7 +16,7 @@ export function parseCrossrefWork(payload: any): PaperFields {
   const out: any = {};
   const title = Array.isArray(message.title) ? message.title[0] : message.title;
   if (title) {
-    Object.assign(out, splitTitle(cleanValue(String(title))));
+    Object.assign(out, textRulesFor(String(language || 'ko')).splitTitle(cleanValue(String(title))));
   }
   const authors = Array.isArray(message.author) ? message.author : [];
   const names = authors

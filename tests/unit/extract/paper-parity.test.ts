@@ -58,6 +58,20 @@ const EXPECTED: Record<string, { fields: string[]; verdict: string }> = {
     verdict:
       '새 쪽이 맞다. legacy 표 라벨은 쪽수만 앞 출처를 덮어썼다(다른 칸은 빈 칸만 채웠다). 10.1 순위대로 출판사가 넣은 citation_firstpage·lastpage가 이긴다.',
   },
+  'tests/fixtures/standard/en-journal-article.html': {
+    fields: ['authors', 'titleMain', 'titleSub', 'journalName', 'publisher'],
+    verdict:
+      '4.4: 새 쪽이 맞다(영어 페이지라 한국어 규칙을 쓰지 않는다). 대등제목 떼기가 "Energy = Mass: …"를 "Energy"로 잘랐고, 저자 칸 "Smith, John"을 쉼표로 나눠 세 명이 여섯 명이 됐고, 한글 없는 괄호 "(JAS)"·"(Amsterdam)"을 지웠다.',
+  },
+  'tests/fixtures/standard/en-long-title.html': {
+    fields: ['authors'],
+    verdict: '4.4: 새 쪽이 맞다. 저자 칸 "Ionescu, Andrei"를 쉼표로 나누지 않고 한 명("Andrei Ionescu")으로 읽는다.',
+  },
+  'tests/fixtures/standard/en-og-only.html': {
+    fields: ['authors', 'journalName', 'year'],
+    verdict:
+      '4.4: 새 쪽이 맞다. 영어 페이지에서는 og:site_name(사이트 이름)을 학술지로, meta[name=author](편집부)를 저자로, 본문의 첫 연도(저작권 표시 1998)를 연도로 읽지 않는다.',
+  },
 };
 
 describe('논문 추출: legacy extractFromDocument와 파이프라인', () => {

@@ -3,9 +3,11 @@
 // parseUniversalMetaTags는 출처마다 함수 하나로 나누고, 원래의 "앞 출처가 비운 칸만 다음 출처로 채우기"(citation → DC → OG → SEO)를
 // fillEmptyFields로 다시 짰다(결과는 같다). 출처마다의 걸러내기도 그대로다: citation_title·og:title만 isUsableTitle로 거르고
 // dc.title은 거르지 않는다, og:site_name이 없으면 citation_journal_title을 학술지로, DC.relation을 학술지로 읽는다.
+// 4.4: 글자 규칙(괄호·대등제목·저자 나누기, og:site_name·meta[name=author]를 읽을지)은 rules로 받는다. 기본은 한국어 규칙(legacy가 부른다).
 // 값은 legacy 논문 메타데이터의 모양(titleMain·authors[]·journalName …)으로 낸다. 추출기(출처가 붙은 서지)로 바꾸는 일은 extractors.ts.
 import { cleanValue, isUsableTitle, metaContent, parseYear, qAll, type ParentNodeLike } from '../text';
-import { removeNonKoreanParen, splitAuthors, splitTitle } from '../../locale/ko/text';
+import { koTextRules } from '../../locale/ko/rules';
+import type { TextRules } from '../text-rules';
 
 /** legacy 논문 메타데이터의 칸(일부) */
 export interface PaperFields {
@@ -55,23 +57,23 @@ function authorsByName(doc: ParentNodeLike, names: readonly string[]): string[] 
 }
 
 /** citation_* 메타 태그 */
-export function parseHighwireMetaTags(doc: ParentNodeLike): PaperFields {
+export function parseHighwireMetaTags(doc: ParentNodeLike, rules: TextRules = koTextRules): PaperFields {
   const out: PaperFields = {};
   const title = metaContentByName(doc, ['citation_title']);
   if (title && isUsableTitle(title)) {
-    Object.assign(out, splitTitle(title));
+    Object.assign(out, rules.splitTitle(title));
   }
   const authors = authorsByName(doc, ['citation_author']);
   if (authors.length) {
-    out.authors = splitAuthors(authors.join(';'));
+    out.authors = rules.authorsFromList(authors);
   }
   const journal = metaContentByName(doc, ['citation_journal_title']);
   if (journal) {
-    out.journalName = removeNonKoreanParen(journal);
+    out.journalName = rules.cleanName(journal);
   }
   const publisher = metaContentByName(doc, ['citation_publisher']);
   if (publisher) {
-    out.publisher = removeNonKoreanParen(publisher);
+    out.publisher = rules.cleanName(publisher);
   }
   const date = metaContentByName(doc, ['citation_publication_date', 'citation_date']);
   if (date) {
@@ -100,20 +102,20 @@ export function parseHighwireMetaTags(doc: ParentNodeLike): PaperFields {
 }
 
 /** Dublin Core 메타 태그(DC.*) */
-export function parseDublinCoreMetaTags(doc: ParentNodeLike): PaperFields {
+export function parseDublinCoreMetaTags(doc: ParentNodeLike, rules: TextRules = koTextRules): PaperFields {
   const out: PaperFields = {};
   // 4.3: 이름의 대소문자를 가리지 않고 DCTERMS(dcterms.*)도 읽는다(논문 페이지 판정이 legacy처럼 이 둘을 보도록).
   const dcTitle = metaContentByName(doc, ['dc.title', 'dcterms.title']);
   if (dcTitle) {
-    Object.assign(out, splitTitle(dcTitle));
+    Object.assign(out, rules.splitTitle(dcTitle));
   }
   const dcAuthors = authorsByName(doc, ['dc.creator', 'dc.author', 'dcterms.creator']);
   if (dcAuthors.length) {
-    out.authors = splitAuthors(dcAuthors.join(';'));
+    out.authors = rules.authorsFromList(dcAuthors);
   }
   const dcPublisher = metaContentByName(doc, ['dc.publisher', 'dcterms.publisher']);
   if (dcPublisher) {
-    out.publisher = removeNonKoreanParen(dcPublisher);
+    out.publisher = rules.cleanName(dcPublisher);
   }
   const dcDate = metaContentByName(doc, ['dc.date', 'dc.issued', 'dcterms.issued', 'dcterms.date']);
   if (dcDate) {
@@ -124,33 +126,38 @@ export function parseDublinCoreMetaTags(doc: ParentNodeLike): PaperFields {
   }
   const dcJournal = metaContentByName(doc, ['dc.relation']);
   if (dcJournal) {
-    out.journalName = removeNonKoreanParen(dcJournal);
+    out.journalName = rules.cleanName(dcJournal);
   }
   return out;
 }
 
 /** Open Graph·article:* 태그, 그다음 일반 SEO 태그(author·publisher·date). SEO 태그는 OG가 비운 칸만 채운다. */
-export function parseOpenGraphMetaTags(doc: ParentNodeLike): PaperFields {
+export function parseOpenGraphMetaTags(doc: ParentNodeLike, rules: TextRules = koTextRules): PaperFields {
   const og: PaperFields = {};
   const ogTitle = metaContent(doc, ["meta[property='og:title']", "meta[name='twitter:title']"]);
   if (ogTitle && isUsableTitle(ogTitle)) {
-    Object.assign(og, splitTitle(ogTitle));
+    Object.assign(og, rules.splitTitle(ogTitle));
   }
-  const ogSiteName = metaContent(doc, ["meta[property='og:site_name']", "meta[name='citation_journal_title']"]);
+  // og:site_name은 사이트 이름이다. 한국어 규칙만 학술지로 읽는다(legacy). 학술지명은 citation_journal_title이 낸다(highwire).
+  const ogSiteName = rules.siteNameAsJournal
+    ? metaContent(doc, ["meta[property='og:site_name']", "meta[name='citation_journal_title']"])
+    : '';
   if (ogSiteName) {
-    og.journalName = removeNonKoreanParen(ogSiteName);
+    og.journalName = rules.cleanName(ogSiteName);
   }
   const ogPublisher = metaContent(doc, ["meta[property='article:publisher']", "meta[property='og:publisher']"]);
   if (ogPublisher) {
-    og.publisher = removeNonKoreanParen(ogPublisher);
+    og.publisher = rules.cleanName(ogPublisher);
   }
-  const ogAuthor = metaContent(doc, [
-    "meta[property='article:author']",
-    "meta[name='author']",
-    "meta[property='og:author']",
-  ]);
+  // meta[name=author]는 페이지 작성자(사이트·편집부)일 때가 많다. 한국어 규칙만 저자로 읽는다(legacy).
+  const ogAuthor = metaContent(
+    doc,
+    rules.metaAuthor
+      ? ["meta[property='article:author']", "meta[name='author']", "meta[property='og:author']"]
+      : ["meta[property='article:author']", "meta[property='og:author']"],
+  );
   if (ogAuthor) {
-    og.authors = splitAuthors(ogAuthor);
+    og.authors = rules.splitAuthors(ogAuthor);
   }
   const ogDate = metaContent(doc, [
     "meta[property='article:published_time']",
@@ -166,13 +173,13 @@ export function parseOpenGraphMetaTags(doc: ParentNodeLike): PaperFields {
   }
   // 일반 SEO 메타 태그 폴백(copyright는 기관명이 저자로 오인되므로 제외)
   const seo: PaperFields = {};
-  const stdAuthor = metaContent(doc, ["meta[name='author']", "meta[name='creator']"]);
+  const stdAuthor = rules.metaAuthor ? metaContent(doc, ["meta[name='author']", "meta[name='creator']"]) : '';
   if (stdAuthor) {
-    seo.authors = splitAuthors(stdAuthor);
+    seo.authors = rules.splitAuthors(stdAuthor);
   }
   const stdPublisher = metaContent(doc, ["meta[name='publisher']"]);
   if (stdPublisher) {
-    seo.publisher = removeNonKoreanParen(stdPublisher);
+    seo.publisher = rules.cleanName(stdPublisher);
   }
   const stdDate = metaContent(doc, ["meta[name='pubdate']", "meta[name='publish_date']", "meta[name='date']"]);
   if (stdDate) {

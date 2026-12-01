@@ -9,6 +9,7 @@ import { textOf, type ParentNodeLike } from './text';
 import { splitAuthors } from '../locale/ko/text';
 import { detectPageLanguage } from './page-language';
 import { runExtractors, type ExtractResult } from './pipeline';
+import { textRulesOf } from './text-rules';
 import type { ExtractInput, Extractor } from './types';
 import { bodyYear, extractAuthorsBySelector, extractTitle } from './heuristic/fallback';
 import { applyFactsToMetadata, collectFactsFromDocument } from './heuristic/table-labels';
@@ -36,9 +37,9 @@ function mergePreferExtra(base: PaperFields, extra: PaperFields): PaperFields {
 
 export const tableLabelExtractor: Extractor = {
   id: 'table-label',
-  extract: ({ document }) =>
+  extract: (input) =>
     sourcedFromFields(
-      applyFactsToMetadata({}, collectFactsFromDocument(document)),
+      applyFactsToMetadata({}, collectFactsFromDocument(input.document), textRulesOf(input)),
       'table-label',
       HEURISTIC_CONFIDENCE,
     ),
@@ -74,11 +75,13 @@ export function siteDomExtractor(siteSource: string): Extractor {
 export function heuristicExtractor(siteSource: string): Extractor {
   return {
     id: 'heuristic',
-    extract: ({ document }) => {
-      const fields: PaperFields = { ...extractTitle(document, siteSource) };
-      const authors = extractAuthorsBySelector(document);
+    extract: (input) => {
+      const { document } = input;
+      const rules = textRulesOf(input);
+      const fields: PaperFields = { ...extractTitle(document, siteSource, rules) };
+      const authors = extractAuthorsBySelector(document, rules);
       if (authors.length) fields.authors = authors;
-      const year = bodyYear(document);
+      const year = bodyYear(document, rules);
       if (year) fields.year = year;
       const doi = findDoi(document);
       if (doi) fields.doi = doi;

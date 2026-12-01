@@ -4,11 +4,12 @@
 //   doi.org 링크에서 찾는 것은 휴리스틱이라 4.3의 heuristic 추출기가 맡는다.
 // - 자료 유형은 출처가 학위논문임을 보일 때만 'thesis'로 내고, 그 밖에는 'unknown'이다(학술지명이 있다고 학술지 논문이라 단정하지 않는다).
 //   병합에서 'unknown'은 아는 유형을 지우지 않는다(core/model/merge).
-// 아직 런타임에 연결하지 않았다. legacy metadata의 extractFromDocument는 4.3이 끝날 때 이 추출기들로 바꾼다.
+// 4.4: 글자 규칙은 페이지 글의 언어로 고른다(core/extract/text-rules).
 import { fromPaperMetadata, looksLikeThesis, type PaperMetadataLike } from '../../model/convert';
 import { toSourced, type FieldSource, type SourcedBibItem } from '../../model/bib-item';
 import { metaContent } from '../text';
 import { runExtractors, type ExtractResult } from '../pipeline';
+import { textRulesOf } from '../text-rules';
 import type { ExtractInput, Extractor } from '../types';
 import {
   BIBTEX_ENTRY_PATTERN,
@@ -65,21 +66,28 @@ function withDoi(fields: PaperFields, doi: string): PaperFields {
 
 export const highwireExtractor: Extractor = {
   id: 'highwire',
-  extract: ({ document }) =>
+  extract: (input) =>
     sourcedFromFields(
-      withDoi(parseHighwireMetaTags(document), normalizeDoi(metaContentByName(document, ['citation_doi']))),
+      withDoi(
+        parseHighwireMetaTags(input.document, textRulesOf(input)),
+        normalizeDoi(metaContentByName(input.document, ['citation_doi'])),
+      ),
       'highwire',
     ),
 };
 
 export const dublinCoreExtractor: Extractor = {
   id: 'dublin-core',
-  extract: ({ document }) =>
+  extract: (input) =>
     sourcedFromFields(
       withDoi(
-        parseDublinCoreMetaTags(document),
+        parseDublinCoreMetaTags(input.document, textRulesOf(input)),
         normalizeDoi(
-          metaContent(document, ["meta[name='DC.Identifier.DOI']", "meta[name='dc.identifier']", "meta[name='doi']"]),
+          metaContent(input.document, [
+            "meta[name='DC.Identifier.DOI']",
+            "meta[name='dc.identifier']",
+            "meta[name='doi']",
+          ]),
         ),
       ),
       'dublin-core',
@@ -88,36 +96,36 @@ export const dublinCoreExtractor: Extractor = {
 
 export const openGraphExtractor: Extractor = {
   id: 'opengraph',
-  extract: ({ document }) => sourcedFromFields(parseOpenGraphMetaTags(document), 'opengraph'),
+  extract: (input) => sourcedFromFields(parseOpenGraphMetaTags(input.document, textRulesOf(input)), 'opengraph'),
 };
 
 export const jsonLdExtractor: Extractor = {
   id: 'json-ld',
-  extract: ({ document }) => sourcedFromFields(parseJsonLd(document), 'json-ld'),
+  extract: (input) => sourcedFromFields(parseJsonLd(input.document, textRulesOf(input)), 'json-ld'),
 };
 
 /** BibTeX와 RIS는 페이지에 있는 내보내기 블록 하나를 각자 자기 형식일 때만 읽는다(legacy parseCitationExport와 같은 판정). */
 export const bibtexExtractor: Extractor = {
   id: 'bibtex',
-  extract: ({ document }) => {
-    const text = findCitationExportText(document);
-    return BIBTEX_ENTRY_PATTERN.test(text) ? sourcedFromFields(parseBibtex(text), 'bibtex') : null;
+  extract: (input) => {
+    const text = findCitationExportText(input.document);
+    return BIBTEX_ENTRY_PATTERN.test(text) ? sourcedFromFields(parseBibtex(text, textRulesOf(input)), 'bibtex') : null;
   },
 };
 
 export const risExtractor: Extractor = {
   id: 'ris',
-  extract: ({ document }) => {
-    const text = findCitationExportText(document);
+  extract: (input) => {
+    const text = findCitationExportText(input.document);
     return !BIBTEX_ENTRY_PATTERN.test(text) && RIS_ENTRY_PATTERN.test(text)
-      ? sourcedFromFields(parseRis(text), 'ris')
+      ? sourcedFromFields(parseRis(text, textRulesOf(input)), 'ris')
       : null;
   },
 };
 
 export const coinsExtractor: Extractor = {
   id: 'coins',
-  extract: ({ document }) => sourcedFromFields(parseCoins(document), 'coins'),
+  extract: (input) => sourcedFromFields(parseCoins(input.document, textRulesOf(input)), 'coins'),
 };
 
 export const STANDARD_EXTRACTORS: readonly Extractor[] = [

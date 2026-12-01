@@ -40,6 +40,7 @@ import {
 } from '../../core/extract/standard/citation-export';
 import { findDoi, normalizeDoi } from '../../core/extract/standard/doi';
 import { parseCrossrefWork } from '../../core/extract/standard/crossref';
+import { textRulesFor } from '../../core/extract/text-rules';
 import { extractPaper } from '../../core/extract/paper';
 import { isScholarlyPage } from '../../core/extract/scholarly';
 import { toPaperMetadata } from '../../core/model/convert';
@@ -873,12 +874,15 @@ function extractFromDocumentPipeline(doc, url) {
   return normalizeMetadata(Object.assign(meta, toPaperMetadata(result.item)));
 }
 
+// 4.4(PLAN.md 10.2): 저자 정리와 학술지 이름 정리는 페이지 글의 언어(language)의 규칙을 쓴다.
+// language가 없으면(4.4 전에 만든 메타데이터, legacy 파서) 한국어 규칙이다.
 function normalizeMetadata(meta) {
   const next = Object.assign(blankMetadata(meta && meta.source, meta && meta.pageUrl), meta || {});
+  const rules = textRulesFor((meta && meta.language) || 'ko');
   next.authors = Array.isArray(next.authors)
     ? next.authors.map(cleanValue).filter(Boolean)
-    : splitAuthors(next.authors);
-  next.authors = uniqueValues(next.authors.map(cleanAuthorName));
+    : rules.splitAuthors(next.authors);
+  next.authors = uniqueValues(next.authors.map(rules.cleanAuthorName));
   [
     'titleMain',
     'titleSub',
@@ -906,8 +910,7 @@ function normalizeMetadata(meta) {
     next.issue = '';
   }
   if (next.journalName) {
-    next.journalName = stripParallelTitle(next.journalName).trim();
-    next.journalName = next.journalName.replace(/\s*\([A-Za-z0-9\s,.:&'-]+\)\s*$/g, '').trim();
+    next.journalName = rules.normalizeJournalName(next.journalName);
   }
   if (isMetadataUiLabel(next.volume)) {
     next.volume = '';

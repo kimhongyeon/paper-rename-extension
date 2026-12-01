@@ -16,7 +16,8 @@ import {
   textOf,
   type ParentNodeLike,
 } from '../text';
-import { removeNonKoreanParen, splitAuthors, splitTitle } from '../../locale/ko/text';
+import { koTextRules } from '../../locale/ko/rules';
+import type { TextRules } from '../text-rules';
 import type { PaperFields } from '../standard/meta-tags';
 
 /** 라벨 → 값 */
@@ -188,7 +189,11 @@ export function parseThesisDetails(value: unknown): { institution: string; depar
   return { institution, department, degree };
 }
 
-export function applyFactsToMetadata(meta: PaperFields | null | undefined, facts: TableFacts): PaperFields {
+export function applyFactsToMetadata(
+  meta: PaperFields | null | undefined,
+  facts: TableFacts,
+  rules: TextRules = koTextRules,
+): PaperFields {
   const next: any = Object.assign({}, meta || {});
 
   // 레이블 목록: fallback 변수를 비코드(\uXXXX)로 중복 정의하던 방식 제거 — 유일한 레이블 목록으로 통합
@@ -255,7 +260,7 @@ export function applyFactsToMetadata(meta: PaperFields | null | undefined, facts
   ]);
 
   if ((!Array.isArray(next.authors) || !next.authors.length) && authors) {
-    next.authors = splitAuthors(authors);
+    next.authors = rules.splitAuthors(authors);
   }
   if (!next.journalName && journal) {
     const parsedJournal = splitJournalAndTrailingVolume(journal);
@@ -295,7 +300,7 @@ export function applyFactsToMetadata(meta: PaperFields | null | undefined, facts
     next.thesisDegree = parsedThesis.degree;
     next.publisher = [inst, parsedThesis.department, parsedThesis.degree].filter(Boolean).join(' ');
   } else if (!next.publisher && publisher) {
-    next.publisher = removeNonKoreanParen(publisher);
+    next.publisher = rules.cleanName(publisher);
   }
   if (!next.year && (year || thesisInfo)) {
     next.year = parseYear(year || thesisInfo);
@@ -321,7 +326,7 @@ export function applyFactsToMetadata(meta: PaperFields | null | undefined, facts
     next.issue = normalizeSpaces(issue).replace(/[^\dA-Za-z\uac00-\ud7a3.-]/g, '');
   }
   if (!next.titleMain && title) {
-    Object.assign(next, splitTitle(title));
+    Object.assign(next, rules.splitTitle(title));
   }
 
   return next;

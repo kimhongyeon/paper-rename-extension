@@ -91,6 +91,20 @@ const EXPECTED: Record<string, { fields: string[]; verdict: string }> = {
     fields: ['title', 'author', 'containerTitle', 'issued', 'volume', 'page', 'DOI'],
     verdict: '새 출처(COinS). legacy는 읽지 못했다.',
   },
+  'tests/fixtures/standard/en-journal-article.html': {
+    fields: ['title', 'subtitle', 'author', 'containerTitle', 'publisher'],
+    verdict:
+      '4.4: 새 쪽이 맞다(영어 페이지라 한국어 규칙을 쓰지 않는다). 대등제목 떼기가 "Energy = Mass: …"를 "Energy"로 잘랐고, 저자 칸 "Smith, John"을 쉼표로 나눠 세 명이 여섯 명이 됐고, 한글 없는 괄호 "(JAS)"·"(Amsterdam)"을 지웠다.',
+  },
+  'tests/fixtures/standard/en-long-title.html': {
+    fields: ['author'],
+    verdict: '4.4: 새 쪽이 맞다. 저자 칸 "Ionescu, Andrei"를 쉼표로 나누지 않고 한 명("Andrei Ionescu")으로 읽는다.',
+  },
+  'tests/fixtures/standard/en-og-only.html': {
+    fields: ['author', 'containerTitle'],
+    verdict:
+      '4.4: 새 쪽이 맞다. 영어 페이지에서는 og:site_name(사이트 이름)을 학술지로, meta[name=author](편집부)를 저자로 읽지 않는다.',
+  },
 };
 
 /**

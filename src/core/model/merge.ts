@@ -1,0 +1,42 @@
+// 여러 출처의 서지를 필드별로 합치는 규칙 (PLAN.md 9.1). 병합 규칙은 이 파일 한곳에만 둔다.
+// - 출처마다 기본 순위가 있다. 순위가 높은 값이 이긴다. 순위가 같으면 확신도가 높은 값, 그것도 같으면 먼저 있던 값.
+// - 'user'(사용자가 고친 값)가 최상위다.
+// - 'llm'은 결정론적 출처의 값을 덮어쓰지 않는다(가장 낮은 순위라 빈 필드만 채운다).
+import type { BibItem, FieldSource, Sourced, SourcedBibItem } from './bib-item';
+
+/** 출처별 기본 순위(클수록 우선) */
+export const SOURCE_RANK: Readonly<Record<FieldSource, number>> = {
+  user: 100,
+  'site-adapter': 80,
+  bibtex: 75,
+  ris: 75,
+  highwire: 70,
+  'json-ld': 65,
+  'dublin-core': 60,
+  crossref: 55,
+  'table-label': 50,
+  opengraph: 40,
+  heuristic: 30,
+  llm: 10,
+};
+
+/** 후보가 지금 값보다 우선하는가 */
+export function outranks(candidate: Sourced<unknown>, current: Sourced<unknown> | undefined): boolean {
+  if (!current) return true;
+  const rankDiff = SOURCE_RANK[candidate.source] - SOURCE_RANK[current.source];
+  if (rankDiff !== 0) return rankDiff > 0;
+  return candidate.confidence > current.confidence;
+}
+
+/** 서지를 차례로 합친다. 앞의 것이 먼저 있던 값이다. */
+export function mergeSourced(...items: Array<SourcedBibItem | null | undefined>): SourcedBibItem {
+  const result: Record<string, Sourced<unknown>> = {};
+  for (const item of items) {
+    if (!item) continue;
+    for (const [key, candidate] of Object.entries(item) as Array<[keyof BibItem, Sourced<unknown> | undefined]>) {
+      if (!candidate) continue;
+      if (outranks(candidate, result[key])) result[key] = candidate;
+    }
+  }
+  return result as SourcedBibItem;
+}

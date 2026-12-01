@@ -2,11 +2,13 @@
 // 원본: legacy-paper/src/content.js. 1단계 이식: 즉시 실행 함수를 내보내는 함수로 바꾸고 전역 모듈 참조를 import로 바꿨다.
 // 본문은 그대로다. 리스너 등록 등 부수 효과는 이 함수를 부를 때 일어난다.
 import {
-  DETAIL_RESPONSE_MAX_BYTES,
-  isHtmlContentType,
-  readBoundedText,
-  redirectedToOtherOrigin,
-} from '../../core/net/bounded-text';
+  createPaperControlReader,
+  detailUrlFromContainer,
+  downloadUrlFromControl,
+  fetchSameOriginDocument,
+  isRissDetailUrl,
+  safeClosest,
+} from '../../core/capture/paper-capture';
 import * as constants from './constants';
 import * as filenameModule from './filename';
 import * as metadataModule from './metadata';
@@ -147,10 +149,6 @@ export function startPaperContent() {
     }
   }
 
-  const DOWNLOAD_TEXT_PATTERN = /(?:PDF|원문|본문|다운로드|내려받기|파일|Full\s*Text|Download|View\s*PDF)/i;
-  const DOWNLOAD_SOURCE_PATTERN =
-    /(?:pdf|download|down|file|fulltext|original|원문|다운로드|fnFile|fileDown|downloadFile)/i;
-
   let lastMetadata = null;
   // 한 번의 클릭에서 pointerdown → click 순으로 두 번 발화하는 문제를 막는 debounce 간격
   const CONTEXT_SEND_DEBOUNCE_MS = 300;
@@ -158,169 +156,15 @@ export function startPaperContent() {
   let lastSentDownloadUrl = '';
   let runtimeInvalidated = false;
 
-  const DOWNLOAD_TEXT_PATTERN_EXTRA =
-    /(?:\uc6d0\ubb38|\ubcf8\ubb38|\ub2e4\uc6b4\ub85c\ub4dc|\ub0b4\ub824\ubc1b\uae30|\ud30c\uc77c)/i;
-  const DOWNLOAD_SOURCE_PATTERN_EXTRA =
-    /(?:viewer|view|\uc6d0\ubb38|\ubcf8\ubb38|\ub2e4\uc6b4\ub85c\ub4dc|\ub0b4\ub824\ubc1b\uae30|\ud30c\uc77c)/i;
-
-  function matchesPattern(pattern, extraPattern, value) {
-    return pattern.test(value) || extraPattern.test(value);
-  }
-
   function normalizeSpaces(value) {
     return metadataModule.normalizeSpaces(value);
   }
 
-  function safeClosest(target, selector) {
-    try {
-      return target && target.closest ? target.closest(selector) : null;
-    } catch (_error) {
-      return null;
-    }
-  }
-
-  function controlText(control) {
-    if (!control) {
-      return '';
-    }
-    let text = [
-      control.textContent,
-      control.value,
-      control.getAttribute && control.getAttribute('title'),
-      control.getAttribute && control.getAttribute('alt'),
-      control.getAttribute && control.getAttribute('aria-label'),
-      control.getAttribute && control.getAttribute('class'),
-      control.getAttribute && control.getAttribute('id'),
-    ].join(' ');
-    if (control.querySelectorAll) {
-      Array.from(control.querySelectorAll('img')).forEach((img) => {
-        text += ' ' + [img.getAttribute('alt'), img.getAttribute('title'), img.getAttribute('src')].join(' ');
-      });
-    }
-    return normalizeSpaces(text);
-  }
-
-  function sourceText(control) {
-    if (!control || !control.getAttribute) {
-      return '';
-    }
-    return normalizeSpaces(
-      [
-        control.getAttribute('href'),
-        control.getAttribute('onclick'),
-        control.getAttribute('data-url'),
-        control.getAttribute('data-href'),
-        control.getAttribute('data-file'),
-        control.getAttribute('data-filename'),
-        control.getAttribute('download'),
-      ].join(' '),
-    );
-  }
-
-  function isLikelyDownloadControl(control) {
-    if (!control) {
-      return false;
-    }
-    const text = controlText(control);
-    const source = sourceText(control);
-    if (
-      matchesPattern(DOWNLOAD_TEXT_PATTERN, DOWNLOAD_TEXT_PATTERN_EXTRA, text) &&
-      matchesPattern(DOWNLOAD_SOURCE_PATTERN, DOWNLOAD_SOURCE_PATTERN_EXTRA, `${text} ${source}`)
-    ) {
-      return true;
-    }
-    if (/\.pdf(?:[?#]|$)/i.test(source)) {
-      return true;
-    }
-    if (
-      matchesPattern(DOWNLOAD_SOURCE_PATTERN, DOWNLOAD_SOURCE_PATTERN_EXTRA, source) &&
-      /(?:a|button|input|select|option)/i.test(control.tagName || '')
-    ) {
-      return true;
-    }
-    return false;
-  }
-
-  function absolutizeUrl(value) {
-    const raw = String(value || '').trim();
-    if (!raw || /^javascript:/i.test(raw) || raw === '#') {
-      return '';
-    }
-    try {
-      return new URL(raw, location.href).href;
-    } catch (_error) {
-      return raw;
-    }
-  }
-
-  function firstUrlFromJs(source) {
-    const text = String(source || '');
-    const direct = text.match(/https?:\/\/[^'")\s]+/i);
-    if (direct) {
-      return direct[0];
-    }
-    const quoted = text.match(/['"]([^'"]*(?:pdf|download|file|down)[^'"]*)['"]/i);
-    return quoted ? absolutizeUrl(quoted[1]) : '';
-  }
-
-  function extractStreamDocsIdFromJs(text) {
-    if (!text) {
-      return '';
-    }
-    const explicitMatch = text.match(/(?:streamdocsId|sItemId)[=;:'"]+([A-Za-z0-9_-]+)/i);
-    if (explicitMatch) {
-      return explicitMatch[1];
-    }
-    const numberMatch = text.match(/['"](\d{12,20})['"]/);
-    if (numberMatch) {
-      return numberMatch[1];
-    }
-    return '';
-  }
-
-  function downloadUrlFromControl(control) {
-    if (!control || !control.getAttribute) {
-      return '';
-    }
-    const href = control.getAttribute('href') || '';
-    const onclick = control.getAttribute('onclick') || '';
-    const dataUrl =
-      control.getAttribute('data-url') || control.getAttribute('data-href') || control.getAttribute('data-file') || '';
-
-    const directUrl = absolutizeUrl(dataUrl || href);
-    if (directUrl) {
-      return directUrl;
-    }
-
-    const jsText = (href.startsWith('javascript:') ? href : '') + ' ' + onclick;
-    const sId = extractStreamDocsIdFromJs(jsText);
-    if (sId) {
-      return `https://viewer.dcollection.net/originalViewer.jsp?streamdocsId=${sId}`;
-    }
-
-    return firstUrlFromJs(onclick);
-  }
-
-  function originalFilenameFromControl(control, downloadUrl) {
-    if (!control || !control.getAttribute) {
-      return filenameModule.filenameFromUrl(downloadUrl);
-    }
-    const direct =
-      control.getAttribute('download') ||
-      control.getAttribute('data-filename') ||
-      control.getAttribute('data-file-name') ||
-      control.getAttribute('title') ||
-      '';
-    const directPdf = String(direct).match(/([^\\/:"?*<>|]+\.pdf)\b/i);
-    if (directPdf) {
-      return directPdf[1];
-    }
-    const textPdf = controlText(control).match(/([^\\/:"?*<>|]+\.pdf)\b/i);
-    if (textPdf) {
-      return textPdf[1];
-    }
-    return filenameModule.filenameFromUrl(downloadUrl);
-  }
+  // 다운로드 컨트롤 판정과 파일명 읽기(core/capture/paper-capture)
+  const { isLikelyDownloadControl, originalFilenameFromControl } = createPaperControlReader({
+    normalizeSpaces: (value) => metadataModule.normalizeSpaces(value),
+    filenameFromUrl: (value) => filenameModule.filenameFromUrl(value),
+  });
 
   function getCurrentMetadata() {
     try {
@@ -553,74 +397,6 @@ export function startPaperContent() {
       );
     } catch (error) {
       markRuntimeInvalidated(error);
-    }
-  }
-
-  function detailUrlFromContainer(container) {
-    if (!container || !container.querySelector) {
-      return '';
-    }
-    const link = container.querySelector(
-      "a[href*='DetailView.do'], a[href*='detail/DetailView'], a[href*='p_mat_type'], [onclick*='DetailView.do'], [onclick*='p_mat_type']",
-    );
-    if (!link) {
-      return '';
-    }
-    const href = link.getAttribute('href');
-    if (href && href !== '#') {
-      return absolutizeUrl(href);
-    }
-    const onclick = link.getAttribute('onclick') || '';
-    const direct = onclick.match(/https?:\/\/[^'")\s]*(?:DetailView\.do|p_mat_type)[^'")\s]*/i);
-    if (direct) {
-      return direct[0];
-    }
-    const quoted = onclick.match(/['"]([^'"]*(?:DetailView\.do|p_mat_type)[^'"]*)['"]/i);
-    return quoted ? absolutizeUrl(quoted[1]) : '';
-  }
-
-  // 2.4(PLAN.md S3, S10): 상세 페이지를 가져올 때는 같은 출처만, 시간·크기 상한을 두고, 정규식 파서 대신
-  // DOMParser + extractFromDocument를 쓴다(두 파서의 결과가 RISS·dCollection 픽스처에서 같음을 확인했다).
-  // 2.11(S10): 응답은 끝까지 메모리에 올리기 전에 크기 상한으로 멈추고(core/net/bounded-text), 리디렉션 끝이 다른 출처이거나
-  // HTML이 아니면 버린다.
-  const DETAIL_FETCH_TIMEOUT_MS = 1800;
-
-  function fetchSameOriginDocument(url) {
-    let parsed;
-    try {
-      parsed = new URL(url, location.href);
-    } catch (_error) {
-      return Promise.resolve(null);
-    }
-    if (parsed.origin !== location.origin || typeof fetch !== 'function' || typeof DOMParser !== 'function') {
-      return Promise.resolve(null);
-    }
-    const controller = typeof AbortController === 'function' ? new AbortController() : null;
-    const timer = controller ? setTimeout(() => controller.abort(), DETAIL_FETCH_TIMEOUT_MS) : null;
-    return fetch(parsed.href, {
-      credentials: 'same-origin',
-      signal: controller ? controller.signal : undefined,
-    })
-      .then((response) => {
-        if (!response || !response.ok) return null;
-        if (redirectedToOtherOrigin(response, location.origin)) return null;
-        if (!isHtmlContentType(response.headers && response.headers.get('content-type'))) return null;
-        return readBoundedText(response, DETAIL_RESPONSE_MAX_BYTES);
-      })
-      .then((html) => (html ? new DOMParser().parseFromString(html, 'text/html') : null))
-      .catch(() => null)
-      .finally(() => {
-        if (timer) clearTimeout(timer);
-      });
-  }
-
-  // RISS 목록 행의 상세 링크는 페이지가 준 값이다. 쿠키를 싣고 가져오므로 상세 화면 주소(…/DetailView.do)만 허용한다
-  // (같은 출처의 다른 주소, 예를 들어 상태를 바꾸는 주소에 "DetailView.do"를 쿼리로 붙인 링크를 가져오지 않게).
-  function isRissDetailUrl(url) {
-    try {
-      return /\/DetailView\.do$/i.test(new URL(url, location.href).pathname);
-    } catch (_error) {
-      return false;
     }
   }
 

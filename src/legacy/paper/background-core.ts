@@ -5,6 +5,18 @@
 import { readBoundedText } from '../../core/net/bounded-text';
 import { typeAllowsRename } from '../../core/download/document-type';
 import { capContexts } from '../../core/match/context-cap';
+import {
+  conflictingPaperIds,
+  downloadUrlMatches,
+  downloadValues,
+  hostnameOf,
+  isDocumentDownload,
+  isLikelyViewerDownload,
+  normalizeUrl,
+  siteKey,
+  VIEWER_LIKE_PATTERN,
+} from '../../core/match/paper-match';
+import * as paperMatch from '../../core/match/paper-match';
 import * as constants from './constants';
 import * as filenameModule from './filename';
 import * as metadataModule from './metadata';
@@ -446,34 +458,8 @@ export function createPaperBackground(options = {}) {
     );
   }
 
-  function normalizeUrl(value) {
-    try {
-      return decodeURIComponent(String(value || ''));
-    } catch (_error) {
-      return String(value || '');
-    }
-  }
-
   function basename(value) {
     return filenameModule.filenameFromUrl(value || '');
-  }
-
-  function hostnameOf(value) {
-    try {
-      return new URL(String(value || '')).hostname.toLowerCase();
-    } catch (_error) {
-      return '';
-    }
-  }
-
-  function downloadValues(downloadItem) {
-    return [
-      downloadItem && downloadItem.url,
-      downloadItem && downloadItem.finalUrl,
-      downloadItem && downloadItem.referrer,
-      downloadItem && downloadItem.tabUrl,
-      downloadItem && downloadItem.filename,
-    ].filter(Boolean);
   }
 
   function truncateDiagnosticValue(value, maxLength) {
@@ -575,17 +561,6 @@ export function createPaperBackground(options = {}) {
     return /국가유산\s*보고서\s*파일명\s*정리|archreport/i.test(extensionName);
   }
 
-  function downloadUrlMatches(contextUrl, itemUrl) {
-    if (itemUrl === contextUrl) return true;
-    try {
-      const context = new URL(contextUrl);
-      const item = new URL(itemUrl);
-      return context.origin === item.origin && context.pathname.length > 1 && itemUrl.startsWith(contextUrl);
-    } catch (_error) {
-      return false;
-    }
-  }
-
   function hasExplicitContextMatch(context, item) {
     if (!context || !item) return false;
     const same = constants.sitePolicy.sameUrl;
@@ -649,70 +624,13 @@ export function createPaperBackground(options = {}) {
     return knownHosts.some((pattern) => pattern.test(leftHost) && pattern.test(rightHost));
   }
 
-  function isLikelyViewerDownload(downloadItem) {
-    const text = normalizeUrl(downloadValues(downloadItem).join(' '));
-    return /(?:viewer|view|download|down|file|pdf|riss|kci|원문|다운로드)/i.test(text);
-  }
-
   // 2.4: 콘텐츠 스크립트도 쓰도록 metadata.ts로 옮겼다(본문 그대로).
   function extractDcollectionId(urlText) {
     return metadataModule.extractDcollectionId(urlText);
   }
 
   function extractPaperId(urlText) {
-    if (!urlText) {
-      return '';
-    }
-    const dcollectionId = extractDcollectionId(urlText);
-    if (dcollectionId) {
-      return `dcollection:${dcollectionId}`;
-    }
-    try {
-      const parsed = new URL(urlText);
-      // RISS의 p_mat_type은 자료 유형 코드(학술지논문·학위논문 등)라 논문을 구분하지 못한다.
-      // control_no가 RISS의 실제 논문 번호다.
-      const keys = [
-        'control_no',
-        'controlNo',
-        'cn',
-        'artiId',
-        'key',
-        'nodeId',
-        'artId',
-        'articleId',
-        'sItemId',
-        'streamdocsId',
-        'docId',
-        'thesisId',
-        'articleSeq',
-      ];
-      // KCI처럼 "sereArticleSearchBean.artiId" 형태로 감싼 이름도 같은 ID로 본다.
-      const params = new Map();
-      for (const [name, value] of parsed.searchParams.entries()) {
-        const shortName = String(name).split('.').pop().toLowerCase();
-        if (value && !params.has(shortName)) params.set(shortName, value);
-      }
-      for (const key of keys) {
-        const val = params.get(key.toLowerCase());
-        if (val) {
-          return `${key}:${val}`;
-        }
-      }
-      const earticleMatch = parsed.pathname.match(/\/Article\/([A-Za-z0-9]+)/i);
-      if (earticleMatch) {
-        return `earticle:${earticleMatch[1]}`;
-      }
-      const scholarMatch = parsed.pathname.match(/\/article\/detail\/([A-Za-z0-9]+)/i);
-      if (scholarMatch) {
-        return `scholar:${scholarMatch[1]}`;
-      }
-    } catch (_error) {
-      const match = urlText.match(/(?:control_no|cn|artiId|key|nodeId|sItemId|streamdocsId)[=;:'"]+([A-Za-z0-9_-]+)/i);
-      if (match) {
-        return match[1];
-      }
-    }
-    return '';
+    return paperMatch.extractPaperId(urlText, extractDcollectionId);
   }
 
   // 2.4(PLAN.md S3): 서비스 워커가 dCollection 상세 페이지를 쿠키를 실어 가져와 정규식으로 파싱하던 마지막 수단을
@@ -865,20 +783,6 @@ export function createPaperBackground(options = {}) {
     return null;
   }
 
-  function keyedPaperIdParts(value) {
-    const id = String(value || '');
-    const index = id.indexOf(':');
-    return index > 0 ? { key: id.slice(0, index).toLowerCase(), value: id.slice(index + 1) } : null;
-  }
-
-  // 같은 종류의 논문 ID가 서로 다르면 확실히 다른 논문이다.
-  // (dCollection의 sItemId/streamdocsId처럼 서로 다른 ID 체계는 비교하지 않는다.)
-  function conflictingPaperIds(itemId, contextId) {
-    const left = keyedPaperIdParts(itemId);
-    const right = keyedPaperIdParts(contextId);
-    return Boolean(left && right && left.key === right.key && left.key !== 'dcollection' && left.value !== right.value);
-  }
-
   // 같은 탭이 그 컨텍스트를 담은 뒤 다른 페이지로 옮겨 갔고, 다운로드가 그 새 페이지에서
   // 시작됐다면(referrer가 탭의 현재 주소) 예전 논문 정보는 이 다운로드와 무관하다.
   function navigatedAwayFrom(entry, downloadItem) {
@@ -972,30 +876,6 @@ export function createPaperBackground(options = {}) {
     );
   }
 
-  const DOCUMENT_DOWNLOAD_PATTERN = /\.(?:pdf|hwp|hwpx|doc|docx|epub|djvu|zip)(?:$|[?#])/i;
-
-  function isDocumentDownload(downloadItem) {
-    if (!downloadItem) return false;
-    if (/^application\/(?:x-)?pdf\b|hwp|msword|wordprocessingml|epub/i.test(String(downloadItem.mime || '')))
-      return true;
-    return (
-      DOCUMENT_DOWNLOAD_PATTERN.test(String(downloadItem.filename || '')) ||
-      DOCUMENT_DOWNLOAD_PATTERN.test(String(downloadItem.finalUrl || downloadItem.url || ''))
-    );
-  }
-
-  function siteKey(value) {
-    const host = hostnameOf(value);
-    if (!host) return '';
-    const labels = host.split('.');
-    const secondLevel = labels[labels.length - 2] || '';
-    const take =
-      labels.length >= 3 && /^(?:ac|co|go|or|re|ne|pe|ed|es|hs|ms|kg|mil|com|net|org|edu|gov)$/i.test(secondLevel)
-        ? 3
-        : 2;
-    return labels.slice(-take).join('.');
-  }
-
   // 다운로드가 그 논문 페이지에서 시작됐다고 볼 수 있는가(같은 사이트에서 시작했거나 출처를 모름).
   function referrerFitsContext(entry, downloadItem) {
     const referrer = downloadItem && downloadItem.referrer;
@@ -1026,9 +906,6 @@ export function createPaperBackground(options = {}) {
 
   // 자식 탭이 부모 논문의 원문을 띄운 창으로 보이는가. 학술 사이트이거나, 부모와 같은 사이트이거나,
   // 주소가 뷰어·원문·PDF 모양일 때만 부모 논문 이름을 물려준다(아무 새 탭에나 붙이지 않도록).
-  const VIEWER_LIKE_PATTERN =
-    /view|viewer|pdf|down|original|orte|fulltext|full_text|full-text|원문|stream|ebook|doc|file|article|paper/i;
-
   function childLooksLikeViewer(downloadItem, entry) {
     const top = tabTops[String(downloadItem && downloadItem.tabId)];
     // 2.10b: 탭의 주소가 한 번도 보이지 않았으면(허용하지 않은 뷰어) 다운로드를 시작한 페이지 주소(referrer)로 판단한다.

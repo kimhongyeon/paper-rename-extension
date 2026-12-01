@@ -360,7 +360,7 @@ export function createPaperBackground(options = {}) {
         tabParents = Object.assign({}, graph.parents || {}, tabParents);
         tabTops = Object.assign({}, graph.tops || {}, tabTops);
         // 2.10b 전 저장본의 graph.navigations(webNavigation 이동 기록)는 읽지 않는다. 다음 저장 때 사라진다.
-        pruneTabGraph(Date.now());
+        // 정리(pruneTabGraph)는 아래에서 논문 정보까지 되살린 뒤에 한다. 관련 여부를 논문 정보로 보기 때문이다.
       }
       const stored =
         result && Array.isArray(result[RECENT_CONTEXTS_STORAGE_KEY]) ? result[RECENT_CONTEXTS_STORAGE_KEY] : [];
@@ -390,6 +390,7 @@ export function createPaperBackground(options = {}) {
       pageContexts = pageContexts.filter(
         (entry) => entry.context && Date.now() - entry.context.capturedAt < constants.CONTEXT_TTL_MS,
       );
+      pruneTabGraph(Date.now());
       contextsRestored = true;
       restoreInFlight = false;
       if (needsPersistAfterRestore) {
@@ -1701,6 +1702,8 @@ export function createPaperBackground(options = {}) {
         pageContexts = [];
         tabParents = {};
         tabTops = {};
+        if (graphPersistTimer) clearTimeout(graphPersistTimer);
+        graphPersistTimer = null;
         recentDiagnostics = [];
         diagnosticsEnabled = false;
         contextsRestored = false;

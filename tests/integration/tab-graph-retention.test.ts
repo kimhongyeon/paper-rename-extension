@@ -65,7 +65,9 @@ const updated = (worker: Worker, tabId: number, changeInfo: { status?: string; u
   worker.chrome.tabs.onUpdated.listeners.forEach((fn: Listener) => fn(tabId, changeInfo, { id: tabId }));
 const storedGraph = (worker: Worker) =>
   (worker.stores.session as Record<string, unknown>).paperRenameTabGraph as Graph | undefined;
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+// 워커 헬퍼는 fastTimeouts에서 전역 setTimeout을 30ms로 줄인다. 저장이 끝나기를 실제 시간으로 기다리려고 원래 타이머를 쓴다.
+const realSetTimeout = globalThis.setTimeout;
+const wait = (ms: number) => new Promise((resolve) => realSetTimeout(resolve, ms));
 
 // Date.now를 앞으로 돌린다(타이머는 그대로 둔다).
 function advanceClock(ms: number) {
@@ -138,4 +140,43 @@ it('a burst of address changes in a tab is written to storage once', async () =>
   const graph = storedGraph(worker);
   assert.ok(graph?.tops['40']?.url.endsWith('page=5'));
   assert.equal(graph?.parents['41']?.parent, 40);
+});
+
+it('a viewer opened minutes ago keeps its lineage when a tab event wakes the worker', async () => {
+  // 원문보기 창(41)을 4분 전에 열었고, 그동안 서비스 워커는 잠들었다. 창 안에서 다운로드 링크를 누르자
+  // 그 로딩(complete)이 워커를 깨웠고, 저장이 한 번 일어난 뒤 다운로드가 온다.
+  const now = Date.now();
+  const data = {
+    paperRenameRecentContexts: [
+      {
+        tabId: 40,
+        frameId: 0,
+        context: {
+          metadata: meta,
+          scholarly: true,
+          pageUrl: RISS_PAGE,
+          downloadUrl: '',
+          capturedAt: now - 5 * 60 * 1000,
+        },
+      },
+    ],
+    paperRenamePageContexts: [],
+    paperRenameTabGraph: {
+      parents: { '41': { parent: 40, at: now - 4 * 60 * 1000 } },
+      tops: { '41': { url: '', hidden: true, at: now - 4 * 60 * 1000, firstSite: '', firstUrl: '' } },
+    },
+  };
+  const worker = start({ data, asyncStorage: true, tabs: [{ id: 41, windowId: 1, active: true }] });
+  updated(worker, 41, { status: 'complete' });
+  await wait(120);
+  assert.equal(storedGraph(worker)?.parents['41']?.parent, 40);
+  const results = (await worker.download({
+    id: 9,
+    url: 'https://viewer.unlisted.example/files/doc.pdf',
+    referrer: 'https://viewer.unlisted.example/view?doc=A2',
+    filename: 'doc.pdf',
+    mime: 'application/pdf',
+  })) as Array<{ filename?: string } | undefined>;
+  const name = results.map((value) => value && value.filename).find(Boolean) || '';
+  assert.ok(name.includes('고구려 산성의 축조 기법'), name);
 });

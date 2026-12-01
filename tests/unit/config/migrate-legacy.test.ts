@@ -1,0 +1,216 @@
+// 3.7(PLAN.md 9.4): 0.2.1의 저장 형태를 통합 설정으로 옮긴다.
+import { describe, expect, it } from 'vitest';
+import { fakeBrowser } from 'wxt/testing/fake-browser';
+import {
+  buildMigration,
+  IMPORTED_PAPER_PRESET_NAME,
+  IMPORTED_REPORT_PRESET_NAME,
+  migrateLegacySettings,
+} from '../../../src/core/config/migrate-legacy';
+import { DEFAULT_SETTINGS, readSettings } from '../../../src/core/config/settings';
+import { renderTemplate } from '../../../src/core/format/template';
+import { listUserPresets } from '../../../src/core/storage/user-presets';
+import { PRESETS } from '../../../src/legacy/paper/presets';
+
+const fld = (value: string) => ({ kind: 'field', value });
+const sep = (value: string) => ({ kind: 'separator', value });
+// 0.2.1 팝업이 저장하던 전체 설정(기본값). templateVersion(2.16 B9)은 없다.
+const PAPER_021_DEFAULT = {
+  enabled: true,
+  includePages: false,
+  maxFilenameLength: 180,
+  template: [
+    fld('authors'),
+    sep('commaSpace'),
+    fld('year'),
+    sep('commaSpace'),
+    fld('title'),
+    sep('commaSpace'),
+    fld('journal'),
+    sep('space'),
+    fld('volumeIssue'),
+    sep('commaSpace'),
+    fld('publisher'),
+  ],
+  titleBracketMode: 'single',
+  journalBracketMode: 'double',
+  thesisDeptMode: 'none',
+  thesisTitleBracketMode: 'double',
+  useCrossref: false,
+  downloadFolder: '',
+};
+const OLD_DEFAULT_TEMPLATE = [
+  fld('authors'),
+  sep('commaSpace'),
+  fld('title'),
+  sep('commaSpace'),
+  fld('journal'),
+  sep('space'),
+  fld('volumeIssue'),
+  sep('commaSpace'),
+  fld('publisher'),
+  sep('commaSpace'),
+  fld('year'),
+  sep('commaSpace'),
+  fld('pages'),
+];
+
+describe('buildMigration', () => {
+  it('아무것도 저장하지 않았으면 기본 설정과 기본 내장 프리셋', () => {
+    expect(buildMigration({})).toEqual({ settings: DEFAULT_SETTINGS, presets: [], dropped: [] });
+  });
+
+  it('0.2.1 기본 설정은 builtin:default로', () => {
+    const plan = buildMigration({ paper: PAPER_021_DEFAULT });
+    expect(plan.settings.activePreset.paper).toBe('builtin:default');
+    expect(plan.presets).toEqual([]);
+  });
+
+  it('내장 프리셋을 고른 설정은 그 ID로(APA)', () => {
+    const plan = buildMigration({ paper: { ...PAPER_021_DEFAULT, ...PRESETS.apa } });
+    expect(plan.settings.activePreset.paper).toBe('builtin:apa');
+  });
+
+  it('옛 기본 템플릿(표식 없음)은 새 기본으로 바뀐 뒤 builtin:default로(B9)', () => {
+    expect(buildMigration({ paper: { template: OLD_DEFAULT_TEMPLATE } }).settings.activePreset.paper).toBe(
+      'builtin:default',
+    );
+  });
+
+  it('사용자가 고친 템플릿과 괄호 모드는 "가져온 프리셋"으로, 모르는 필드는 dropped에', () => {
+    const paper = {
+      ...PAPER_021_DEFAULT,
+      titleBracketMode: 'angle',
+      includePages: true,
+      template: [
+        fld('year'),
+        sep('underscore'),
+        fld('title'),
+        sep('space'),
+        fld('pages'),
+        sep('space'),
+        fld('pageUrl'),
+      ],
+    };
+    const plan = buildMigration({ paper });
+    expect(plan.dropped).toEqual(['pageUrl']);
+    expect(plan.presets).toHaveLength(1);
+    const imported = plan.presets[0]!;
+    expect(imported.activeFor).toBe('paper');
+    expect(imported.template.name).toBe(IMPORTED_PAPER_PRESET_NAME);
+    expect(
+      renderTemplate(imported.template, {
+        type: 'article-journal',
+        title: '제목',
+        issued: { year: 2024 },
+        page: '3-9',
+      }),
+    ).toBe('2024_〈제목〉 3-9쪽');
+  });
+
+  it('켜짐은 두 스위치로 따로 옮긴다(D5), 파일명 길이·폴더·Crossref도', () => {
+    const plan = buildMigration({
+      paper: {
+        ...PAPER_021_DEFAULT,
+        enabled: false,
+        maxFilenameLength: 120,
+        downloadFolder: '논문/{year}',
+        useCrossref: true,
+      },
+      report: { enabled: true },
+    });
+    expect(plan.settings.enabled).toEqual({ paper: false, report: true });
+    expect(plan.settings.maxFilenameLength).toBe(120);
+    expect(plan.settings.downloadFolder).toBe('논문/{year}');
+    expect(plan.settings.useCrossref).toBe(true);
+    expect(buildMigration({ report: { enabled: false } }).settings.enabled).toEqual({ paper: true, report: false });
+  });
+
+  it('사용자 프리셋 여러 개는 같은 이름으로, 이름·내용이 맞지 않는 것은 건너뛴다', () => {
+    const customPresets = JSON.parse(
+      JSON.stringify({
+        학위논문용: { template: [fld('authors'), sep('commaSpace'), fld('title')], includePages: false },
+        쪽수포함: { template: [fld('title'), sep('space'), fld('pages')], includePages: true },
+        apa: { template: [fld('title')] },
+        빈것: { template: [] },
+      }),
+    );
+    const names = buildMigration({ customPresets }).presets.map((preset) => preset.template.name);
+    expect(names).toEqual(['학위논문용', '쪽수포함']);
+  });
+
+  it('보고서: 내장과 같으면 그 ID, 고친 템플릿(직접 입력 글자·괄호)은 "가져온 보고서 프리셋"', () => {
+    expect(buildMigration({ report: { template: [fld('reportTitle')] } }).settings.activePreset.report).toBe(
+      'builtin:report-title',
+    );
+    const plan = buildMigration({
+      report: {
+        template: [
+          { kind: 'text', value: '발굴' },
+          sep('underscore'),
+          fld('agency'),
+          sep('openParen'),
+          fld('year'),
+          sep('closeParen'),
+        ],
+      },
+    });
+    const imported = plan.presets[0]!;
+    expect(imported.template.name).toBe(IMPORTED_REPORT_PRESET_NAME);
+    expect(renderTemplate(imported.template, { type: 'report', publisher: '기관', issued: { year: 2009 } })).toBe(
+      '발굴_기관(2009)',
+    );
+  });
+
+  it('허용 사이트는 올바른 것만 옮긴다', () => {
+    const plan = buildMigration({
+      allowedSites: [
+        { origin: 'https://lib.example.ac.kr', kind: 'proxy' },
+        { origin: 'javascript:alert(1)', kind: 'site' },
+        'x',
+      ],
+    });
+    expect(plan.settings.allowedSites).toEqual([{ origin: 'https://lib.example.ac.kr', kind: 'proxy' }]);
+  });
+});
+
+describe('migrateLegacySettings', () => {
+  it('옛 키에서 한 번 만들고, 옛 키는 지우지 않으며, 두 번째에는 아무것도 하지 않는다', async () => {
+    await fakeBrowser.storage.sync.set({
+      paperRenameSettings: { ...PAPER_021_DEFAULT, template: [fld('title'), sep('commaSpace'), fld('year')] },
+      paperRenameCustomPresets: { 내것: { template: [fld('authors')], includePages: false } },
+      archReportSettings: { enabled: false, template: [fld('reportTitle')] },
+      allowedSites: [{ origin: 'https://lib.example.ac.kr', kind: 'proxy' }],
+    });
+    const first = await migrateLegacySettings();
+    expect(first.migrated).toBe(true);
+    expect(first.created.map((preset) => preset.name)).toEqual([IMPORTED_PAPER_PRESET_NAME, '내것']);
+    const settings = await readSettings();
+    expect(settings.activePreset.paper).toBe(first.created[0]!.id);
+    expect(settings.activePreset.report).toBe('builtin:report-title');
+    expect(settings.enabled).toEqual({ paper: true, report: false });
+    expect(settings.allowedSites).toHaveLength(1);
+    const legacy = (await fakeBrowser.storage.sync.get(null)) as Record<string, unknown>;
+    expect(legacy.paperRenameSettings).toBeDefined();
+    expect(legacy.archReportSettings).toBeDefined();
+
+    const second = await migrateLegacySettings();
+    expect(second.migrated).toBe(false);
+    expect((await listUserPresets()).map((preset) => preset.name)).toEqual([IMPORTED_PAPER_PRESET_NAME, '내것']);
+  });
+
+  it('설정을 쓰지 못하면 방금 만든 프리셋을 지운다', async () => {
+    await fakeBrowser.storage.sync.set({ paperRenameSettings: { template: [fld('title')] } });
+    const set = fakeBrowser.storage.sync.set.bind(fakeBrowser.storage.sync);
+    let calls = 0;
+    fakeBrowser.storage.sync.set = (async (items: Record<string, unknown>) => {
+      calls += 1;
+      if (Object.keys(items).includes('settings')) throw new Error('QUOTA_BYTES quota exceeded');
+      return set(items);
+    }) as typeof fakeBrowser.storage.sync.set;
+    await expect(migrateLegacySettings()).rejects.toThrow(/QUOTA/);
+    fakeBrowser.storage.sync.set = set;
+    expect(calls).toBeGreaterThan(0);
+    expect(await listUserPresets()).toEqual([]);
+  });
+});

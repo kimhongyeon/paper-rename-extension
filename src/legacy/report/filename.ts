@@ -307,6 +307,35 @@ function renderFilename(context, settings, downloadItem, options) {
   return `${base}${sequenceSuffix}${extension}`;
 }
 
+// 2.13(PLAN.md S12): 옵션 화면의 레시피 목록에 끌어다 놓은 값을 토큰으로 받기 전에 검사한다.
+// 원본은 dataTransfer의 application/json을 JSON.parse해 그대로 넣었다. 웹 페이지에서 끌어온 것도 같은 형식으로 올 수 있다.
+// 팔레트에서 끌어온 것(알려진 필드·구분자)만 받고, 필요한 속성만 담은 새 객체를 돌려준다.
+function isPaletteToken(token) {
+  if (!token || typeof token !== 'object' || typeof token.value !== 'string') {
+    return false;
+  }
+  if (token.kind === 'field') {
+    return Object.prototype.hasOwnProperty.call(FIELD_LABELS, token.value);
+  }
+  if (token.kind === 'separator') {
+    return Object.prototype.hasOwnProperty.call(SEPARATOR_VALUES, token.value);
+  }
+  return false;
+}
+
+function paletteTokenFromDropData(data) {
+  if (typeof data !== 'string' || !data || data.length > 1000) {
+    return null;
+  }
+  let parsed;
+  try {
+    parsed = JSON.parse(data);
+  } catch (_error) {
+    return null;
+  }
+  return isPaletteToken(parsed) ? { kind: parsed.kind, value: parsed.value } : null;
+}
+
 function mergeSettings(stored) {
   const settings = Object.assign({}, DEFAULT_SETTINGS, stored || {});
   if (!Array.isArray(settings.template) || settings.template.length === 0) {
@@ -329,6 +358,8 @@ export {
   mergeSettings,
   normalizeComparable,
   normalizeSpaces,
+  isPaletteToken,
+  paletteTokenFromDropData,
   renderFilename,
   renderTemplate,
   sanitizeFilenameBase,

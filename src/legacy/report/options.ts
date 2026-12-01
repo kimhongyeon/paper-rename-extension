@@ -417,9 +417,9 @@ export function startReportOptions() {
       const paletteToken = event.dataTransfer.getData('application/json');
       clearInsertMarker();
       if (paletteToken) {
-        try {
-          addToken(JSON.parse(paletteToken), index);
-        } catch (_error) {}
+        // 2.13(PLAN.md S12): 팔레트의 필드·구분자 토큰만 받는다(웹 페이지에서 끌어온 값은 버린다).
+        const token = filename.paletteTokenFromDropData(paletteToken);
+        if (token) addToken(token, index);
         return;
       }
       moveToken(draggedRecipeIndex, index);

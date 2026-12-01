@@ -1171,6 +1171,41 @@
     "filenameEn": "홍길동, 2023, “구조화된 제목: 구조화된 부제”, 고구려발해연구, 고구려발해학회",
     "citationEn": "홍길동, 2023, “구조화된 제목: 구조화된 부제”, 고구려발해연구, 고구려발해학회"
   },
+  "tests/fixtures/standard/ko-journal-english-title.html @ unknown": {
+    "metadata": {
+      "authors": [
+        "Kim Cheolsu"
+      ],
+      "doi": "",
+      "issue": "",
+      "journalName": "한국고고학보",
+      "language": "ko",
+      "originalFilename": "",
+      "pageFirst": "",
+      "pageLast": "",
+      "pageUrl": "https://journal.example.org/article/view/1",
+      "publisher": "한국고고학회",
+      "source": "unknown",
+      "thesisDegree": "",
+      "thesisDept": "",
+      "thesisInstitution": "",
+      "titleMain": "Iron Age Fortifications in the Southern Korean Peninsula",
+      "titleSub": "",
+      "volume": "131",
+      "year": "2024"
+    },
+    "filename": {
+      "builtin:default": "Kim Cheolsu, 2024, 「Iron Age Fortifications in the Southern Korean Peninsula」, 『한국고고학보』 제131호, 한국고고학회",
+      "builtin:academic": "Kim Cheolsu, 「Iron Age Fortifications in the Southern Korean Peninsula」, 『한국고고학보』 제131호, 한국고고학회, 2024",
+      "builtin:apa": "Kim Cheolsu (2024), 「Iron Age Fortifications in the Southern Korean Peninsula」, 『한국고고학보』, 제131호",
+      "builtin:chicago": "Kim Cheolsu, 2024, 「Iron Age Fortifications in the Southern Korean Peninsula」, 『한국고고학보』, 제131호, 한국고고학회",
+      "builtin:ieee": "Kim Cheolsu, 「Iron Age Fortifications in the Southern Korean Peninsula」, 『한국고고학보』, 제131호, 2024",
+      "builtin:year-first": "2024, Kim Cheolsu, 「Iron Age Fortifications in the Southern Korean Peninsula」"
+    },
+    "citation": "Kim Cheolsu, 2024, 「Iron Age Fortifications in the Southern Korean Peninsula」, 『한국고고학보』 제131호, 한국고고학회",
+    "filenameEn": "Kim Cheolsu, 2024, “Iron Age Fortifications in the Southern Korean Peninsula”, 한국고고학보 vol. 131, 한국고고학회",
+    "citationEn": "Kim Cheolsu, 2024, “Iron Age Fortifications in the Southern Korean Peninsula”, 한국고고학보 vol. 131, 한국고고학회"
+  },
   "tests/fixtures/standard/ko-parallel-title.html @ unknown": {
     "metadata": {
       "authors": [

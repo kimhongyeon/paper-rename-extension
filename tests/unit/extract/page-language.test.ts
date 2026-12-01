@@ -54,3 +54,27 @@ describe('extractPaper의 language', () => {
     expect(extractPaper({ document: english, url, adapter }, 'unknown').item.language).toBe('ja');
   });
 });
+
+describe('detectPageLanguage: 학술지·발행기관', () => {
+  it('제목이 영어여도 학술지·발행기관에 한글이 있으면 ko(국내 학회지의 영어 논문)', () => {
+    expect(
+      detectPageLanguage(
+        doc('<html><title>Iron Age Forts</title><meta name="citation_journal_title" content="한국고고학보"></html>'),
+      ),
+    ).toBe('ko');
+    expect(
+      detectPageLanguage(
+        doc('<html lang="en"><title>Iron Age Forts</title><meta name="DC.Publisher" content="한국고고학회"></html>'),
+      ),
+    ).toBe('ko');
+  });
+  it('저자 이름의 한글은 보지 않는다', () => {
+    expect(
+      detectPageLanguage(
+        doc(
+          '<html lang="en"><title>Iron Age Forts</title><meta name="citation_author" content="Kim Minsu 김민수"></html>',
+        ),
+      ),
+    ).toBe('en');
+  });
+});

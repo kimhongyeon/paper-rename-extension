@@ -17,6 +17,8 @@ import {
   VIEWER_LIKE_PATTERN,
 } from '../../core/match/paper-match';
 import * as paperMatch from '../../core/match/paper-match';
+import * as tabGraph from '../../core/match/tab-graph';
+import { validTabId } from '../../core/match/tab-graph';
 import * as constants from './constants';
 import * as filenameModule from './filename';
 import * as metadataModule from './metadata';
@@ -29,12 +31,9 @@ export function createPaperBackground(options = {}) {
   let settingsCache = filenameModule.safeSettings();
   let pendingContexts = [];
   let pageContexts = [];
-  // 탭 계보: 원문보기/뷰어가 새 탭·팝업으로 열려도 "어느 논문 페이지에서 열었는지"를 추적한다.
-  // { [childTabId]: { parent: tabId, at: ms } }
-  let tabParents = {};
-  // 탭의 최상위 문서 URL이 마지막으로 바뀐 시각. 같은 탭에서 다른 페이지로 옮긴 뒤 받은
-  // 파일에 이전 논문 이름이 붙는 것을 막는 데 쓴다. { [tabId]: { url, at } }
-  let tabTops = {};
+  // 탭 계보(원문보기/뷰어가 새 탭·팝업으로 열려도 "어느 논문 페이지에서 열었는지")와 탭 최상위 주소(같은 탭에서
+  // 다른 페이지로 옮긴 뒤 받은 파일에 이전 논문 이름이 붙는 것을 막는다). 상태는 이 인스턴스가 갖는다(core/match/tab-graph).
+  const graph = tabGraph.createTabGraph();
   let recentDiagnostics = [];
   let diagnosticsEnabled = false;
   let contextsRestored = false;
@@ -45,12 +44,8 @@ export function createPaperBackground(options = {}) {
   const RECENT_CONTEXTS_STORAGE_KEY = 'paperRenameRecentContexts';
   const PAGE_CONTEXTS_STORAGE_KEY = 'paperRenamePageContexts';
   const TAB_GRAPH_STORAGE_KEY = 'paperRenameTabGraph';
-  const TAB_GRAPH_TTL_MS = 2 * 60 * 60 * 1000;
-  const MAX_TAB_GRAPH_ENTRIES = 200;
-  const TAB_GRAPH_GRACE_MS = 2 * 60 * 1000;
   const TAB_GRAPH_PERSIST_DELAY_MS = 300;
   let graphPersistTimer = null;
-  const MAX_LINEAGE_DEPTH = 4;
   const OPENER_CONTEXT_COPY_WINDOW_MS = 5000;
   // onDeterminingFilename 안에서 fetch가 다운로드를 붙잡고 있지 않도록 상한을 둔다.
   // 포커스/활성 탭 조회가 응답하지 않아도 다운로드가 멈추지 않도록 하는 상한.
@@ -221,32 +216,8 @@ export function createPaperBackground(options = {}) {
     return ids;
   }
 
-  function relatedToContext(tabId, ids, parents) {
-    let current = tabId;
-    for (let depth = 0; depth <= MAX_LINEAGE_DEPTH && validTabId(current); depth++) {
-      if (ids.has(current)) return true;
-      const link = parents[String(current)];
-      current = link ? link.parent : -1;
-    }
-    return false;
-  }
-
   function pruneTabGraph(now) {
-    const currentTime = Number(now) || Date.now();
-    const ids = contextTabIds();
-    const parents = tabParents;
-    const keep = (map) =>
-      Object.fromEntries(
-        Object.entries(map)
-          .filter(([tabId, value]) => {
-            if (!value || currentTime - value.at >= TAB_GRAPH_TTL_MS) return false;
-            return currentTime - value.at < TAB_GRAPH_GRACE_MS || relatedToContext(Number(tabId), ids, parents);
-          })
-          .sort((a, b) => b[1].at - a[1].at)
-          .slice(0, MAX_TAB_GRAPH_ENTRIES),
-      );
-    tabParents = keep(tabParents);
-    tabTops = keep(tabTops);
+    tabGraph.pruneTabGraph(graph, Number(now) || Date.now(), contextTabIds());
   }
 
   function writeContextsToStorage() {
@@ -263,7 +234,7 @@ export function createPaperBackground(options = {}) {
       {
         [RECENT_CONTEXTS_STORAGE_KEY]: pendingContexts,
         [PAGE_CONTEXTS_STORAGE_KEY]: pageContexts,
-        [TAB_GRAPH_STORAGE_KEY]: { parents: tabParents, tops: tabTops },
+        [TAB_GRAPH_STORAGE_KEY]: tabGraph.graphForStorage(graph),
       },
       () => {
         consumeLastError();
@@ -345,9 +316,7 @@ export function createPaperBackground(options = {}) {
   }
 
   function applyTabRemovalToState(tabId) {
-    delete tabTops[String(tabId)];
-    delete tabParents[String(tabId)];
-    const hasLiveChild = Object.values(tabParents).some((link) => link && link.parent === tabId);
+    const hasLiveChild = tabGraph.removeTab(graph, tabId);
     if (!hasLiveChild) {
       pendingContexts = pendingContexts.filter((entry) => !entry || entry.tabId !== tabId);
     }
@@ -369,11 +338,10 @@ export function createPaperBackground(options = {}) {
     restoreInFlight = true;
     area.get([RECENT_CONTEXTS_STORAGE_KEY, PAGE_CONTEXTS_STORAGE_KEY, TAB_GRAPH_STORAGE_KEY], (result) => {
       consumeLastError();
-      const graph = result && result[TAB_GRAPH_STORAGE_KEY];
-      if (graph && typeof graph === 'object') {
+      const storedGraph = result && result[TAB_GRAPH_STORAGE_KEY];
+      if (storedGraph && typeof storedGraph === 'object') {
         // 메모리에 있는 최신 관계가 저장본보다 우선한다.
-        tabParents = Object.assign({}, graph.parents || {}, tabParents);
-        tabTops = Object.assign({}, graph.tops || {}, tabTops);
+        tabGraph.mergeStoredGraph(graph, storedGraph);
         // 2.10b 전 저장본의 graph.navigations(webNavigation 이동 기록)는 읽지 않는다. 다음 저장 때 사라진다.
         // 정리(pruneTabGraph)는 아래에서 논문 정보까지 되살린 뒤에 한다. 관련 여부를 논문 정보로 보기 때문이다.
       }
@@ -695,62 +663,27 @@ export function createPaperBackground(options = {}) {
     return focusInfo.activeTabIds.includes(tabId);
   }
 
-  function validTabId(value) {
-    return Number.isInteger(value) && value >= 0;
-  }
-
   function recordTabParent(childTabId, parentTabId, at) {
-    if (!validTabId(childTabId) || !validTabId(parentTabId) || childTabId === parentTabId) {
+    if (!tabGraph.recordTabParent(graph, childTabId, parentTabId, at)) {
       return;
     }
-    // 순환을 만들지 않는다.
-    if (lineageLink(parentTabId, childTabId)) {
-      return;
-    }
-    // 같은 관계를 다시 알려 와도(탭 정보에 openerTabId가 계속 남아 있다) 처음 열린 시각을 지킨다.
-    const existing = tabParents[String(childTabId)];
-    if (existing && existing.parent === parentTabId) {
-      return;
-    }
-    tabParents[String(childTabId)] = { parent: parentTabId, at: Number(at) || Date.now() };
     pruneTabGraph(Date.now());
     persistTabGraphSoon();
   }
 
   function recordTabTop(tabId, url, at) {
-    if (!validTabId(tabId) || !/^https?:/i.test(String(url || ''))) {
-      return;
+    if (tabGraph.recordTabTop(graph, tabId, url, at)) {
+      persistTabGraphSoon();
     }
-    const previous = tabTops[String(tabId)];
-    if (previous && constants.sitePolicy.sameUrl(previous.url, url)) {
-      return;
-    }
-    // 탭이 처음 도착한 사이트를 기억해 둔다. 뷰어가 쪽을 넘기며 주소를 바꾸는 것(같은 사이트)과
-    // 사용자가 다른 사이트로 옮겨 간 것(방황)을 구분하는 데 쓴다.
-    const firstSite = previous && previous.firstSite ? previous.firstSite : siteKey(url);
-    const firstUrl = previous && previous.firstUrl ? previous.firstUrl : String(url);
-    tabTops[String(tabId)] = { url: String(url), at: Number(at) || Date.now(), firstSite, firstUrl };
-    persistTabGraphSoon();
   }
 
-  // 2.10b(PLAN.md S8.4 5번): tabs 권한이 없으면 등록·허용 사이트가 아닌 페이지의 주소가 보이지 않는다.
-  // 그런 페이지가 탭에 다 뜨면(status complete인데 url이 없다) "허용 범위 밖의 페이지에 있다"고만 기록한다.
-  // at은 주소가 보이던(또는 기록이 없던) 탭이 처음 숨은 페이지에 들어간 시각이다. 이미 숨은 페이지에 있던 탭은
-  // at을 바꾸지 않는다: 다운로드 링크를 누를 때의 로딩이나 뷰어 안의 이동을 "한참 뒤에 뜬 페이지"로 보지 않기 위해서다.
-  // firstSite·firstUrl은 그 전에 보였던 첫 주소를 이어받는다.
+  // 2.10b(PLAN.md S8.4 5번): 주소가 보이지 않는 페이지가 탭에 다 떴다(기록 규칙은 core/match/tab-graph의 recordHiddenTop).
   function recordHiddenTop(tabId, at) {
     if (!validTabId(tabId)) {
       return;
     }
     const now = Number(at) || Date.now();
-    const previous = tabTops[String(tabId)];
-    tabTops[String(tabId)] = {
-      url: '',
-      hidden: true,
-      at: previous && previous.hidden ? previous.at : now,
-      firstSite: previous && previous.firstSite ? previous.firstSite : '',
-      firstUrl: previous && previous.firstUrl ? previous.firstUrl : '',
-    };
+    tabGraph.recordHiddenTop(graph, tabId, now);
     // 팝업에 보여 줄 "지금 페이지 정보"는 그 탭이 떠난 페이지의 것이므로 비운다. 다운로드 매칭용 정보는 남긴다.
     // 서비스 워커가 이 이벤트로 막 깨어났으면 저장본이 아직 복원되지 않았다. 복원이 끝난 뒤에 지워야 저장본이 되살리지 않는다.
     restoreContexts(() => {
@@ -766,21 +699,7 @@ export function createPaperBackground(options = {}) {
   // childTabId에서 부모 쪽으로 올라가며 ancestorTabId를 찾는다.
   // 찾으면 { depth, at }을 돌려준다. at은 ancestor 바로 아래 탭이 열린 시각이다.
   function lineageLink(childTabId, ancestorTabId) {
-    if (!validTabId(childTabId) || !validTabId(ancestorTabId) || childTabId === ancestorTabId) {
-      return null;
-    }
-    let current = childTabId;
-    for (let depth = 1; depth <= MAX_LINEAGE_DEPTH; depth++) {
-      const link = tabParents[String(current)];
-      if (!link || !validTabId(link.parent)) {
-        return null;
-      }
-      if (link.parent === ancestorTabId) {
-        return { depth, at: link.at };
-      }
-      current = link.parent;
-    }
-    return null;
+    return tabGraph.lineageLink(graph, childTabId, ancestorTabId);
   }
 
   // 같은 탭이 그 컨텍스트를 담은 뒤 다른 페이지로 옮겨 갔고, 다운로드가 그 새 페이지에서
@@ -789,7 +708,7 @@ export function createPaperBackground(options = {}) {
     if (!entry || !entry.context || !downloadItem || !validTabId(downloadItem.tabId)) {
       return false;
     }
-    const top = tabTops[String(downloadItem.tabId)];
+    const top = graph.tops[String(downloadItem.tabId)];
     const referrer = downloadItem.referrer || '';
     const same = constants.sitePolicy.sameUrl;
     if (!top || entry.context.capturedAt >= top.at || same(top.url, entry.context.pageUrl)) {
@@ -824,7 +743,7 @@ export function createPaperBackground(options = {}) {
     const referrer = downloadItem.referrer || '';
     if (referrer) {
       const byTop = newest(
-        Object.entries(tabTops)
+        Object.entries(graph.tops)
           .filter(([, top]) => top && same(top.url, referrer))
           .map(([tabId, top]) => ({ tabId: Number(tabId), at: top.at })),
       );
@@ -839,7 +758,7 @@ export function createPaperBackground(options = {}) {
     }
     const urls = [downloadItem.url, downloadItem.finalUrl].filter(Boolean);
     const byViewer = newest(
-      Object.entries(tabTops)
+      Object.entries(graph.tops)
         .filter(([, top]) => top && urls.some((url) => same(top.url, url)))
         .map(([tabId, top]) => ({ tabId: Number(tabId), at: top.at })),
     );
@@ -860,7 +779,7 @@ export function createPaperBackground(options = {}) {
     if (!downloadItem || validTabId(downloadItem.tabId) || !downloadItem.referrer) return downloadItem;
     const tabId = focusInfo && focusInfo.focusedTabId;
     if (!validTabId(tabId)) return downloadItem;
-    const top = tabTops[String(tabId)];
+    const top = graph.tops[String(tabId)];
     if (!top || !top.hidden) return downloadItem;
     return Object.assign({}, downloadItem, { tabId, tabIdResolved: true, tabIdFromFocus: true });
   }
@@ -890,7 +809,7 @@ export function createPaperBackground(options = {}) {
   // 새 탭이 열린 뒤 곧바로(리디렉션 포함) 도착한 페이지에서 받은 것인가. 자식 탭에서 한참 뒤
   // 다른 사이트로 옮겨 다니다 받은 파일까지 부모 논문 이름을 붙이지 않기 위한 조건이다.
   function childStayedOnViewer(downloadItem, link) {
-    const top = tabTops[String(downloadItem && downloadItem.tabId)];
+    const top = graph.tops[String(downloadItem && downloadItem.tabId)];
     if (!top || !link || top.at - link.at <= 15000) return true;
     // 2.10b: 주소가 보이지 않는 페이지가 한참 뒤에 떴다.
     // - 처음부터 주소가 보이지 않은 탭(허용하지 않은 뷰어)은 언제 열렸는지 알 수 없으므로(첫 로딩이 느릴 수 있다)
@@ -907,7 +826,7 @@ export function createPaperBackground(options = {}) {
   // 자식 탭이 부모 논문의 원문을 띄운 창으로 보이는가. 학술 사이트이거나, 부모와 같은 사이트이거나,
   // 주소가 뷰어·원문·PDF 모양일 때만 부모 논문 이름을 물려준다(아무 새 탭에나 붙이지 않도록).
   function childLooksLikeViewer(downloadItem, entry) {
-    const top = tabTops[String(downloadItem && downloadItem.tabId)];
+    const top = graph.tops[String(downloadItem && downloadItem.tabId)];
     // 2.10b: 탭의 주소가 한 번도 보이지 않았으면(허용하지 않은 뷰어) 다운로드를 시작한 페이지 주소(referrer)로 판단한다.
     const first = (top && (top.firstUrl || top.url)) || (downloadItem && downloadItem.referrer) || '';
     if (!first) return true;
@@ -1589,8 +1508,8 @@ export function createPaperBackground(options = {}) {
       reset() {
         pendingContexts = [];
         pageContexts = [];
-        tabParents = {};
-        tabTops = {};
+        graph.parents = {};
+        graph.tops = {};
         if (graphPersistTimer) clearTimeout(graphPersistTimer);
         graphPersistTimer = null;
         recentDiagnostics = [];

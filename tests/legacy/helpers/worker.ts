@@ -21,7 +21,7 @@ const SESSION_KEYS = new Set([
 ]);
 function areaFor(key) {
   if (SYNC_KEYS.has(key)) return 'sync';
-  if (SESSION_KEYS.has(key)) return 'session';
+  if (SESSION_KEYS.has(key) || String(key).startsWith('reportMetadata_')) return 'session';
   return 'local';
 }
 

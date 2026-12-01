@@ -579,9 +579,24 @@ export function startReportOptions() {
         return;
       }
 
+      // B7(PLAN.md 8절): 보고서 정보는 storage.session에 있다(브라우저를 닫으면 사라진다). 저장된 주소가 지금 탭과
+      // 다른 출처면 쓰지 않는다. e-minwon은 정보를 담은 프레임의 주소가 탭 주소와 달라 출처까지만 비교한다.
       const key = `reportMetadata_${activeTab.id}`;
-      chrome.storage.local.get(key, (result) => {
-        const cached = result[key];
+      const area = chrome.storage.session || null;
+      const readCache = (callback) =>
+        area ? area.get(key, (result) => callback(result && result[key])) : callback(null);
+      const sameOrigin = (left, right) => {
+        try {
+          return new URL(left).origin === new URL(right).origin;
+        } catch (_error) {
+          return false;
+        }
+      };
+      readCache((stored) => {
+        const cached =
+          stored && stored.url && (constants.sitePolicy.sameUrl(stored.url, url) || sameOrigin(stored.url, url))
+            ? stored
+            : null;
 
         const applyMetadata = (metadata) => {
           const citationValue = formatCitation(metadata);

@@ -43,7 +43,7 @@ const updated = (
   changeInfo: { status?: string; url?: string },
   tab: Tab = { id: tabId },
 ) => worker.chrome.tabs.onUpdated.listeners.forEach((fn: Listener) => fn(tabId, changeInfo, tab));
-const localValue = (worker: Worker, key: string) => (worker.stores.local as Record<string, unknown>)[key];
+const sessionValue = (worker: Worker, key: string) => (worker.stores.session as Record<string, unknown>)[key];
 const pageInfo = (worker: Worker) =>
   (worker.message({ type: 'paper-rename-get-tab-page-info', tabId: 22 }, undefined) ?? {}) as { success?: boolean };
 const suggestedName = async (worker: Worker, item: Item) => {
@@ -148,11 +148,11 @@ it('a page that finished loading with a visible address is not treated as hidden
 it('the report popup cache is cleared when the tab lands on a page whose address is hidden', () => {
   const worker = start({ data: { reportMetadata_22: { title: '경주 월성 발굴조사 보고서' } } });
   updated(worker, 22, { status: 'loading' });
-  assert.ok(localValue(worker, 'reportMetadata_22'));
+  assert.ok(sessionValue(worker, 'reportMetadata_22'));
   updated(worker, 22, { status: 'complete' }, { id: 22, url: 'https://portal.nrich.go.kr/kor/view.do' });
-  assert.ok(localValue(worker, 'reportMetadata_22'));
+  assert.ok(sessionValue(worker, 'reportMetadata_22'));
   updated(worker, 22, { status: 'complete' });
-  assert.equal(localValue(worker, 'reportMetadata_22'), undefined);
+  assert.equal(sessionValue(worker, 'reportMetadata_22'), undefined);
 });
 
 const VIEWER_DOWNLOAD = {
@@ -185,7 +185,6 @@ it('a slow viewer whose first load finishes long after it opened still gets the 
 // 워커 헬퍼는 fastTimeouts에서 전역 setTimeout을 30ms로 줄인다. 저장이 끝나기를 실제 시간으로 기다리려고 원래 타이머를 쓴다.
 const realSetTimeout = globalThis.setTimeout;
 const wait = (ms: number) => new Promise((resolve) => realSetTimeout(resolve, ms));
-const sessionValue = (worker: Worker, key: string) => (worker.stores.session as Record<string, unknown>)[key];
 
 it('the popup page cache stays cleared when the hidden load is what wakes the worker', async () => {
   const first = start();

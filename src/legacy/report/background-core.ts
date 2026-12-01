@@ -1005,13 +1005,39 @@ export function createReportBackground(options = {}) {
     }
   }
 
+  // B7(PLAN.md 8절): 팝업 인용문용 보고서 정보는 storage.session에 둔다. 원래는 local에 두어 브라우저를 다시 켠 뒤
+  // 같은 탭 번호를 받은 다른 탭에서 예전 보고서의 인용문이 보일 수 있었다. 팝업은 읽을 때 저장된 주소와 탭 주소도 비교한다.
+  const REPORT_METADATA_KEY_PREFIX = 'reportMetadata_';
+
+  function reportMetadataArea() {
+    return hasChromeApi(['storage', 'session', 'get']) ? chrome.storage.session : null;
+  }
+
+  function forgetReportMetadata(tabId) {
+    const area = reportMetadataArea();
+    if (area) area.remove([`${REPORT_METADATA_KEY_PREFIX}${tabId}`], () => consumeLastError());
+  }
+
+  // 예전 버전이 local에 남긴 사본을 지운다.
+  function removeLegacyReportMetadata() {
+    if (!hasChromeApi(['storage', 'local', 'get'])) return;
+    chrome.storage.local.get(null, (items) => {
+      consumeLastError();
+      const keys = Object.keys(items || {}).filter((key) => key.startsWith(REPORT_METADATA_KEY_PREFIX));
+      if (keys.length) chrome.storage.local.remove(keys, () => consumeLastError());
+    });
+  }
+
   function registerListeners() {
     if (!hasChromeApi(['runtime'])) {
       return;
     }
 
     // onMessage와 onDeterminingFilename은 엔트리포인트가 한 곳에서 등록한다(src/entrypoints/background.ts).
-    chrome.runtime.onInstalled.addListener(loadSettings);
+    chrome.runtime.onInstalled.addListener(() => {
+      loadSettings();
+      removeLegacyReportMetadata();
+    });
     chrome.runtime.onStartup.addListener(loadSettings);
     loadSettings();
     restoreState();
@@ -1060,7 +1086,7 @@ export function createReportBackground(options = {}) {
     });
 
     chrome.tabs.onRemoved.addListener((tabId) => {
-      chrome.storage.local.remove([`reportMetadata_${tabId}`]);
+      forgetReportMetadata(tabId);
       if (!stateRestored) {
         forgottenTabsDuringRestore.add(String(tabId));
       }
@@ -1075,7 +1101,7 @@ export function createReportBackground(options = {}) {
       // 그런 페이지가 다 뜨면(status complete인데 주소가 없다) 보고서 사이트를 떠난 것으로 본다. 보고서 사이트는 모두
       // 등록 사이트라 주소가 보인다. 링크를 누르는 순간의 loading으로는 판단하지 않는다.
       if (changeInfo && !changeInfo.url && changeInfo.status === 'complete' && tab && !tab.url) {
-        chrome.storage.local.remove([`reportMetadata_${tabId}`]);
+        forgetReportMetadata(tabId);
         // 이 이벤트로 워커가 막 깨어났으면 복원이 끝난 뒤에 지운다(onRemoved와 같다).
         if (!stateRestored) {
           forgottenTabsDuringRestore.add(String(tabId));
@@ -1087,7 +1113,7 @@ export function createReportBackground(options = {}) {
         return;
       }
       if (changeInfo && changeInfo.url) {
-        chrome.storage.local.remove([`reportMetadata_${tabId}`]);
+        forgetReportMetadata(tabId);
         const source = tabSources[String(tabId)];
         if (
           source &&
@@ -1117,11 +1143,15 @@ export function createReportBackground(options = {}) {
       }
       const source = metadata.url && metadata.url.includes(EMINWON_HOST) ? EMINWON_SOURCE : constants.SOURCES.UNKNOWN;
       rememberTabSource(tabId, source, metadata.url, sender.frameId);
-      const key = `reportMetadata_${tabId}`;
-      chrome.storage.local.get(key, (result) => {
-        const existing = result[key];
-        if (!existing || metadata.isTableExtract || !existing.isTableExtract) {
-          chrome.storage.local.set({ [key]: metadata });
+      const area = reportMetadataArea();
+      if (!area) return;
+      const key = `${REPORT_METADATA_KEY_PREFIX}${tabId}`;
+      area.get(key, (result) => {
+        consumeLastError();
+        const existing = result && result[key];
+        const samePage = existing && constants.sitePolicy.sameUrl(existing.url, metadata.url);
+        if (!existing || !samePage || metadata.isTableExtract || !existing.isTableExtract) {
+          area.set({ [key]: metadata }, () => consumeLastError());
         }
       });
       return;

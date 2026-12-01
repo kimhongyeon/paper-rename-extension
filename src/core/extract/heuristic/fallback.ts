@@ -22,7 +22,6 @@ export function extractTitle(
   rules: TextRules = koTextRules,
 ): { titleMain: string; titleSub: string } {
   const sourceTitleSelectors: Record<string, string[]> = {
-    ScienceON: ['.title', '.tit', '.paper-title', 'h1', 'h2'],
     KRM: ['.title', '.tit', '.subject', 'h1', 'h2'],
   };
   // 4.6: 사이트별 선택자는 사이트 어댑터의 titleHints다. 아래 표에는 아직 옮기지 않은 사이트만 남는다.

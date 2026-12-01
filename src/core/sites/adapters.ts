@@ -117,6 +117,8 @@ const DETAILS: ReadonlyArray<readonly [string, AdapterDetails]> = [
         paths: [cs('(?:^|/)srch/selectPORSrchArticle\\.do$')],
         titles: ['\\bScienceON\\b'],
       },
+      pages: { main: [{ pathIs: ['/', '/main/mainform.do'] }] },
+      titleHints: ['.title', '.tit', '.paper-title', 'h1', 'h2'],
     },
   ],
   [

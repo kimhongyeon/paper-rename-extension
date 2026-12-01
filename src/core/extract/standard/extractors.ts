@@ -20,7 +20,13 @@ import {
 import { COINS_THESIS, parseCoins } from './coins';
 import { normalizeDoi } from './doi';
 import { parseJsonLd } from './json-ld';
-import { parseDublinCoreMetaTags, parseHighwireMetaTags, parseOpenGraphMetaTags, type PaperFields } from './meta-tags';
+import {
+  metaContentByName,
+  parseDublinCoreMetaTags,
+  parseHighwireMetaTags,
+  parseOpenGraphMetaTags,
+  type PaperFields,
+} from './meta-tags';
 
 /** 표준 출처의 기본 확신도(같은 순위끼리 겨룰 일이 없어 지금은 모두 같다) */
 export const STANDARD_CONFIDENCE = 0.9;
@@ -61,10 +67,7 @@ export const highwireExtractor: Extractor = {
   id: 'highwire',
   extract: ({ document }) =>
     sourcedFromFields(
-      withDoi(
-        parseHighwireMetaTags(document),
-        normalizeDoi(metaContent(document, ["meta[name='citation_doi']", "meta[property='citation_doi']"])),
-      ),
+      withDoi(parseHighwireMetaTags(document), normalizeDoi(metaContentByName(document, ['citation_doi']))),
       'highwire',
     ),
 };

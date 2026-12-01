@@ -32,25 +32,24 @@ export interface PaperFields {
   [key: string]: unknown;
 }
 
-function authorsFrom(doc: ParentNodeLike, selector: string): string[] {
-  return qAll(doc, selector)
-    .map((el) => cleanValue(el && el.getAttribute && el.getAttribute('content')))
-    .filter(Boolean);
+// 4.3: 메타 태그 이름은 사이트마다 대소문자가 다르다(citation_title·Citation_Title, DC.title·dc.Title·DCTERMS.title …).
+// legacy 논문 페이지 판정은 [name="…" i]로 대소문자를 가리지 않았다. CSS의 i 플래그는 Chrome에서는 되지만 테스트용 DOM(happy-dom)은
+// 무시해서, 이름(name, 없으면 property)을 코드에서 소문자로 견준다.
+function metaKey(el: Element): string {
+  return String(el.getAttribute('name') || el.getAttribute('property') || '').toLowerCase();
 }
 
-// 4.3: Dublin Core 이름은 사이트마다 대소문자가 다르다(DC.title·dc.Title·DCTERMS.title …). CSS의 [name='…' i]는 Chrome에서는 되지만
-// 테스트용 DOM(happy-dom)에서는 대소문자를 가린다. 그래서 이름을 소문자로 견준다.
 function metaElementsByName(doc: ParentNodeLike, names: readonly string[]): Element[] {
   const wanted = new Set(names.map((name) => name.toLowerCase()));
-  return qAll(doc, 'meta[name]').filter((el) => wanted.has(String(el.getAttribute('name') || '').toLowerCase()));
+  return qAll(doc, 'meta[name], meta[property]').filter((el) => wanted.has(metaKey(el)));
 }
 
-/** 이름 목록의 순서대로 처음 값이 있는 메타 태그 */
-function metaContentByName(doc: ParentNodeLike, names: readonly string[]): string {
+/** 이름 목록의 순서대로 처음 값이 있는 메타 태그(대소문자 무관, name·property) */
+export function metaContentByName(doc: ParentNodeLike, names: readonly string[]): string {
   const elements = metaElementsByName(doc, names);
   for (const name of names) {
     for (const el of elements) {
-      if (String(el.getAttribute('name') || '').toLowerCase() !== name.toLowerCase()) continue;
+      if (metaKey(el) !== name.toLowerCase()) continue;
       const value = cleanValue(el.getAttribute('content'));
       if (value) return value;
     }
@@ -67,46 +66,42 @@ function authorsByName(doc: ParentNodeLike, names: readonly string[]): string[] 
 /** citation_* 메타 태그 */
 export function parseHighwireMetaTags(doc: ParentNodeLike): PaperFields {
   const out: PaperFields = {};
-  const title = metaContent(doc, ["meta[name='citation_title']", "meta[property='citation_title']"]);
+  const title = metaContentByName(doc, ['citation_title']);
   if (title && isUsableTitle(title)) {
     Object.assign(out, splitTitle(title));
   }
-  const authors = authorsFrom(doc, "meta[name='citation_author'], meta[property='citation_author']");
+  const authors = authorsByName(doc, ['citation_author']);
   if (authors.length) {
     out.authors = splitAuthors(authors.join(';'));
   }
-  const journal = metaContent(doc, ["meta[name='citation_journal_title']", "meta[property='citation_journal_title']"]);
+  const journal = metaContentByName(doc, ['citation_journal_title']);
   if (journal) {
     out.journalName = removeNonKoreanParen(journal);
   }
-  const publisher = metaContent(doc, ["meta[name='citation_publisher']", "meta[property='citation_publisher']"]);
+  const publisher = metaContentByName(doc, ['citation_publisher']);
   if (publisher) {
     out.publisher = removeNonKoreanParen(publisher);
   }
-  const date = metaContent(doc, [
-    "meta[name='citation_publication_date']",
-    "meta[property='citation_publication_date']",
-    "meta[name='citation_date']",
-  ]);
+  const date = metaContentByName(doc, ['citation_publication_date', 'citation_date']);
   if (date) {
     const year = parseYear(date);
     if (year) {
       out.year = year;
     }
   }
-  const volume = metaContent(doc, ["meta[name='citation_volume']", "meta[property='citation_volume']"]);
+  const volume = metaContentByName(doc, ['citation_volume']);
   if (volume) {
     out.volume = volume;
   }
-  const issue = metaContent(doc, ["meta[name='citation_issue']", "meta[property='citation_issue']"]);
+  const issue = metaContentByName(doc, ['citation_issue']);
   if (issue) {
     out.issue = issue;
   }
-  const firstpage = metaContent(doc, ["meta[name='citation_firstpage']", "meta[property='citation_firstpage']"]);
+  const firstpage = metaContentByName(doc, ['citation_firstpage']);
   if (firstpage) {
     out.pageFirst = firstpage;
   }
-  const lastpage = metaContent(doc, ["meta[name='citation_lastpage']", "meta[property='citation_lastpage']"]);
+  const lastpage = metaContentByName(doc, ['citation_lastpage']);
   if (lastpage) {
     out.pageLast = lastpage;
   }

@@ -133,6 +133,17 @@ describe('논문 페이지 판정 isScholarlyPage (4.3)', () => {
     expect(isScholarlyPage(doc(base))).toBe(false);
     expect(isScholarlyPage(doc(base + `<meta name="citation_publication_date" content="2024">`))).toBe(true);
   });
+  it('citation_* 이름의 대소문자를 가리지 않는다(legacy는 Chrome에서 [name=… i]로 봤다)', () => {
+    const head = `<meta name="Citation_Title" content="고구려 산성의 축조 기법"><meta name="CITATION_AUTHOR" content="홍길동">
+      <meta name="citation_Journal_Title" content="고구려발해연구"><meta name="Citation_DOI" content="10.1234/abc">`;
+    expect(isScholarlyPage(doc(head))).toBe(true);
+    expect(run(highwireExtractor, head)).toMatchObject({
+      title: '고구려 산성의 축조 기법',
+      author: [{ literal: '홍길동' }],
+      containerTitle: '고구려발해연구',
+      DOI: '10.1234/abc',
+    });
+  });
   it('Dublin Core·DCTERMS(대소문자 무관)도 본다. 출처를 섞어도 된다', () => {
     expect(
       isScholarlyPage(

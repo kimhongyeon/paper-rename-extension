@@ -1,0 +1,132 @@
+// 4.2(PLAN.md 10.1): legacy의 표준 출처 흐름과 새 표준 추출기(파이프라인)를 모든 논문 픽스처에서 견준다.
+// legacy 쪽은 extractFromDocument에서 표준 출처만 남긴 순서다: JSON-LD → 메타 태그(citation_* → DC → OG → SEO, 비운 칸만)가 덮어씀
+// → 인용 내보내기(BibTeX·RIS)가 덮어씀 → DOI가 없으면 찾기. (표 라벨·사이트 DOM·제목 폴백은 4.3의 추출기라 뺀다.)
+// 달라지는 곳은 아래 EXPECTED에 판정과 함께 적는다. 새로 달라지는 곳이 생기면 이 테스트가 실패한다.
+import fs from 'node:fs';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+import * as metadata from '../../../src/legacy/paper/metadata';
+import { parseUniversalMetaTags, type PaperFields } from '../../../src/core/extract/standard/meta-tags';
+import { extractStandard } from '../../../src/core/extract/standard/extractors';
+import { hasScholarlyIdentity } from '../../../src/core/extract/scholarly';
+import { isUsableTitle, splitAuthors } from '../../../src/core/extract/ko-text';
+import { fromPaperMetadata } from '../../../src/core/model/convert';
+import type { BibItem } from '../../../src/core/model/bib-item';
+
+const legacy = metadata as unknown as {
+  blankMetadata(source: string, url: string): PaperFields;
+  parseJsonLd(doc: Document): PaperFields;
+  parseCitationExport(text: string): PaperFields;
+  findCitationExportText(doc: Document): string;
+  findDoi(doc: Document): string;
+  hasScholarlyMetadata(doc: Document): boolean;
+};
+
+// legacy mergePreferExtra와 같다(값이 있는 칸은 덮어쓰고, 저자는 목록이 비지 않을 때만).
+function mergePreferExtra(base: PaperFields, extra: PaperFields): PaperFields {
+  const next: PaperFields = { ...base };
+  for (const [key, value] of Object.entries(extra || {})) {
+    if (key === 'authors') {
+      const authors = Array.isArray(value) ? value : splitAuthors(value);
+      if (authors.length) next.authors = authors;
+      continue;
+    }
+    if (value) next[key] = value;
+  }
+  return next;
+}
+
+function legacyStandard(doc: Document): PaperFields {
+  let meta = legacy.blankMetadata('fixture', '');
+  meta = mergePreferExtra(meta, legacy.parseJsonLd(doc));
+  meta = mergePreferExtra(meta, parseUniversalMetaTags(doc));
+  meta = mergePreferExtra(meta, legacy.parseCitationExport(legacy.findCitationExportText(doc)));
+  if (!meta.doi) meta.doi = legacy.findDoi(doc);
+  return meta;
+}
+
+const FIELDS = [
+  'title',
+  'subtitle',
+  'author',
+  'containerTitle',
+  'publisher',
+  'issued',
+  'volume',
+  'issue',
+  'page',
+  'DOI',
+] as const;
+function comparable(item: BibItem): Record<string, string> {
+  return Object.fromEntries(
+    FIELDS.map((field) => {
+      const value = item[field];
+      if (field === 'author')
+        return [
+          field,
+          (item.author || []).map((n) => n.literal || `${n.given ?? ''} ${n.family ?? ''}`.trim()).join(';'),
+        ];
+      if (field === 'issued') return [field, String(item.issued?.year ?? '')];
+      return [field, String(value ?? '')];
+    }),
+  );
+}
+
+const FIXTURE_DIRS = ['tests/fixtures/paper', 'tests/fixtures/standard', 'e2e/fixtures'];
+const files = FIXTURE_DIRS.flatMap((dir) =>
+  fs
+    .readdirSync(dir)
+    .filter((name) => name.endsWith('.html'))
+    .map((name) => path.join(dir, name)),
+);
+
+/** 달라지는 필드와 판정 */
+const EXPECTED: Record<string, { fields: string[]; verdict: string }> = {
+  'tests/fixtures/standard/jsonld-vs-meta.html': {
+    fields: ['title', 'author', 'containerTitle'],
+    verdict:
+      '새 쪽이 맞다. legacy는 메타 태그(DC·OG)가 JSON-LD를 덮어써 og:site_name(사이트 이름)을 학술지로 썼고 DC 제목에 JSON-LD 부제를 붙였다. 10.1 순위(JSON-LD > DC > OG)와 "부제는 제목의 출처를 따른다"로 글 단위 구조화 데이터가 이긴다.',
+  },
+  'tests/fixtures/standard/coins-only.html': {
+    fields: ['title', 'author', 'containerTitle', 'issued', 'volume', 'page', 'DOI'],
+    verdict: '새 출처(COinS). legacy는 읽지 못했다.',
+  },
+};
+
+/** 논문 페이지 판정이 달라지는 픽스처와 판정 */
+const SCHOLARLY_EXPECTED: Record<string, { legacy: boolean; next: boolean; verdict: string }> = {
+  'tests/fixtures/standard/jsonld-article-only.html': {
+    legacy: true,
+    next: false,
+    verdict:
+      'legacy hasScholarlyMetadata의 JSON-LD 경로(ScholarlyArticle + 제목 + 저자, 식별 정보 없이)가 새 판정에는 없다. 4.3에서 판정을 바꿀 때 JSON-LD 추출기가 글 종류를 알려 주게 해 같은 경로를 더한다.',
+  },
+  'tests/fixtures/standard/coins-only.html': {
+    legacy: false,
+    next: true,
+    verdict: '새 출처(COinS)의 제목·저자·학술지로 논문 페이지로 본다. legacy는 COinS를 읽지 않았다.',
+  },
+};
+
+describe('표준 출처: legacy 흐름과 새 파이프라인', () => {
+  it.each(files)('%s', (file) => {
+    const doc = new DOMParser().parseFromString(fs.readFileSync(file, 'utf8'), 'text/html');
+    const before = comparable(fromPaperMetadata(legacyStandard(doc)));
+    const result = extractStandard({ document: doc, url: new URL('https://fixture.example/') });
+    const after = comparable(result.item);
+    const differing = FIELDS.filter((field) => before[field] !== after[field]);
+    expect(differing).toEqual(EXPECTED[file]?.fields ?? []);
+    const scholarly = {
+      legacy: legacy.hasScholarlyMetadata(doc),
+      next: hasScholarlyIdentity(result.item, isUsableTitle),
+    };
+    const expectedScholarly = SCHOLARLY_EXPECTED[file];
+    if (expectedScholarly)
+      expect(scholarly).toEqual({ legacy: expectedScholarly.legacy, next: expectedScholarly.next });
+    else expect(scholarly.next).toBe(scholarly.legacy);
+  });
+
+  it('달라지는 곳 목록에 없는 픽스처를 적지 않는다', () => {
+    for (const file of [...Object.keys(EXPECTED), ...Object.keys(SCHOLARLY_EXPECTED)]) expect(files).toContain(file);
+  });
+});

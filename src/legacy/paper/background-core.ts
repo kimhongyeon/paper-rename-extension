@@ -17,6 +17,7 @@ import {
   VIEWER_LIKE_PATTERN,
 } from '../../core/match/paper-match';
 import * as paperMatch from '../../core/match/paper-match';
+import * as contextStore from '../../core/match/context-store';
 import * as tabGraph from '../../core/match/tab-graph';
 import { validTabId } from '../../core/match/tab-graph';
 import * as constants from './constants';
@@ -29,23 +30,12 @@ import * as metadataModule from './metadata';
  */
 export function createPaperBackground(options = {}) {
   let settingsCache = filenameModule.safeSettings();
-  let pendingContexts = [];
-  let pageContexts = [];
-  // 탭 계보(원문보기/뷰어가 새 탭·팝업으로 열려도 "어느 논문 페이지에서 열었는지")와 탭 최상위 주소(같은 탭에서
-  // 다른 페이지로 옮긴 뒤 받은 파일에 이전 논문 이름이 붙는 것을 막는다). 상태는 이 인스턴스가 갖는다(core/match/tab-graph).
-  const graph = tabGraph.createTabGraph();
+  // 수집한 논문 정보, 팝업용 페이지 정보, 탭 계보(원문보기/뷰어가 새 탭·팝업으로 열려도 "어느 논문 페이지에서 열었는지")와
+  // 탭 최상위 주소, 저장·복원 상태. 상태는 이 인스턴스가 갖는다(core/match/context-store, tab-graph).
+  const store = contextStore.createContextStore(constants.CONTEXT_TTL_MS);
+  const graph = store.graph;
   let recentDiagnostics = [];
   let diagnosticsEnabled = false;
-  let contextsRestored = false;
-  let restoreInFlight = false;
-  let restoreCallbacks = [];
-  let needsPersistAfterRestore = false;
-  let forgottenTabsDuringRestore = new Set();
-  const RECENT_CONTEXTS_STORAGE_KEY = 'paperRenameRecentContexts';
-  const PAGE_CONTEXTS_STORAGE_KEY = 'paperRenamePageContexts';
-  const TAB_GRAPH_STORAGE_KEY = 'paperRenameTabGraph';
-  const TAB_GRAPH_PERSIST_DELAY_MS = 300;
-  let graphPersistTimer = null;
   const OPENER_CONTEXT_COPY_WINDOW_MS = 5000;
   // onDeterminingFilename 안에서 fetch가 다운로드를 붙잡고 있지 않도록 상한을 둔다.
   // 포커스/활성 탭 조회가 응답하지 않아도 다운로드가 멈추지 않도록 하는 상한.
@@ -133,12 +123,7 @@ export function createPaperBackground(options = {}) {
   }
 
   function cleanupContexts(now) {
-    const currentTime = Number(now) || Date.now();
-    pendingContexts = pendingContexts.filter(
-      (entry) => entry && entry.context && currentTime - entry.context.capturedAt < constants.CONTEXT_TTL_MS,
-    );
-    // B10(PLAN.md 8절): 전체 30개 대신 탭마다 30개, 전체 200개.
-    pendingContexts = capContexts(pendingContexts);
+    contextStore.cleanupContexts(store, now);
   }
 
   function hasContextMetadata(context) {
@@ -199,73 +184,23 @@ export function createPaperBackground(options = {}) {
   // storage.session(브라우저를 닫으면 사라짐, 디스크에 남지 않음)에만 둔다. MV3에는 session이 항상 있으므로
   // 디스크(local)로 폴백하지 않는다(2.12, PLAN.md S11). session이 없으면 메모리에만 둔다.
   function contextArea() {
-    if (hasChromeApi(['storage', 'session', 'set'])) return chrome.storage.session;
-    return null;
+    return contextStore.contextArea();
   }
 
-  // 2.12(PLAN.md S11): 탭 계보와 탭 주소는 논문 정보가 있는 탭, 또는 그런 탭이 (조상으로) 연 탭의 것만 남긴다.
-  // 논문 정보보다 먼저 열린 자식 탭(정보는 페이지가 뜬 뒤 0.5~4초에 온다)을 놓치지 않도록, 관계없는 기록도
-  // TAB_GRAPH_GRACE_MS 동안은 둔다. 2분은 2.10b 전에 webNavigation 이동 기록을 두던 시간과 같다.
-  // 닫힌 부모 탭의 계보는 이미 지워졌어도 그 논문 정보는 자식이 남아 있는 동안 pendingContexts에 남으므로(applyTabRemovalToState),
-  // 관련 여부는 계보가 아니라 논문 정보 목록으로 판단한다.
-  function contextTabIds() {
-    const ids = new Set();
-    for (const entry of pendingContexts.concat(pageContexts)) {
-      if (entry && validTabId(entry.tabId)) ids.add(entry.tabId);
-    }
-    return ids;
-  }
-
+  // 2.12(PLAN.md S11): 논문 정보와 관계없는 탭 기록을 정리한다(규칙은 core/match/tab-graph·context-store).
   function pruneTabGraph(now) {
-    tabGraph.pruneTabGraph(graph, Number(now) || Date.now(), contextTabIds());
-  }
-
-  function writeContextsToStorage() {
-    const area = contextArea();
-    if (!area) {
-      return;
-    }
-    if (graphPersistTimer) {
-      clearTimeout(graphPersistTimer);
-      graphPersistTimer = null;
-    }
-    pruneTabGraph(Date.now());
-    area.set(
-      {
-        [RECENT_CONTEXTS_STORAGE_KEY]: pendingContexts,
-        [PAGE_CONTEXTS_STORAGE_KEY]: pageContexts,
-        [TAB_GRAPH_STORAGE_KEY]: tabGraph.graphForStorage(graph),
-      },
-      () => {
-        consumeLastError();
-      },
-    );
+    contextStore.pruneStoreGraph(store, now);
   }
 
   function persistContexts() {
-    const area = contextArea();
-    if (!area) {
-      return;
-    }
-    // 서비스 워커가 막 깨어나 비동기 복원(restoreContexts)이 끝나기 전에 빈 메모리 상태로
-    // 덮어쓰면 기존 탭들의 서지 컨텍스트와 탭 계보가 유실된다. 복원 완료 뒤에 병합 저장한다.
-    if (!contextsRestored && typeof area.get === 'function') {
-      needsPersistAfterRestore = true;
-      restoreContexts();
-      return;
-    }
-    writeContextsToStorage();
+    contextStore.persistContexts(store);
   }
 
   // 2.12(PLAN.md S11): 탭이 열리거나 주소가 바뀔 때마다 전체 상태를 다시 쓰지 않는다. 탭 계보만 바뀐 것은
   // 잠깐 모았다가 한 번 쓴다. 논문 정보·팝업 정보·탭 닫힘은 바로 쓰고, 그때 탭 계보도 함께 쓰이므로 대기 중인 쓰기는 취소한다.
   // 저장은 persistContexts를 거쳐 워커 기동 직후의 복원 보호를 그대로 받는다.
   function persistTabGraphSoon() {
-    if (graphPersistTimer) return;
-    graphPersistTimer = setTimeout(() => {
-      graphPersistTimer = null;
-      persistContexts();
-    }, TAB_GRAPH_PERSIST_DELAY_MS);
+    contextStore.persistTabGraphSoon(store);
   }
 
   function persistDiagnostics() {
@@ -316,75 +251,11 @@ export function createPaperBackground(options = {}) {
   }
 
   function applyTabRemovalToState(tabId) {
-    const hasLiveChild = tabGraph.removeTab(graph, tabId);
-    if (!hasLiveChild) {
-      pendingContexts = pendingContexts.filter((entry) => !entry || entry.tabId !== tabId);
-    }
-    pageContexts = pageContexts.filter((entry) => !entry || entry.tabId !== tabId);
+    contextStore.applyTabRemovalToState(store, tabId);
   }
 
   function restoreContexts(callback) {
-    const done = typeof callback === 'function' ? callback : () => {};
-    const area = contextArea();
-    if (!area || typeof area.get !== 'function') {
-      contextsRestored = true;
-      done();
-      return;
-    }
-    restoreCallbacks.push(done);
-    if (restoreInFlight) {
-      return;
-    }
-    restoreInFlight = true;
-    area.get([RECENT_CONTEXTS_STORAGE_KEY, PAGE_CONTEXTS_STORAGE_KEY, TAB_GRAPH_STORAGE_KEY], (result) => {
-      consumeLastError();
-      const storedGraph = result && result[TAB_GRAPH_STORAGE_KEY];
-      if (storedGraph && typeof storedGraph === 'object') {
-        // 메모리에 있는 최신 관계가 저장본보다 우선한다.
-        tabGraph.mergeStoredGraph(graph, storedGraph);
-        // 2.10b 전 저장본의 graph.navigations(webNavigation 이동 기록)는 읽지 않는다. 다음 저장 때 사라진다.
-        // 정리(pruneTabGraph)는 아래에서 논문 정보까지 되살린 뒤에 한다. 관련 여부를 논문 정보로 보기 때문이다.
-      }
-      const stored =
-        result && Array.isArray(result[RECENT_CONTEXTS_STORAGE_KEY]) ? result[RECENT_CONTEXTS_STORAGE_KEY] : [];
-      if (stored.length) {
-        const key = (entry) =>
-          JSON.stringify([
-            entry.tabId,
-            entry.frameId,
-            entry.context && entry.context.pageUrl,
-            entry.context && entry.context.downloadUrl,
-            entry.context && entry.context.capturedAt,
-          ]);
-        pendingContexts = capContexts(
-          Array.from(new Map(stored.concat(pendingContexts).map((entry) => [key(entry), entry])).values()),
-        );
-      }
-      const storedPages =
-        result && Array.isArray(result[PAGE_CONTEXTS_STORAGE_KEY]) ? result[PAGE_CONTEXTS_STORAGE_KEY] : [];
-      pageContexts = capContexts(
-        Array.from(
-          new Map(storedPages.concat(pageContexts).map((entry) => [`${entry.tabId}:${entry.frameId}`, entry])).values(),
-        ),
-      );
-      if (forgottenTabsDuringRestore.size) {
-        forgottenTabsDuringRestore.forEach(applyTabRemovalToState);
-        forgottenTabsDuringRestore.clear();
-      }
-      cleanupContexts(Date.now());
-      pageContexts = pageContexts.filter(
-        (entry) => entry.context && Date.now() - entry.context.capturedAt < constants.CONTEXT_TTL_MS,
-      );
-      pruneTabGraph(Date.now());
-      contextsRestored = true;
-      restoreInFlight = false;
-      if (needsPersistAfterRestore) {
-        needsPersistAfterRestore = false;
-        writeContextsToStorage();
-      }
-      const callbacks = restoreCallbacks.splice(0);
-      callbacks.forEach((fn) => fn());
-    });
+    contextStore.restoreContexts(store, callback);
   }
 
   function loadDiagnostics(callback) {
@@ -510,7 +381,7 @@ export function createPaperBackground(options = {}) {
       match,
       context: contextDiagnosticSummary(entry, match && match.score),
       suggestedFilename: truncateDiagnosticValue(detail && detail.suggestedFilename, 220),
-      contextCount: pendingContexts.length,
+      contextCount: store.pendingContexts.length,
     };
     recentDiagnostics.unshift(diagnostic);
     recentDiagnostics = recentDiagnostics.slice(0, constants.MAX_DOWNLOAD_DIAGNOSTICS || 20);
@@ -573,7 +444,7 @@ export function createPaperBackground(options = {}) {
         typeof constants.isAcademicSite === 'function' &&
         downloadValues(downloadItem).some((value) => constants.isAcademicSite(value)),
       ) ||
-      pendingContexts.some(
+      store.pendingContexts.some(
         (entry) => isTrustedPaperContext(entry.context) && hasExplicitContextMatch(entry.context, downloadItem),
       ) ||
       // 학교 프록시나 출판사 서버처럼 처음 보는 호스트라도, 논문 페이지(또는 그 페이지가 연
@@ -687,11 +558,11 @@ export function createPaperBackground(options = {}) {
     // 팝업에 보여 줄 "지금 페이지 정보"는 그 탭이 떠난 페이지의 것이므로 비운다. 다운로드 매칭용 정보는 남긴다.
     // 서비스 워커가 이 이벤트로 막 깨어났으면 저장본이 아직 복원되지 않았다. 복원이 끝난 뒤에 지워야 저장본이 되살리지 않는다.
     restoreContexts(() => {
-      const before = pageContexts.length;
-      pageContexts = pageContexts.filter(
+      const before = store.pageContexts.length;
+      store.pageContexts = store.pageContexts.filter(
         (entry) => !entry || entry.tabId !== tabId || !entry.context || entry.context.capturedAt > now,
       );
-      if (before !== pageContexts.length) persistContexts();
+      if (before !== store.pageContexts.length) persistContexts();
     });
     persistTabGraphSoon();
   }
@@ -749,8 +620,8 @@ export function createPaperBackground(options = {}) {
       );
       if (byTop) return byTop.tabId;
       const byContext = newest(
-        pendingContexts
-          .concat(pageContexts)
+        store.pendingContexts
+          .concat(store.pageContexts)
           .filter((entry) => entry && entry.context && validTabId(entry.tabId) && same(entry.context.pageUrl, referrer))
           .map((entry) => ({ tabId: entry.tabId, at: entry.context.capturedAt })),
       );
@@ -791,7 +662,7 @@ export function createPaperBackground(options = {}) {
       !validTabId(downloadItem.tabId) &&
       downloadItem.referrer &&
       isDocumentDownload(downloadItem) &&
-      pendingContexts.some((entry) => entry && isTrustedPaperContext(entry.context)),
+      store.pendingContexts.some((entry) => entry && isTrustedPaperContext(entry.context)),
     );
   }
 
@@ -849,7 +720,7 @@ export function createPaperBackground(options = {}) {
     if (!downloadItem || !validTabId(downloadItem.tabId)) {
       return false;
     }
-    return pendingContexts.some((entry) => {
+    return store.pendingContexts.some((entry) => {
       if (!entry || !isTrustedPaperContext(entry.context)) return false;
       if (entry.tabId === downloadItem.tabId) {
         return !navigatedAwayFrom(entry, downloadItem) && referrerFitsContext(entry, downloadItem);
@@ -1002,14 +873,14 @@ export function createPaperBackground(options = {}) {
     cleanupContexts(now);
     let best = null;
     const knownAcademicDownload = downloadValues(downloadItem).some((value) => constants.isAcademicSite(value));
-    const explicit = pendingContexts.filter(
+    const explicit = store.pendingContexts.filter(
       (entry) => isTrustedPaperContext(entry.context) && hasExplicitContextMatch(entry.context, downloadItem),
     );
     // The public download handler gates unknown hosts on an explicit match first.
     // Preserve legacy viewer matching for callers already carrying academic evidence.
     // 다운로드 주소가 다른 논문 ID를 가리키는 정보는 어떤 폴백에서도 후보가 아니다.
     const downloadPaperId = extractPaperId((downloadItem && (downloadItem.finalUrl || downloadItem.url)) || '');
-    const candidates = (!knownAcademicDownload && explicit.length ? explicit : pendingContexts).filter(
+    const candidates = (!knownAcademicDownload && explicit.length ? explicit : store.pendingContexts).filter(
       (entry) => !conflictingPaperIds(downloadPaperId, contextIdForEntry(entry)),
     );
     for (const entry of candidates) {
@@ -1134,10 +1005,10 @@ export function createPaperBackground(options = {}) {
       next.metadata = Object.assign({}, next.metadata, { titleMain: '' });
     }
     const entry = { context: next, tabId, frameId };
-    pendingContexts.push(entry);
-    pageContexts = pageContexts.filter((page) => page.tabId !== tabId || page.frameId !== frameId);
-    pageContexts.push(entry);
-    pageContexts = capContexts(pageContexts);
+    store.pendingContexts.push(entry);
+    store.pageContexts = store.pageContexts.filter((page) => page.tabId !== tabId || page.frameId !== frameId);
+    store.pageContexts.push(entry);
+    store.pageContexts = capContexts(store.pageContexts);
     cleanupContexts(Date.now());
     persistContexts();
     enrichContextWithCrossref(entry);
@@ -1289,8 +1160,8 @@ export function createPaperBackground(options = {}) {
     if (!Number.isInteger(tabId) || tabId < 0) {
       return;
     }
-    if (!contextsRestored && restoreInFlight) {
-      forgottenTabsDuringRestore.add(tabId);
+    if (!store.contextsRestored && store.restoreInFlight) {
+      store.forgottenTabsDuringRestore.add(tabId);
     }
     // 이 탭이 연 뷰어 탭이 아직 열려 있으면, 그 탭의 다운로드를 위해 정보를 남겨 둔다
     // (TTL이 지나면 저절로 정리된다).
@@ -1309,7 +1180,11 @@ export function createPaperBackground(options = {}) {
       // 탭 계보도 예전에는 session이 없을 때 local로 갔으므로 함께 지운다.
       if (hasChromeApi(['storage', 'local', 'remove'])) {
         chrome.storage.local.remove(
-          [RECENT_CONTEXTS_STORAGE_KEY, PAGE_CONTEXTS_STORAGE_KEY, TAB_GRAPH_STORAGE_KEY],
+          [
+            contextStore.RECENT_CONTEXTS_STORAGE_KEY,
+            contextStore.PAGE_CONTEXTS_STORAGE_KEY,
+            contextStore.TAB_GRAPH_STORAGE_KEY,
+          ],
           () => consumeLastError(),
         );
       }
@@ -1332,14 +1207,14 @@ export function createPaperBackground(options = {}) {
       chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
         if (changeInfo && changeInfo.url) {
           // 팝업에 보여줄 "지금 페이지 정보"만 비운다. 다운로드 매칭용 정보는 남긴다.
-          const before = pageContexts.length;
-          pageContexts = pageContexts.filter(
+          const before = store.pageContexts.length;
+          store.pageContexts = store.pageContexts.filter(
             (entry) =>
               !entry ||
               entry.tabId !== tabId ||
               constants.sitePolicy.sameUrl(entry.context && entry.context.pageUrl, changeInfo.url),
           );
-          if (before !== pageContexts.length) persistContexts();
+          if (before !== store.pageContexts.length) persistContexts();
           recordTabTop(tabId, changeInfo.url, Date.now());
         } else if (changeInfo && changeInfo.status === 'complete' && tab && !tab.url) {
           // 2.10b: 허용 범위 밖의 페이지가 다 떴다(주소가 보이지 않는다). 링크를 누르는 순간의 loading으로는 판단하지 않는다.
@@ -1382,7 +1257,7 @@ export function createPaperBackground(options = {}) {
     }
     if (message && message.type === constants.MESSAGES.GET_TAB_PAGE_INFO) {
       restoreContexts(() => {
-        const entries = pageContexts.filter(
+        const entries = store.pageContexts.filter(
           (entry) => entry.tabId === message.tabId && isTrustedPaperContext(entry.context),
         );
         entries.sort((a, b) => b.context.capturedAt - a.context.capturedAt);
@@ -1500,25 +1375,15 @@ export function createPaperBackground(options = {}) {
   return {
     _state: {
       get pendingContexts() {
-        return pendingContexts;
+        return store.pendingContexts;
       },
       get recentDiagnostics() {
         return recentDiagnostics;
       },
       reset() {
-        pendingContexts = [];
-        pageContexts = [];
-        graph.parents = {};
-        graph.tops = {};
-        if (graphPersistTimer) clearTimeout(graphPersistTimer);
-        graphPersistTimer = null;
+        contextStore.resetContextStore(store);
         recentDiagnostics = [];
         diagnosticsEnabled = false;
-        contextsRestored = false;
-        restoreInFlight = false;
-        restoreCallbacks = [];
-        needsPersistAfterRestore = false;
-        forgottenTabsDuringRestore = new Set();
         settingsCache = filenameModule.safeSettings();
       },
       setDiagnosticsEnabled(enabled) {

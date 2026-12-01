@@ -182,7 +182,9 @@ it('a slow viewer whose first load finishes long after it opened still gets the 
   assert.ok(name && name.includes('고구려 산성의 축조 기법'), String(name));
 });
 
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+// 워커 헬퍼는 fastTimeouts에서 전역 setTimeout을 30ms로 줄인다. 저장이 끝나기를 실제 시간으로 기다리려고 원래 타이머를 쓴다.
+const realSetTimeout = globalThis.setTimeout;
+const wait = (ms: number) => new Promise((resolve) => realSetTimeout(resolve, ms));
 const sessionValue = (worker: Worker, key: string) => (worker.stores.session as Record<string, unknown>)[key];
 
 it('the popup page cache stays cleared when the hidden load is what wakes the worker', async () => {

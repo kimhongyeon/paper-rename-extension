@@ -34,6 +34,7 @@ export function createPaperBackground(options = {}) {
   const TAB_GRAPH_STORAGE_KEY = 'paperRenameTabGraph';
   const TAB_GRAPH_TTL_MS = 2 * 60 * 60 * 1000;
   const MAX_TAB_GRAPH_ENTRIES = 200;
+  const TAB_GRAPH_GRACE_MS = 2 * 60 * 1000;
   const MAX_LINEAGE_DEPTH = 4;
   const OPENER_CONTEXT_COPY_WINDOW_MS = 5000;
   // onDeterminingFilename 안에서 fetch가 다운로드를 붙잡고 있지 않도록 상한을 둔다.
@@ -190,12 +191,40 @@ export function createPaperBackground(options = {}) {
     return null;
   }
 
+  // 2.12(PLAN.md S11): 탭 계보와 탭 주소는 논문 정보가 있는 탭, 또는 그런 탭이 (조상으로) 연 탭의 것만 남긴다.
+  // 논문 정보보다 먼저 열린 자식 탭(정보는 페이지가 뜬 뒤 0.5~4초에 온다)을 놓치지 않도록, 관계없는 기록도
+  // TAB_GRAPH_GRACE_MS 동안은 둔다. 2분은 2.10b 전에 webNavigation 이동 기록을 두던 시간과 같다.
+  // 닫힌 부모 탭의 계보는 이미 지워졌어도 그 논문 정보는 자식이 남아 있는 동안 pendingContexts에 남으므로(applyTabRemovalToState),
+  // 관련 여부는 계보가 아니라 논문 정보 목록으로 판단한다.
+  function contextTabIds() {
+    const ids = new Set();
+    for (const entry of pendingContexts.concat(pageContexts)) {
+      if (entry && validTabId(entry.tabId)) ids.add(entry.tabId);
+    }
+    return ids;
+  }
+
+  function relatedToContext(tabId, ids, parents) {
+    let current = tabId;
+    for (let depth = 0; depth <= MAX_LINEAGE_DEPTH && validTabId(current); depth++) {
+      if (ids.has(current)) return true;
+      const link = parents[String(current)];
+      current = link ? link.parent : -1;
+    }
+    return false;
+  }
+
   function pruneTabGraph(now) {
     const currentTime = Number(now) || Date.now();
+    const ids = contextTabIds();
+    const parents = tabParents;
     const keep = (map) =>
       Object.fromEntries(
         Object.entries(map)
-          .filter(([, value]) => value && currentTime - value.at < TAB_GRAPH_TTL_MS)
+          .filter(([tabId, value]) => {
+            if (!value || currentTime - value.at >= TAB_GRAPH_TTL_MS) return false;
+            return currentTime - value.at < TAB_GRAPH_GRACE_MS || relatedToContext(Number(tabId), ids, parents);
+          })
           .sort((a, b) => b[1].at - a[1].at)
           .slice(0, MAX_TAB_GRAPH_ENTRIES),
       );
@@ -208,6 +237,7 @@ export function createPaperBackground(options = {}) {
     if (!area) {
       return;
     }
+    pruneTabGraph(Date.now());
     area.set(
       {
         [RECENT_CONTEXTS_STORAGE_KEY]: pendingContexts,

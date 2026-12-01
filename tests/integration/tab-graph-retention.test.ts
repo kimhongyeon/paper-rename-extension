@@ -1,7 +1,7 @@
 // 콜백식 chrome 모의 워커(tests/legacy/helpers/worker.ts)를 쓴다.
 // 2.12(PLAN.md S11): 브라우징 데이터를 필요한 만큼만, 브라우저를 닫으면 사라지는 곳에만 둔다.
 import assert from 'node:assert/strict';
-import { afterEach, it } from 'vitest';
+import { afterEach, it, vi } from 'vitest';
 import { createWorker } from '../legacy/helpers/worker';
 
 type Worker = ReturnType<typeof createWorker>;
@@ -55,4 +55,67 @@ it('installing removes copies that older versions left on disk', () => {
   assert.equal(local.paperRenameRecentContexts, undefined);
   assert.equal(local.paperRenamePageContexts, undefined);
   assert.equal(local.paperRenameTabGraph, undefined);
+});
+
+type Listener = (...args: unknown[]) => void;
+type Graph = { parents: Record<string, { parent: number }>; tops: Record<string, { url: string }> };
+const opened = (worker: Worker, tab: { id: number; openerTabId?: number }) =>
+  worker.chrome.tabs.onCreated.listeners.forEach((fn: Listener) => fn(tab));
+const updated = (worker: Worker, tabId: number, changeInfo: { status?: string; url?: string }) =>
+  worker.chrome.tabs.onUpdated.listeners.forEach((fn: Listener) => fn(tabId, changeInfo, { id: tabId }));
+const storedGraph = (worker: Worker) =>
+  (worker.stores.session as Record<string, unknown>).paperRenameTabGraph as Graph | undefined;
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// Date.now를 앞으로 돌린다(타이머는 그대로 둔다).
+function advanceClock(ms: number) {
+  const realNow = Date.now.bind(Date);
+  const offset = ms;
+  vi.spyOn(Date, 'now').mockImplementation(() => realNow() + offset);
+}
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+it('addresses of tabs unrelated to any paper are not kept past a short grace period', async () => {
+  const worker = start();
+  seedPaper(worker, 40);
+  // 논문 정보가 없는 KCI 검색 탭(60). 주소는 보이지만 어느 논문 탭과도 관계없다.
+  updated(worker, 60, { url: 'https://www.kci.go.kr/kciportal/po/search/poArtiSearList.kci' });
+  updated(worker, 61, { status: 'complete' });
+  await wait(60);
+  advanceClock(3 * 60 * 1000);
+  // 다음 저장(논문 탭의 이동) 때 관계없는 기록은 빠진다.
+  updated(worker, 40, { url: 'https://www.riss.kr/search/detail/DetailView.do?control_no=A3' });
+  await wait(60);
+  const graph = storedGraph(worker);
+  assert.ok(graph);
+  assert.equal(graph.tops['60'], undefined);
+  assert.equal(graph.tops['61'], undefined);
+  assert.ok(graph.tops['40'], 'the paper tab itself is still tracked');
+});
+
+it('a viewer tab opened before the paper info arrived keeps its lineage past the grace period', async () => {
+  // 회귀 방지: 원문보기 창(41)이 열린 뒤에야 부모 탭(40)의 논문 정보가 왔다.
+  const worker = start({ tabs: [{ id: 41, windowId: 1, active: true }] });
+  opened(worker, { id: 41, openerTabId: 40 });
+  updated(worker, 41, { status: 'complete' });
+  seedPaper(worker, 40);
+  await wait(60);
+  advanceClock(3 * 60 * 1000);
+  updated(worker, 40, { url: 'https://www.riss.kr/search/detail/DetailView.do?control_no=A3' });
+  await wait(60);
+  const graph = storedGraph(worker);
+  assert.ok(graph);
+  assert.equal(graph.parents['41']?.parent, 40);
+  assert.ok(graph.tops['41']);
+  const results = (await worker.download({
+    id: 1,
+    url: 'https://viewer.unlisted.example/files/doc.pdf',
+    referrer: 'https://viewer.unlisted.example/view?doc=A2',
+    filename: 'doc.pdf',
+    mime: 'application/pdf',
+  })) as Array<{ filename?: string } | undefined>;
+  const name = results.map((value) => value && value.filename).find(Boolean) || '';
+  assert.ok(name.includes('고구려 산성의 축조 기법'), name);
 });

@@ -1,6 +1,7 @@
-// @ts-nocheck -- 1단계 이식 코드. 2.18에서 나누며 타입을 붙인다(PLAN.md 8.1).
-// 원본: legacy-paper/src/content.js. 1단계 이식: 즉시 실행 함수를 내보내는 함수로 바꾸고 전역 모듈 참조를 import로 바꿨다.
-// 본문은 그대로다. 리스너 등록 등 부수 효과는 이 함수를 부를 때 일어난다.
+// 논문 페이지의 콘텐츠 스크립트 런타임: 켜짐 확인, 페이지 판정, 서지 모으기, 다운로드 클릭 감지와 정보 전송 (PLAN.md 8.1).
+// 원본: legacy-paper/src/content.js → src/legacy/paper/content-core.ts(1단계) → 여기(2.18, 타입을 붙여 옮김).
+// 상태 없는 컨트롤 판정과 상세 페이지 가져오기는 core/capture/paper-capture에 있다. 리스너 등록 순서는 그대로 둔다
+// (켜짐 확인이 클릭 리스너보다 먼저). @ts-nocheck인 legacy 모듈(filename, metadata)은 쓰는 함수의 모양을 적어 쓴다.
 import {
   createPaperControlReader,
   detailUrlFromContainer,
@@ -8,22 +9,71 @@ import {
   fetchSameOriginDocument,
   isRissDetailUrl,
   safeClosest,
-} from '../../core/capture/paper-capture';
-import * as constants from './constants';
-import * as filenameModule from './filename';
-import * as metadataModule from './metadata';
+} from './paper-capture';
+import type { ControlLike } from './paper-capture';
+import * as constants from '../../legacy/paper/constants';
+import * as legacyFilename from '../../legacy/paper/filename';
+import * as legacyMetadata from '../../legacy/paper/metadata';
+import type { ChromeApi } from '../browser/chrome-api';
+import type { StoredMetadata } from '../match/context-store';
+
+// 전역 chrome(테스트에서는 가짜 객체)을 부를 때 읽는다. 타입만 붙인다(2.18).
+declare const chrome: ChromeApi;
+
+/** 이 파일이 다루는 서지(legacy metadata.ts가 만드는 모양) */
+type PaperMetadata = StoredMetadata & {
+  authors?: unknown[];
+  source?: string;
+  journalName?: string;
+  publisher?: string;
+  year?: string;
+};
+
+/** legacy/paper/filename.ts(@ts-nocheck)에서 쓰는 함수의 모양 */
+interface PaperFilenameApi {
+  safeSettings(settings?: unknown): { enabled?: boolean };
+  filenameFromUrl(url: unknown): string;
+}
+/** legacy/paper/metadata.ts(@ts-nocheck)에서 쓰는 함수의 모양 */
+interface PaperMetadataApi {
+  blankMetadata(source?: unknown, url?: unknown): PaperMetadata;
+  detectSource(url?: unknown, doc?: unknown): string;
+  extractDcollectionId(url: string): string;
+  extractFromDocument(doc: unknown, url?: unknown, options?: unknown): PaperMetadata;
+  hasScholarlyMetadata(doc?: unknown): boolean;
+  isAcademicListPage(url?: unknown, source?: unknown): boolean;
+  isUsableTitle(title: unknown): boolean;
+  normalizeSpaces(value: unknown): string;
+  parseResultText(text: unknown, source?: unknown, options?: unknown): PaperMetadata;
+  parseScholarResultRow(row: unknown, url?: unknown): PaperMetadata;
+  pathSignatureSource(url?: unknown): string;
+}
+const filenameModule = legacyFilename as unknown as PaperFilenameApi;
+
+/** 백그라운드로 보내는 다운로드 정보 */
+interface PaperContext {
+  metadata: PaperMetadata;
+  pageUrl: string;
+  scholarly?: boolean;
+  downloadUrl: string;
+  originalFilename: string;
+  source?: string;
+  capturedAt: number;
+  [key: string]: unknown;
+}
+const metadataModule = legacyMetadata as unknown as PaperMetadataApi;
 
 export function startPaperContent() {
   // 2.15(PLAN.md S15): 논문 기능이 꺼져 있으면 페이지 정보를 모으지도, 보내지도, 상세 페이지를 가져오지도 않는다.
   // 설정을 읽기 전(null)에 생긴 전송은 읽은 뒤 켜져 있을 때만 보낸다. 저장소를 못 쓰는 환경이면 켜진 것으로 본다.
-  let paperEnabled = null;
-  const waitingForSettings = [];
-  function applyPaperSettings(stored) {
+  let paperEnabled: boolean | null = null;
+  const waitingForSettings: Array<() => void> = [];
+  function applyPaperSettings(stored: unknown) {
     paperEnabled = filenameModule.safeSettings(stored).enabled !== false;
     const queued = waitingForSettings.splice(0);
     if (paperEnabled) queued.forEach((fn) => fn());
   }
-  function whenPaperEnabled(fn) {
+  function whenPaperEnabled(fn: () => void) {
     if (paperEnabled === null) {
       waitingForSettings.push(fn);
       return;
@@ -69,7 +119,7 @@ export function startPaperContent() {
   // 차단되므로 경로(pathname)만 본다.
   // 지연 평가한다. 비밀번호 입력창 검사와 innerText 읽기는 강제 레이아웃을 유발하는데,
   // 이 값은 실제로 서지 정보를 추출할 때만 필요하다.
-  let loginPageCache = null;
+  let loginPageCache: boolean | null = null;
   function isLoginPage() {
     if (loginPageCache !== null) {
       return loginPageCache;
@@ -96,7 +146,9 @@ export function startPaperContent() {
       try {
         if (window.parent !== window && /^https?:/i.test(window.parent.location.href))
           return window.parent.location.href;
-      } catch (_error) {}
+      } catch (_error) {
+        // 부모가 다른 출처면 주소를 읽을 수 없다. 아래의 referrer로 넘어간다.
+      }
       return document.referrer || location.href;
     }
     return location.href;
@@ -149,14 +201,14 @@ export function startPaperContent() {
     }
   }
 
-  let lastMetadata = null;
+  let lastMetadata: PaperMetadata | null = null;
   // 한 번의 클릭에서 pointerdown → click 순으로 두 번 발화하는 문제를 막는 debounce 간격
   const CONTEXT_SEND_DEBOUNCE_MS = 300;
   let lastContextSentAt = 0;
   let lastSentDownloadUrl = '';
   let runtimeInvalidated = false;
 
-  function normalizeSpaces(value) {
+  function normalizeSpaces(value: unknown): string {
     return metadataModule.normalizeSpaces(value);
   }
 
@@ -168,7 +220,7 @@ export function startPaperContent() {
 
   function getCurrentMetadata() {
     try {
-      let docToExtract = document;
+      const docToExtract = document;
       let urlToExtract = pageUrl();
 
       if (constants && typeof constants.isBlacklistedSite === 'function' && constants.isBlacklistedSite(urlToExtract)) {
@@ -193,7 +245,7 @@ export function startPaperContent() {
       const isExtractedValid =
         extracted &&
         (extracted.titleMain ||
-          extracted.authors.length ||
+          (extracted.authors as unknown[]).length ||
           extracted.journalName ||
           extracted.publisher ||
           extracted.year ||
@@ -209,7 +261,7 @@ export function startPaperContent() {
     return lastMetadata || metadataModule.blankMetadata(metadataModule.detectSource(location.href), location.href);
   }
 
-  function hasUsefulMetadata(metadata) {
+  function hasUsefulMetadata(metadata: PaperMetadata | null | undefined): boolean {
     if (!metadata) {
       return false;
     }
@@ -226,12 +278,12 @@ export function startPaperContent() {
 
   // RISS 검색 결과 "목록"인가. 상세 화면(/search/detail/DetailView.do)도 경로에 /search/가 들어가므로
   // 예전처럼 /search/만 보면 상세 화면에서 버튼 주변 글자를 제목으로 잘못 썼다.
-  function isRissSearchPage(metadata) {
-    return (
+  function isRissSearchPage(metadata: PaperMetadata | null | undefined): boolean {
+    return Boolean(
       metadata &&
       metadata.source === constants.SOURCES.RISS &&
       metadataModule.isAcademicListPage(pageUrl(), metadata.source) &&
-      !/\/search\/detail\//i.test(location.pathname)
+      !/\/search\/detail\//i.test(location.pathname),
     );
   }
 
@@ -239,9 +291,11 @@ export function startPaperContent() {
     return /(?:^|\.)scholar\.google\.[a-z.]+$/i.test(location.hostname) || /scholar[-.]google/i.test(location.hostname);
   }
 
-  function isGenericPageMetadata(metadata) {
+  function isGenericPageMetadata(metadata: PaperMetadata | null | undefined): boolean {
     const title = normalizeSpaces(metadata && metadata.titleMain);
-    const authors = Array.isArray(metadata && metadata.authors) ? metadata.authors : [];
+    const authors = (
+      Array.isArray(metadata && metadata.authors) ? (metadata as PaperMetadata).authors : []
+    ) as unknown[];
     const hasPaperIdentity = Boolean(
       title ||
       authors.length ||
@@ -257,7 +311,7 @@ export function startPaperContent() {
     );
   }
 
-  function shouldUseScopedMetadata(current, scoped) {
+  function shouldUseScopedMetadata(current: PaperMetadata, scoped: PaperMetadata): boolean {
     if (!hasUsefulMetadata(scoped)) {
       return false;
     }
@@ -277,7 +331,7 @@ export function startPaperContent() {
     return false;
   }
 
-  function nearbyContainer(control) {
+  function nearbyContainer(control: ControlLike | null | undefined): ControlLike | null {
     if (!control || !control.closest) {
       return null;
     }
@@ -312,7 +366,10 @@ export function startPaperContent() {
     return control;
   }
 
-  function metadataFromControl(control, knownContainer) {
+  function metadataFromControl(
+    control: ControlLike | null | undefined,
+    knownContainer?: ControlLike | null,
+  ): PaperMetadata {
     // Google 학술검색: 결과 한 줄 단위로 제목·저자·학술지를 읽는다.
     if (isGoogleScholarPage()) {
       const row = safeClosest(control, '.gs_r, .gs_scl, .gs_or');
@@ -321,7 +378,9 @@ export function startPaperContent() {
     }
     const current = getCurrentMetadata();
     const container = knownContainer || nearbyContainer(control);
-    const text = container ? container.innerText || container.textContent || '' : '';
+    const text = container
+      ? (container as ControlLike & { innerText?: string }).innerText || container.textContent || ''
+      : '';
     const scoped = metadataModule.parseResultText(
       text,
       current.source || metadataModule.detectSource(location.href),
@@ -339,7 +398,10 @@ export function startPaperContent() {
     return current;
   }
 
-  function mergeMetadata(base, extra) {
+  function mergeMetadata(
+    base: PaperMetadata | null | undefined,
+    extra: PaperMetadata | null | undefined,
+  ): PaperMetadata {
     const next = Object.assign({}, base || {});
     Object.entries(extra || {}).forEach(([key, value]) => {
       if (key === 'authors') {
@@ -355,8 +417,9 @@ export function startPaperContent() {
     return next;
   }
 
-  function markRuntimeInvalidated(error) {
-    const message = error && error.message ? error.message : String(error || '');
+  function markRuntimeInvalidated(error: unknown) {
+    const errorMessage = error ? (error as { message?: string }).message : undefined;
+    const message = errorMessage ? errorMessage : String(error || '');
     if (/Extension context invalidated|context invalidated/i.test(message)) {
       runtimeInvalidated = true;
     }
@@ -379,11 +442,11 @@ export function startPaperContent() {
     );
   }
 
-  function sendContext(context) {
+  function sendContext(context: PaperContext) {
     whenPaperEnabled(() => sendContextNow(context));
   }
 
-  function sendContextNow(context) {
+  function sendContextNow(context: PaperContext) {
     if (!canUseRuntimeMessaging()) {
       return;
     }
@@ -400,7 +463,7 @@ export function startPaperContent() {
     }
   }
 
-  function enrichRissContextFromDetail(context, container) {
+  function enrichRissContextFromDetail(context: PaperContext, container: ControlLike | null): void {
     if (!context || context.source !== constants.SOURCES.RISS || !/\/search\//i.test(location.pathname)) {
       return;
     }
@@ -424,7 +487,7 @@ export function startPaperContent() {
 
   // dCollection 목록·검색 화면에서 원문 PDF를 누르면 그 항목의 상세 페이지를 같은 출처로 가져와 서지를 보낸다.
   // 원본은 다운로드가 시작된 뒤 서비스 워커가 했다(PLAN.md S3에서 옮김).
-  function enrichDcollectionContextFromDetail(context, downloadUrl) {
+  function enrichDcollectionContextFromDetail(context: Partial<PaperContext>, downloadUrl: string): void {
     if (!/dcollection/i.test(location.hostname) || /^viewer\.dcollection\.net$/i.test(location.hostname)) return;
     const itemId = metadataModule.extractDcollectionId(downloadUrl);
     if (!itemId) return;
@@ -435,7 +498,7 @@ export function startPaperContent() {
       const detailMetadata = metadataModule.extractFromDocument(doc, detailUrl);
       if (!hasUsefulMetadata(detailMetadata)) return;
       sendContext(
-        Object.assign({}, context, {
+        Object.assign({}, context as PaperContext, {
           metadata: Object.assign({}, detailMetadata, {
             originalFilename:
               detailMetadata.originalFilename || (context.metadata && context.metadata.originalFilename) || '',
@@ -449,7 +512,7 @@ export function startPaperContent() {
     });
   }
 
-  function sendDownloadContext(control) {
+  function sendDownloadContext(control: ControlLike) {
     if (!canUseRuntimeMessaging() || !isScholarlyPage()) {
       return;
     }
@@ -492,7 +555,7 @@ export function startPaperContent() {
     enrichDcollectionContextFromDetail(context, downloadUrl);
   }
 
-  function handlePossibleDownload(event) {
+  function handlePossibleDownload(event: Event) {
     if (paperEnabled === false) {
       return;
     }
@@ -506,10 +569,10 @@ export function startPaperContent() {
     if (!isLikelyDownloadControl(control)) {
       return;
     }
-    sendDownloadContext(control);
+    sendDownloadContext(control as ControlLike);
   }
 
-  function handleKeyboard(event) {
+  function handleKeyboard(event: KeyboardEvent) {
     if (event.key !== 'Enter' && event.key !== ' ') {
       return;
     }
@@ -519,7 +582,7 @@ export function startPaperContent() {
   try {
     if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.onMessage) {
       chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
-        if (!message || message.type !== constants.MESSAGES.GET_PAGE_INFO) {
+        if (!message || (message as { type?: unknown }).type !== constants.MESSAGES.GET_PAGE_INFO) {
           return false;
         }
         try {
@@ -531,7 +594,8 @@ export function startPaperContent() {
         } catch (error) {
           sendResponse({
             success: false,
-            error: error && error.message ? error.message : String(error),
+            error:
+              error && (error as { message?: string }).message ? (error as { message: string }).message : String(error),
           });
         }
         return true;
@@ -565,7 +629,9 @@ export function startPaperContent() {
       if (window.navigation && typeof window.navigation.addEventListener === 'function') {
         window.navigation.addEventListener('navigatesuccess', checkForSoftNavigation);
       }
-    } catch (_error) {}
+    } catch (_error) {
+      // Navigation API가 없거나 막힌 브라우저: popstate와 주기 확인만 쓴다.
+    }
     if (typeof window.addEventListener === 'function') {
       window.addEventListener('popstate', checkForSoftNavigation);
     }

@@ -8,7 +8,7 @@ import { afterEach, it as test, vi } from 'vitest';
 import { registeredMatchPatterns } from '../../src/core/sites/registry';
 import { isAcademicSite, isKnownAcademicSite, setAllowedSites } from '../../src/core/sites/site-policy';
 import contentScript from '../../src/entrypoints/content';
-import { startPaperContent } from '../../src/legacy/paper/content-core';
+import { startPaperContent } from '../../src/core/capture/paper-content';
 import { createWorker as createLegacyWorker } from './helpers/worker';
 
 const workers = [];

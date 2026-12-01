@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { afterEach, it, vi } from 'vitest';
-import { startPaperContent } from '../../src/legacy/paper/content-core';
+import { startPaperContent } from '../../src/core/capture/paper-content';
 
 afterEach(() => {
   vi.useRealTimers();

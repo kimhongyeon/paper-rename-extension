@@ -5,7 +5,7 @@ import { startAllowedSites, waitForAllowedSites, type StorageApi } from '../core
 import { frameUrlForMatching, isReportFrameUrl } from '../core/sites/report-frame';
 import { registeredMatchPatterns } from '../core/sites/registry';
 import { isRegisteredSiteUrl } from '../core/sites/site-policy';
-import { startPaperContent } from '../legacy/paper/content-core';
+import { startPaperContent } from '../core/capture/paper-content';
 import { startReportContent } from '../legacy/report/content-core';
 
 export const CONTENT_STARTED_MARK = '__paperRenameContentStarted';

@@ -1,7 +1,11 @@
-/* 팝업·옵션 화면의 공용 진입 CSS (PLAN.md 9.5, 3.8). 콘텐츠 스크립트에는 넣지 않는다.
-   색은 의미 토큰으로만 쓴다(bg-surface, text-text-muted …). 값은 아래 변수에 두고, 3.9에서 [data-theme=dark] 값을 더한다.
-   지금 값은 현재 논문 화면의 색(파랑 강조)을 따른다. */
+/* 팝업·옵션 화면의 공용 진입 CSS (PLAN.md 9.5, 3.8·3.9). 콘텐츠 스크립트에는 넣지 않는다.
+   색은 의미 토큰으로만 쓴다(bg-surface, text-text-muted …). 값은 :root(밝은 테마)와 [data-theme=dark](어두운 테마)
+   변수에 두고 @theme inline으로 잇는다. 컴포넌트마다 dark:를 붙이지 않는다(빠뜨리기 쉽다). 예외에만 dark: 변형을 쓴다.
+   테마는 <html data-theme="light|dark">로 정한다(src/ui/theme.ts, 깜빡임 방지는 public/theme-init.js).
+   두 테마 모두 본문 글자 대비 WCAG AA(4.5:1) 이상이다(tests/unit/ui/theme.test.ts가 확인). */
 @import 'tailwindcss';
+
+@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
 
 :root {
   color-scheme: light;
@@ -21,6 +25,26 @@
   --danger: #a13535;
   --danger-soft: #fbeaea;
   --focus: #0b6bcb;
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+  --surface: #15181e;
+  --surface-raised: #1d2129;
+  --surface-sunken: #0f1115;
+  --text: #e7eaf0;
+  --text-muted: #a3acbb;
+  --border: #2e3440;
+  --border-strong: #4a5367;
+  --primary: #6aa7ec;
+  --primary-hover: #8bbaf0;
+  --primary-soft: #182a3f;
+  --primary-contrast: #0b1320;
+  --accent: #e3a866;
+  --accent-soft: #2f2414;
+  --danger: #f08a8a;
+  --danger-soft: #3b1d1f;
+  --focus: #8bbaf0;
 }
 
 @theme inline {

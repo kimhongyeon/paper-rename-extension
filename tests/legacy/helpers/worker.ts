@@ -189,7 +189,7 @@ export function createWorker(options = {}) {
     if (payload && EXTENSION_PAGE_TYPES.has(payload.type) && (!sender || !sender.tab)) {
       return {
         id: chrome.runtime.id,
-        url: `chrome-extension://${chrome.runtime.id}/paper-panel.html`,
+        url: `chrome-extension://${chrome.runtime.id}/popup.html`,
         ...(sender || {}),
       };
     }

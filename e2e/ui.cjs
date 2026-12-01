@@ -1,5 +1,6 @@
 // node e2e/ui.cjs [--ext DIR]
-// 팝업·설정 화면을 실제 크로미움에서 열어 본다. 콘솔 오류·예외가 없고, 팝업의 두 탭이 제 화면을 보이는지 확인한다.
+// 팝업·설정 화면을 실제 크로미움에서 열어 본다. 콘솔 오류·예외가 없고, 팝업의 세 탭이 제 화면을 보이는지 확인한다.
+// E2E_SCREENSHOT_DIR을 주면 팝업을 밝은·어두운 테마로 찍어 둔다(3.10, 눈으로 보는 확인용).
 // (1.16에서 손으로 확인하던 것을 옮겼다.)
 const fs = require('node:fs');
 const os = require('node:os');
@@ -51,55 +52,95 @@ async function main() {
     const popupErrors = collectErrors(b, popup.sessionId);
     await b.goto(popup, `chrome-extension://${extId}/popup.html`);
     await sleep(1500);
+    // 3.10: React 팝업. 논문·보고서·사이트 세 탭(WAI-ARIA 탭)이고 한 번에 한 화면만 그린다.
     const state = () =>
       b
         .evalPage(
           popup,
           `JSON.stringify({
-      selected: [...document.querySelectorAll('[aria-selected=true]')].map(e => e.dataset.panel),
+      selected: [...document.querySelectorAll('[role=tab][aria-selected=true]')].map((e) => e.textContent),
+      tabs: [...document.querySelectorAll('[role=tab]')].map((e) => e.textContent),
       width: document.body.clientWidth,
-      frames: [...document.querySelectorAll('iframe')].map(f => ({ panel: f.dataset.panel, loaded: !!f.getAttribute('src'), visible: !f.hidden && f.offsetHeight > 0, title: f.contentDocument && f.contentDocument.title })) })`,
+      height: document.documentElement.scrollHeight,
+      theme: document.documentElement.dataset.theme,
+      text: (document.querySelector('[role=tabpanel]') || document.body).innerText,
+      iframes: document.querySelectorAll('iframe').length })`,
         )
         .then(JSON.parse);
-    let s = await state();
-    check(s.selected.join() === 'paper', `팝업 기본 탭이 논문이다 (${s.selected})`);
-    check(s.width === 400, `논문 탭 폭 400px (${s.width})`);
-    const paper = s.frames.find((f) => f.panel === 'paper');
-    check(
-      paper && paper.loaded && paper.visible && paper.title === '논문 PDF 인용식 파일명',
-      `논문 화면이 보인다 (${JSON.stringify(paper)})`,
-    );
-    check(!s.frames.find((f) => f.panel === 'report').visible, '보고서 화면은 숨겨져 있다');
-
-    await b.evalPage(popup, "document.querySelector('button[data-panel=report]').click()");
-    await sleep(1500);
-    s = await state();
-    check(s.selected.join() === 'report', `보고서 탭으로 바뀐다 (${s.selected})`);
-    check(s.width === 480, `보고서 탭 폭 480px (${s.width})`);
-    const report = s.frames.find((f) => f.panel === 'report');
-    check(
-      report && report.loaded && report.visible && report.title === '국가유산 보고서 파일명 설정',
-      `보고서 화면이 보인다 (${JSON.stringify(report)})`,
-    );
-    check(!s.frames.find((f) => f.panel === 'paper').visible, '논문 화면은 숨겨진다');
-
-    // 2.10(PLAN.md S8.3): 사이트 탭. 이 하네스에서는 팝업이 탭으로 열려 현재 탭이 확장 페이지라 "쓸 수 없음" 상태다.
-    await b.evalPage(popup, "document.querySelector('button[data-panel=site]').click()");
-    await sleep(500);
-    const site = await b
-      .evalPage(
+    const clickTab = (name) =>
+      b.evalPage(
         popup,
-        `JSON.stringify({ selected: document.querySelector('[aria-selected=true]').dataset.panel,
-          visible: !document.querySelector('.site-panel').hidden && document.querySelector('.site-panel').offsetHeight > 0,
-          text: document.querySelector('.site-panel').innerText,
-          framesHidden: [...document.querySelectorAll('iframe')].every((f) => f.hidden) })`,
-      )
-      .then(JSON.parse);
-    check(site.selected === 'site' && site.visible && site.framesHidden, `사이트 탭이 보인다 (${site.selected})`);
+        `[...document.querySelectorAll('[role=tab]')].find((e) => e.textContent.startsWith(${JSON.stringify(name)})).click()`,
+      );
+    const shoot = async (name) => {
+      if (!process.env.E2E_SCREENSHOT_DIR) return;
+      const shot = await b.cdp.send(
+        'Page.captureScreenshot',
+        { format: 'png', captureBeyondViewport: true },
+        popup.sessionId,
+      );
+      fs.writeFileSync(path.join(process.env.E2E_SCREENSHOT_DIR, `${name}.png`), Buffer.from(shot.data, 'base64'));
+    };
+    let s = await state();
+    check(s.tabs.join() === '논문,보고서,사이트', `팝업에 세 탭이 있다 (${s.tabs})`);
+    check(s.selected.join() === '논문', `팝업 기본 탭이 논문이다 (${s.selected})`);
+    check(s.width === 400, `팝업 폭 400px (${s.width})`);
+    check(s.iframes === 0, 'legacy 화면(iframe)을 쓰지 않는다');
+    check(s.theme === 'light' || s.theme === 'dark', `테마가 정해져 있다 (${s.theme})`);
+    // 이 하네스에서는 팝업이 탭으로 열려 현재 탭이 확장 페이지라 서지가 없다(직접 입력 안내).
     check(
-      site.text.includes('허용한 사이트') && site.text.includes('쓸 수 없습니다'),
-      '사이트 탭에 상태와 목록이 있다',
+      s.text.includes('다운로드 이름') && s.text.includes('인용문') && s.text.includes('논문 서지를 찾지 못했습니다'),
+      '논문 화면: 서지 칸·다운로드 이름·인용문과 직접 입력 안내가 보인다',
     );
+    await b.evalPage(
+      popup,
+      "chrome.storage.sync.get('settings').then((r) => chrome.storage.sync.set({ settings: { ...r.settings, theme: 'light' } })).then(() => true)",
+    );
+    await sleep(300);
+    check((await state()).theme === 'light', '설정을 밝게 바꾸면 팝업이 따라간다');
+    await shoot('popup-paper-light');
+
+    // 켜짐 스위치는 통합 설정(sync의 settings)에 쓴다.
+    await b.evalPage(popup, "document.querySelector('[role=switch]').click()");
+    await sleep(300);
+    const stored = await b.evalPage(
+      popup,
+      "chrome.storage.sync.get('settings').then((r) => JSON.stringify(r.settings && r.settings.enabled))",
+    );
+    check(stored === JSON.stringify({ paper: false, report: true }), `논문 스위치가 통합 설정에 저장된다 (${stored})`);
+    await b.evalPage(popup, "document.querySelector('[role=switch]').click()");
+    await sleep(300);
+
+    // 어두운 테마: 설정을 바꾸면 열린 화면이 바로 따라간다.
+    await b.evalPage(
+      popup,
+      "chrome.storage.sync.get('settings').then((r) => chrome.storage.sync.set({ settings: { ...r.settings, theme: 'dark' } })).then(() => true)",
+    );
+    await sleep(300);
+    s = await state();
+    check(s.theme === 'dark', `설정을 어둡게 바꾸면 팝업이 따라간다 (${s.theme})`);
+    await shoot('popup-paper-dark');
+
+    await clickTab('보고서');
+    await sleep(500);
+    s = await state();
+    check(s.selected.join() === '보고서', `보고서 탭으로 바뀐다 (${s.selected})`);
+    check(s.width === 400, `보고서 탭도 폭 400px (${s.width})`);
+    check(s.text.includes('보고서 상세 페이지가 아닙니다'), '보고서 화면: 보고서 페이지가 아니라는 안내');
+    await shoot('popup-report-dark');
+
+    // 2.10(PLAN.md S8.3): 사이트 탭. 현재 탭이 확장 페이지라 "쓸 수 없음" 상태다.
+    await clickTab('사이트');
+    await sleep(500);
+    s = await state();
+    check(s.selected.join() === '사이트', `사이트 탭이 보인다 (${s.selected})`);
+    check(s.text.includes('허용한 사이트') && s.text.includes('쓸 수 없습니다'), '사이트 탭에 상태와 목록이 있다');
+    await b.evalPage(
+      popup,
+      "chrome.storage.sync.get('settings').then((r) => chrome.storage.sync.set({ settings: { ...r.settings, theme: 'light' } })).then(() => true)",
+    );
+    await sleep(300);
+    await shoot('popup-site-light');
     if (process.env.E2E_SCREENSHOT) {
       const shot = await b.cdp.send('Page.captureScreenshot', { format: 'png' }, popup.sessionId);
       fs.writeFileSync(process.env.E2E_SCREENSHOT, Buffer.from(shot.data, 'base64'));

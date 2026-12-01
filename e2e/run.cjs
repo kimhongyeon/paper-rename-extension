@@ -340,6 +340,28 @@ const SCENARIOS = [
     expect: has(T1),
   },
   {
+    // B11(3.10): 팝업에서 고친 제목이 그 논문의 다운로드 이름에 쓰인다. 확장 페이지에서 팝업과 같은 메시지를 보낸다
+    // (실제 크롬의 메시지 관문·session 저장을 거친다).
+    name: 'riss-detail-popup-edit-then-download',
+    run: async (b) => {
+      const p = await b.newPage(RISS('ART1'));
+      await sleep(1000);
+      const worker = (await b.targets()).find((t) => t.type === 'service_worker' && t.url.endsWith('/background.js'));
+      const extId = worker ? worker.url.split('/')[2] : '';
+      const page = await b.newPage(`chrome-extension://${extId}/popup.html`);
+      await sleep(500);
+      const saved = await b.evalPage(
+        page,
+        `chrome.runtime.sendMessage({ type: 'paper-rename-set-user-edits', target: { pageUrl: ${JSON.stringify(RISS('ART1'))} }, edits: { titleMain: '팝업에서 고친 제목' } }).then((r) => Boolean(r && r.success))`,
+      );
+      if (!saved) throw new Error('고친 값을 저장하지 못했다');
+      await b.closePage(page);
+      await b.click(p, '#riss-detail-dl');
+      return p;
+    },
+    expect: (name) => name.includes('팝업에서 고친 제목') && !name.includes(T1),
+  },
+  {
     name: 'riss-detail-provider-popup-worker-asleep',
     run: async (b) => {
       const p = await b.newPage(RISS('ART1'));

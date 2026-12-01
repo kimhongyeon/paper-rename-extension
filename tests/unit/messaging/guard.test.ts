@@ -3,7 +3,7 @@ import { guardMessage, PAYLOAD_LIMITS } from '../../../src/core/messaging/guard'
 
 const SELF = 'self';
 const content = (url: string) => ({ id: SELF, url, tab: { id: 1 }, frameId: 0 });
-const page = { id: SELF, url: `chrome-extension://${SELF}/paper-panel.html` };
+const page = { id: SELF, url: `chrome-extension://${SELF}/popup.html` };
 
 describe('guardMessage — 발신자', () => {
   it('다른 확장이 보낸 메시지는 받지 않는다', () => {

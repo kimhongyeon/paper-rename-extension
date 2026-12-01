@@ -70,6 +70,8 @@ const DETAILS: ReadonlyArray<readonly [string, AdapterDetails]> = [
         paths: [cs('(?:^|/)journal/articleDetail$')],
         titles: ['\\bDBpia\\b|누리미디어'],
       },
+      pages: { main: [{ pathIs: ['/', '/index.do'] }], list: [{ path: '^/search/' }] },
+      titleHints: ['.thesis__tit', '.article-title', '.title', 'h1', 'h2'],
     },
   ],
   [

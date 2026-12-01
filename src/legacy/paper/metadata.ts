@@ -326,7 +326,6 @@ function isAcademicMainPage(url) {
     const parsed = new URL(constants.sitePolicy.academicSourceUrl(url));
     const host = parsed.hostname;
     const path = parsed.pathname.toLowerCase();
-    if (/dbpia/i.test(host) && (path === '/' || path === '/index.do')) return true;
     if (/earticle/i.test(host) && (path === '/' || path === '/index.html')) return true;
     if (/scholar.*kyobobook/i.test(host) && (path === '/' || path === '/main.ink')) return true;
     if (/scienceon/i.test(host) && (path === '/' || path === '/main/mainform.do')) return true;
@@ -352,7 +351,6 @@ function isAcademicListPage(url, knownSource) {
     const is = (hostPattern, sourceKey) =>
       hostPattern.test(host) || (knownSource && knownSource === SOURCES[sourceKey]);
     if (is(/dcollection/i, 'DCOLLECTION') && /^\/search(?:\/|$)/i.test(path)) return true;
-    if (is(/dbpia/i, 'DBPIA') && /^\/search\//i.test(path)) return true;
     if (/scholar\.google/i.test(host) && /^\/scholar$/i.test(path)) return true;
   } catch (_e) {
     // 주소를 해석할 수 없으면 목록 화면이 아닌 것으로 본다.

@@ -1,23 +1,61 @@
-// @ts-nocheck -- 1단계 이식 코드. 타입은 해당 코드를 다시 쓰는 단계에서 붙인다(PLAN.md 6.4).
 // 원본: legacy-archreport/src/page-extractors.js. 1단계 이식: 본문 로직은 그대로 두고 모듈 형식만 바꿨다.
 import { capText, FIELD_TEXT_MAX_CHARS, PAGE_TEXT_MAX_CHARS } from '../../core/config/limits';
 import { findPdfName, isLineBreak } from '../../core/text/pdf-name';
-import * as filenameHelper from './filename';
+import * as legacyFilenameHelper from './filename';
 
-function normalizeSpaces(value) {
+// 2.19: @ts-nocheck를 떼며 타입을 붙였다(본문은 그대로). filename.ts(@ts-nocheck)는 쓰는 함수의 모양을 적어 쓴다.
+interface FilenameHelperApi {
+  filenameFromUrl(url: unknown): string;
+  stripPdfExtension(value: unknown): string;
+}
+const filenameHelper = legacyFilenameHelper as unknown as FilenameHelperApi;
+
+/** 다운로드 컨트롤로 쓰이는 요소(a, button, input, img 등) */
+type ControlElement = Element & { value?: string; dataset?: DOMStringMap };
+
+export interface TableFacts {
+  reportTitle?: string;
+  year?: string;
+  agency?: string;
+  permitNumber?: string;
+  siteName?: string;
+  province?: string;
+  district?: string;
+  submittedDate?: string;
+  [key: string]: string | undefined;
+}
+
+export interface UploadedFile {
+  fileTitle: string;
+  [key: string]: unknown;
+}
+
+export interface ControlData {
+  sourceKind: string;
+  downloadUrl?: string;
+  fileIdx?: string;
+  menuIdx?: string;
+  originalFilename?: string;
+  fileTitle?: string;
+  sequenceNumber?: string;
+  agency?: string;
+  [key: string]: unknown;
+}
+
+function normalizeSpaces(value: unknown): string {
   return String(value || '')
     .replace(/\s+/g, ' ')
     .trim();
 }
 
-function normalizeComparable(value) {
+function normalizeComparable(value: unknown): string {
   return normalizeSpaces(value)
     .replace(/[ㆍ·]/g, '')
     .replace(/[(){}\[\]<>「」『』,.;:，。·ㆍ\-_\s]/g, '')
     .toLowerCase();
 }
 
-function stripTags(html) {
+function stripTags(html: unknown): string {
   return normalizeSpaces(
     String(html || '')
       .replace(/<script[\s\S]*?<\/script>/gi, ' ')
@@ -26,7 +64,7 @@ function stripTags(html) {
   );
 }
 
-function decodeHtmlEntities(value) {
+function decodeHtmlEntities(value: unknown): string {
   return String(value || '')
     .replace(/&nbsp;/gi, ' ')
     .replace(/&amp;/gi, '&')
@@ -109,7 +147,7 @@ const EMINWON_DOWNLOAD_PATTERNS = {
   downloadSource: /\b(downloadFile|fileDownload|fn_file_download)\b/i,
 };
 
-function parseJsCallArgs(source, functionName) {
+function parseJsCallArgs(source: unknown, functionName: string): string[] {
   const text = String(source || '');
   const start = text.indexOf(`${functionName}(`);
   if (start < 0) {
@@ -174,18 +212,18 @@ function parseJsCallArgs(source, functionName) {
 
 // 원본은 전역 ArchReportFilename이 없을 때 쓰는 복제 구현을 가지고 있었다. 확장과 원본 테스트 모두
 // 전역이 있는 상태로 실행됐으므로 그 경로만 남긴다.
-function extractFilenameFromUrl(url) {
+function extractFilenameFromUrl(url: unknown): string {
   if (!url) {
     return '';
   }
   return filenameHelper.filenameFromUrl(url);
 }
 
-function extractYearFromText(text) {
+function extractYearFromText(text: unknown): string {
   const source = normalizeSpaces(text);
   const labeled = source.match(/(?:발행년도|발행연도|제작년도|발간년도|발간연도)\s*[:：]?\s*(\d{4})\s*년?/);
   if (labeled) {
-    return labeled[1];
+    return labeled[1] as string;
   }
   return '';
 }
@@ -205,7 +243,7 @@ const AGENCY_LABELED = new RegExp(
 const AGENCY_LABEL_ONLY = new RegExp(`^${AGENCY_SOURCE_LABEL}$`);
 const AGENCY_MAX_CHARS = 80;
 
-function extractAgencyFromText(text) {
+function extractAgencyFromText(text: unknown): string {
   const source = normalizeSpaces(capText(text, PAGE_TEXT_MAX_CHARS));
   const labeled = source.match(AGENCY_LABELED);
   if (labeled) {
@@ -230,7 +268,7 @@ function extractAgencyFromText(text) {
   return '';
 }
 
-function valueAfterHeader(header) {
+function valueAfterHeader(header: Element): string {
   if (!header || !header.parentElement) {
     return '';
   }
@@ -244,8 +282,8 @@ function valueAfterHeader(header) {
   return '';
 }
 
-function extractTableFactsFromDocument(doc) {
-  const facts = {};
+function extractTableFactsFromDocument(doc: Document | null | undefined): TableFacts {
+  const facts: TableFacts = {};
   if (!doc) {
     return facts;
   }
@@ -276,7 +314,7 @@ function extractTableFactsFromDocument(doc) {
     '조사 시도': 'province',
     '조사 시군구': 'district',
   };
-  const compactLabelMap = Object.fromEntries(
+  const compactLabelMap: Record<string, string> = Object.fromEntries(
     Object.entries(rawLabelMap).map(([label, key]) => [label.replace(/\s+/g, ''), key]),
   );
 
@@ -320,7 +358,7 @@ function extractTableFactsFromDocument(doc) {
   return facts;
 }
 
-function parseRaonUploadedFiles(source) {
+function parseRaonUploadedFiles(source: unknown): UploadedFile[] {
   const files = [];
   const text = String(source || '');
   const addFilePattern = /RAONKUPLOAD\.AddUploadedFile\(\s*'([^']*)'\s*,\s*"([^"]+)"\s*,\s*"([^"]*)"\s*,\s*"([^"]*)"/g;
@@ -345,11 +383,11 @@ function parseRaonUploadedFiles(source) {
   return files;
 }
 
-function stripPdfExtension(value) {
+function stripPdfExtension(value: unknown): string {
   return filenameHelper.stripPdfExtension(value);
 }
 
-function cleanupReportTitleCandidate(value) {
+function cleanupReportTitleCandidate(value: unknown): string {
   return normalizeSpaces(
     stripPdfExtension(value)
       .replace(/\s*(?:보고서)?\s*[-_]\s*(?:\d+|별지|부록.*|첨부.*)$/i, '')
@@ -358,11 +396,11 @@ function cleanupReportTitleCandidate(value) {
   );
 }
 
-function commonPrefix(values) {
+function commonPrefix(values: string[]): string {
   if (!values.length) {
     return '';
   }
-  let prefix = values[0];
+  let prefix = values[0] as string;
   for (const value of values.slice(1)) {
     while (prefix && !value.startsWith(prefix)) {
       prefix = prefix.slice(0, -1);
@@ -374,7 +412,7 @@ function commonPrefix(values) {
   return normalizeSpaces(prefix.replace(/[-_\s]+$/g, ''));
 }
 
-function deriveReportTitleFromUploadedFiles(files) {
+function deriveReportTitleFromUploadedFiles(files: UploadedFile[] | null | undefined): string {
   const candidates = (files || []).map((file) => cleanupReportTitleCandidate(file.fileTitle || '')).filter(Boolean);
   if (candidates.length === 0) {
     return '';
@@ -382,20 +420,20 @@ function deriveReportTitleFromUploadedFiles(files) {
 
   const unique = Array.from(new Set(candidates));
   if (unique.length === 1) {
-    return unique[0];
+    return unique[0] as string;
   }
 
   const prefix = commonPrefix(unique);
-  return prefix.length >= 4 ? cleanupReportTitleCandidate(prefix) : unique[0];
+  return prefix.length >= 4 ? cleanupReportTitleCandidate(prefix) : (unique[0] as string);
 }
 
-function extractEminwonContextFromDocument(doc) {
+function extractEminwonContextFromDocument(doc: Document | null | undefined) {
   const facts = extractTableFactsFromDocument(doc);
-  const scripts = Array.from(doc.querySelectorAll('script'))
+  const scripts = Array.from((doc as Document).querySelectorAll('script'))
     .map((script) => script.textContent || '')
     .join('\n');
   const files = parseRaonUploadedFiles(scripts);
-  const firstFile = files[0] || {};
+  const firstFile: Partial<UploadedFile> = files[0] || {};
   const reportTitle = facts.reportTitle || deriveReportTitleFromUploadedFiles(files);
 
   if (!reportTitle) {
@@ -411,9 +449,9 @@ function extractEminwonContextFromDocument(doc) {
   });
 }
 
-function extractEminwonContextsFromDocument(doc) {
+function extractEminwonContextsFromDocument(doc: Document | null | undefined) {
   const facts = extractTableFactsFromDocument(doc);
-  const scripts = Array.from(doc.querySelectorAll('script'))
+  const scripts = Array.from((doc as Document).querySelectorAll('script'))
     .map((script) => script.textContent || '')
     .join('\n');
   const files = parseRaonUploadedFiles(scripts);
@@ -452,7 +490,7 @@ function extractEminwonContextsFromDocument(doc) {
   });
 }
 
-function extractReportTitleFromDocument(doc) {
+function extractReportTitleFromDocument(doc: Document | null | undefined): string {
   if (!doc) {
     return '';
   }
@@ -462,7 +500,7 @@ function extractReportTitleFromDocument(doc) {
     return facts.reportTitle;
   }
 
-  function isUsableReportTitle(text) {
+  function isUsableReportTitle(text: unknown): boolean {
     const normalized = normalizeSpaces(text);
     return (
       normalized.length >= 4 &&
@@ -483,12 +521,12 @@ function extractReportTitleFromDocument(doc) {
   }
 
   const metaTitle = doc.querySelector("meta[property='og:title'], meta[name='title']");
-  const title = normalizeSpaces((metaTitle && metaTitle.content) || doc.title || '');
-  const cleaned = normalizeSpaces(title.split('|')[0].replace(/국가유산포털|국가유산 지식이음/g, ''));
+  const title = normalizeSpaces((metaTitle && (metaTitle as HTMLMetaElement).content) || doc.title || '');
+  const cleaned = normalizeSpaces((title.split('|')[0] as string).replace(/국가유산포털|국가유산 지식이음/g, ''));
   return isUsableReportTitle(cleaned) ? cleaned : '';
 }
 
-function getControlSource(control) {
+function getControlSource(control: ControlElement | null | undefined): string {
   if (!control) {
     return '';
   }
@@ -497,7 +535,7 @@ function getControlSource(control) {
   return `${href || ''} ${onclick || ''}`;
 }
 
-function controlSearchText(control) {
+function controlSearchText(control: ControlElement | null | undefined): string {
   if (!control) {
     return '';
   }
@@ -516,7 +554,7 @@ function controlSearchText(control) {
   return normalizeSpaces(text);
 }
 
-function classifyEminwonDownloadControl(control) {
+function classifyEminwonDownloadControl(control: ControlElement | null | undefined): string {
   const text = controlSearchText(control);
   const source = getControlSource(control);
   const combined = `${text} ${source}`;
@@ -532,7 +570,11 @@ function classifyEminwonDownloadControl(control) {
   return '';
 }
 
-function chooseEminwonDownloadTargetIndexes(fileCount, checkedIndexes, triggerKind) {
+function chooseEminwonDownloadTargetIndexes(
+  fileCount: number,
+  checkedIndexes: number[],
+  triggerKind: string,
+): number[] {
   const count = Number(fileCount) || 0;
   if (count <= 1) {
     return [];
@@ -562,12 +604,12 @@ function chooseEminwonDownloadTargetIndexes(fileCount, checkedIndexes, triggerKi
 const RELAXED_TEXT_DOWNLOAD_HOSTS = ['digital.khs.go.kr', 'cihc.or.kr', 'iha.go.kr'];
 const CIHC_AGENCY = '충남역사문화연구원';
 
-function isRelaxedDownloadHost(hostname) {
+function isRelaxedDownloadHost(hostname: string): boolean {
   const clean = String(hostname || '').toLowerCase();
   return RELAXED_TEXT_DOWNLOAD_HOSTS.some((host) => clean === host || clean.endsWith(`.${host}`));
 }
 
-function hostForControl(control) {
+function hostForControl(control: ControlElement): string {
   const ownerDoc = control && control.ownerDocument;
   const docLocation = ownerDoc && ownerDoc.location;
   if (docLocation && docLocation.hostname) {
@@ -579,7 +621,7 @@ function hostForControl(control) {
   return '';
 }
 
-function relaxedDownloadControlForHost(control, hostname) {
+function relaxedDownloadControlForHost(control: ControlElement, hostname: string): ControlData | null {
   if (!control || !isRelaxedDownloadHost(hostname)) {
     return null;
   }
@@ -629,11 +671,11 @@ function relaxedDownloadControlForHost(control, hostname) {
   };
 }
 
-function isRelaxedTextDownloadControl(control) {
+function isRelaxedTextDownloadControl(control: ControlElement): ControlData | null {
   return relaxedDownloadControlForHost(control, hostForControl(control));
 }
 
-function parseDownloadControl(control) {
+function parseDownloadControl(control: ControlElement | null | undefined): ControlData | null {
   if (!control) {
     return null;
   }
@@ -687,7 +729,7 @@ function parseDownloadControl(control) {
   return null;
 }
 
-function downloadIdentity(controlData) {
+function downloadIdentity(controlData: ControlData | null | undefined): string {
   if (!controlData) {
     return '';
   }
@@ -706,7 +748,10 @@ function downloadIdentity(controlData) {
   return normalizeComparable(stableParts.join('|'));
 }
 
-function inferSequenceNumberForDownload(controlData, siblingControlDataList) {
+function inferSequenceNumberForDownload(
+  controlData: ControlData | null | undefined,
+  siblingControlDataList: ControlData[],
+): string {
   if (!controlData) {
     return '';
   }
@@ -717,7 +762,7 @@ function inferSequenceNumberForDownload(controlData, siblingControlDataList) {
   }
 
   const seen = new Set();
-  const distinctSiblings = [];
+  const distinctSiblings: string[] = [];
   siblingControlDataList.forEach((sibling) => {
     if (!sibling || sibling.sourceKind !== controlData.sourceKind) {
       return;
@@ -744,7 +789,7 @@ function inferSequenceNumberForDownload(controlData, siblingControlDataList) {
   return index >= 0 ? String(index + 1) : '';
 }
 
-function isDownloadControl(control) {
+function isDownloadControl(control: ControlElement | null | undefined): boolean {
   if (!control) {
     return false;
   }

@@ -326,7 +326,6 @@ function isAcademicMainPage(url) {
     const parsed = new URL(constants.sitePolicy.academicSourceUrl(url));
     const host = parsed.hostname;
     const path = parsed.pathname.toLowerCase();
-    if (/earticle/i.test(host) && (path === '/' || path === '/index.html')) return true;
     if (/scholar.*kyobobook/i.test(host) && (path === '/' || path === '/main.ink')) return true;
     if (/scienceon/i.test(host) && (path === '/' || path === '/main/mainform.do')) return true;
     if (/scholar\.google/i.test(host) && (path === '/' || path === '/schhp')) return true;

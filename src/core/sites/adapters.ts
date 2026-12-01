@@ -80,6 +80,8 @@ const DETAILS: ReadonlyArray<readonly [string, AdapterDetails]> = [
       language: 'ko',
       legacySource: 'eArticle',
       match: { urls: [{ host: 'earticle' }], paths: [cs('(?:^|/)Article/A\\d{3,}$')], titles: ['\\beArticle\\b'] },
+      pages: { main: [{ pathIs: ['/', '/index.html'] }] },
+      titleHints: ['.articleTitle', '.title', 'h3', 'h2'],
     },
   ],
   [

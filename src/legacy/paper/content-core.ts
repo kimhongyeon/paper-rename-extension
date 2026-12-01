@@ -430,9 +430,6 @@ export function startPaperContent() {
     if (isRissSearchPage(current)) {
       return true;
     }
-    if ((current.source || scoped.source) === constants.SOURCES.KCI) {
-      return false;
-    }
     return false;
   }
 

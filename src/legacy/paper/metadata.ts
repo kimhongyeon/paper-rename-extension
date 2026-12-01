@@ -497,11 +497,6 @@ function parseThesisDetails(value) {
   return { institution, department, degree };
 }
 
-function formatThesisPublisher(value) {
-  const parsed = parseThesisDetails(value);
-  return [parsed.institution, parsed.department, parsed.degree].filter(Boolean).join(' ');
-}
-
 function firstText(doc, selectors) {
   for (const selector of selectors) {
     const element = q(doc, selector);
@@ -1677,23 +1672,6 @@ function isUsableTitle(value) {
 
 function isMetadataUiLabel(value) {
   return /^(?:논문정보|초록|키워드|참고문헌|인용현황|원문\s*찾아보기|Download|Loading)$/i.test(cleanValue(value));
-}
-
-function mergePreferExisting(base, extra) {
-  const next = Object.assign({}, base || {});
-  Object.entries(extra || {}).forEach(([key, value]) => {
-    if (key === 'authors') {
-      const authors = Array.isArray(value) ? value : splitAuthors(value);
-      if ((!next.authors || next.authors.length === 0) && authors.length) {
-        next.authors = authors;
-      }
-      return;
-    }
-    if ((next[key] === undefined || next[key] === '') && value) {
-      next[key] = value;
-    }
-  });
-  return next;
 }
 
 function mergePreferExtra(base, extra) {

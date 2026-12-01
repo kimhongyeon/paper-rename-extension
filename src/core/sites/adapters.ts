@@ -1,0 +1,174 @@
+// 내장 사이트 어댑터 (PLAN.md 10.3, 4.5). 도메인·종류·HTTP 예외는 레지스트리(core/sites/registry)의 SITES에서 받는다:
+// 도메인 목록을 두 벌 두면 manifest(호스트 권한)와 어긋난다. 여기에는 사이트별 규칙만 적는다.
+// 4.5에서는 언어·legacy 출처 이름·사이트 알아보기(match)만 옮겼다. 화면 종류·필드·표 라벨·다운로드 규칙은 4.6~4.7에서
+// legacy 코드에서 사이트 하나씩 옮긴다.
+// 순서는 legacy detectSource의 호스트 검사 순서와 같다(앞의 것이 먼저 맞는다).
+// 콘텐츠 스크립트에서 돈다: 템플릿 엔진·zod를 가져오지 않는다.
+import type { SiteAdapter } from './adapter';
+import { compileAdapter, type CompiledAdapter } from './adapter-compile';
+import { SITES } from './registry';
+
+type AdapterDetails = Omit<SiteAdapter, 'id' | 'kind' | 'domains'>;
+
+const cs = (re: string) => ({ re, flags: '' });
+
+/** legacy detectSource·PATH_SIGNATURES·TITLE_SIGNATURES에서 옮겼다(metadata.ts). */
+const DETAILS: ReadonlyArray<readonly [string, AdapterDetails]> = [
+  [
+    'riss',
+    {
+      language: 'ko',
+      legacySource: 'RISS',
+      match: {
+        urls: [{ host: 'riss' }],
+        paths: [cs('(?:^|/)search/detail/DetailView\\.do$')],
+        titles: ['\\bRISS\\b|학술연구정보서비스'],
+      },
+    },
+  ],
+  [
+    'kci',
+    {
+      language: 'ko',
+      legacySource: 'KCI',
+      match: {
+        urls: [{ host: 'kci\\.go\\.kr', path: '/kciportal/' }],
+        paths: [cs('(?:^|/)kciportal/(?:ci|po|landing)/')],
+        titles: ['\\bKCI\\b|한국학술지\\s*인용색인'],
+      },
+    },
+  ],
+  [
+    'kiss',
+    {
+      language: 'ko',
+      legacySource: 'KISS',
+      match: {
+        urls: [{ host: 'kiss.*kstudy' }],
+        paths: [cs('(?:^|/)Detail/Ar$'), cs('(?:^|/)thesis/thesis-view\\.asp$')],
+        titles: ['\\bKISS\\b|한국학술정보'],
+      },
+    },
+  ],
+  [
+    'dbpia',
+    {
+      language: 'ko',
+      legacySource: 'DBpia',
+      match: {
+        urls: [{ host: 'dbpia' }],
+        paths: [cs('(?:^|/)journal/articleDetail$')],
+        titles: ['\\bDBpia\\b|누리미디어'],
+      },
+    },
+  ],
+  [
+    'earticle',
+    {
+      language: 'ko',
+      legacySource: 'eArticle',
+      match: { urls: [{ host: 'earticle' }], paths: [cs('(?:^|/)Article/A\\d{3,}$')], titles: ['\\beArticle\\b'] },
+    },
+  ],
+  [
+    'kyobo-scholar',
+    {
+      language: 'ko',
+      legacySource: '교보 스콜라',
+      match: { urls: [{ host: 'scholar.*kyobobook' }], titles: ['교보\\s*(?:문고\\s*)?스콜라|\\bScholar\\s*Kyobo'] },
+    },
+  ],
+  [
+    'koreascience',
+    {
+      language: 'ko',
+      legacySource: 'KoreaScience',
+      match: {
+        urls: [{ host: 'koreascience' }],
+        paths: [cs('(?:^|/)article/JAKO\\d{6,}\\.page$')],
+        titles: ['\\bKoreaScience\\b'],
+      },
+    },
+  ],
+  [
+    'scienceon',
+    {
+      language: 'ko',
+      legacySource: 'ScienceON',
+      match: {
+        urls: [{ host: 'scienceon' }],
+        paths: [cs('(?:^|/)srch/selectPORSrchArticle\\.do$')],
+        titles: ['\\bScienceON\\b'],
+      },
+    },
+  ],
+  [
+    'krm',
+    {
+      language: 'ko',
+      legacySource: 'KRM',
+      match: { urls: [{ host: 'krm\\.or\\.kr' }], titles: ['\\bKRM\\b|기초학문자료센터'] },
+    },
+  ],
+  [
+    'dcollection',
+    {
+      language: 'ko',
+      legacySource: 'dCollection',
+      match: {
+        urls: [{ host: 'dcollection' }, { path: 'dcollection' }],
+        paths: [cs('(?:^|/)srch/srchDetail/\\d{6,}$')],
+        titles: ['\\bdCollection\\b'],
+      },
+    },
+  ],
+  [
+    'seoul-history',
+    { language: 'ko', legacySource: '서울역사', match: { urls: [{ host: 'history\\.seoul\\.go\\.kr' }] } },
+  ],
+  ['nanet', { language: 'ko' }],
+  ['nl', { language: 'ko' }],
+  // 구글 스칼라는 결과가 여러 언어라 언어를 정하지 않는다(문서로 판정, 4.8).
+  ['google-scholar', {}],
+  ['heritage', { language: 'ko' }],
+  ['nrich', { language: 'ko' }],
+  ['nihc', { language: 'ko' }],
+  ['gogung', { language: 'ko' }],
+  ['khs', { language: 'ko' }],
+  ['e-minwon', { language: 'ko' }],
+  ['cihc', { language: 'ko' }],
+  ['iha', { language: 'ko' }],
+  ['heritage-files', {}],
+];
+
+/** 레지스트리 항목 + 사이트별 규칙. DETAILS의 순서대로, DETAILS에 없는 레지스트리 항목은 뒤에 붙인다. */
+export const BUILTIN_ADAPTERS: readonly SiteAdapter[] = (() => {
+  const details = new Map(DETAILS);
+  const ordered = [
+    ...DETAILS.map(([id]) => SITES.find((site) => site.id === id)).filter((site) => site !== undefined),
+    ...SITES.filter((site) => !details.has(site.id)),
+  ];
+  return ordered.map((site) => ({
+    id: site.id,
+    kind: site.kind,
+    domains: [...site.domains],
+    ...(details.get(site.id) ?? {}),
+  }));
+})();
+
+/** DETAILS에 있지만 레지스트리에 없는 id(테스트가 비어 있음을 확인한다) */
+export const UNKNOWN_DETAIL_IDS = DETAILS.map(([id]) => id).filter((id) => !SITES.some((site) => site.id === id));
+
+let compiled: CompiledAdapter[] | null = null;
+
+/** 컴파일한 내장 어댑터. 내장 어댑터가 검사를 통과하지 못하면 개발 중 실수라 예외를 던진다. */
+export function builtinAdapters(): readonly CompiledAdapter[] {
+  if (!compiled) {
+    compiled = BUILTIN_ADAPTERS.map((spec) => {
+      const result = compileAdapter(spec);
+      if (!result.ok) throw new Error(`내장 어댑터 ${spec.id}: ${result.errors.join('; ')}`);
+      return result.adapter;
+    });
+  }
+  return compiled;
+}

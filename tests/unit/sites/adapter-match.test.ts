@@ -1,0 +1,128 @@
+// 4.5(PLAN.md 10.3): 내장 어댑터와 어댑터 찾기. legacy 출처 판정(detectSource → detectSourceFromDocument)과
+// 같은 legacy 출처 이름을 내는지 모든 논문 픽스처 × 주소 모양(바로·프록시 호스트·프록시 경로·불투명 프록시·모르는 주소)에서 견준다.
+// 4.6에서 legacy 출처 판정을 어댑터 찾기로 바꾸기 전의 안전망이다.
+import fs from 'node:fs';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { compileAdapter } from '../../../src/core/sites/adapter-compile';
+import { adapterFromDocument, findAdapter, legacySourceOf, matchAdapter } from '../../../src/core/sites/adapter-match';
+import { BUILTIN_ADAPTERS, builtinAdapters, UNKNOWN_DETAIL_IDS } from '../../../src/core/sites/adapters';
+import { SITES } from '../../../src/core/sites/registry';
+import * as metadata from '../../../src/legacy/paper/metadata';
+
+const legacy = metadata as unknown as {
+  detectSource(url: string): string;
+  detectSourceFromDocument(doc: Document, url: string): string;
+};
+function legacySource(url: string, doc?: Document): string {
+  const source = legacy.detectSource(url);
+  return source === 'unknown' && doc ? legacy.detectSourceFromDocument(doc, url) : source;
+}
+
+// e2e/sites.cjs의 사이트 주소
+const SITE_PAGES: Record<string, [string, string]> = {
+  riss: ['www.riss.kr', '/search/detail/DetailView.do?p_mat_type=1a0202e37d52c72d&control_no=abc'],
+  kci: ['www.kci.go.kr', '/kciportal/ci/sereArticleSearch/ciSereArtiView.kci?sereArticleSearchBean.artiId=ART00001'],
+  kiss: ['kiss.kstudy.com', '/Detail/Ar?key=3912345'],
+  dbpia: ['www.dbpia.co.kr', '/journal/articleDetail?nodeId=NODE11111111'],
+  earticle: ['www.earticle.net', '/Article/A412345'],
+  scholar: ['scholar.kyobobook.co.kr', '/article/detail/4010012345'],
+  koreascience: ['www.koreascience.kr', '/article/JAKO202412345678.page'],
+  scienceon: ['scienceon.kisti.re.kr', '/srch/selectPORSrchArticle.do?cn=JAKO202412345678'],
+  krm: ['www.krm.or.kr', '/krmts/search/detailview/research.html?dbGubun=SD&m201_id=10012345'],
+  nanet: ['dl.nanet.go.kr', '/detail/KDMT1202112345'],
+  nl: ['www.nl.go.kr', '/NL/contents/search.do?resultType=detail&cn=KINX2021123'],
+  seoul: ['history.seoul.go.kr', '/archive/bbsctt/view.do?bbscttSn=2212200487'],
+  dcollection: ['scholar.dcollection.net', '/srch/srchDetail/200000611177'],
+};
+const encodeProxyHost = (host: string) => `${host.replace(/\./g, '-')}-ssl.openlib.uos.ac.kr`;
+function urlShapes(site: string): Array<[string, string]> {
+  const page = SITE_PAGES[site];
+  if (!page) return [['unknown', 'https://journal.example.org/article/view/1']];
+  const [host, pagePath] = page;
+  return [
+    ['direct', `https://${host}${pagePath}`],
+    ['proxy-host', `https://${encodeProxyHost(host)}${pagePath}`],
+    ['proxy-path', `https://libproxy.univ.ac.kr/_Lib_Proxy_Url/https://${host}${pagePath}`],
+    ['opaque', `https://lib.opaque-univ.ac.kr${pagePath}`],
+    ['unknown', 'https://journal.example.org/article/view/1'],
+  ];
+}
+
+const FIXTURE_DIRS = ['tests/fixtures/paper', 'tests/fixtures/standard', 'e2e/fixtures'];
+const cases = FIXTURE_DIRS.flatMap((dir) =>
+  fs
+    .readdirSync(dir)
+    .filter((name) => name.endsWith('.html'))
+    .map((name) => path.join(dir, name)),
+).flatMap((file) =>
+  urlShapes(path.basename(file, '.html').split('-')[0] as string).map(([shape, url]) => [file, shape, url] as const),
+);
+
+describe('내장 어댑터', () => {
+  it('레지스트리의 사이트마다 어댑터가 하나씩, 도메인·종류가 같다(도메인 목록은 한 벌)', () => {
+    expect(UNKNOWN_DETAIL_IDS).toEqual([]);
+    expect(BUILTIN_ADAPTERS.map((a) => a.id).sort()).toEqual(SITES.map((s) => s.id).sort());
+    for (const site of SITES) {
+      const adapter = BUILTIN_ADAPTERS.find((a) => a.id === site.id)!;
+      expect(adapter.domains).toEqual([...site.domains]);
+      expect(adapter.kind).toBe(site.kind);
+    }
+  });
+  it('모두 로더 검사를 통과하고 JSON으로 옮겨도 같다', () => {
+    for (const spec of BUILTIN_ADAPTERS) {
+      const result = compileAdapter(JSON.parse(JSON.stringify(spec)));
+      expect(result.ok ? [] : result.errors, spec.id).toEqual([]);
+    }
+    expect(builtinAdapters()).toHaveLength(SITES.length);
+  });
+  it('국내 사이트는 ko, 구글 스칼라는 언어를 정하지 않는다', () => {
+    const language = (id: string) => BUILTIN_ADAPTERS.find((a) => a.id === id)?.language;
+    expect(['riss', 'kci', 'nanet', 'dcollection', 'heritage', 'e-minwon'].map(language)).toEqual(Array(6).fill('ko'));
+    expect(language('google-scholar')).toBeUndefined();
+  });
+});
+
+describe('어댑터 찾기 = legacy 출처 판정', () => {
+  it.each(cases)('%s @ %s', (file, _shape, url) => {
+    const html = fs.readFileSync(file, 'utf8');
+    const doc = () => new DOMParser().parseFromString(html, 'text/html');
+    expect(legacySourceOf(matchAdapter(url, doc()))).toBe(legacySource(url, doc()));
+  });
+
+  it.each([
+    'https://www.riss.kr/',
+    'https://dcollection.snu.ac.kr/srch/srchDetail/123',
+    'https://lib.example.ac.kr/dcollection/view',
+    'https://www.kci.go.kr/other/page',
+    'https://www.kci.go.kr/kciportal/main.kci',
+    'https://www-dbpia-co-kr.proxy.example.ac.kr/journal/articleDetail',
+    'https://scholar.google.co.kr/scholar?q=x',
+    'https://www.heritage.go.kr/x',
+    'http://116.67.83.213/NEW_PDF/a.pdf',
+    'not a url',
+  ])('주소만: %s', (url) => {
+    expect(legacySourceOf(matchAdapter(url))).toBe(legacySource(url));
+  });
+
+  it('legacy 출처 이름이 없는 등록 사이트도 어댑터를 찾는다(언어 등을 쓰려고)', () => {
+    expect(findAdapter('https://dl.nanet.go.kr/detail/1')?.id).toBe('nanet');
+    expect(findAdapter('https://scholar.google.de/scholar?q=x')?.id).toBe('google-scholar');
+    expect(findAdapter('https://www.khs.go.kr/x')?.id).toBe('khs');
+    expect(findAdapter('https://journal.example.org/x')).toBeUndefined();
+    expect(matchAdapter('https://www.kci.go.kr/other/page')).toMatchObject({ by: 'registry', adapter: { id: 'kci' } });
+  });
+
+  it('문서의 흔적: 정규 주소, 경로 지문, 제목', () => {
+    const doc = (html: string) => new DOMParser().parseFromString(html, 'text/html');
+    expect(
+      adapterFromDocument(
+        doc('<link rel="canonical" href="https://www.dbpia.co.kr/journal/articleDetail">'),
+        'https://x.org/',
+      )?.id,
+    ).toBe('dbpia');
+    expect(adapterFromDocument(doc('<title>x</title>'), 'https://lib.ac.kr/Detail/Ar')?.id).toBe('kiss');
+    expect(adapterFromDocument(doc('<title>x</title>'), 'https://lib.ac.kr/detail/ar')).toBeUndefined();
+    expect(adapterFromDocument(doc('<title>논문 - 한국학술지인용색인</title>'), 'https://lib.ac.kr/')?.id).toBe('kci');
+  });
+});

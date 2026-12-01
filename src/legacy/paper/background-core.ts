@@ -183,10 +183,10 @@ export function createPaperBackground(options = {}) {
   }
 
   // 서비스 워커는 30초만 쉬어도 내려가며 메모리를 잃는다. 수집한 논문 정보는
-  // storage.session(브라우저를 닫으면 사라짐, 디스크에 남지 않음)에 두고, 없으면 local을 쓴다.
+  // storage.session(브라우저를 닫으면 사라짐, 디스크에 남지 않음)에만 둔다. MV3에는 session이 항상 있으므로
+  // 디스크(local)로 폴백하지 않는다(2.12, PLAN.md S11). session이 없으면 메모리에만 둔다.
   function contextArea() {
     if (hasChromeApi(['storage', 'session', 'set'])) return chrome.storage.session;
-    if (hasChromeApi(['storage', 'local', 'set'])) return chrome.storage.local;
     return null;
   }
 
@@ -1450,12 +1450,13 @@ export function createPaperBackground(options = {}) {
 
     chrome.runtime.onInstalled.addListener(() => {
       loadSettings();
-      // 0.1.x는 수집한 논문 정보를 디스크(storage.local)에 남겼다. 이제는 session에 두므로 옛 사본을 지운다.
-      if (
-        contextArea() !== (hasChromeApi(['storage', 'local']) ? chrome.storage.local : null) &&
-        hasChromeApi(['storage', 'local', 'remove'])
-      ) {
-        chrome.storage.local.remove([RECENT_CONTEXTS_STORAGE_KEY, PAGE_CONTEXTS_STORAGE_KEY], () => consumeLastError());
+      // 0.1.x는 수집한 논문 정보를 디스크(storage.local)에 남겼다. 이제는 session에만 두므로 옛 사본을 지운다.
+      // 탭 계보도 예전에는 session이 없을 때 local로 갔으므로 함께 지운다.
+      if (hasChromeApi(['storage', 'local', 'remove'])) {
+        chrome.storage.local.remove(
+          [RECENT_CONTEXTS_STORAGE_KEY, PAGE_CONTEXTS_STORAGE_KEY, TAB_GRAPH_STORAGE_KEY],
+          () => consumeLastError(),
+        );
       }
     });
     chrome.runtime.onStartup.addListener(() => loadSettings());

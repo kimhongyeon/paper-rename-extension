@@ -54,6 +54,8 @@ export function createWorker(options = {}) {
   const badges = [];
   const external = [];
   const timers = new Set();
+  // storage.set 호출마다 쓴 키 목록(2.12 디바운스 확인용)
+  const setCalls = [];
 
   const makeArea = (store) => ({
     get(key, cb) {
@@ -64,6 +66,7 @@ export function createWorker(options = {}) {
       else cb(snapshot);
     },
     set(values, cb) {
+      setCalls.push(Object.keys(values));
       const copy = structuredClone(values);
       if (options.asyncStorage)
         setTimeout(() => {
@@ -97,7 +100,8 @@ export function createWorker(options = {}) {
     storage: {
       sync: makeArea(stores.sync),
       local: makeArea(stores.local),
-      session: makeArea(stores.session),
+      // options.noSession: storage.session이 없는 환경(2.12에서 local 폴백을 지웠는지 확인한다)
+      ...(options.noSession ? {} : { session: makeArea(stores.session) }),
       onChanged: event(),
     },
     action: {
@@ -232,6 +236,7 @@ export function createWorker(options = {}) {
   const worker = {
     chrome,
     stores,
+    setCalls,
     data,
     warnings,
     badges,

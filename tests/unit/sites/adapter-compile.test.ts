@@ -1,6 +1,7 @@
 // 4.5(PLAN.md 10.3): 사이트 어댑터 로더. 데이터를 검사하고 정규식을 컴파일한다. 잘못된 어댑터는 쓰지 않는다.
 import { describe, expect, it } from 'vitest';
-import { compileAdapter, MAX_PATTERN_LENGTH, urlRuleMatches } from '../../../src/core/sites/adapter-compile';
+import { urlRuleMatches } from '../../../src/core/sites/adapter-compile';
+import { compileAdapter, MAX_PATTERN_LENGTH } from '../../../src/core/sites/adapter-validate';
 
 const base = { id: 'example', kind: 'paper', domains: ['example.org'] };
 const compiled = (raw: unknown) => {

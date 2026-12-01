@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { compileAdapter } from '../../../src/core/sites/adapter-compile';
+import { compileAdapter } from '../../../src/core/sites/adapter-validate';
 import { adapterFromDocument, findAdapter, legacySourceOf, matchAdapter } from '../../../src/core/sites/adapter-match';
 import { BUILTIN_ADAPTERS, builtinAdapters, UNKNOWN_DETAIL_IDS } from '../../../src/core/sites/adapters';
 import { SITES } from '../../../src/core/sites/registry';

@@ -5,7 +5,7 @@
 // 순서는 legacy detectSource의 호스트 검사 순서와 같다(앞의 것이 먼저 맞는다).
 // 콘텐츠 스크립트에서 돈다: 템플릿 엔진·zod를 가져오지 않는다.
 import type { SiteAdapter } from './adapter';
-import { compileAdapter, type CompiledAdapter } from './adapter-compile';
+import { buildAdapter, type CompiledAdapter } from './adapter-compile';
 import { SITES } from './registry';
 
 type AdapterDetails = Omit<SiteAdapter, 'id' | 'kind' | 'domains'>;
@@ -161,14 +161,8 @@ export const UNKNOWN_DETAIL_IDS = DETAILS.map(([id]) => id).filter((id) => !SITE
 
 let compiled: CompiledAdapter[] | null = null;
 
-/** 컴파일한 내장 어댑터. 내장 어댑터가 검사를 통과하지 못하면 개발 중 실수라 예외를 던진다. */
+/** 컴파일한 내장 어댑터. 검사는 테스트(tests/unit/sites/adapter-match)가 한다: 콘텐츠 스크립트에 검사 문구를 싣지 않는다. */
 export function builtinAdapters(): readonly CompiledAdapter[] {
-  if (!compiled) {
-    compiled = BUILTIN_ADAPTERS.map((spec) => {
-      const result = compileAdapter(spec);
-      if (!result.ok) throw new Error(`내장 어댑터 ${spec.id}: ${result.errors.join('; ')}`);
-      return result.adapter;
-    });
-  }
+  if (!compiled) compiled = BUILTIN_ADAPTERS.map(buildAdapter);
   return compiled;
 }

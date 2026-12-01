@@ -3,6 +3,7 @@
 // 공존 프로토콜(coop.js)과 다운로드·메시지 리스너 등록을 뺐다. 그 밖의 본문은 그대로다.
 // chrome.* 콜백 호출과 hasChromeApi 검사는 2.18까지 그대로 둔다(크롬에서 WXT의 browser는 chrome과 같다).
 import { capContexts } from '../../core/match/context-cap';
+import { createReportMatcher } from '../../core/match/report-match';
 import { typeAllowsRename } from '../../core/download/document-type';
 import { isSaneReportContext } from '../../core/messaging/guard';
 import { hostMatchesDomain } from '../../core/sites/registry';
@@ -32,9 +33,17 @@ export function createReportBackground(options = {}) {
   const OWN_EXTENSION_NAME = constants.COEXISTENCE.OWN_EXTENSION_NAME;
 
   let settingsCache = filenameModule.mergeSettings();
-  let pendingContexts = [];
-  let tabSources = {};
-  let zipDownloadStates = {};
+  // 수집한 보고서 정보, 탭 출처, ZIP 다운로드 상태. 상태는 이 인스턴스가 갖고 core 모듈에 넘긴다(2.18).
+  const reportState = { pendingContexts: [], tabSources: {}, zipDownloadStates: {} };
+  // 다운로드와 보고서 정보를 짝짓는 판정(core/match/report-match). 넘기는 함수들은 아래의 함수 선언이다.
+  const { chooseContextEntry } = createReportMatcher(reportState, {
+    contextTtlMs: CONTEXT_TTL_MS,
+    eminwonSource: EMINWON_SOURCE,
+    cleanupContexts: (now) => cleanupContexts(now),
+    hasEminwonUrl: (item) => hasEminwonUrl(item),
+    hasEminwonTabEvidence: (tabId) => hasEminwonTabEvidence(tabId),
+    filenameFromUrl: (value) => filenameModule.filenameFromUrl(value),
+  });
   let settingsLoaded = false;
 
   // Windows(NTFS)는 문자 수 제한(180자)이 먼저 걸리고, macOS(APFS)/리눅스(ext4 등)는
@@ -95,7 +104,12 @@ export function createReportBackground(options = {}) {
     const area = stateArea();
     if (!area) return;
     try {
-      area.set({ [STATE_STORAGE_KEY]: { pendingContexts, tabSources } }, () => consumeLastError());
+      area.set(
+        {
+          [STATE_STORAGE_KEY]: { pendingContexts: reportState.pendingContexts, tabSources: reportState.tabSources },
+        },
+        () => consumeLastError(),
+      );
     } catch (_error) {}
   }
 
@@ -122,7 +136,7 @@ export function createReportBackground(options = {}) {
     const finish = () => {
       if (forgottenTabsDuringRestore.size) {
         for (const tabIdKey of forgottenTabsDuringRestore) {
-          delete tabSources[tabIdKey];
+          delete reportState.tabSources[tabIdKey];
         }
         forgottenTabsDuringRestore.clear();
       }
@@ -162,11 +176,11 @@ export function createReportBackground(options = {}) {
             ]);
           const merged = new Map();
           (Array.isArray(stored.pendingContexts) ? stored.pendingContexts : [])
-            .concat(pendingContexts)
+            .concat(reportState.pendingContexts)
             .filter((entry) => entry && entry.context)
             .forEach((entry) => merged.set(key(entry), entry));
-          pendingContexts = Array.from(merged.values());
-          tabSources = Object.assign({}, stored.tabSources || {}, tabSources);
+          reportState.pendingContexts = Array.from(merged.values());
+          reportState.tabSources = Object.assign({}, stored.tabSources || {}, reportState.tabSources);
           cleanupContexts(Date.now());
         }
         finish();
@@ -218,49 +232,21 @@ export function createReportBackground(options = {}) {
 
   function cleanupContexts(now) {
     // B10(PLAN.md 8절): 전체 30개 대신 탭마다 30개, 전체 200개.
-    pendingContexts = capContexts(pendingContexts.filter((entry) => now - entry.context.capturedAt < CONTEXT_TTL_MS));
+    reportState.pendingContexts = capContexts(
+      reportState.pendingContexts.filter((entry) => now - entry.context.capturedAt < CONTEXT_TTL_MS),
+    );
 
-    for (const [tabId, entry] of Object.entries(tabSources)) {
+    for (const [tabId, entry] of Object.entries(reportState.tabSources)) {
       if (!entry || now - entry.capturedAt >= CONTEXT_TTL_MS) {
-        delete tabSources[tabId];
+        delete reportState.tabSources[tabId];
       }
     }
 
-    for (const [downloadId, state] of Object.entries(zipDownloadStates)) {
+    for (const [downloadId, state] of Object.entries(reportState.zipDownloadStates)) {
       if (!state || now - state.createdAt >= DOWNLOAD_STATE_TTL_MS) {
-        delete zipDownloadStates[downloadId];
+        delete reportState.zipDownloadStates[downloadId];
       }
     }
-  }
-
-  function normalizeUrl(value) {
-    if (!value) {
-      return '';
-    }
-    try {
-      return decodeURIComponent(String(value));
-    } catch (_error) {
-      return String(value);
-    }
-  }
-
-  function hostFromUrl(url) {
-    if (!url) {
-      return '';
-    }
-    try {
-      const clean = String(url).trim();
-      if (!clean.startsWith('http://') && !clean.startsWith('https://')) {
-        return '';
-      }
-      return new URL(clean).hostname;
-    } catch (_error) {
-      return '';
-    }
-  }
-
-  function basename(value) {
-    return filenameModule.filenameFromUrl(value || '');
   }
 
   function downloadValues(item) {
@@ -297,7 +283,7 @@ export function createReportBackground(options = {}) {
   }
 
   function hasEminwonQueueContext() {
-    return pendingContexts.some(
+    return reportState.pendingContexts.some(
       (entry) => entry.context && entry.context.source === EMINWON_SOURCE && entry.context.queueBatchId,
     );
   }
@@ -306,7 +292,7 @@ export function createReportBackground(options = {}) {
     if (!Number.isInteger(tabId) || tabId < 0) {
       return false;
     }
-    const entry = tabSources[String(tabId)];
+    const entry = reportState.tabSources[String(tabId)];
     if (!entry) {
       return false;
     }
@@ -318,18 +304,18 @@ export function createReportBackground(options = {}) {
 
   function ensureTabSource(tabId) {
     const key = String(tabId);
-    if (!tabSources[key]) {
-      tabSources[key] = {
+    if (!reportState.tabSources[key]) {
+      reportState.tabSources[key] = {
         source: 'unknown',
         pageUrl: '',
         frames: {},
         capturedAt: Date.now(),
       };
     }
-    if (!tabSources[key].frames) {
-      tabSources[key].frames = {};
+    if (!reportState.tabSources[key].frames) {
+      reportState.tabSources[key].frames = {};
     }
-    return tabSources[key];
+    return reportState.tabSources[key];
   }
 
   function rememberTabSource(tabId, source, pageUrl, frameId) {
@@ -358,7 +344,7 @@ export function createReportBackground(options = {}) {
 
   function tabSource(tabId) {
     cleanupContexts(Date.now());
-    return tabSources[String(tabId)] || null;
+    return reportState.tabSources[String(tabId)] || null;
   }
 
   function eminwonFrameIds(tabId) {
@@ -384,7 +370,7 @@ export function createReportBackground(options = {}) {
       return true;
     }
 
-    return pendingContexts.some(
+    return reportState.pendingContexts.some(
       (entry) =>
         entry.context &&
         entry.context.source === EMINWON_SOURCE &&
@@ -396,8 +382,8 @@ export function createReportBackground(options = {}) {
 
   function zipState(downloadId) {
     const key = String(downloadId);
-    if (!zipDownloadStates[key]) {
-      zipDownloadStates[key] = {
+    if (!reportState.zipDownloadStates[key]) {
+      reportState.zipDownloadStates[key] = {
         createdAt: Date.now(),
         cancelRequested: false,
         queueRequested: false,
@@ -405,7 +391,7 @@ export function createReportBackground(options = {}) {
         removeAttempts: 0,
       };
     }
-    return zipDownloadStates[key];
+    return reportState.zipDownloadStates[key];
   }
 
   function sendQueueMessage(tabId, frameId, payload, callback) {
@@ -627,119 +613,6 @@ export function createReportBackground(options = {}) {
     return true;
   }
 
-  function urlScore(context, item) {
-    const contextUrl = normalizeUrl(context.downloadUrl);
-    const itemUrl = normalizeUrl((item && (item.finalUrl || item.url)) || '');
-    const itemFilename = normalizeUrl((item && item.filename) || '');
-    const originalFilename = normalizeUrl(context.originalFilename || context.fileTitle || '');
-
-    let score = 0;
-    if (
-      contextUrl &&
-      itemUrl &&
-      (itemUrl === contextUrl || itemUrl.includes(contextUrl) || contextUrl.includes(itemUrl))
-    ) {
-      score += 8;
-    }
-    if (contextUrl && itemUrl && basename(contextUrl) && itemUrl.includes(basename(contextUrl))) {
-      score += 4;
-    }
-    if (originalFilename && itemFilename && itemFilename.includes(originalFilename)) {
-      score += 4;
-    }
-    if (context.fileIdx && itemUrl.includes(context.fileIdx)) {
-      score += 3;
-    }
-
-    const contextHost = hostFromUrl(context.pageUrl);
-    const itemHost = hostFromUrl(itemUrl);
-    if (contextHost && itemHost && contextHost === itemHost) {
-      score += 6;
-    }
-
-    return score;
-  }
-
-  function hasReportEvidence(context, item) {
-    const policy = constants.sitePolicy;
-    const values = [item && item.url, item && item.finalUrl, item && item.referrer, item && item.tabUrl];
-    // A generic filename or stale same-tab context does not establish ownership.
-    return (
-      values.some((value) => policy.isReportSite(value)) ||
-      [item && item.url, item && item.finalUrl].some((value) => policy.sameUrl(context.downloadUrl, value))
-    );
-  }
-
-  function contextScore(entry, item, now) {
-    if (!entry || !entry.context || !hasReportEvidence(entry.context, item)) return 0;
-    let score = urlScore(entry.context, item);
-    if ([item && item.referrer, item && item.tabUrl].some((value) => constants.sitePolicy.isReportSite(value)))
-      score += 6;
-    if (item && item.tabId >= 0 && entry.tabId === item.tabId) {
-      score += 8;
-    }
-
-    const age = now - entry.context.capturedAt;
-    if (age >= 0 && age < 5000) {
-      score += 3;
-    } else if (age < CONTEXT_TTL_MS) {
-      score += 1;
-    }
-
-    return score;
-  }
-
-  function chooseContextEntry(item) {
-    const now = Date.now();
-    cleanupContexts(now);
-    const itemTabId = item && Number.isInteger(item.tabId) ? item.tabId : -1;
-
-    const queueEntry = pendingContexts
-      .filter(
-        (entry) =>
-          entry.context &&
-          entry.context.source === EMINWON_SOURCE &&
-          entry.context.queueBatchId &&
-          item &&
-          (hasEminwonUrl(item) || (itemTabId >= 0 && entry.tabId === itemTabId && hasEminwonTabEvidence(itemTabId))),
-      )
-      .sort((left, right) => {
-        const leftOrder = Number(left.context.queueOrder) || 0;
-        const rightOrder = Number(right.context.queueOrder) || 0;
-        if (leftOrder !== rightOrder) {
-          return leftOrder - rightOrder;
-        }
-        return left.context.capturedAt - right.context.capturedAt;
-      })[0];
-
-    if (queueEntry) {
-      pendingContexts = pendingContexts.filter((entry) => entry !== queueEntry);
-      return queueEntry;
-    }
-
-    let best = null;
-    for (const entry of pendingContexts) {
-      if (entry.context && entry.context.source === EMINWON_SOURCE && entry.context.queueBatchId) {
-        continue;
-      }
-      const score = contextScore(entry, item, now);
-      if (
-        !best ||
-        score > best.score ||
-        (score === best.score && entry.context.capturedAt > best.entry.context.capturedAt)
-      ) {
-        best = { entry, score };
-      }
-    }
-
-    if (!best || best.score < 4) {
-      return null;
-    }
-
-    pendingContexts = pendingContexts.filter((entry) => entry !== best.entry);
-    return best.entry;
-  }
-
   function notifyEminwonQueueDownloadStarted(entry, downloadItem, suggestedFilename) {
     const context = entry && entry.context;
     if (!context || context.source !== EMINWON_SOURCE || !context.queueBatchId) {
@@ -802,7 +675,7 @@ export function createReportBackground(options = {}) {
     if (!referrer) return -1;
     const same = constants.sitePolicy.sameUrl;
     let best = null;
-    for (const [tabId, source] of Object.entries(tabSources)) {
+    for (const [tabId, source] of Object.entries(reportState.tabSources)) {
       if (!source) continue;
       const urls = [source.pageUrl].concat(Object.values(source.frames || {}).map((frame) => frame && frame.pageUrl));
       if (urls.some((url) => url && same(url, referrer)) && (!best || source.capturedAt > best.at)) {
@@ -810,7 +683,7 @@ export function createReportBackground(options = {}) {
       }
     }
     if (!best) {
-      for (const entry of pendingContexts) {
+      for (const entry of reportState.pendingContexts) {
         if (
           entry &&
           entry.context &&
@@ -1019,7 +892,7 @@ export function createReportBackground(options = {}) {
       if (!stateRestored) {
         forgottenTabsDuringRestore.add(String(tabId));
       }
-      delete tabSources[String(tabId)];
+      delete reportState.tabSources[String(tabId)];
       persistState();
     });
 
@@ -1035,22 +908,22 @@ export function createReportBackground(options = {}) {
         if (!stateRestored) {
           forgottenTabsDuringRestore.add(String(tabId));
           persistState();
-        } else if (tabSources[String(tabId)]) {
-          delete tabSources[String(tabId)];
+        } else if (reportState.tabSources[String(tabId)]) {
+          delete reportState.tabSources[String(tabId)];
           persistState();
         }
         return;
       }
       if (changeInfo && changeInfo.url) {
         forgetReportMetadata(tabId);
-        const source = tabSources[String(tabId)];
+        const source = reportState.tabSources[String(tabId)];
         if (
           source &&
           source.pageUrl &&
           !constants.sitePolicy.sameUrl(source.pageUrl, changeInfo.url) &&
           !constants.sitePolicy.isReportSite(changeInfo.url)
         ) {
-          delete tabSources[String(tabId)];
+          delete reportState.tabSources[String(tabId)];
           persistState();
         }
       }
@@ -1104,7 +977,7 @@ export function createReportBackground(options = {}) {
       const frameId = sender ? sender.frameId : 0;
       rememberTabSource(tabId, context.source, context.pageUrl, frameId);
 
-      const existingIndex = pendingContexts.findIndex((entry) => {
+      const existingIndex = reportState.pendingContexts.findIndex((entry) => {
         if (!entry || entry.tabId !== tabId || !entry.context) {
           return false;
         }
@@ -1134,10 +1007,10 @@ export function createReportBackground(options = {}) {
       });
 
       if (existingIndex >= 0) {
-        pendingContexts[existingIndex].context = context;
-        pendingContexts[existingIndex].frameId = frameId;
+        reportState.pendingContexts[existingIndex].context = context;
+        reportState.pendingContexts[existingIndex].frameId = frameId;
       } else {
-        pendingContexts.push({
+        reportState.pendingContexts.push({
           context,
           tabId,
           frameId,
@@ -1151,13 +1024,13 @@ export function createReportBackground(options = {}) {
   return {
     _state: {
       get pendingContexts() {
-        return pendingContexts;
+        return reportState.pendingContexts;
       },
       get tabSources() {
-        return tabSources;
+        return reportState.tabSources;
       },
       get zipDownloadStates() {
-        return zipDownloadStates;
+        return reportState.zipDownloadStates;
       },
       reset() {
         stateRestored = true;
@@ -1165,9 +1038,9 @@ export function createReportBackground(options = {}) {
         needsPersistAfterRestore = false;
         forgottenTabsDuringRestore = new Set();
         settingsLoaded = false;
-        pendingContexts = [];
-        tabSources = {};
-        zipDownloadStates = {};
+        reportState.pendingContexts = [];
+        reportState.tabSources = {};
+        reportState.zipDownloadStates = {};
         settingsCache = filenameModule.mergeSettings();
       },
       setSettings(settings) {

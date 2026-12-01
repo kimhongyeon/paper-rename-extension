@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, it, vi } from 'vitest';
-import { createPaperBackground } from '../../../src/legacy/paper/background-core';
+import { createPaperBackground } from '../../../src/core/background/paper-background';
 import * as citation from '../../../src/legacy/paper/citation';
 import * as constants from '../../../src/legacy/paper/constants';
 import * as filename from '../../../src/legacy/paper/filename';

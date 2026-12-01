@@ -1,24 +1,74 @@
-// @ts-nocheck -- 1단계 이식 코드. 2.18에서 나누며 타입을 붙인다(PLAN.md 8.1).
-// 원본: legacy-paper/src/background.js. 1단계 이식: 모듈 최상위 상태를 팩토리 안으로 옮기고,
-// 공존 프로토콜(coop.js)과 다운로드·메시지 리스너 등록을 뺐다. 그 밖의 본문은 그대로다.
-// chrome.* 콜백 호출과 hasChromeApi 검사는 2.18까지 그대로 둔다(크롬에서 WXT의 browser는 chrome과 같다).
-import { readBoundedText } from '../../core/net/bounded-text';
-import { typeAllowsRename } from '../../core/download/document-type';
-import { capContexts } from '../../core/match/context-cap';
-import { downloadValues, isDocumentDownload, isLikelyViewerDownload } from '../../core/match/paper-match';
-import * as contextStore from '../../core/match/context-store';
-import { createPaperMatcher } from '../../core/match/paper-matcher';
-import * as tabGraph from '../../core/match/tab-graph';
-import { validTabId } from '../../core/match/tab-graph';
-import * as constants from './constants';
-import * as filenameModule from './filename';
-import * as metadataModule from './metadata';
+// 논문 쪽 서비스 워커 런타임: 설정·진단·Crossref 보강·리스너 등록·파일명 결정 흐름·메시지 처리 (PLAN.md 8.1).
+// 원본: legacy-paper/src/background.js → src/legacy/paper/background-core.ts(1단계) → 여기(2.18, 타입을 붙여 옮김).
+// 짝짓기·저장·탭 계보는 core/match의 모듈에 있다. chrome.* 콜백 호출과 hasChromeApi 검사는 6.9대로 그대로 둔다
+// (크롬에서 WXT의 browser는 chrome과 같다). @ts-nocheck인 legacy 모듈(filename, metadata)은 쓰는 함수의 모양을 적어 쓴다.
+import { readBoundedText } from '../net/bounded-text';
+import { typeAllowsRename } from '../download/document-type';
+import { capContexts } from '../match/context-cap';
+import { downloadValues, isDocumentDownload, isLikelyViewerDownload } from '../match/paper-match';
+import * as contextStore from '../match/context-store';
+import { createPaperMatcher } from '../match/paper-matcher';
+import * as tabGraph from '../match/tab-graph';
+import { validTabId } from '../match/tab-graph';
+import * as constants from '../../legacy/paper/constants';
+import * as legacyFilename from '../../legacy/paper/filename';
+import * as legacyMetadata from '../../legacy/paper/metadata';
+import type { ContextEntry, StoredContext, StoredMetadata } from '../match/context-store';
+import type { DownloadLike } from '../match/paper-match';
+import type { FocusInfo } from '../match/paper-matcher';
+
+import type { ChromeApi, ChromeTab } from '../browser/chrome-api';
+
+// 전역 chrome(테스트에서는 가짜 객체)을 부를 때 읽는다. 타입만 붙인다(2.18).
+declare const chrome: ChromeApi;
 
 /**
  * @param options.onEnabledChange 주어지면 updateActionState가 툴바를 직접 바꾸지 않고 켜짐 여부만 알린다.
  *   통합 확장에서는 두 쪽의 상태를 합쳐 엔트리포인트가 툴바를 정한다(원본 테스트는 옵션 없이 원래 동작을 쓴다).
  */
-export function createPaperBackground(options = {}) {
+/** legacy/paper/filename.ts(@ts-nocheck)에서 쓰는 함수의 모양 */
+interface PaperSettings {
+  enabled?: boolean;
+  useCrossref?: boolean;
+  [key: string]: unknown;
+}
+interface PaperFilenameApi {
+  safeSettings(settings?: unknown): PaperSettings;
+  renderFilename(meta: unknown, settings: unknown, downloadItem?: unknown, options?: { maxBytes?: number }): string;
+  filenameFromUrl(url: unknown): string;
+}
+/** legacy/paper/metadata.ts(@ts-nocheck)에서 쓰는 함수의 모양 */
+interface PaperMetadataApi {
+  isUsableTitle(title: unknown): boolean;
+  extractDcollectionId(url: string): string;
+  parseCrossrefWork(work: unknown): StoredMetadata;
+}
+const filenameModule = legacyFilename as unknown as PaperFilenameApi;
+const metadataModule = legacyMetadata as unknown as PaperMetadataApi;
+
+interface SenderLike {
+  id?: string;
+  url?: string;
+  frameId?: number;
+  tab?: { id?: number };
+}
+interface Diagnostic {
+  [key: string]: unknown;
+}
+interface DiagnosticInput {
+  status: string;
+  reason?: string;
+  downloadItem?: DownloadLike | null;
+  entry?: ContextEntry | null;
+  match?: { score?: number; [key: string]: unknown } | null;
+  suggestedFilename?: string;
+  [key: string]: unknown;
+}
+interface CreatePaperBackgroundOptions {
+  onEnabledChange?: (enabled: boolean) => void;
+}
+
+export function createPaperBackground(options: CreatePaperBackgroundOptions = {}) {
   let settingsCache = filenameModule.safeSettings();
   // 수집한 논문 정보, 팝업용 페이지 정보, 탭 계보(원문보기/뷰어가 새 탭·팝업으로 열려도 "어느 논문 페이지에서 열었는지")와
   // 탭 최상위 주소, 저장·복원 상태. 상태는 이 인스턴스가 갖는다(core/match/context-store, tab-graph).
@@ -47,7 +97,7 @@ export function createPaperBackground(options = {}) {
     selectContextMatch,
     selectContextEntry,
   } = matcher;
-  let recentDiagnostics = [];
+  let recentDiagnostics: Diagnostic[] = [];
   let diagnosticsEnabled = false;
   // onDeterminingFilename 안에서 fetch가 다운로드를 붙잡고 있지 않도록 상한을 둔다.
   // 포커스/활성 탭 조회가 응답하지 않아도 다운로드가 멈추지 않도록 하는 상한.
@@ -56,17 +106,15 @@ export function createPaperBackground(options = {}) {
   // Windows(NTFS)는 255 UTF-16 단위라 사용자의 문자 수 설정이 먼저 걸리므로 상한이 필요 없고,
   // macOS(APFS)/리눅스(ext4 등)는 255바이트라 한글 제목이 쉽게 넘쳐 별도 상한이 필요하다.
   // navigator는 서비스 워커에서 동기로 읽히므로 getPlatformInfo의 비동기 경합이 없다.
-  function detectFilenameByteLimit() {
+  function detectFilenameByteLimit(): number {
     const cap = Number(constants.MAX_FILENAME_BYTES) || 235;
     try {
       if (typeof navigator === 'undefined') {
         return cap;
       }
+      const nav = navigator as Navigator & { userAgentData?: { platform?: string } };
       const platform = String(
-        (navigator.userAgentData && navigator.userAgentData.platform) ||
-          navigator.platform ||
-          navigator.userAgent ||
-          '',
+        (nav.userAgentData && nav.userAgentData.platform) || navigator.platform || navigator.userAgent || '',
       );
       return /^win|windows/i.test(platform) ? 0 : cap;
     } catch (_error) {
@@ -76,19 +124,20 @@ export function createPaperBackground(options = {}) {
 
   const filenameByteLimit = detectFilenameByteLimit();
 
-  function renderDownloadFilename(entry, downloadItem) {
-    const metadata = Object.assign({}, entry.context.metadata, {
-      originalFilename: entry.context.metadata.originalFilename || entry.context.originalFilename,
+  function renderDownloadFilename(entry: ContextEntry, downloadItem: DownloadLike) {
+    const contextMetadata = entry.context.metadata as StoredMetadata;
+    const metadata = Object.assign({}, contextMetadata, {
+      originalFilename: contextMetadata.originalFilename || entry.context.originalFilename,
     });
     return filenameModule.renderFilename(metadata, settingsCache, downloadItem, {
       maxBytes: filenameByteLimit,
     });
   }
 
-  function hasChromeApi(path) {
-    let current = typeof chrome !== 'undefined' ? chrome : null;
+  function hasChromeApi(path: string[]): boolean {
+    let current: unknown = typeof chrome !== 'undefined' ? chrome : null;
     for (const key of path) {
-      current = current && current[key];
+      current = current && (current as Record<string, unknown>)[key];
     }
     return Boolean(current);
   }
@@ -97,7 +146,7 @@ export function createPaperBackground(options = {}) {
     return typeof chrome !== 'undefined' && chrome.runtime ? chrome.runtime.lastError : null;
   }
 
-  function updateActionState(settings) {
+  function updateActionState(settings?: unknown) {
     if (typeof options.onEnabledChange === 'function') {
       options.onEnabledChange(filenameModule.safeSettings(settings).enabled !== false);
       return;
@@ -119,7 +168,7 @@ export function createPaperBackground(options = {}) {
     }
   }
 
-  function loadSettings(callback) {
+  function loadSettings(callback?: (settings: PaperSettings) => void) {
     const done = typeof callback === 'function' ? callback : () => {};
     if (!hasChromeApi(['storage', 'sync', 'get'])) {
       settingsCache = filenameModule.safeSettings(settingsCache);
@@ -134,11 +183,11 @@ export function createPaperBackground(options = {}) {
     });
   }
 
-  function cleanupContexts(now) {
+  function cleanupContexts(now: unknown) {
     contextStore.cleanupContexts(store, now);
   }
 
-  function hasContextMetadata(context) {
+  function hasContextMetadata(context: StoredContext | null | undefined): boolean {
     const metadata = context && context.metadata;
     if (!metadata) {
       return false;
@@ -200,7 +249,7 @@ export function createPaperBackground(options = {}) {
   }
 
   // 2.12(PLAN.md S11): 논문 정보와 관계없는 탭 기록을 정리한다(규칙은 core/match/tab-graph·context-store).
-  function pruneTabGraph(now) {
+  function pruneTabGraph(now: unknown) {
     contextStore.pruneStoreGraph(store, now);
   }
 
@@ -229,7 +278,7 @@ export function createPaperBackground(options = {}) {
     );
   }
 
-  function loadDiagnosticsEnabled(callback) {
+  function loadDiagnosticsEnabled(callback?: (enabled: boolean) => void) {
     const done = typeof callback === 'function' ? callback : () => {};
     if (!hasChromeApi(['storage', 'local', 'get'])) {
       done(diagnosticsEnabled);
@@ -241,7 +290,7 @@ export function createPaperBackground(options = {}) {
     });
   }
 
-  function setDiagnosticsEnabled(enabled, callback) {
+  function setDiagnosticsEnabled(enabled: unknown, callback?: (enabled: boolean) => void) {
     diagnosticsEnabled = Boolean(enabled);
     if (!diagnosticsEnabled) {
       recentDiagnostics = [];
@@ -262,15 +311,15 @@ export function createPaperBackground(options = {}) {
     );
   }
 
-  function applyTabRemovalToState(tabId) {
+  function applyTabRemovalToState(tabId: number) {
     contextStore.applyTabRemovalToState(store, tabId);
   }
 
-  function restoreContexts(callback) {
+  function restoreContexts(callback?: () => void) {
     contextStore.restoreContexts(store, callback);
   }
 
-  function loadDiagnostics(callback) {
+  function loadDiagnostics(callback?: (diagnostics: Diagnostic[]) => void) {
     const done = typeof callback === 'function' ? callback : () => {};
     if (!diagnosticsEnabled) {
       done([]);
@@ -292,7 +341,7 @@ export function createPaperBackground(options = {}) {
     });
   }
 
-  function clearDownloadDiagnostics(callback) {
+  function clearDownloadDiagnostics(callback?: () => void) {
     recentDiagnostics = [];
     if (!hasChromeApi(['storage', 'local', 'set'])) {
       if (typeof callback === 'function') callback();
@@ -309,13 +358,13 @@ export function createPaperBackground(options = {}) {
     );
   }
 
-  function truncateDiagnosticValue(value, maxLength) {
+  function truncateDiagnosticValue(value: unknown, maxLength?: number): string {
     const text = String(value || '');
     const max = maxLength || 240;
     return text.length > max ? `${text.slice(0, max - 3)}...` : text;
   }
 
-  function downloadItemSummary(downloadItem) {
+  function downloadItemSummary(downloadItem: DownloadLike | null | undefined) {
     return {
       id: downloadItem && downloadItem.id,
       tabId: downloadItem && downloadItem.tabId,
@@ -328,12 +377,12 @@ export function createPaperBackground(options = {}) {
     };
   }
 
-  function metadataSummary(metadata) {
+  function metadataSummary(metadata: StoredMetadata | null | undefined) {
     return {
       source: truncateDiagnosticValue(metadata && metadata.source, 80),
       titleMain: truncateDiagnosticValue(metadata && metadata.titleMain, 180),
       authors: Array.isArray(metadata && metadata.authors)
-        ? metadata.authors.slice(0, 4).map((name) => truncateDiagnosticValue(name, 60))
+        ? (metadata as { authors: unknown[] }).authors.slice(0, 4).map((name) => truncateDiagnosticValue(name, 60))
         : [],
       year: truncateDiagnosticValue(metadata && metadata.year, 20),
       journalName: truncateDiagnosticValue(metadata && metadata.journalName, 120),
@@ -341,7 +390,7 @@ export function createPaperBackground(options = {}) {
     };
   }
 
-  function contextDiagnosticSummary(entry, score) {
+  function contextDiagnosticSummary(entry: ContextEntry | null | undefined, score?: number | null) {
     if (!entry || !entry.context) {
       return null;
     }
@@ -356,7 +405,7 @@ export function createPaperBackground(options = {}) {
     };
   }
 
-  function skipReason(downloadItem) {
+  function skipReason(downloadItem: DownloadLike | null | undefined): string {
     if (settingsCache.enabled === false) {
       return 'disabled';
     }
@@ -369,7 +418,7 @@ export function createPaperBackground(options = {}) {
     return 'not-candidate';
   }
 
-  function recordDownloadDiagnostic(detail) {
+  function recordDownloadDiagnostic(detail: DiagnosticInput) {
     if (!diagnosticsEnabled) {
       return null;
     }
@@ -397,7 +446,7 @@ export function createPaperBackground(options = {}) {
     return diagnostic;
   }
 
-  function isBlacklistedDownload(downloadItem) {
+  function isBlacklistedDownload(downloadItem: DownloadLike | null | undefined): boolean {
     if (!downloadItem || !constants || typeof constants.isBlacklistedSite !== 'function') {
       return false;
     }
@@ -408,7 +457,7 @@ export function createPaperBackground(options = {}) {
     return /국가유산\s*보고서\s*파일명\s*정리|archreport/i.test(extensionName);
   }
 
-  function isPotentialPaperDownload(downloadItem) {
+  function isPotentialPaperDownload(downloadItem: DownloadLike | null | undefined): boolean {
     if (!downloadItem || isBlacklistedDownload(downloadItem)) {
       return false;
     }
@@ -443,7 +492,7 @@ export function createPaperBackground(options = {}) {
   }
 
   // 2.4: 콘텐츠 스크립트도 쓰도록 metadata.ts로 옮겼다(본문 그대로).
-  function extractDcollectionId(urlText) {
+  function extractDcollectionId(urlText: string): string {
     return metadataModule.extractDcollectionId(urlText);
   }
 
@@ -454,12 +503,12 @@ export function createPaperBackground(options = {}) {
   // 다운로드 시점에 "지금 사용자가 보고 있는 창/탭"을 확인한다.
   // tabId가 -1인 다운로드(팝업 창, window.open으로 연 원문 뷰어)에서는 sameTab 가산점이
   // 통째로 빠지기 때문에, 이 정보가 없으면 다른 창에 열어둔 논문 이름이 넘어올 수 있다.
-  function collectFocusInfo(callback) {
+  function collectFocusInfo(callback: (info: FocusInfo | null) => void) {
     // onDeterminingFilename은 suggest()를 부를 때까지 다운로드를 붙잡는다.
     // 콜백이 오지 않는 상황에서 다운로드가 멈추지 않도록, 한 번만 진행하고
     // 짧은 상한을 둔 뒤에는 포커스 정보 없이(기존 동작으로) 이어간다.
     let settled = false;
-    const done = (info) => {
+    const done = (info: FocusInfo | null) => {
       if (settled) {
         return;
       }
@@ -475,7 +524,9 @@ export function createPaperBackground(options = {}) {
       chrome.tabs.query({ active: true }, (tabs) => {
         consumeLastError();
         const activeTabs = Array.isArray(tabs) ? tabs : [];
-        const activeTabIds = activeTabs.map((tab) => tab && tab.id).filter((id) => Number.isInteger(id) && id >= 0);
+        const activeTabIds = activeTabs
+          .map((tab) => tab && tab.id)
+          .filter((id): id is number => Number.isInteger(id) && (id as number) >= 0);
         if (!hasChromeApi(['windows', 'getLastFocused'])) {
           done({ activeTabIds, focusedTabId: -1 });
           return;
@@ -495,7 +546,7 @@ export function createPaperBackground(options = {}) {
     }
   }
 
-  function recordTabParent(childTabId, parentTabId, at) {
+  function recordTabParent(childTabId: unknown, parentTabId: unknown, at: unknown) {
     if (!tabGraph.recordTabParent(graph, childTabId, parentTabId, at)) {
       return;
     }
@@ -503,14 +554,14 @@ export function createPaperBackground(options = {}) {
     persistTabGraphSoon();
   }
 
-  function recordTabTop(tabId, url, at) {
+  function recordTabTop(tabId: unknown, url: unknown, at: unknown) {
     if (tabGraph.recordTabTop(graph, tabId, url, at)) {
       persistTabGraphSoon();
     }
   }
 
   // 2.10b(PLAN.md S8.4 5번): 주소가 보이지 않는 페이지가 탭에 다 떴다(기록 규칙은 core/match/tab-graph의 recordHiddenTop).
-  function recordHiddenTop(tabId, at) {
+  function recordHiddenTop(tabId: unknown, at?: unknown) {
     if (!validTabId(tabId)) {
       return;
     }
@@ -528,7 +579,11 @@ export function createPaperBackground(options = {}) {
     persistTabGraphSoon();
   }
 
-  function chooseContextEntry(downloadItem, nowValue, focusInfo) {
+  function chooseContextEntry(
+    downloadItem: DownloadLike | null | undefined,
+    nowValue?: unknown,
+    focusInfo?: FocusInfo | null,
+  ) {
     const match = selectContextMatch(downloadItem, nowValue, focusInfo);
     if (!match || !match.entry) {
       return null;
@@ -547,14 +602,18 @@ export function createPaperBackground(options = {}) {
     return bestEntry;
   }
 
-  function isRissSearchContext(entry) {
+  function isRissSearchContext(entry: ContextEntry | null | undefined): boolean {
     const context = entry && entry.context;
     const source = context && (context.source || (context.metadata && context.metadata.source));
     const pageUrl = context && context.pageUrl;
     return source === constants.SOURCES.RISS && /\/search\/(?:Search|search|result|Result)/i.test(pageUrl || '');
   }
 
-  function shouldWaitForRissEnrichment(entry, downloadItem, nowValue) {
+  function shouldWaitForRissEnrichment(
+    entry: ContextEntry | null | undefined,
+    downloadItem: DownloadLike | null | undefined,
+    nowValue?: unknown,
+  ): boolean {
     if (!entry || !isLikelyViewerDownload(downloadItem) || !isRissSearchContext(entry)) {
       return false;
     }
@@ -563,7 +622,11 @@ export function createPaperBackground(options = {}) {
     return age >= 0 && age < 5000;
   }
 
-  function chooseAfterRestore(downloadItem, callback, focusInfo) {
+  function chooseAfterRestore(
+    downloadItem: DownloadLike | null | undefined,
+    callback: (entry: ContextEntry | null) => void,
+    focusInfo?: FocusInfo | null,
+  ) {
     const entry = chooseContextEntry(downloadItem, undefined, focusInfo);
     if (entry || !contextArea()) {
       callback(entry);
@@ -574,7 +637,7 @@ export function createPaperBackground(options = {}) {
     });
   }
 
-  function rememberContext(context, sender) {
+  function rememberContext(context: StoredContext | null | undefined, sender?: SenderLike | null) {
     if (!context || constants.isBlacklistedSite(context.pageUrl) || !hasContextMetadata(context)) {
       return;
     }
@@ -594,7 +657,7 @@ export function createPaperBackground(options = {}) {
     ) {
       next.metadata = Object.assign({}, next.metadata, { titleMain: '' });
     }
-    const entry = { context: next, tabId, frameId };
+    const entry: ContextEntry = { context: next, tabId: tabId as number, frameId: frameId as number };
     store.pendingContexts.push(entry);
     store.pageContexts = store.pageContexts.filter((page) => page.tabId !== tabId || page.frameId !== frameId);
     store.pageContexts.push(entry);
@@ -604,12 +667,16 @@ export function createPaperBackground(options = {}) {
     enrichContextWithCrossref(entry);
   }
 
-  function findContextEntry(downloadItem, callback, focusInfo) {
+  function findContextEntry(
+    downloadItem: DownloadLike | null | undefined,
+    callback: (entry: ContextEntry | null) => void,
+    focusInfo?: FocusInfo | null,
+  ) {
     if (isBlacklistedDownload(downloadItem)) {
       callback(null);
       return;
     }
-    const finish = (entry) => callback(entry || null);
+    const finish = (entry: ContextEntry | null) => callback(entry || null);
     const now = Date.now();
     const first = selectContextEntry(downloadItem, now, focusInfo);
     // B14(PLAN.md 8절): 페이지가 뜬 직후의 다운로드는 콘텐츠 스크립트의 정보(로드 뒤 0.5초, 클릭 때)보다 결정이 먼저
@@ -628,7 +695,7 @@ export function createPaperBackground(options = {}) {
   // 새 탭·팝업이 어느 탭에서 열렸는지 기록한다. 예전에는 부모 컨텍스트를 5초 안에만
   // 복사해 두었기 때문에, 상세페이지를 읽다가 원문보기를 누르면 이름이 안 바뀌었다.
   // 이제는 관계만 기록하고, 다운로드 순간에 계보를 따라 올라가 부모의 논문 정보를 찾는다.
-  function handleTabRelation(tab) {
+  function handleTabRelation(tab: ChromeTab | null | undefined) {
     if (!tab || !validTabId(tab.id)) {
       return;
     }
@@ -642,7 +709,7 @@ export function createPaperBackground(options = {}) {
   // 사이트 셀렉터가 깨져 칸이 비어도 DOI만 있으면 서지를 복구할 수 있다.
   // 다운로드 시점이 아니라 컨텍스트를 담을 때(=상세페이지를 열 때) 미리 채워두므로
   // 다운로드가 네트워크를 기다리지 않는다.
-  function contextNeedsCrossref(metadata) {
+  function contextNeedsCrossref(metadata: StoredMetadata | null | undefined): boolean {
     if (!metadata || !metadata.doi) {
       return false;
     }
@@ -659,19 +726,24 @@ export function createPaperBackground(options = {}) {
   // Crossref 값으로 "비어 있는 칸만" 채운다.
   // 국내 논문은 Crossref에 영문 제목·영문 학술지명만 등록된 경우가 많아,
   // 사이트가 준 한글 값을 덮으면 오히려 나빠진다.
-  function mergeCrossrefIntoMetadata(metadata, extra) {
+  function mergeCrossrefIntoMetadata(
+    metadata: StoredMetadata | null | undefined,
+    extra: StoredMetadata | null | undefined,
+  ) {
     let changed = false;
+    // 원본처럼 metadata가 있다고 보고 쓴다(contextNeedsCrossref를 통과한 정보만 들어온다).
+    const target = metadata as StoredMetadata;
     Object.entries(extra || {}).forEach(([key, value]) => {
       if (key === 'authors') {
-        const hasAuthors = Array.isArray(metadata.authors) && metadata.authors.length;
+        const hasAuthors = Array.isArray(target.authors) && target.authors.length;
         if (!hasAuthors && Array.isArray(value) && value.length) {
-          metadata.authors = value;
+          target.authors = value;
           changed = true;
         }
         return;
       }
-      if (value && !metadata[key]) {
-        metadata[key] = value;
+      if (value && !target[key]) {
+        target[key] = value;
         changed = true;
       }
     });
@@ -680,23 +752,23 @@ export function createPaperBackground(options = {}) {
 
   // 컨텍스트는 페이지의 클릭마다 담기므로 같은 DOI를 반복 조회할 수 있다.
   // 공개 API에 대한 예의이자 낭비 방지 차원에서 최근 조회한 DOI는 건너뛴다.
-  const crossrefQueriedDois = new Map();
+  const crossrefQueriedDois = new Map<unknown, number>();
   const CROSSREF_REQUERY_INTERVAL_MS = 10 * 60 * 1000;
   const CROSSREF_RESPONSE_MAX_BYTES = 1_000_000;
 
-  function shouldQueryCrossref(doi, now) {
+  function shouldQueryCrossref(doi: unknown, now?: unknown): boolean {
     const at = crossrefQueriedDois.get(doi);
-    if (at && now - at < CROSSREF_REQUERY_INTERVAL_MS) {
+    if (at && (now as number) - at < CROSSREF_REQUERY_INTERVAL_MS) {
       return false;
     }
     if (crossrefQueriedDois.size > 100) {
       crossrefQueriedDois.clear();
     }
-    crossrefQueriedDois.set(doi, now);
+    crossrefQueriedDois.set(doi, now as number);
     return true;
   }
 
-  function enrichContextWithCrossref(entry) {
+  function enrichContextWithCrossref(entry: { context?: StoredContext } | null | undefined) {
     if (settingsCache.useCrossref !== true || typeof fetch !== 'function') {
       return;
     }
@@ -704,7 +776,9 @@ export function createPaperBackground(options = {}) {
     if (!contextNeedsCrossref(metadata) || !metadataModule || typeof metadataModule.parseCrossrefWork !== 'function') {
       return;
     }
-    if (!shouldQueryCrossref(metadata.doi, Date.now())) {
+    // contextNeedsCrossref를 통과했으면 metadata와 DOI가 있다.
+    const doi = (metadata as StoredMetadata).doi as string;
+    if (!shouldQueryCrossref(doi, Date.now())) {
       return;
     }
     const controller = typeof AbortController === 'function' ? new AbortController() : null;
@@ -715,7 +789,7 @@ export function createPaperBackground(options = {}) {
       }
     };
     // credentials를 보내지 않는다. 요청에 담기는 건 DOI뿐이다.
-    fetch(`${constants.CROSSREF_API_BASE}${encodeURIComponent(metadata.doi)}`, {
+    fetch(`${constants.CROSSREF_API_BASE}${encodeURIComponent(doi)}`, {
       credentials: 'omit',
       headers: { Accept: 'application/json' },
       signal: controller ? controller.signal : undefined,
@@ -746,7 +820,7 @@ export function createPaperBackground(options = {}) {
 
   // 닫힌 탭의 컨텍스트는 더 매칭될 이유가 없다. TTL(30분)을 기다리는 동안
   // 스토리지에 남아 진단 로그와 폴백 후보를 어지럽히므로 즉시 지운다.
-  function forgetTabContexts(tabId) {
+  function forgetTabContexts(tabId: number) {
     if (!Number.isInteger(tabId) || tabId < 0) {
       return;
     }
@@ -839,10 +913,14 @@ export function createPaperBackground(options = {}) {
     // onMessageExternal(공존 프로토콜)은 두 확장을 합치면서 없앴다.
   }
 
-  function onMessage(message, sender, sendResponse) {
+  function onMessage(
+    message: Record<string, unknown> | null | undefined,
+    sender: SenderLike | null | undefined,
+    sendResponse: (response?: unknown) => void,
+  ) {
     // 1.13: 공존 프로토콜(coop.js)을 없애면서 COOP_STATUS 응답도 없앴다.
     if (message && message.type === constants.MESSAGES.DOWNLOAD_CONTEXT) {
-      rememberContext(message.context, sender);
+      rememberContext(message.context as StoredContext | undefined, sender);
       return false;
     }
     if (message && message.type === constants.MESSAGES.GET_TAB_PAGE_INFO) {
@@ -853,7 +931,7 @@ export function createPaperBackground(options = {}) {
         entries.sort((a, b) => b.context.capturedAt - a.context.capturedAt);
         sendResponse(
           entries.length
-            ? { success: true, academic: true, metadata: entries[0].context.metadata }
+            ? { success: true, academic: true, metadata: (entries[0] as ContextEntry).context.metadata }
             : { success: false },
         );
       });
@@ -882,10 +960,10 @@ export function createPaperBackground(options = {}) {
 
   // 이 확장이 이 다운로드에 붙이고 싶은 이름을 정한다. callback({ filename, conflictAction } | undefined)
   // 같은 다운로드에 대해 coop.js가 한 번만 부른다(자기 리스너와 상대 확장의 문의가 결과를 공유).
-  function decidePaperFilename(rawDownloadItem, callback) {
+  function decidePaperFilename(rawDownloadItem: DownloadLike, callback: (suggestion?: unknown) => void) {
     let finished = false;
     let downloadItem = rawDownloadItem;
-    const done = (suggestion) => {
+    const done = (suggestion?: unknown) => {
       if (finished) return;
       finished = true;
       clearTimeout(timeout);
@@ -911,7 +989,7 @@ export function createPaperBackground(options = {}) {
           // 2.10b: 탭을 찾지 못한 문서 다운로드는 포커스 조회를 먼저 해 지금 보고 있는 탭을 다운로드의 탭으로 쓴다.
           // 포커스 조회는 원래도 결정 경로에 있던 대기(700ms 상한)라 새 대기가 아니다.
           const focusFirst = mayNeedFocusedTab(downloadItem);
-          const afterFocus = (focusInfo) => {
+          const afterFocus = (focusInfo: FocusInfo | null) => {
             if (finished) return;
             downloadItem = withFocusedTab(downloadItem, focusInfo);
             if (focusFirst && !isPotentialPaperDownload(downloadItem)) {
@@ -976,10 +1054,10 @@ export function createPaperBackground(options = {}) {
         diagnosticsEnabled = false;
         settingsCache = filenameModule.safeSettings();
       },
-      setDiagnosticsEnabled(enabled) {
+      setDiagnosticsEnabled(enabled: unknown) {
         diagnosticsEnabled = Boolean(enabled);
       },
-      setSettings(settings) {
+      setSettings(settings: unknown) {
         settingsCache = filenameModule.safeSettings(settings);
       },
     },

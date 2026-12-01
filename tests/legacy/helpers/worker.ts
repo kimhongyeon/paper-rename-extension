@@ -6,7 +6,7 @@
 // - 타이머는 전역 setTimeout을 잠시 바꿔 추적하고 dispose에서 모두 지운다
 import { vi } from 'vitest';
 import { createActionState, startBackground } from '../../../src/core/background/start';
-import { createPaperBackground } from '../../../src/legacy/paper/background-core';
+import { createPaperBackground } from '../../../src/core/background/paper-background';
 import { createReportBackground } from '../../../src/legacy/report/background-core';
 
 const realSetTimeout = globalThis.setTimeout;

@@ -37,6 +37,8 @@ export interface ContextEntry {
   tabId: number;
   frameId: number;
   consumedAt?: number;
+  /** 다운로드 진단용으로 마지막 선택 결과를 붙여 둔다(background의 chooseContextEntry) */
+  diagnosticMatch?: { score?: number; reason?: string; itemId?: string; contextId?: string };
 }
 
 export interface ContextStore {

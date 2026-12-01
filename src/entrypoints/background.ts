@@ -1,7 +1,7 @@
 import { defineBackground } from '#imports';
 import { browser } from 'wxt/browser';
 import { createActionState, startBackground, type ExtensionApi } from '../core/background/start';
-import { createPaperBackground } from '../legacy/paper/background-core';
+import { createPaperBackground } from '../core/background/paper-background';
 import { createReportBackground } from '../legacy/report/background-core';
 import { startAllowedRegistration, type RegistrationApi } from '../core/sites/allowed-registration';
 

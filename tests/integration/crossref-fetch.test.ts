@@ -1,7 +1,7 @@
 // 2.11: DOI → Crossref 보강 요청은 쿠키 없이, 응답 크기 상한(1MB) 안에서만 읽는다.
 import assert from 'node:assert/strict';
 import { afterEach, it, vi } from 'vitest';
-import { createPaperBackground } from '../../src/legacy/paper/background-core';
+import { createPaperBackground } from '../../src/core/background/paper-background';
 
 afterEach(() => {
   vi.unstubAllGlobals();

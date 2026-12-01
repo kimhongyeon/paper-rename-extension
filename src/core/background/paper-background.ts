@@ -1,7 +1,7 @@
 // 논문 쪽 서비스 워커 런타임: 설정·진단·Crossref 보강·리스너 등록·파일명 결정 흐름·메시지 처리 (PLAN.md 8.1).
 // 원본: legacy-paper/src/background.js → src/legacy/paper/background-core.ts(1단계) → 여기(2.18, 타입을 붙여 옮김).
 // 짝짓기·저장·탭 계보는 core/match의 모듈에 있다. chrome.* 콜백 호출과 hasChromeApi 검사는 6.9대로 그대로 둔다
-// (크롬에서 WXT의 browser는 chrome과 같다). @ts-nocheck인 legacy 모듈(filename, metadata)은 쓰는 함수의 모양을 적어 쓴다.
+// (크롬에서 WXT의 browser는 chrome과 같다). @ts-nocheck인 legacy 모듈(metadata)은 쓰는 함수의 모양을 적어 쓴다(파일명 규칙은 3.12부터 core).
 import { readBoundedText } from '../net/bounded-text';
 import { typeAllowsRename } from '../download/document-type';
 import { capContexts } from '../match/context-cap';

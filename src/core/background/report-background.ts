@@ -1,7 +1,7 @@
 // 보고서 쪽 서비스 워커 런타임: 상태 보존·설정·리스너 등록·파일명 결정 흐름·e-minwon 중계·메시지 처리 (PLAN.md 8.1).
 // 원본: legacy-archreport/src/background.js → src/legacy/report/background-core.ts(1단계) → 여기(2.18, 타입을 붙여 옮김).
 // 짝짓기는 core/match/report-match, ZIP 취소는 core/sites/modules/eminwon-zip에 있다. chrome.* 콜백 호출과
-// hasChromeApi 검사는 6.9대로 그대로 둔다. @ts-nocheck인 legacy 모듈(filename)은 쓰는 함수의 모양을 적어 쓴다.
+// hasChromeApi 검사는 6.9대로 그대로 둔다. 파일명 규칙은 3.12부터 core/format/filename을 쓴다.
 import { capContexts } from '../match/context-cap';
 import { createReportMatcher, reportDownloadValues as downloadValues } from '../match/report-match';
 import { createEminwonZip, isZipDownload } from '../sites/modules/eminwon-zip';

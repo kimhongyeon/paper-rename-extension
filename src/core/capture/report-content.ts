@@ -65,7 +65,7 @@ interface TableFacts {
   [key: string]: unknown;
 }
 
-/** legacy/report/page-extractors.ts(@ts-nocheck)에서 쓰는 함수의 모양 */
+/** legacy/report/page-extractors.ts에서 쓰는 함수의 모양 */
 interface ReportExtractorsApi {
   chooseEminwonDownloadTargetIndexes(...args: unknown[]): number[];
   classifyEminwonDownloadControl(control: unknown): string;

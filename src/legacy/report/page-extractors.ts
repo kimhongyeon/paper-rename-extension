@@ -6,7 +6,7 @@ import {
   stripPdfExtension as legacyStripPdfExtension,
 } from '../../core/format/file-name-parts';
 
-// 2.19: @ts-nocheck를 떼며 타입을 붙였다(본문은 그대로). filename.ts(@ts-nocheck)는 쓰는 함수의 모양을 적어 쓴다.
+// 2.19: @ts-nocheck를 떼며 타입을 붙였다(본문은 그대로). 파일 이름 도우미는 3.12부터 core/format/file-name-parts에서 가져온다.
 interface FilenameHelperApi {
   filenameFromUrl(url: unknown): string;
   stripPdfExtension(value: unknown): string;

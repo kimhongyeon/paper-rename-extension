@@ -1,7 +1,7 @@
 // 논문 페이지의 콘텐츠 스크립트 런타임: 켜짐 확인, 페이지 판정, 서지 모으기, 다운로드 클릭 감지와 정보 전송 (PLAN.md 8.1).
 // 원본: legacy-paper/src/content.js → src/legacy/paper/content-core.ts(1단계) → 여기(2.18, 타입을 붙여 옮김).
 // 상태 없는 컨트롤 판정과 상세 페이지 가져오기는 core/capture/paper-capture에 있다. 리스너 등록 순서는 그대로 둔다
-// (켜짐 확인이 클릭 리스너보다 먼저). @ts-nocheck인 legacy 모듈(filename, metadata)은 쓰는 함수의 모양을 적어 쓴다.
+// (켜짐 확인이 클릭 리스너보다 먼저). @ts-nocheck인 legacy 모듈(metadata)은 쓰는 함수의 모양을 적어 쓴다(파일명 규칙은 3.12부터 core).
 import {
   createPaperControlReader,
   detailUrlFromContainer,

@@ -1,0 +1,48 @@
+/* 팝업·옵션 화면의 공용 진입 CSS (PLAN.md 9.5, 3.8). 콘텐츠 스크립트에는 넣지 않는다.
+   색은 의미 토큰으로만 쓴다(bg-surface, text-text-muted …). 값은 아래 변수에 두고, 3.9에서 [data-theme=dark] 값을 더한다.
+   지금 값은 현재 논문 화면의 색(파랑 강조)을 따른다. */
+@import 'tailwindcss';
+
+:root {
+  color-scheme: light;
+  --surface: #ffffff;
+  --surface-raised: #ffffff;
+  --surface-sunken: #f6f7f9;
+  --text: #20242c;
+  --text-muted: #5b6474;
+  --border: #d9dee8;
+  --border-strong: #b8c1d1;
+  --primary: #0b6bcb;
+  --primary-hover: #0958a8;
+  --primary-soft: #e6f0fb;
+  --primary-contrast: #ffffff;
+  --accent: #9b5b1c;
+  --accent-soft: #fdf1e3;
+  --danger: #a13535;
+  --danger-soft: #fbeaea;
+  --focus: #0b6bcb;
+}
+
+@theme inline {
+  --color-surface: var(--surface);
+  --color-surface-raised: var(--surface-raised);
+  --color-surface-sunken: var(--surface-sunken);
+  --color-text: var(--text);
+  --color-text-muted: var(--text-muted);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-soft: var(--primary-soft);
+  --color-primary-contrast: var(--primary-contrast);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-focus: var(--focus);
+}
+
+body {
+  background-color: var(--surface);
+  color: var(--text);
+}

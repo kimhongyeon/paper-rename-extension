@@ -14,7 +14,7 @@ import { adapterByLegacySource } from '../sites/adapter-match';
 import type { ExtractInput, Extractor } from './types';
 import { bodyYear, extractAuthorsBySelector, extractTitle } from './heuristic/fallback';
 import { applyFactsToMetadata, collectFactsFromDocument } from './heuristic/table-labels';
-import { parseDcollectionDom, parseKciCitationText, parseKciDom } from './sites/legacy-dom';
+import { parseDcollectionDom, parseKciCitationText, parseKciDom } from './sites/modules';
 import { findDoi } from './standard/doi';
 import { sourcedFromFields, STANDARD_EXTRACTORS } from './standard/extractors';
 import type { PaperFields } from './standard/meta-tags';

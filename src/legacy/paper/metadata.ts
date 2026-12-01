@@ -65,7 +65,7 @@ import {
   parseKciCitationText,
   parseKciDom,
   parseKciVolumeText,
-} from '../../core/extract/sites/legacy-dom';
+} from '../../core/extract/sites/modules';
 
 const SOURCES = constants.SOURCES || {};
 

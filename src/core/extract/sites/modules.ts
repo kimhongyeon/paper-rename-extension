@@ -1,6 +1,8 @@
-// 사이트 DOM 파서(임시) (PLAN.md 10.1, 4.3): KCI 상세 화면·KCI 인용 문구·dCollection 상세 화면.
-// legacy metadata의 parseKciDom·parseKciCitationText·parseDcollectionDom을 그대로 옮겼다(동작은 같다).
-// 4.6에서 선언형 사이트 어댑터로 바꾸면 이 파일은 지운다. 그때까지 파이프라인에서는 'site-adapter' 출처 하나로 돈다.
+// 사이트 코드 모듈 (PLAN.md 10.1·10.3, 4.3·4.6): KCI 상세 화면(kci-dom)·KCI 인용 문구(kci-citation)·dCollection 상세 화면(dcollection-dom).
+// legacy metadata의 parseKciDom·parseKciCitationText·parseDcollectionDom을 그대로 옮겼다(동작은 같다). 파이프라인에서는
+// 'site-adapter' 출처 하나로 돌고, 어댑터의 modules가 고른다(core/extract/paper).
+// 4.6 결정: 선언형 fields로 바꾸지 않았다. KCI 저자의 "한글 /Romanized" 떼기, 권호·쪽 글의 해석, dCollection의 라벨 목록(.eleName·.eleMeta)은
+// 선택자만으로 쓸 수 없는 절차라 형식이 정한 대로 이름 있는 코드 모듈로 둔다.
 // 모양이 정해지지 않은 필드 묶음을 다뤄 이 파일은 any를 쓴다.
 /* eslint-disable @typescript-eslint/no-explicit-any -- 위 이유 */
 import {

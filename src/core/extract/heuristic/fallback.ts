@@ -22,7 +22,6 @@ export function extractTitle(
   rules: TextRules = koTextRules,
 ): { titleMain: string; titleSub: string } {
   const sourceTitleSelectors: Record<string, string[]> = {
-    RISS: ['#thesisInfoDiv .title', '#thesisInfoDiv h3', '.thesisInfo .title'],
     // KCI는 h3/h2가 사이트 UI 문구(메뉴, 섹션 제목)인 경우가 많아 일반 헤딩 폴백을 쓰지 않는다.
     KCI: ['#artiTitle', '.article-title', "meta[name='citation_title']"],
     KISS: ['.articleTitle', '.title', 'h3', 'h2'],

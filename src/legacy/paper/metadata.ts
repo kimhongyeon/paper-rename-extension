@@ -326,7 +326,6 @@ function isAcademicMainPage(url) {
     const parsed = new URL(constants.sitePolicy.academicSourceUrl(url));
     const host = parsed.hostname;
     const path = parsed.pathname.toLowerCase();
-    if (/riss/i.test(host) && (path === '/' || path === '/index.do')) return true;
     if (/dbpia/i.test(host) && (path === '/' || path === '/index.do')) return true;
     if (/kiss.*kstudy/i.test(host) && (path === '/' || path === '/index' || path === '/index.do')) return true;
     if (/kci\.go\.kr/i.test(host) && (path === '/' || path === '/kciportal/main.kci' || path === '/kciportal/land.kci'))
@@ -355,7 +354,6 @@ function isAcademicListPage(url, knownSource) {
     // 불투명 프록시는 호스트로 사이트를 알 수 없으니 문서 지문으로 알아낸 출처를 쓴다.
     const is = (hostPattern, sourceKey) =>
       hostPattern.test(host) || (knownSource && knownSource === SOURCES[sourceKey]);
-    if (is(/riss/i, 'RISS') && /\/search\/(?:search|result)/i.test(path)) return true;
     if (is(/dcollection/i, 'DCOLLECTION') && /^\/search(?:\/|$)/i.test(path)) return true;
     // KCI 검색 결과 화면은 페이지 전체 추출이 사이트 문구로 오염되므로
     // 목록 페이지로 간주해 행(row) 단위 파싱만 사용한다.

@@ -24,6 +24,8 @@ const DETAILS: ReadonlyArray<readonly [string, AdapterDetails]> = [
         paths: [cs('(?:^|/)search/detail/DetailView\\.do$')],
         titles: ['\\bRISS\\b|학술연구정보서비스'],
       },
+      pages: { main: [{ pathIs: ['/', '/index.do'] }], list: [{ path: '/search/(?:search|result)' }] },
+      titleHints: ['#thesisInfoDiv .title', '#thesisInfoDiv h3', '.thesisInfo .title'],
     },
   ],
   [

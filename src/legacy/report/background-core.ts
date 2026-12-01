@@ -2,6 +2,7 @@
 // 원본: legacy-archreport/src/background.js. 1단계 이식: 모듈 최상위 상태를 팩토리 안으로 옮기고,
 // 공존 프로토콜(coop.js)과 다운로드·메시지 리스너 등록을 뺐다. 그 밖의 본문은 그대로다.
 // chrome.* 콜백 호출과 hasChromeApi 검사는 2.18까지 그대로 둔다(크롬에서 WXT의 browser는 chrome과 같다).
+import { capContexts } from '../../core/match/context-cap';
 import { typeAllowsRename } from '../../core/download/document-type';
 import { runDecisionWithCallback } from '../../core/download/run-decision';
 import { isSaneReportContext } from '../../core/messaging/guard';
@@ -24,7 +25,6 @@ export function createReportBackground(options = {}) {
   const EMINWON_RELAY_MAX_CONTEXTS = 50;
   const STORAGE_KEY = constants.SETTINGS_STORAGE_KEY;
   const CONTEXT_TTL_MS = 30 * 60 * 1000;
-  const MAX_CONTEXTS = 30;
   const DOWNLOAD_STATE_TTL_MS = 10 * 60 * 1000;
   const DOWNLOAD_FILENAME_LISTENER_IDLE_MS = 2 * 60 * 1000;
   const ZIP_REMOVE_RETRY_DELAYS_MS = [0, 500, 2000];
@@ -266,9 +266,8 @@ export function createReportBackground(options = {}) {
   }
 
   function cleanupContexts(now) {
-    pendingContexts = pendingContexts
-      .filter((entry) => now - entry.context.capturedAt < CONTEXT_TTL_MS)
-      .slice(-MAX_CONTEXTS);
+    // B10(PLAN.md 8절): 전체 30개 대신 탭마다 30개, 전체 200개.
+    pendingContexts = capContexts(pendingContexts.filter((entry) => now - entry.context.capturedAt < CONTEXT_TTL_MS));
 
     for (const [tabId, entry] of Object.entries(tabSources)) {
       if (!entry || now - entry.capturedAt >= CONTEXT_TTL_MS) {

@@ -4,6 +4,7 @@
 // chrome.* 콜백 호출과 hasChromeApi 검사는 2.18까지 그대로 둔다(크롬에서 WXT의 browser는 chrome과 같다).
 import { readBoundedText } from '../../core/net/bounded-text';
 import { typeAllowsRename } from '../../core/download/document-type';
+import { capContexts } from '../../core/match/context-cap';
 import * as constants from './constants';
 import * as filenameModule from './filename';
 import * as metadataModule from './metadata';
@@ -126,9 +127,11 @@ export function createPaperBackground(options = {}) {
 
   function cleanupContexts(now) {
     const currentTime = Number(now) || Date.now();
-    pendingContexts = pendingContexts
-      .filter((entry) => entry && entry.context && currentTime - entry.context.capturedAt < constants.CONTEXT_TTL_MS)
-      .slice(-constants.MAX_CONTEXTS);
+    pendingContexts = pendingContexts.filter(
+      (entry) => entry && entry.context && currentTime - entry.context.capturedAt < constants.CONTEXT_TTL_MS,
+    );
+    // B10(PLAN.md 8절): 전체 30개 대신 탭마다 30개, 전체 200개.
+    pendingContexts = capContexts(pendingContexts);
   }
 
   function hasContextMetadata(context) {
@@ -373,15 +376,17 @@ export function createPaperBackground(options = {}) {
             entry.context && entry.context.downloadUrl,
             entry.context && entry.context.capturedAt,
           ]);
-        pendingContexts = Array.from(
-          new Map(stored.concat(pendingContexts).map((entry) => [key(entry), entry])).values(),
-        ).slice(-constants.MAX_CONTEXTS);
+        pendingContexts = capContexts(
+          Array.from(new Map(stored.concat(pendingContexts).map((entry) => [key(entry), entry])).values()),
+        );
       }
       const storedPages =
         result && Array.isArray(result[PAGE_CONTEXTS_STORAGE_KEY]) ? result[PAGE_CONTEXTS_STORAGE_KEY] : [];
-      pageContexts = Array.from(
-        new Map(storedPages.concat(pageContexts).map((entry) => [`${entry.tabId}:${entry.frameId}`, entry])).values(),
-      ).slice(-constants.MAX_CONTEXTS);
+      pageContexts = capContexts(
+        Array.from(
+          new Map(storedPages.concat(pageContexts).map((entry) => [`${entry.tabId}:${entry.frameId}`, entry])).values(),
+        ),
+      );
       if (forgottenTabsDuringRestore.size) {
         forgottenTabsDuringRestore.forEach(applyTabRemovalToState);
         forgottenTabsDuringRestore.clear();
@@ -1336,7 +1341,7 @@ export function createPaperBackground(options = {}) {
     pendingContexts.push(entry);
     pageContexts = pageContexts.filter((page) => page.tabId !== tabId || page.frameId !== frameId);
     pageContexts.push(entry);
-    pageContexts = pageContexts.slice(-constants.MAX_CONTEXTS);
+    pageContexts = capContexts(pageContexts);
     cleanupContexts(Date.now());
     persistContexts();
     enrichContextWithCrossref(entry);

@@ -60,7 +60,6 @@ const ACTION = {
 const CONTEXT_TTL_MS = 30 * 60 * 1000;
 // RISS 상세 페이지 보강을 기다리는 최대 딜레이
 const CONTEXT_SETTLE_DELAY_MS = 800;
-const MAX_CONTEXTS = 30;
 const MAX_DOWNLOAD_DIAGNOSTICS = 20;
 
 // 파일명 최대 길이 기본값 / 허용 범위 (사용자 설정, 문자 수 기준)
@@ -117,7 +116,6 @@ export {
   isKnownAcademicSite,
   isBlacklistedSite,
   KNOWN_HOST_PATTERNS,
-  MAX_CONTEXTS,
   MAX_DOWNLOAD_DIAGNOSTICS,
   MAX_FILENAME_LENGTH_DEFAULT,
   MAX_FILENAME_LENGTH_MIN,

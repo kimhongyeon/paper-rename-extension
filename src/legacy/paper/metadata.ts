@@ -327,7 +327,6 @@ function isAcademicMainPage(url) {
     const host = parsed.hostname;
     const path = parsed.pathname.toLowerCase();
     if (/dbpia/i.test(host) && (path === '/' || path === '/index.do')) return true;
-    if (/kiss.*kstudy/i.test(host) && (path === '/' || path === '/index' || path === '/index.do')) return true;
     if (/earticle/i.test(host) && (path === '/' || path === '/index.html')) return true;
     if (/scholar.*kyobobook/i.test(host) && (path === '/' || path === '/main.ink')) return true;
     if (/scienceon/i.test(host) && (path === '/' || path === '/main/mainform.do')) return true;

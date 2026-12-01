@@ -56,6 +56,8 @@ const DETAILS: ReadonlyArray<readonly [string, AdapterDetails]> = [
         paths: [cs('(?:^|/)Detail/Ar$'), cs('(?:^|/)thesis/thesis-view\\.asp$')],
         titles: ['\\bKISS\\b|한국학술정보'],
       },
+      pages: { main: [{ pathIs: ['/', '/index', '/index.do'] }] },
+      titleHints: ['.articleTitle', '.title', 'h3', 'h2'],
     },
   ],
   [

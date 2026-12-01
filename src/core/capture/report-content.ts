@@ -19,7 +19,11 @@ import { capText, PAGE_TEXT_MAX_CHARS } from '../config/limits';
 import { findPdfName, isFilenameForbidden } from '../text/pdf-name';
 import * as constants from '../../legacy/report/constants';
 import * as legacyExtractors from '../../legacy/report/page-extractors';
-import * as legacyFilename from '../../legacy/report/filename';
+import {
+  deriveAttachmentTitle as legacyDeriveAttachmentTitle,
+  mergeSettings as legacyMergeSettings,
+  withDerivedContext as legacyWithDerivedContext,
+} from '../../legacy/report/filename';
 import type { ChromeApi } from '../browser/chrome-api';
 
 // 전역 chrome(테스트에서는 가짜 객체)을 부를 때 읽는다. 타입만 붙인다(2.18).
@@ -105,7 +109,12 @@ interface QueueWaiter {
   timeoutId: number;
   done: (result: Record<string, unknown>) => void;
 }
-const filename = legacyFilename as unknown as ReportFilenameApi;
+// 이름으로 가져와 쓰는 함수만 번들에 남게 한다(모듈 객체를 통째로 넘기면 3.4의 새 엔진까지 콘텐츠 스크립트에 들어간다).
+const filename: ReportFilenameApi = {
+  deriveAttachmentTitle: legacyDeriveAttachmentTitle as unknown as ReportFilenameApi['deriveAttachmentTitle'],
+  mergeSettings: legacyMergeSettings as unknown as ReportFilenameApi['mergeSettings'],
+  withDerivedContext: legacyWithDerivedContext as unknown as ReportFilenameApi['withDerivedContext'],
+};
 
 export function startReportContent() {
   const MESSAGE_TYPE = constants && constants.MESSAGES.DOWNLOAD_CONTEXT;

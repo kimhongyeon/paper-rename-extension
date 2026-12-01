@@ -1,14 +1,18 @@
 // 원본: legacy-archreport/src/page-extractors.js. 1단계 이식: 본문 로직은 그대로 두고 모듈 형식만 바꿨다.
 import { capText, FIELD_TEXT_MAX_CHARS, PAGE_TEXT_MAX_CHARS } from '../../core/config/limits';
 import { findPdfName, isLineBreak } from '../../core/text/pdf-name';
-import * as legacyFilenameHelper from './filename';
+import { filenameFromUrl as legacyFilenameFromUrl, stripPdfExtension as legacyStripPdfExtension } from './filename';
 
 // 2.19: @ts-nocheck를 떼며 타입을 붙였다(본문은 그대로). filename.ts(@ts-nocheck)는 쓰는 함수의 모양을 적어 쓴다.
 interface FilenameHelperApi {
   filenameFromUrl(url: unknown): string;
   stripPdfExtension(value: unknown): string;
 }
-const filenameHelper = legacyFilenameHelper as unknown as FilenameHelperApi;
+// 이름으로 가져와 쓰는 함수만 번들에 남게 한다(콘텐츠 스크립트에 새 엔진이 들어가지 않게).
+const filenameHelper: FilenameHelperApi = {
+  filenameFromUrl: legacyFilenameFromUrl as unknown as FilenameHelperApi['filenameFromUrl'],
+  stripPdfExtension: legacyStripPdfExtension as unknown as FilenameHelperApi['stripPdfExtension'],
+};
 
 /** 다운로드 컨트롤로 쓰이는 요소(a, button, input, img 등) */
 type ControlElement = Element & { value?: string; dataset?: DOMStringMap };

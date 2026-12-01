@@ -12,8 +12,23 @@ import {
 } from './paper-capture';
 import type { ControlLike } from './paper-capture';
 import * as constants from '../../legacy/paper/constants';
-import * as legacyFilename from '../../legacy/paper/filename';
-import * as legacyMetadata from '../../legacy/paper/metadata';
+import {
+  filenameFromUrl as legacyFilenameFromUrl,
+  safeSettings as legacySafeSettings,
+} from '../../legacy/paper/filename';
+import {
+  blankMetadata as legacy_blankMetadata,
+  detectSource as legacy_detectSource,
+  extractDcollectionId as legacy_extractDcollectionId,
+  extractFromDocument as legacy_extractFromDocument,
+  hasScholarlyMetadata as legacy_hasScholarlyMetadata,
+  isAcademicListPage as legacy_isAcademicListPage,
+  isUsableTitle as legacy_isUsableTitle,
+  normalizeSpaces as legacy_normalizeSpaces,
+  parseResultText as legacy_parseResultText,
+  parseScholarResultRow as legacy_parseScholarResultRow,
+  pathSignatureSource as legacy_pathSignatureSource,
+} from '../../legacy/paper/metadata';
 import type { ChromeApi } from '../browser/chrome-api';
 import type { StoredMetadata } from '../match/context-store';
 
@@ -48,7 +63,11 @@ interface PaperMetadataApi {
   parseScholarResultRow(row: unknown, url?: unknown): PaperMetadata;
   pathSignatureSource(url?: unknown): string;
 }
-const filenameModule = legacyFilename as unknown as PaperFilenameApi;
+// 이름으로 가져와 쓰는 함수만 번들에 남게 한다(모듈 객체를 통째로 넘기면 3.4의 새 엔진까지 콘텐츠 스크립트에 들어간다).
+const filenameModule: PaperFilenameApi = {
+  safeSettings: legacySafeSettings as unknown as PaperFilenameApi['safeSettings'],
+  filenameFromUrl: legacyFilenameFromUrl as unknown as PaperFilenameApi['filenameFromUrl'],
+};
 
 /** 백그라운드로 보내는 다운로드 정보 */
 interface PaperContext {
@@ -61,7 +80,19 @@ interface PaperContext {
   capturedAt: number;
   [key: string]: unknown;
 }
-const metadataModule = legacyMetadata as unknown as PaperMetadataApi;
+const metadataModule: PaperMetadataApi = {
+  blankMetadata: legacy_blankMetadata as unknown as PaperMetadataApi['blankMetadata'],
+  detectSource: legacy_detectSource as unknown as PaperMetadataApi['detectSource'],
+  extractDcollectionId: legacy_extractDcollectionId as unknown as PaperMetadataApi['extractDcollectionId'],
+  extractFromDocument: legacy_extractFromDocument as unknown as PaperMetadataApi['extractFromDocument'],
+  hasScholarlyMetadata: legacy_hasScholarlyMetadata as unknown as PaperMetadataApi['hasScholarlyMetadata'],
+  isAcademicListPage: legacy_isAcademicListPage as unknown as PaperMetadataApi['isAcademicListPage'],
+  isUsableTitle: legacy_isUsableTitle as unknown as PaperMetadataApi['isUsableTitle'],
+  normalizeSpaces: legacy_normalizeSpaces as unknown as PaperMetadataApi['normalizeSpaces'],
+  parseResultText: legacy_parseResultText as unknown as PaperMetadataApi['parseResultText'],
+  parseScholarResultRow: legacy_parseScholarResultRow as unknown as PaperMetadataApi['parseScholarResultRow'],
+  pathSignatureSource: legacy_pathSignatureSource as unknown as PaperMetadataApi['pathSignatureSource'],
+};
 
 export function startPaperContent() {
   // 2.15(PLAN.md S15): 논문 기능이 꺼져 있으면 페이지 정보를 모으지도, 보내지도, 상세 페이지를 가져오지도 않는다.

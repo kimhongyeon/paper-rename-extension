@@ -12,6 +12,42 @@ import * as filenameModule from './filename';
 import * as metadataModule from './metadata';
 
 export function startPaperContent() {
+  // 2.15(PLAN.md S15): 논문 기능이 꺼져 있으면 페이지 정보를 모으지도, 보내지도, 상세 페이지를 가져오지도 않는다.
+  // 설정을 읽기 전(null)에 생긴 전송은 읽은 뒤 켜져 있을 때만 보낸다. 저장소를 못 쓰는 환경이면 켜진 것으로 본다.
+  let paperEnabled = null;
+  const waitingForSettings = [];
+  function applyPaperSettings(stored) {
+    paperEnabled = filenameModule.safeSettings(stored).enabled !== false;
+    const queued = waitingForSettings.splice(0);
+    if (paperEnabled) queued.forEach((fn) => fn());
+  }
+  function whenPaperEnabled(fn) {
+    if (paperEnabled === null) {
+      waitingForSettings.push(fn);
+      return;
+    }
+    if (paperEnabled) fn();
+  }
+  try {
+    if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.sync && chrome.storage.sync.get) {
+      chrome.storage.sync.get(constants.SETTINGS_STORAGE_KEY, (result) => {
+        void (chrome.runtime && chrome.runtime.lastError);
+        applyPaperSettings(result && result[constants.SETTINGS_STORAGE_KEY]);
+      });
+      if (chrome.storage.onChanged && chrome.storage.onChanged.addListener) {
+        chrome.storage.onChanged.addListener((changes, areaName) => {
+          if (areaName === 'sync' && changes[constants.SETTINGS_STORAGE_KEY]) {
+            applyPaperSettings(changes[constants.SETTINGS_STORAGE_KEY].newValue);
+          }
+        });
+      }
+    } else {
+      applyPaperSettings(undefined);
+    }
+  } catch (_error) {
+    applyPaperSettings(undefined);
+  }
+
   function currentTitleText() {
     return (document.title || '').toLowerCase();
   }
@@ -503,6 +539,10 @@ export function startPaperContent() {
   }
 
   function sendContext(context) {
+    whenPaperEnabled(() => sendContextNow(context));
+  }
+
+  function sendContextNow(context) {
     if (!canUseRuntimeMessaging()) {
       return;
     }
@@ -680,6 +720,9 @@ export function startPaperContent() {
   }
 
   function handlePossibleDownload(event) {
+    if (paperEnabled === false) {
+      return;
+    }
     if (constants && typeof constants.isBlacklistedSite === 'function' && constants.isBlacklistedSite(pageUrl())) {
       return;
     }
@@ -778,7 +821,7 @@ export function startPaperContent() {
 
   let initialFingerprint = '';
   function sendInitialContext() {
-    if (!activate()) {
+    if (paperEnabled === false || !activate()) {
       return;
     }
     const metadata = getCurrentMetadata();

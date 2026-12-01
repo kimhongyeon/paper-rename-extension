@@ -3,7 +3,8 @@
 import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { renderPaperBibtex, renderPaperRis } from '../../../src/core/format/paper-export';
-import { renderPaperCitation, renderReportCitation } from '../../../src/core/format/render';
+import { renderReportCitation } from '../../../src/core/format/render';
+import { renderFullCitation } from '../../helpers/legacy-paper-citation';
 import * as metadata from '../../../src/legacy/paper/metadata';
 
 type Meta = Record<string, unknown>;
@@ -58,7 +59,8 @@ describe('paper citation', () => {
     for (const [label, meta] of samples) {
       it(`${JSON.stringify(settings)} / ${label}`, () => {
         // 3.4 전환 전에 legacy와 같음을 확인했다. 전환 뒤에는 그 결과를 스냅숏으로 고정한다.
-        expect(renderPaperCitation(meta, settings)).toMatchSnapshot();
+        // 3.12: legacy 설정 → 마이그레이션과 같은 변환 → 프리셋의 인용문(같은 스냅숏).
+        expect(renderFullCitation(meta, settings)).toMatchSnapshot();
       });
     }
   }

@@ -1,4 +1,5 @@
-// 사용자 프리셋 이름과 저장된 프리셋을 검사한다 (PLAN.md S13, 2.13).
+// legacy 사용자 프리셋(paperRenameCustomPresets) 이름과 내용을 검사한다 (PLAN.md S13, 2.13).
+// 3.12부터는 마이그레이션(3.7)만 쓴다(새 프리셋 이름은 template-schema가 검사한다).
 // - 원본은 PRESETS[이름]으로 내장 프리셋과 겹치는지 봤다. 'toString'처럼 Object.prototype에 있는 이름도
 //   내장 프리셋으로 오인했고, '__proto__'로 저장하면 객체의 원형이 바뀌어 프리셋이 사라졌다.
 // - 이제 자기 속성만 보고(Object.hasOwn), 원형을 건드리는 이름은 받지 않으며, 프리셋 묶음은 원형 없는 객체에 담는다.
@@ -34,25 +35,6 @@ export function checkPresetName(raw: unknown, builtinNames: Iterable<string>): P
   return { ok: true, name };
 }
 
-export function presetNameMessage(reason: Exclude<PresetNameCheck, { ok: true }>['reason']): string {
-  switch (reason) {
-    case 'too-long':
-      return `프리셋 이름은 ${PRESET_NAME_MAX_CHARS}자까지 쓸 수 있습니다.`;
-    case 'control':
-      return '프리셋 이름에 줄바꿈이나 제어 문자를 쓸 수 없습니다.';
-    case 'reserved':
-    case 'builtin':
-      return '기본 프리셋 이름이나 예약된 이름과 겹칠 수 없습니다.';
-    default:
-      return '프리셋 이름을 입력해 주세요.';
-  }
-}
-
-/** 원형이 없는 빈 프리셋 묶음 */
-export function emptyCustomPresets(): CustomPresets {
-  return Object.create(null) as CustomPresets;
-}
-
 function sanitizeToken(token: unknown): PresetToken | null {
   if (!token || typeof token !== 'object') return null;
   const { kind, value, text } = token as Record<string, unknown>;
@@ -79,7 +61,7 @@ export function sanitizeCustomPreset(raw: unknown): CustomPreset | null {
 
 /** 저장소에서 읽은 프리셋 묶음을 검사한다. 이름이나 내용이 맞지 않는 항목은 버린다. */
 export function sanitizeCustomPresets(raw: unknown, builtinNames: Iterable<string>): CustomPresets {
-  const result = emptyCustomPresets();
+  const result = Object.create(null) as CustomPresets;
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return result;
   const builtins = [...builtinNames];
   let count = 0;

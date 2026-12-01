@@ -152,7 +152,72 @@ async function main() {
     await b.goto(options, `chrome-extension://${extId}/options.html`);
     await sleep(1500);
     const title = await b.evalPage(options, 'document.title');
-    check(title === '국가유산 보고서 파일명 설정', `옵션 페이지가 열린다 (${title})`);
+    check(title === '논문·보고서 PDF 인용식 파일명 설정', `옵션 페이지가 열린다 (${title})`);
+    // 3.11: React 옵션 페이지. 양식·일반·사이트 세 탭.
+    const optionTabs = () =>
+      b
+        .evalPage(
+          options,
+          "JSON.stringify([...document.querySelectorAll('[role=tablist][aria-label=설정] [role=tab]')].map((e) => e.textContent))",
+        )
+        .then(JSON.parse);
+    const clickOption = (name) =>
+      b.evalPage(
+        options,
+        `[...document.querySelectorAll('[role=tab]')].find((e) => e.textContent === ${JSON.stringify(name)}).click()`,
+      );
+    const shootOptions = async (name) => {
+      if (!process.env.E2E_SCREENSHOT_DIR) return;
+      const shot = await b.cdp.send(
+        'Page.captureScreenshot',
+        { format: 'png', captureBeyondViewport: true },
+        options.sessionId,
+      );
+      fs.writeFileSync(path.join(process.env.E2E_SCREENSHOT_DIR, `${name}.png`), Buffer.from(shot.data, 'base64'));
+    };
+    const setTheme = (theme) =>
+      b.evalPage(
+        options,
+        `chrome.storage.sync.get('settings').then((r) => chrome.storage.sync.set({ settings: { ...r.settings, theme: '${theme}' } })).then(() => true)`,
+      );
+    check((await optionTabs()).join() === '양식,일반,사이트', '옵션 페이지에 세 탭이 있다');
+    const optionText = () => b.evalPage(options, 'document.body.innerText');
+    check(
+      (await optionText()).includes('기본 확장 양식') && (await optionText()).includes('미리보기'),
+      '양식 탭: 목록과 미리보기',
+    );
+    // 새 양식 → 저장하면 내 양식에 생긴다
+    await b.evalPage(
+      options,
+      "[...document.querySelectorAll('button')].find((e) => e.textContent === '새 양식').click()",
+    );
+    await sleep(200);
+    await b.evalPage(options, "[...document.querySelectorAll('button')].find((e) => e.textContent === '저장').click()");
+    await sleep(500);
+    const presetIndex = await b.evalPage(
+      options,
+      "chrome.storage.sync.get('presetIndex').then((r) => (r.presetIndex || []).length)",
+    );
+    check(presetIndex === 1, `새 양식을 저장하면 sync에 들어간다 (${presetIndex})`);
+    await setTheme('light');
+    await sleep(300);
+    await shootOptions('options-presets-light');
+    await setTheme('dark');
+    await sleep(300);
+    await shootOptions('options-presets-dark');
+    await clickOption('일반');
+    await sleep(300);
+    check((await optionText()).includes('파일 이름 최대 길이'), '일반 탭');
+    await shootOptions('options-general-dark');
+    await clickOption('사이트');
+    await sleep(300);
+    check(
+      (await optionText()).includes('사이트 허용하기') && (await optionText()).includes('허용한 사이트'),
+      '사이트 탭',
+    );
+    await setTheme('light');
+    await sleep(300);
+    await shootOptions('options-sites-light');
     check(optionErrors.length === 0, `옵션 페이지에 콘솔 오류가 없다 ${JSON.stringify(optionErrors)}`);
   } catch (error) {
     check(false, error.message);

@@ -1,0 +1,244 @@
+// 3.11(PLAN.md 9.5): React 옵션 페이지. 저장소는 WXT fakeBrowser, 설정 변경은 콜백으로 본다.
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { DEFAULT_SETTINGS, readSettings, type Settings } from '../../../src/core/config/settings';
+import type { Template } from '../../../src/core/format/template';
+import { listUserPresets, saveUserPreset, USER_PRESETS_MAX } from '../../../src/core/storage/user-presets';
+import { GeneralPanel } from '../../../src/ui/options/GeneralPanel';
+import { OptionsApp } from '../../../src/ui/options/OptionsApp';
+import { PresetEditor } from '../../../src/ui/options/PresetEditor';
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+function renderEditor(settings: Settings = DEFAULT_SETTINGS) {
+  const onSettingsChange = vi.fn();
+  const downloadFile = vi.fn();
+  render(<PresetEditor settings={settings} onSettingsChange={onSettingsChange} downloadFile={downloadFile} />);
+  return { onSettingsChange, downloadFile };
+}
+
+const preview = (label: string) => {
+  const dt = within(screen.getByRole('region', { name: '미리보기' })).getByText(label);
+  return (dt.nextElementSibling as HTMLElement).textContent;
+};
+
+const mine: Template = {
+  id: 'draft',
+  name: '연도 먼저',
+  locale: 'ko',
+  byType: {
+    default: [
+      { kind: 'field', field: 'year' },
+      { kind: 'text', text: ' ' },
+      { kind: 'field', field: 'title' },
+    ],
+  },
+};
+
+describe('양식 편집기', () => {
+  it('기본 양식은 고칠 수 없고, 복제해서 고친 뒤 저장하면 내 양식이 된다', async () => {
+    renderEditor();
+    expect(await screen.findByText('기본 양식(고칠 수 없음)')).toBeTruthy();
+    expect(preview('일반 논문')).toBe(
+      '김영희·박철수, 2025, 「근대 문학의 매체성과 독자: 잡지 문화를 중심으로」, 『한국문학연구』 42(3), 한국문학회.pdf',
+    );
+    await userEvent.click(screen.getByRole('button', { name: '복제해서 고치기' }));
+    const name = screen.getByLabelText('이름') as HTMLInputElement;
+    expect(name.value).toBe('기본 확장 양식 사본');
+    await userEvent.click(screen.getByRole('button', { name: '저장' }));
+    expect(await screen.findByText('저장했습니다.')).toBeTruthy();
+    const saved = await listUserPresets();
+    expect(saved.map((preset) => preset.name)).toEqual(['기본 확장 양식 사본']);
+    expect(within(screen.getByRole('navigation', { name: '양식 목록' })).getByText('기본 확장 양식 사본')).toBeTruthy();
+  });
+
+  it('팔레트로 넣고 고른 칩의 옵션을 바꾸면 미리보기가 따라간다', async () => {
+    renderEditor();
+    await userEvent.click(await screen.findByRole('button', { name: '새 양식' }));
+    // 새 양식은 기본 양식에서 시작한다. 칩을 모두 지우고 새로 넣는다.
+    const chips = () =>
+      screen.queryAllByRole('button').filter((b) => /번째\)$/.test(b.getAttribute('aria-label') ?? ''));
+    while (chips().length) {
+      chips()[0]!.focus();
+      await userEvent.keyboard('{Delete}');
+    }
+    await userEvent.click(screen.getByRole('button', { name: '연도 넣기' }));
+    await userEvent.click(screen.getByRole('button', { name: '␣ 넣기' }));
+    await userEvent.click(screen.getByRole('button', { name: '제목 넣기' }));
+    expect(preview('일반 논문')).toBe('2025 「근대 문학의 매체성과 독자: 잡지 문화를 중심으로」.pdf');
+    // 마지막에 넣은 제목 칩이 골라져 있다: 괄호를 『』로
+    await userEvent.selectOptions(screen.getByLabelText('괄호'), 'double-corner');
+    expect(preview('일반 논문')).toBe('2025 『근대 문학의 매체성과 독자: 잡지 문화를 중심으로』.pdf');
+    await userEvent.selectOptions(screen.getByLabelText('괄호'), 'none');
+    expect(preview('일반 논문')).toBe('2025 근대 문학의 매체성과 독자: 잡지 문화를 중심으로.pdf');
+  });
+
+  it('키보드로 칩을 옮긴다(Alt+←), 옵션 칸의 단추로도', async () => {
+    renderEditor();
+    await userEvent.click(await screen.findByRole('button', { name: '새 양식' }));
+    const year = screen.getByRole('button', { name: '연도 (3번째)' });
+    year.focus();
+    await userEvent.keyboard('{Alt>}{ArrowLeft}{ArrowLeft}{/Alt}');
+    // 연도가 맨 앞으로: 구분 글자(", ")는 두 값 사이에만 나오므로 연도와 저자가 붙는다.
+    expect(screen.getByRole('button', { name: '연도 (1번째)' })).toBe(document.activeElement);
+    expect(preview('일반 논문').startsWith('2025김영희·박철수, ')).toBe(true);
+    // 키보드로 옮긴 칩이 골라져 있다: 옵션 칸의 단추로 한 칸 뒤로
+    await userEvent.click(screen.getByRole('button', { name: '뒤로 옮기기' }));
+    expect(screen.getByRole('button', { name: '연도 (2번째)' })).toBeTruthy();
+  });
+
+  it('묶음을 넣고 그 안에 항목을 넣는다, 비면 통째로 빠진다', async () => {
+    renderEditor();
+    await userEvent.click(await screen.findByRole('button', { name: '새 양식' }));
+    await userEvent.click(screen.getByRole('button', { name: '( 묶음 ) 넣기' }));
+    const before = preview('일반 논문');
+    expect(before.includes('()')).toBe(false);
+    // 묶음이 골라진 채로 쪽을 누르면 묶음 안에 들어간다
+    await userEvent.click(screen.getByRole('button', { name: '쪽 넣기' }));
+    expect(screen.getByRole('button', { name: /쪽 \(묶음 안 1번째\)/ })).toBeTruthy();
+    expect(preview('일반 논문')).toMatch(/\(15-42쪽\)\.pdf$/);
+  });
+
+  it('학위논문용 배열을 따로 만들 수 있다', async () => {
+    await saveUserPreset(mine);
+    renderEditor();
+    await userEvent.click(await screen.findByRole('button', { name: /연도 먼저/ }));
+    await userEvent.click(screen.getByRole('tab', { name: '학위논문' }));
+    expect(screen.getByText('학위논문도 기본 배열을 씁니다.')).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: '학위논문용 따로 만들기' }));
+    await userEvent.click(screen.getByRole('button', { name: '저자 넣기' }));
+    expect(preview('학위논문')).toBe('2024 『백제 한성기 토기의 편년』이수민.pdf');
+    expect(preview('일반 논문')).toBe('2025 「근대 문학의 매체성과 독자: 잡지 문화를 중심으로」.pdf');
+  });
+
+  it('저장하지 않고 다른 양식으로 가려 하면 먼저 묻는다(confirm 창 없이)', async () => {
+    const confirmSpy = vi.fn();
+    vi.stubGlobal('confirm', confirmSpy);
+    renderEditor();
+    await userEvent.click(await screen.findByRole('button', { name: '새 양식' }));
+    await userEvent.click(screen.getByRole('button', { name: /APA/ }));
+    expect(screen.getByRole('alert').textContent).toContain('저장하지 않은 변경이 있습니다');
+    await userEvent.click(screen.getByRole('button', { name: '계속 고치기' }));
+    expect(screen.getByLabelText('이름')).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: /APA/ }));
+    await userEvent.click(screen.getByRole('button', { name: '버리고 이동' }));
+    expect(screen.queryByLabelText('이름')).toBeNull();
+    expect(confirmSpy).not.toHaveBeenCalled();
+  });
+
+  it('저장 실패(상한)를 알린다', async () => {
+    for (let i = 0; i < USER_PRESETS_MAX; i++) await saveUserPreset({ ...mine, name: `양식 ${i}` });
+    renderEditor();
+    await userEvent.click(await screen.findByRole('button', { name: '새 양식' }));
+    await userEvent.click(screen.getByRole('button', { name: '저장' }));
+    expect((await screen.findByRole('alert')).textContent).toContain(`${USER_PRESETS_MAX}개까지`);
+  });
+
+  it('이름이 비면 저장하지 못한다고 알린다', async () => {
+    renderEditor();
+    await userEvent.click(await screen.findByRole('button', { name: '새 양식' }));
+    await userEvent.clear(screen.getByLabelText('이름'));
+    await userEvent.click(screen.getByRole('button', { name: '저장' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('이름(1~40자)');
+  });
+
+  it('논문·보고서에 쓰기, 쓰던 양식을 지우면 기본 양식으로 돌린다', async () => {
+    const result = await saveUserPreset(mine);
+    const id = result.ok ? result.preset.id : '';
+    const { onSettingsChange } = renderEditor({
+      ...DEFAULT_SETTINGS,
+      activePreset: { paper: id, report: 'builtin:report-citation' },
+    });
+    // 쓰던 내 양식이 처음부터 열려 있다
+    expect(((await screen.findByLabelText('이름')) as HTMLInputElement).value).toBe('연도 먼저');
+    expect(screen.getByText('논문에 쓰는 중')).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: '보고서에 쓰기' }));
+    expect(onSettingsChange).toHaveBeenLastCalledWith({ ...DEFAULT_SETTINGS, activePreset: { paper: id, report: id } });
+    await userEvent.click(screen.getByRole('button', { name: '지우기' }));
+    await userEvent.click(within(screen.getByText('정말 지울까요?')).getByRole('button', { name: '지우기' }));
+    await waitFor(() =>
+      expect(onSettingsChange).toHaveBeenLastCalledWith({
+        ...DEFAULT_SETTINGS,
+        activePreset: { paper: 'builtin:default', report: 'builtin:report-citation' },
+      }),
+    );
+    expect(await listUserPresets()).toEqual([]);
+  });
+
+  it('내보내기·가져오기', async () => {
+    await saveUserPreset(mine);
+    const { downloadFile } = renderEditor();
+    await userEvent.click(await screen.findByRole('button', { name: '내보내기' }));
+    const [filename, text] = downloadFile.mock.lastCall as [string, string];
+    expect(filename).toBe('paper-rename-presets.json');
+    expect(JSON.parse(text).presets).toHaveLength(1);
+    const input = screen.getByLabelText('양식 파일 가져오기') as HTMLInputElement;
+    await userEvent.upload(input, new File([text], 'presets.json', { type: 'application/json' }));
+    expect(await screen.findByText('1개를 가져왔습니다.')).toBeTruthy();
+    expect(await listUserPresets()).toHaveLength(2);
+    await userEvent.upload(input, new File(['{"x":1}'], 'bad.json', { type: 'application/json' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('내보낸 양식 파일이 아닙니다');
+  });
+});
+
+describe('일반 설정', () => {
+  function renderGeneral() {
+    const onSettingsChange = vi.fn();
+    render(<GeneralPanel settings={DEFAULT_SETTINGS} onSettingsChange={onSettingsChange} />);
+    return { onSettingsChange };
+  }
+
+  it('파일명 길이: 범위 밖이면 알리고 저장하지 않는다, 맞으면 칸을 벗어날 때 저장한다', async () => {
+    const { onSettingsChange } = renderGeneral();
+    const input = screen.getByLabelText('파일 이름 최대 길이(글자)');
+    await userEvent.clear(input);
+    await userEvent.type(input, '20');
+    await userEvent.tab();
+    expect(screen.getByText('40~240 사이의 정수로 적어 주세요.')).toBeTruthy();
+    expect(onSettingsChange).not.toHaveBeenCalled();
+    await userEvent.clear(input);
+    await userEvent.type(input, '120');
+    await userEvent.tab();
+    expect(onSettingsChange).toHaveBeenLastCalledWith({ ...DEFAULT_SETTINGS, maxFilenameLength: 120 });
+  });
+
+  it('폴더·Crossref·켜짐·테마', async () => {
+    const { onSettingsChange } = renderGeneral();
+    await userEvent.type(screen.getByLabelText('논문 저장 폴더(다운로드 폴더 안)'), '  논문/{{year} {Enter}');
+    expect(onSettingsChange).toHaveBeenLastCalledWith({ ...DEFAULT_SETTINGS, downloadFolder: '논문/{year}' });
+    await userEvent.click(screen.getByLabelText(/Crossref에서 빠진 서지를 채우기/));
+    expect(onSettingsChange).toHaveBeenLastCalledWith({ ...DEFAULT_SETTINGS, useCrossref: true });
+    await userEvent.click(screen.getByRole('switch', { name: '보고서 PDF 이름 자동으로 바꾸기' }));
+    expect(onSettingsChange).toHaveBeenLastCalledWith({ ...DEFAULT_SETTINGS, enabled: { paper: true, report: false } });
+    await userEvent.click(screen.getByLabelText('어둡게'));
+    expect(onSettingsChange).toHaveBeenLastCalledWith({ ...DEFAULT_SETTINGS, theme: 'dark' });
+    expect(localStorage.getItem('theme')).toBe('dark');
+  });
+});
+
+describe('옵션 페이지 전체', () => {
+  it('세 탭이 있고, 일반 탭의 변경이 통합 설정에 저장된다', async () => {
+    render(<OptionsApp />);
+    expect(
+      within(await screen.findByRole('tablist', { name: '설정' }))
+        .getAllByRole('tab')
+        .map((tab) => tab.textContent),
+    ).toEqual(['양식', '일반', '사이트']);
+    await userEvent.click(screen.getByRole('tab', { name: '일반' }));
+    await userEvent.click(screen.getByLabelText(/Crossref에서 빠진 서지를 채우기/));
+    await waitFor(async () => expect((await readSettings()).useCrossref).toBe(true));
+  });
+
+  it('사이트 탭: 주소를 적어 허용하는 칸, 잘못된 주소는 알린다', async () => {
+    render(<OptionsApp />);
+    await userEvent.click(await screen.findByRole('tab', { name: '사이트' }));
+    await userEvent.type(await screen.findByLabelText('주소'), 'http://localhost:8080');
+    await userEvent.click(screen.getByRole('button', { name: '이 사이트만 허용' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('포트가 붙은 주소');
+    expect(screen.getByText('허용한 사이트')).toBeTruthy();
+  });
+});

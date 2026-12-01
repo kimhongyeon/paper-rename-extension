@@ -1,0 +1,456 @@
+// 옵션 페이지의 양식(프리셋) 화면 (PLAN.md 9.3, 9.5, 3.11).
+// 왼쪽: 기본 양식(논문·보고서)과 내 양식 목록, 가져오기·내보내기. 오른쪽: 고른 양식의 편집기와 견본 미리보기.
+// 기본 양식은 고칠 수 없고 "복제해서 고치기"로 내 양식을 만든다. 저장 실패(상한·용량 등)는 화면에 알린다.
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ChangeEvent } from 'react';
+import type { Settings } from '../../core/config/settings';
+import { BUILTIN_PAPER_PRESETS, BUILTIN_REPORT_PRESETS, DEFAULT_PRESET_IDS } from '../../core/format/presets';
+import { renderTemplate, type Template, type Token } from '../../core/format/template';
+import {
+  deleteUserPreset,
+  exportPresetsJson,
+  importPresets,
+  listUserPresets,
+  saveUserPreset,
+  USER_PRESETS_MAX,
+} from '../../core/storage/user-presets';
+import { Button } from '../components/Button';
+import { Chip } from '../components/Chip';
+import { Tabs } from '../components/Tabs';
+import { presetSide } from '../popup/format';
+import { SAMPLES, saveFailureMessage, tokenLabel } from './labels';
+import { TokenEditor } from './TokenEditor';
+
+const BUILTINS = [...BUILTIN_PAPER_PRESETS, ...BUILTIN_REPORT_PRESETS];
+const isBuiltin = (id: string) => BUILTINS.some((preset) => preset.id === id);
+const sideOfBuiltin = (id: string): 'paper' | 'report' =>
+  BUILTIN_REPORT_PRESETS.some((preset) => preset.id === id) ? 'report' : 'paper';
+
+/** 새 양식·복제할 때의 초안(아직 저장하지 않은 것은 id가 draft) */
+function draftFrom(template: Template, name: string): Template {
+  return { ...structuredClone(template), id: 'draft', name: name.slice(0, 40) };
+}
+
+function sidesOf(template: Template): Array<'paper' | 'report'> {
+  if (isBuiltin(template.id)) return [sideOfBuiltin(template.id)];
+  const side = presetSide(template);
+  return side === 'both' ? ['paper', 'report'] : [side];
+}
+
+export interface PresetEditorProps {
+  settings: Settings;
+  onSettingsChange: (next: Settings) => void;
+  /** 내보낸 JSON을 파일로 받게 한다(테스트에서 바꾼다) */
+  downloadFile?: (filename: string, text: string) => void;
+}
+
+function downloadWithAnchor(filename: string, text: string): void {
+  const url = URL.createObjectURL(new Blob([text], { type: 'application/json;charset=utf-8' }));
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = filename;
+  document.body.append(anchor);
+  anchor.click();
+  anchor.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+
+export function PresetEditor({ settings, onSettingsChange, downloadFile = downloadWithAnchor }: PresetEditorProps) {
+  const [userPresets, setUserPresets] = useState<Template[]>([]);
+  const [selectedId, setSelectedId] = useState<string>(settings.activePreset.paper);
+  const [draft, setDraft] = useState<Template | null>(null);
+  const [saved, setSaved] = useState<Template | null>(null);
+  const [pending, setPending] = useState<(() => void) | null>(null);
+  const [message, setMessage] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [variant, setVariant] = useState<'default' | 'thesis'>('default');
+  const fileInput = useRef<HTMLInputElement>(null);
+  const initialId = useRef(settings.activePreset.paper);
+  const nameId = useId();
+
+  const reload = useCallback(async () => {
+    const presets = await listUserPresets().catch(() => [] as Template[]);
+    setUserPresets(presets);
+    return presets;
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    void listUserPresets()
+      .catch(() => [] as Template[])
+      .then((presets) => {
+        if (!active) return;
+        setUserPresets(presets);
+        // 처음 고른 양식(논문에 쓰는 양식)이 내 양식이면 바로 고칠 수 있게 연다.
+        const initial = presets.find((preset) => preset.id === initialId.current);
+        if (initial) {
+          setDraft(structuredClone(initial));
+          setSaved(structuredClone(initial));
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const selected: Template | undefined =
+    draft ??
+    BUILTINS.find((preset) => preset.id === selectedId) ??
+    userPresets.find((preset) => preset.id === selectedId);
+  const dirty = Boolean(draft && (!saved || JSON.stringify(draft) !== JSON.stringify(saved)));
+
+  /** 저장하지 않은 변경이 있으면 먼저 묻는다(브라우저의 confirm 창은 쓰지 않는다) */
+  const guard = (action: () => void) => {
+    if (dirty) setPending(() => action);
+    else action();
+  };
+
+  const open = (template: Template) =>
+    guard(() => {
+      setMessage(null);
+      setConfirmDelete(false);
+      setVariant('default');
+      setSelectedId(template.id);
+      if (isBuiltin(template.id)) {
+        setDraft(null);
+        setSaved(null);
+      } else {
+        setDraft(structuredClone(template));
+        setSaved(structuredClone(template));
+      }
+    });
+
+  const startDraft = (template: Template, name: string) =>
+    guard(() => {
+      setMessage(null);
+      setConfirmDelete(false);
+      setVariant('default');
+      setSelectedId('draft');
+      setDraft(draftFrom(template, name));
+      setSaved(null);
+    });
+
+  const save = async () => {
+    if (!draft) return;
+    const result = await saveUserPreset(draft);
+    if (!result.ok) {
+      setMessage({ tone: 'error', text: saveFailureMessage(result) });
+      return;
+    }
+    await reload();
+    setDraft(structuredClone(result.preset));
+    setSaved(structuredClone(result.preset));
+    setSelectedId(result.preset.id);
+    setMessage({ tone: 'ok', text: '저장했습니다.' });
+  };
+
+  const remove = async () => {
+    if (!draft || isBuiltin(draft.id) || draft.id === 'draft') return;
+    const id = draft.id;
+    await deleteUserPreset(id);
+    // 쓰고 있던 양식을 지웠으면 그쪽은 기본 양식으로 돌린다.
+    const active = { ...settings.activePreset };
+    let changed = false;
+    for (const side of ['paper', 'report'] as const) {
+      if (active[side] === id) {
+        active[side] = DEFAULT_PRESET_IDS[side];
+        changed = true;
+      }
+    }
+    if (changed) onSettingsChange({ ...settings, activePreset: active });
+    await reload();
+    setDraft(null);
+    setSaved(null);
+    setConfirmDelete(false);
+    setSelectedId(DEFAULT_PRESET_IDS.paper);
+    setMessage({ tone: 'ok', text: '지웠습니다.' });
+  };
+
+  const use = (side: 'paper' | 'report', id: string) =>
+    onSettingsChange({ ...settings, activePreset: { ...settings.activePreset, [side]: id } });
+
+  const onImport = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    const result = await importPresets(await file.text());
+    await reload();
+    if (result.error) {
+      const reason =
+        result.error === 'too-large'
+          ? '파일이 너무 큽니다(1MB까지).'
+          : result.error === 'not-json'
+            ? 'JSON 파일이 아닙니다.'
+            : '이 확장에서 내보낸 양식 파일이 아닙니다.';
+      setMessage({ tone: 'error', text: `가져오지 못했습니다. ${reason}` });
+      return;
+    }
+    const parts = [`${result.saved.length}개를 가져왔습니다.`];
+    if (result.skipped.length)
+      parts.push(
+        `맞지 않는 ${result.skipped.length}개는 건너뛰었습니다(${result.skipped.map((s) => `${s.index}번째`).join(', ')}).`,
+      );
+    if (result.failure && !result.failure.ok) parts.push(saveFailureMessage(result.failure));
+    setMessage({ tone: result.failure ? 'error' : 'ok', text: parts.join(' ') });
+  };
+
+  const tokens = selected ? (variant === 'thesis' ? selected.byType.thesis : selected.byType.default) : undefined;
+  const setTokens = (next: Token[]) => {
+    if (!draft) return;
+    setDraft({ ...draft, byType: { ...draft.byType, [variant]: next } });
+  };
+  const side = selected ? presetSide(selected) : 'paper';
+  const previewSamples = useMemo(
+    () =>
+      selected
+        ? SAMPLES.filter((sample) => (side === 'both' ? true : sample.side === side)).map((sample) => ({
+            ...sample,
+            text: renderTemplate(selected, sample.item, { originalFilename: 'article.pdf' }),
+          }))
+        : [],
+    [selected, side],
+  );
+
+  const listItem = (template: Template) => {
+    const usedFor = (['paper', 'report'] as const).filter((s) => settings.activePreset[s] === template.id);
+    const current = template.id === selectedId;
+    return (
+      <li key={template.id}>
+        <button
+          type="button"
+          aria-current={current ? 'true' : undefined}
+          onClick={() => open(template)}
+          className={`flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-sm focus-visible:outline-2 focus-visible:outline-focus ${current ? 'bg-primary-soft text-primary' : 'text-text hover:bg-surface-sunken'}`}
+        >
+          <span className="min-w-0 flex-1 truncate">{template.name}</span>
+          {usedFor.map((s) => (
+            <span key={s} className="text-[11px] text-text-muted">
+              {s === 'paper' ? '논문에 씀' : '보고서에 씀'}
+            </span>
+          ))}
+        </button>
+      </li>
+    );
+  };
+
+  return (
+    <div className="grid gap-4 md:grid-cols-[15rem_1fr]">
+      <nav aria-label="양식 목록" className="flex flex-col gap-3">
+        <section>
+          <h2 className="mb-1 text-xs font-semibold text-text-muted">논문 기본 양식</h2>
+          <ul>{BUILTIN_PAPER_PRESETS.map(listItem)}</ul>
+        </section>
+        <section>
+          <h2 className="mb-1 text-xs font-semibold text-text-muted">보고서 기본 양식</h2>
+          <ul>{BUILTIN_REPORT_PRESETS.map(listItem)}</ul>
+        </section>
+        <section>
+          <h2 className="mb-1 text-xs font-semibold text-text-muted">
+            내 양식 ({userPresets.length}/{USER_PRESETS_MAX})
+          </h2>
+          {userPresets.length ? (
+            <ul>{userPresets.map(listItem)}</ul>
+          ) : (
+            <p className="px-2 text-xs text-text-muted">아직 없습니다.</p>
+          )}
+          <div className="mt-2 flex flex-wrap gap-1">
+            <Button size="sm" onClick={() => startDraft(BUILTIN_PAPER_PRESETS[0] as Template, '새 양식')}>
+              새 양식
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => fileInput.current?.click()}>
+              가져오기
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={!userPresets.length}
+              onClick={() => downloadFile('paper-rename-presets.json', exportPresetsJson(userPresets))}
+            >
+              내보내기
+            </Button>
+            <input
+              ref={fileInput}
+              type="file"
+              accept="application/json,.json"
+              className="hidden"
+              aria-label="양식 파일 가져오기"
+              onChange={(event) => void onImport(event)}
+            />
+          </div>
+        </section>
+      </nav>
+
+      <div className="flex min-w-0 flex-col gap-3">
+        {pending ? (
+          <div
+            role="alert"
+            className="flex flex-wrap items-center gap-2 rounded-md border border-accent bg-accent-soft px-3 py-2 text-sm text-text"
+          >
+            저장하지 않은 변경이 있습니다.
+            <Button
+              size="sm"
+              variant="danger"
+              onClick={() => {
+                const action = pending;
+                setPending(null);
+                setDraft(null);
+                setSaved(null);
+                action();
+              }}
+            >
+              버리고 이동
+            </Button>
+            <Button size="sm" onClick={() => setPending(null)}>
+              계속 고치기
+            </Button>
+          </div>
+        ) : null}
+        {message ? (
+          <p
+            role={message.tone === 'error' ? 'alert' : 'status'}
+            className={`text-sm ${message.tone === 'error' ? 'text-danger' : 'text-text-muted'}`}
+          >
+            {message.text}
+          </p>
+        ) : null}
+
+        {selected ? (
+          <>
+            {draft ? (
+              <div className="flex flex-col gap-1">
+                <label htmlFor={nameId} className="text-sm font-medium text-text">
+                  이름
+                </label>
+                <input
+                  id={nameId}
+                  value={draft.name}
+                  maxLength={40}
+                  onChange={(event) => setDraft({ ...draft, name: event.target.value })}
+                  className="rounded-md border border-border bg-surface-raised px-2 py-1.5 text-sm text-text"
+                />
+              </div>
+            ) : (
+              <div className="flex items-center gap-2">
+                <h2 className="text-base font-semibold text-text">{selected.name}</h2>
+                <span className="text-xs text-text-muted">기본 양식(고칠 수 없음)</span>
+              </div>
+            )}
+
+            {side !== 'report' ? (
+              <Tabs
+                label="자료 유형"
+                value={variant}
+                onChange={(id) => setVariant(id as 'default' | 'thesis')}
+                items={[
+                  { id: 'default', label: '기본', panel: null },
+                  { id: 'thesis', label: '학위논문', panel: null },
+                ]}
+              />
+            ) : null}
+
+            {variant === 'thesis' && !tokens ? (
+              <div className="flex items-center gap-2 text-sm text-text-muted">
+                학위논문도 기본 배열을 씁니다.
+                {draft ? (
+                  <Button size="sm" onClick={() => setTokens(structuredClone(draft.byType.default))}>
+                    학위논문용 따로 만들기
+                  </Button>
+                ) : null}
+              </div>
+            ) : draft && tokens ? (
+              <>
+                <TokenEditor key={`${selectedId}-${variant}`} tokens={tokens} onChange={setTokens} side={side} />
+                {variant === 'thesis' ? (
+                  <div>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => {
+                        const byType = { ...draft.byType };
+                        delete byType.thesis;
+                        setDraft({ ...draft, byType });
+                      }}
+                    >
+                      학위논문용 지우기(기본 배열을 씀)
+                    </Button>
+                  </div>
+                ) : null}
+              </>
+            ) : tokens ? (
+              <div
+                className="flex flex-wrap gap-1 rounded-md border border-border bg-surface-sunken p-1.5"
+                aria-label="배열"
+              >
+                {tokens.map((token, index) => (
+                  <Chip key={index} tone={token.kind === 'field' ? 'field' : token.kind === 'group' ? 'group' : 'text'}>
+                    {token.kind === 'group'
+                      ? `${tokenLabel(token)} ${token.tokens.map(tokenLabel).join(' ')}`
+                      : tokenLabel(token)}
+                  </Chip>
+                ))}
+              </div>
+            ) : null}
+
+            <section aria-label="미리보기" className="flex flex-col gap-1">
+              <h3 className="text-sm font-medium text-text">미리보기</h3>
+              <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
+                {previewSamples.map((sample) => (
+                  <div key={sample.id} className="contents">
+                    <dt className="text-xs text-text-muted">{sample.label}</dt>
+                    <dd className="break-all text-text">{sample.text}.pdf</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {draft ? (
+                <>
+                  <Button variant="primary" disabled={!dirty} onClick={() => void save()}>
+                    저장
+                  </Button>
+                  {saved ? (
+                    <Button disabled={!dirty} onClick={() => setDraft(structuredClone(saved))}>
+                      되돌리기
+                    </Button>
+                  ) : null}
+                </>
+              ) : (
+                <Button onClick={() => startDraft(selected, `${selected.name} 사본`)}>복제해서 고치기</Button>
+              )}
+              {(draft && draft.id !== 'draft' && !dirty) || !draft
+                ? sidesOf(selected).map((s) =>
+                    settings.activePreset[s] === selected.id ? (
+                      <span key={s} className="text-xs text-text-muted">
+                        {s === 'paper' ? '논문에 쓰는 중' : '보고서에 쓰는 중'}
+                      </span>
+                    ) : (
+                      <Button key={s} size="sm" variant="ghost" onClick={() => use(s, selected.id)}>
+                        {s === 'paper' ? '논문에 쓰기' : '보고서에 쓰기'}
+                      </Button>
+                    ),
+                  )
+                : null}
+              {draft && draft.id !== 'draft' ? (
+                confirmDelete ? (
+                  <span className="ml-auto flex items-center gap-1 text-sm text-text">
+                    정말 지울까요?
+                    <Button size="sm" variant="danger" onClick={() => void remove()}>
+                      지우기
+                    </Button>
+                    <Button size="sm" onClick={() => setConfirmDelete(false)}>
+                      취소
+                    </Button>
+                  </span>
+                ) : (
+                  <Button size="sm" variant="ghost" className="ml-auto" onClick={() => setConfirmDelete(true)}>
+                    지우기
+                  </Button>
+                )
+              ) : null}
+            </div>
+          </>
+        ) : null}
+      </div>
+    </div>
+  );
+}

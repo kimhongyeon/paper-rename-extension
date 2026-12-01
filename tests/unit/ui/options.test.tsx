@@ -103,6 +103,26 @@ describe('양식 편집기', () => {
     expect(preview('일반 논문')).toMatch(/\(15-42쪽\)\.pdf$/);
   });
 
+  it('복제한 양식의 학위논문 배열은 기본 배열을 고치면 함께 따라간다, 따로 고치면 그때부터 따로', async () => {
+    renderEditor();
+    await userEvent.click(await screen.findByRole('button', { name: '복제해서 고치기' }));
+    screen.getByRole('button', { name: '연도 (3번째)' }).focus();
+    await userEvent.keyboard('{Alt>}{ArrowLeft}{ArrowLeft}{/Alt}');
+    expect(preview('학위논문').startsWith('2024')).toBe(true);
+    expect(preview('학위논문')).toContain('서울대학교 대학원 석사학위논문');
+    await userEvent.click(screen.getByRole('tab', { name: '학위논문' }));
+    expect(screen.getByText(/학위논문은 기본 배열을 따르고/)).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: '학위논문만 따로 고치기' }));
+    screen.getByRole('button', { name: '저자 (2번째)' }).focus();
+    await userEvent.keyboard('{Delete}');
+    await userEvent.click(screen.getByRole('tab', { name: '기본' }));
+    screen.getByRole('button', { name: '연도 (1번째)' }).focus();
+    await userEvent.keyboard('{Alt>}{ArrowRight}{/Alt}');
+    expect(preview('일반 논문').startsWith('김영희·박철수')).toBe(true);
+    expect(preview('학위논문').startsWith('2024')).toBe(true);
+    expect(preview('학위논문')).not.toContain('이수민');
+  });
+
   it('학위논문용 배열을 따로 만들 수 있다', async () => {
     await saveUserPreset(mine);
     renderEditor();
@@ -231,6 +251,14 @@ describe('옵션 페이지 전체', () => {
     await userEvent.click(screen.getByRole('tab', { name: '일반' }));
     await userEvent.click(screen.getByLabelText(/Crossref에서 빠진 서지를 채우기/));
     await waitFor(async () => expect((await readSettings()).useCrossref).toBe(true));
+  });
+
+  it('사이트 탭: 주소를 허용하면 허용 목록에 생긴다', async () => {
+    render(<OptionsApp />);
+    await userEvent.click(await screen.findByRole('tab', { name: '사이트' }));
+    await userEvent.type(await screen.findByLabelText('주소'), 'journal.example.org');
+    await userEvent.click(screen.getByRole('button', { name: '이 사이트만 허용' }));
+    expect(await screen.findByText('journal.example.org')).toBeTruthy();
   });
 
   it('사이트 탭: 주소를 적어 허용하는 칸, 잘못된 주소는 알린다', async () => {

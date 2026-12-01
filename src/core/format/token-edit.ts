@@ -111,3 +111,18 @@ export function nudgeToken(tokens: readonly Token[], path: TokenPath, delta: -1 
   if (next < 0 || next >= list.length) return [...tokens];
   return moveToken(tokens, path, container, delta > 0 ? next + 1 : next);
 }
+
+/** 키 순서와 상관없이 같은 토큰 목록인가 */
+export function sameTokens(left: readonly Token[] | undefined, right: readonly Token[] | undefined): boolean {
+  const canonical = (value: unknown): unknown =>
+    Array.isArray(value)
+      ? value.map(canonical)
+      : value && typeof value === 'object'
+        ? Object.fromEntries(
+            Object.keys(value as object)
+              .sort()
+              .map((key) => [key, canonical((value as Record<string, unknown>)[key])]),
+          )
+        : value;
+  return JSON.stringify(canonical(left)) === JSON.stringify(canonical(right));
+}

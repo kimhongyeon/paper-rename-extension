@@ -89,8 +89,8 @@ export function SitePanel({
       .request({ origins: allowedSitePatterns(origin) })
       // 이미 권한이 있었으면 허용 창도 onAdded도 없다. 팝업이 열려 있는 이 경우에는 여기서 마무리한다.
       .then((ok) => (ok ? applyAllowGrant(api, grant) : undefined))
-      .then(() => refresh())
-      .catch(() => undefined);
+      .catch(() => undefined)
+      .finally(refresh);
   };
 
   const removeSite = async (site: AllowedSite) => {

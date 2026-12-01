@@ -3,7 +3,13 @@
 // 기본 양식은 고칠 수 없고 "복제해서 고치기"로 내 양식을 만든다. 저장 실패(상한·용량 등)는 화면에 알린다.
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import type { Settings } from '../../core/config/settings';
-import { BUILTIN_PAPER_PRESETS, BUILTIN_REPORT_PRESETS, DEFAULT_PRESET_IDS } from '../../core/format/presets';
+import {
+  BUILTIN_PAPER_PRESETS,
+  BUILTIN_REPORT_PRESETS,
+  DEFAULT_PRESET_IDS,
+  thesisVariant,
+} from '../../core/format/presets';
+import { sameTokens } from '../../core/format/token-edit';
 import { renderTemplate, type Template, type Token } from '../../core/format/template';
 import {
   deleteUserPreset,
@@ -109,6 +115,7 @@ export function PresetEditor({ settings, onSettingsChange, downloadFile = downlo
       setMessage(null);
       setConfirmDelete(false);
       setVariant('default');
+      setEditThesis(false);
       setSelectedId(template.id);
       if (isBuiltin(template.id)) {
         setDraft(null);
@@ -124,6 +131,7 @@ export function PresetEditor({ settings, onSettingsChange, downloadFile = downlo
       setMessage(null);
       setConfirmDelete(false);
       setVariant('default');
+      setEditThesis(false);
       setSelectedId('draft');
       setDraft(draftFrom(template, name));
       setSaved(null);
@@ -194,9 +202,17 @@ export function PresetEditor({ settings, onSettingsChange, downloadFile = downlo
   };
 
   const tokens = selected ? (variant === 'thesis' ? selected.byType.thesis : selected.byType.default) : undefined;
+  // 학위논문 배열이 기본 배열에서 만든 그대로(발행기관 자리만 "기관 학위")면 기본 배열을 고칠 때 함께 다시 만든다.
+  // legacy는 템플릿이 하나라 학위논문 모양이 늘 기본에서 나왔다. 학위논문 탭에서 고치면 그때부터 따로 간다.
+  const thesisDerived = Boolean(
+    selected?.byType.thesis && sameTokens(selected.byType.thesis, thesisVariant(selected.byType.default)),
+  );
+  const [editThesis, setEditThesis] = useState(false);
   const setTokens = (next: Token[]) => {
     if (!draft) return;
-    setDraft({ ...draft, byType: { ...draft.byType, [variant]: next } });
+    const byType = { ...draft.byType, [variant]: next };
+    if (variant === 'default' && thesisDerived) byType.thesis = thesisVariant(next);
+    setDraft({ ...draft, byType });
   };
   const side = selected ? presetSide(selected) : 'paper';
   const previewSamples = useMemo(
@@ -347,11 +363,26 @@ export function PresetEditor({ settings, onSettingsChange, downloadFile = downlo
               />
             ) : null}
 
-            {variant === 'thesis' && !tokens ? (
+            {variant === 'thesis' && tokens && thesisDerived && !editThesis ? (
+              <div className="flex flex-wrap items-center gap-2 text-sm text-text-muted">
+                학위논문은 기본 배열을 따르고, 발행기관 자리에 “기관 학위”가 들어갑니다.
+                {draft ? (
+                  <Button size="sm" onClick={() => setEditThesis(true)}>
+                    학위논문만 따로 고치기
+                  </Button>
+                ) : null}
+              </div>
+            ) : variant === 'thesis' && !tokens ? (
               <div className="flex items-center gap-2 text-sm text-text-muted">
                 학위논문도 기본 배열을 씁니다.
                 {draft ? (
-                  <Button size="sm" onClick={() => setTokens(structuredClone(draft.byType.default))}>
+                  <Button
+                    size="sm"
+                    onClick={() => {
+                      setTokens(structuredClone(draft.byType.default));
+                      setEditThesis(true);
+                    }}
+                  >
                     학위논문용 따로 만들기
                   </Button>
                 ) : null}

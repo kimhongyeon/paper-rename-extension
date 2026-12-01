@@ -15,8 +15,8 @@ const group = (prefix: string, suffix: string, tokens: Token[]): Token => ({
   tokens,
 });
 
-/** 학위논문용: 발행기관 필드를 "기관 학위" 그룹으로 바꾼다 */
-function thesisVariant(tokens: Token[]): Token[] {
+/** 학위논문용: 발행기관 필드를 "기관 학위" 그룹으로 바꾼다. 3.11: 편집기가 기본 배열에서 학위논문 배열을 다시 만들 때도 쓴다. */
+export function thesisVariant(tokens: Token[]): Token[] {
   const publisher = thesisPublisherGroup({});
   return tokens.map((token) =>
     token.kind === 'field' && token.field === 'publisher'

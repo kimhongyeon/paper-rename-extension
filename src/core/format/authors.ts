@@ -2,6 +2,7 @@
 // KCI 등이 같은 저자의 한글명과 로마자명을 함께 줄 때("이차원", "Lee ChaWon")만 로마자 중복을 걷어내고,
 // 실제 외국인 공동저자("김철수", "John Smith")는 그대로 둔다.
 import type { Name } from '../model/bib-item';
+import { outputLocale, type OutputLocaleId } from '../locale/output';
 
 const CHOSEONG_INITIALS = [
   /^[gkc]/i,
@@ -89,7 +90,7 @@ export interface AuthorOptions {
   authorForm?: 'full' | 'family';
   /** 저자 구분자. 기본 가운뎃점(·) */
   joiner?: string;
-  locale?: 'ko' | 'en';
+  locale?: OutputLocaleId;
 }
 
 const MAX_INLINE_AUTHORS = 5;
@@ -117,7 +118,7 @@ export function formatAuthors(names: Name[] | undefined, options: AuthorOptions 
     : values;
   const max = options.maxAuthors && options.maxAuthors > 0 ? options.maxAuthors : MAX_INLINE_AUTHORS;
   if (preferred.length > max) {
-    return options.locale === 'en' ? `${preferred[0]} et al.` : `${preferred[0]} 외 ${preferred.length - 1}명`;
+    return outputLocale(options.locale).authorOverflow(preferred[0] as string, preferred.length);
   }
-  return preferred.join(options.joiner ?? '\u00b7');
+  return preferred.join(options.joiner ?? outputLocale(options.locale).authorJoiner);
 }

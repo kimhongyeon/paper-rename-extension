@@ -8,7 +8,10 @@
 // 9.2와 다른 점: 보고서 쪽의 "직접 입력한 글자"는 구분자가 아니라 늘 있는 값이었으므로 literal 토큰을 더했다.
 // 괄호 모양(wrap)에 legacy 논문 설정의 〈〉(angle)·≪≫(double-angle)를 더했다.
 import type { BibItem, ItemType } from '../model/bib-item';
+import { outputLocale, type OutputLocaleId, type Wrap } from '../locale/output';
 import { formatAuthors } from './authors';
+
+export type { Wrap };
 
 export type FieldKey =
   | 'authors'
@@ -51,8 +54,6 @@ export const FIELD_KEYS: readonly FieldKey[] = [
   'attachmentTitle',
 ];
 
-export type Wrap = 'none' | 'single-corner' | 'double-corner' | 'angle' | 'double-angle' | 'quotes' | 'parens';
-
 export interface FieldOptions {
   /** 초과하면 "외 N명" / "et al." */
   maxAuthors?: number;
@@ -76,7 +77,7 @@ export type TypedTokens = Partial<Record<ItemType, Token[]>> & { default: Token[
 export interface Template {
   id: string;
   name: string;
-  locale: 'ko' | 'en';
+  locale: OutputLocaleId;
   byType: TypedTokens;
   /** 인용문용. 없으면 byType을 쓴다 */
   citation?: TypedTokens;
@@ -121,15 +122,7 @@ function truncate(text: string, max: number | undefined): string {
   return chars.length > max ? chars.slice(0, max).join('') : text;
 }
 
-// legacy 논문 엔진의 권호 표기: "권(호)". 권이나 호 하나만 있고 숫자면 "제N호"로 통일한다.
-function volumeIssueText(item: BibItem): string {
-  const volume = normalize(item.volume);
-  const issue = normalize(item.issue);
-  if (volume && issue) return `${volume}(${issue})`;
-  if (/^\d+$/.test(volume) && !issue) return `제${volume}호`;
-  if (/^\d+$/.test(issue) && !volume) return `제${issue}호`;
-  return volume || issue || '';
-}
+// 4.4: 권호·쪽·저자 축약·기본 괄호·기본 이름의 글자는 출력 로케일(core/locale/output)이 정한다.
 
 /** 필드 하나의 출력값. 빈 문자열이면 출력하지 않는다. */
 export function fieldValue(
@@ -137,9 +130,10 @@ export function fieldValue(
   field: FieldKey,
   options: FieldOptions = {},
   extras: RenderExtras = {},
-  locale: 'ko' | 'en' = 'ko',
+  locale: OutputLocaleId = 'ko',
 ): string {
   const isThesis = item.type === 'thesis';
+  const out = outputLocale(locale);
   let value = '';
   switch (field) {
     case 'authors':
@@ -153,24 +147,23 @@ export function fieldValue(
       const sub = normalize(item.subtitle);
       if (main || sub) {
         const text = stripPdf(sub ? `${main}: ${sub}` : main || sub);
-        const fallback: Wrap = item.type === 'report' ? 'none' : isThesis ? 'double-corner' : 'single-corner';
-        value = wrapText(text, options.wrap, fallback);
+        value = wrapText(text, options.wrap, out.titleWrap(item.type));
       }
       break;
     }
     case 'journal':
       // 학위논문에는 학술지 칸이 없다(legacy와 같다).
-      value = isThesis ? '' : wrapText(stripPdf(normalize(item.containerTitle)), options.wrap, 'double-corner');
+      value = isThesis ? '' : wrapText(stripPdf(normalize(item.containerTitle)), options.wrap, out.journalWrap);
       break;
     case 'volumeIssue':
-      value = isThesis ? '' : volumeIssueText(item);
+      value = isThesis ? '' : out.volumeIssue(normalize(item.volume), normalize(item.issue));
       break;
     case 'publisher':
       value = normalize(item.publisher);
       break;
     case 'pages': {
       const page = normalize(item.page);
-      value = page ? (locale === 'en' ? page : `${page}쪽`) : '';
+      value = page ? out.pages(page) : '';
       break;
     }
     case 'originalFilename':
@@ -208,7 +201,7 @@ export function renderTokens(
   tokens: readonly Token[],
   item: BibItem,
   extras: RenderExtras = {},
-  locale: 'ko' | 'en' = 'ko',
+  locale: OutputLocaleId = 'ko',
 ): Rendered {
   let text = '';
   let hasValue = false;
@@ -241,9 +234,8 @@ function tokensFor(table: TypedTokens | undefined, type: ItemType): Token[] | un
 }
 
 /** 폴백 기본 이름 */
-export function defaultName(item: BibItem, locale: 'ko' | 'en'): string {
-  if (item.type === 'report') return locale === 'en' ? 'report' : '보고서';
-  return locale === 'en' ? 'paper' : '논문';
+export function defaultName(item: BibItem, locale: OutputLocaleId): string {
+  return outputLocale(locale).defaultName(item.type);
 }
 
 /** 폴백 없이 템플릿만 그린다(규칙 1~3). 비면 빈 문자열. */

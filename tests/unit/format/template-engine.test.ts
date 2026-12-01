@@ -67,6 +67,42 @@ describe('render rules', () => {
   });
 });
 
+// 4.4(PLAN.md 10.2): 출력 서식 로케일. ko는 4.4 전과 같고, en은 권호·쪽·괄호·저자 구분자도 영어로 쓴다.
+describe('output locale', () => {
+  const en = (tokens: Token[]) => tpl(tokens, { locale: 'en' });
+  const english: BibItem = {
+    type: 'article-journal',
+    title: 'Roman Concrete',
+    author: [{ literal: 'John Smith' }, { literal: 'Jane Doe' }],
+    containerTitle: 'Journal of Archaeological Science',
+    page: '101-118',
+  };
+  it('ko: 제N호, N쪽, 「」『』, 가운뎃점', () => {
+    expect(renderTemplate(tpl([f('volumeIssue')]), { ...item, issue: undefined })).toBe('제3호');
+    expect(renderTemplate(tpl([f('volumeIssue')]), { ...item, volume: undefined })).toBe('제1호');
+    expect(renderTemplate(tpl([f('pages')]), english)).toBe('101-118쪽');
+    expect(renderTemplate(tpl([f('authors'), t(', '), f('title'), t(', '), f('journal')]), english)).toBe(
+      'John Smith·Jane Doe, 「Roman Concrete」, 『Journal of Archaeological Science』',
+    );
+  });
+  it('en: vol./no., pp./p., 따옴표 제목, 괄호 없는 학술지, " & "', () => {
+    expect(renderTemplate(en([f('volumeIssue')]), { ...item, issue: undefined })).toBe('vol. 3');
+    expect(renderTemplate(en([f('volumeIssue')]), { ...item, volume: undefined })).toBe('no. 1');
+    expect(renderTemplate(en([f('volumeIssue')]), item)).toBe('3(1)');
+    expect(renderTemplate(en([f('pages')]), english)).toBe('pp. 101-118');
+    expect(renderTemplate(en([f('pages')]), { ...english, page: '45' })).toBe('p. 45');
+    expect(renderTemplate(en([f('authors'), t(', '), f('title'), t(', '), f('journal')]), english)).toBe(
+      'John Smith & Jane Doe, “Roman Concrete”, Journal of Archaeological Science',
+    );
+    expect(renderTemplate(en([f('title')]), { ...english, type: 'thesis' })).toBe('“Roman Concrete”');
+    expect(renderTemplate(en([f('title')]), { ...english, type: 'report' })).toBe('Roman Concrete');
+  });
+  it('템플릿의 wrap·joiner는 로케일 기본값보다 앞선다', () => {
+    expect(renderTemplate(en([f('title', { wrap: 'single-corner' })]), english)).toBe('「Roman Concrete」');
+    expect(renderTemplate(en([f('authors', { joiner: '·' })]), english)).toBe('John Smith·Jane Doe');
+  });
+});
+
 describe('legacy conversion', () => {
   it('짝이 맞는 괄호는 group, 짝 없는 괄호는 text, 모르는 필드는 버리고 적는다', () => {
     const { template, dropped } = fromLegacyPaperSettings({

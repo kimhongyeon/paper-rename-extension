@@ -274,7 +274,11 @@ export function createReportBackground(options: CreateReportBackgroundOptions = 
 
   // legacy filename 모듈이 받는 모양으로 바꾼다. 템플릿은 preset(새 템플릿)으로 넘긴다.
   function reportSettingsFrom(config: RuntimeConfig): ReportSettings {
-    return filenameModule.mergeSettings({ enabled: config.settings.enabled.report, preset: config.presets.report });
+    return filenameModule.mergeSettings({
+      enabled: config.settings.enabled.report,
+      preset: config.presets.report,
+      maxFilenameLength: config.settings.maxFilenameLength,
+    });
   }
 
   function syncGet(keys: string[], callback: (items: Record<string, unknown> | undefined) => void) {

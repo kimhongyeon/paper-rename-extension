@@ -4,7 +4,7 @@
 //   새 템플릿으로 바꿔 내장 프리셋과 같으면 그 ID를, 다르면 "가져온 프리셋"이라는 사용자 프리셋을 만들어 그 ID를 쓴다.
 // - paperRenameCustomPresets: 각각 같은 이름의 사용자 프리셋으로(지금의 평면 설정을 함께 적용).
 // - archReportSettings: 켜짐(enabled.report), 템플릿은 논문과 같은 방식으로.
-// - allowedSites(2단계): 그대로.
+// - allowedSites(2단계): 옮기지 않는다. 그 키(sync:allowedSites)가 그대로 원본이다(3.11).
 // 템플릿 변환에서 버린 필드(새 엔진에 없는 이름)는 결과의 dropped에 적는다.
 // 2.18 이후 원칙대로 legacy 모듈(filename)을 직접 쓴다. 3.12에서 legacy가 지워지기 전에 정리 규칙을 옮긴다.
 import {
@@ -15,7 +15,6 @@ import {
 } from '../format/legacy-template';
 import { BUILTIN_PAPER_PRESETS, BUILTIN_REPORT_PRESETS } from '../format/presets';
 import type { Template, TypedTokens } from '../format/template';
-import { normalizeAllowedSites } from '../sites/site-policy';
 import { deleteUserPreset, saveUserPreset, type SaveResult } from '../storage/user-presets';
 import { sanitizeCustomPresets } from './custom-presets';
 import {
@@ -35,7 +34,6 @@ export const LEGACY_KEYS = {
   paper: 'sync:paperRenameSettings',
   customPresets: 'sync:paperRenameCustomPresets',
   report: 'sync:archReportSettings',
-  allowedSites: 'sync:allowedSites',
 } as const;
 
 export const IMPORTED_PAPER_PRESET_NAME = '가져온 프리셋';
@@ -45,7 +43,6 @@ export interface LegacyStored {
   paper?: unknown;
   customPresets?: unknown;
   report?: unknown;
-  allowedSites?: unknown;
 }
 
 type PaperSettingsLike = LegacyPaperSettings & {
@@ -168,7 +165,6 @@ export function buildMigration(stored: LegacyStored): MigrationPlan {
       paper: paperActive ?? DEFAULT_SETTINGS.activePreset.paper,
       report: reportActive ?? DEFAULT_SETTINGS.activePreset.report,
     },
-    allowedSites: normalizeAllowedSites(stored.allowedSites).slice(0, 200),
   };
   return { settings, presets, dropped: Array.from(dropped) };
 }
@@ -188,13 +184,12 @@ export interface MigrationResult {
 export async function migrateLegacySettings(): Promise<MigrationResult> {
   const existing = parseSettings(await storage.getItem(SETTINGS_KEY));
   if (existing) return { migrated: false, settings: existing, created: [], failures: [], dropped: [] };
-  const [paper, customPresets, report, allowedSites] = await Promise.all([
+  const [paper, customPresets, report] = await Promise.all([
     storage.getItem(LEGACY_KEYS.paper),
     storage.getItem(LEGACY_KEYS.customPresets),
     storage.getItem(LEGACY_KEYS.report),
-    storage.getItem(LEGACY_KEYS.allowedSites),
   ]);
-  const plan = buildMigration({ paper, customPresets, report, allowedSites });
+  const plan = buildMigration({ paper, customPresets, report });
   const created: Template[] = [];
   const failures: SaveResult[] = [];
   const settings: Settings = { ...plan.settings, activePreset: { ...plan.settings.activePreset } };

@@ -151,6 +151,40 @@ describe('통합 설정으로 이름 짓기', () => {
     expect(Array.from(name.slice('논문/2025/'.length)).length).toBeLessThanOrEqual(40);
   });
 
+  it('3.11: 파일명 길이 설정은 보고서에도 쓴다(기본 180은 그대로)', async () => {
+    const w = worker({ settings: settings({ maxFilenameLength: 40 }) });
+    w.message(
+      {
+        type: 'arch-report-download-context',
+        context: {
+          source: 'heritage',
+          agency: '보고서기관',
+          year: '2026',
+          reportTitle: '아주 긴 보고서 제목 '.repeat(8).trim(),
+          pageUrl: 'https://www.heritage.go.kr/detail',
+          downloadUrl: 'https://www.heritage.go.kr/download.pdf',
+          originalFilename: 'download.pdf',
+          capturedAt: Date.now(),
+        },
+      },
+      { tab: { id: 11 }, frameId: 0 },
+    );
+    const name = (await reportName(w)) as string;
+    expect(Array.from(name).length).toBeLessThanOrEqual(40);
+    expect(name.endsWith('.pdf')).toBe(true);
+  });
+
+  it('3.10까지 저장된 통합 설정의 allowedSites 사본은 읽을 때 버린다', async () => {
+    const w = worker({
+      settings: {
+        ...settings({ enabled: { paper: false, report: true } }),
+        allowedSites: [{ origin: 'https://a.example', kind: 'site' }],
+      },
+    });
+    seedPaper(w);
+    expect(await paperName(w)).toBeUndefined(); // 설정은 그대로 읽힌다(꺼짐)
+  });
+
   it('설정이 바뀌면 다시 읽어 툴바를 맞춘다', () => {
     const w = worker({ settings: settings({}) });
     expect(w.badges.at(-1)).toBe('');

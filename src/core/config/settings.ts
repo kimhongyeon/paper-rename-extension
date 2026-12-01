@@ -2,6 +2,8 @@
 // 9.4와 다른 점(D5, 2026-12-01 사용자 결정): 켜짐 여부는 하나로 합치지 않고 논문·보고서 두 스위치로 둔다.
 // 한쪽만 꺼 둔 사용자의 선택을 지키기 위해서다(합치면 꺼 둔 쪽이 다시 켜질 수 있다).
 // legacy 평면 설정(괄호 모드·쪽수·학과 표시)은 프리셋(템플릿)에 흡수됐다(9.2). 그래서 여기에는 없다.
+// 9.4와 다른 점(3.11): 허용 사이트는 여기 두지 않는다. 2.10의 sync:allowedSites 키 하나가 원본이다(백그라운드의 등록·권한
+// 흐름과 콘텐츠 스크립트가 그 키를 본다). 3.7~3.10에 저장된 설정의 allowedSites 사본은 읽을 때 버려진다(zod가 모르는 키를 뺀다).
 import { storage } from 'wxt/utils/storage';
 import { z } from 'zod';
 
@@ -16,7 +18,6 @@ export const settingsSchema = z.object({
   downloadFolder: z.string().max(200),
   useCrossref: z.boolean(),
   activePreset: z.object({ paper: z.string().min(1).max(100), report: z.string().min(1).max(100) }),
-  allowedSites: z.array(z.object({ origin: z.string().min(1).max(300), kind: z.enum(['site', 'proxy']) })).max(200),
   uiLocale: z.enum(['auto', 'ko', 'en']),
   theme: z.enum(['system', 'light', 'dark']),
 });
@@ -29,7 +30,6 @@ export const DEFAULT_SETTINGS: Settings = {
   downloadFolder: '',
   useCrossref: false,
   activePreset: { paper: 'builtin:default', report: 'builtin:report-citation' },
-  allowedSites: [],
   uiLocale: 'auto',
   theme: 'system',
 };

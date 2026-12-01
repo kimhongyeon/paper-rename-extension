@@ -14,12 +14,7 @@ const raw = (key: string): string => key.replace(/^sync:/, '');
 
 export const RUNTIME_KEYS = {
   settings: raw(SETTINGS_KEY),
-  legacy: [
-    raw(LEGACY_KEYS.paper),
-    raw(LEGACY_KEYS.customPresets),
-    raw(LEGACY_KEYS.report),
-    raw(LEGACY_KEYS.allowedSites),
-  ],
+  legacy: [raw(LEGACY_KEYS.paper), raw(LEGACY_KEYS.customPresets), raw(LEGACY_KEYS.report)],
   presetPrefix: 'preset:',
 } as const;
 
@@ -65,7 +60,6 @@ export function loadRuntimeConfig(get: SyncGet, callback: (config: RuntimeConfig
         paper: stored[RUNTIME_KEYS.legacy[0]],
         customPresets: stored[RUNTIME_KEYS.legacy[1]],
         report: stored[RUNTIME_KEYS.legacy[2]],
-        allowedSites: stored[RUNTIME_KEYS.legacy[3]],
       });
       const imported = (side: 'paper' | 'report') => plan.presets.find((entry) => entry.activeFor === side)?.template;
       callback({

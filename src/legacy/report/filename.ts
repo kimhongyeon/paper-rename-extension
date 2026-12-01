@@ -259,7 +259,10 @@ function renderFilename(context, settings, downloadItem, options) {
   const sequenceSuffix =
     derivedContext.sequenceNumber && !templateHasSequence ? ` ${derivedContext.sequenceNumber}` : '';
   const extension = chooseExtension(derivedContext.originalFilename, downloadItem);
-  const maxBaseLength = Math.max(1, 180 - sequenceSuffix.length - extension.length);
+  // 3.11: 통합 설정의 파일명 길이(maxFilenameLength, 40~240)를 쓴다. 없으면 원래처럼 180.
+  const configuredLength = Number(settings && settings.maxFilenameLength);
+  const maxLength = Number.isFinite(configuredLength) ? Math.min(240, Math.max(40, Math.floor(configuredLength))) : 180;
+  const maxBaseLength = Math.max(1, maxLength - sequenceSuffix.length - extension.length);
   const byteBudget = Number(options && options.maxBytes);
   const maxBaseBytes =
     Number.isFinite(byteBudget) && byteBudget > 0

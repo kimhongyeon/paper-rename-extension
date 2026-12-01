@@ -176,15 +176,8 @@ describe('buildMigration', () => {
     );
   });
 
-  it('허용 사이트는 올바른 것만 옮긴다', () => {
-    const plan = buildMigration({
-      allowedSites: [
-        { origin: 'https://lib.example.ac.kr', kind: 'proxy' },
-        { origin: 'javascript:alert(1)', kind: 'site' },
-        'x',
-      ],
-    });
-    expect(plan.settings.allowedSites).toEqual([{ origin: 'https://lib.example.ac.kr', kind: 'proxy' }]);
+  it('3.11: 허용 사이트는 통합 설정에 두지 않는다(sync:allowedSites가 원본)', () => {
+    expect(buildMigration({}).settings).not.toHaveProperty('allowedSites');
   });
 });
 
@@ -203,10 +196,11 @@ describe('migrateLegacySettings', () => {
     expect(settings.activePreset.paper).toBe(first.created[0]!.id);
     expect(settings.activePreset.report).toBe('builtin:report-title');
     expect(settings.enabled).toEqual({ paper: true, report: false });
-    expect(settings.allowedSites).toHaveLength(1);
+    expect(settings).not.toHaveProperty('allowedSites');
     const legacy = (await fakeBrowser.storage.sync.get(null)) as Record<string, unknown>;
     expect(legacy.paperRenameSettings).toBeDefined();
     expect(legacy.archReportSettings).toBeDefined();
+    expect(legacy.allowedSites).toEqual([{ origin: 'https://lib.example.ac.kr', kind: 'proxy' }]);
 
     const second = await migrateLegacySettings();
     expect(second.migrated).toBe(false);

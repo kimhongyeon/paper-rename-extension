@@ -90,6 +90,8 @@ const DETAILS: ReadonlyArray<readonly [string, AdapterDetails]> = [
       language: 'ko',
       legacySource: '교보 스콜라',
       match: { urls: [{ host: 'scholar.*kyobobook' }], titles: ['교보\\s*(?:문고\\s*)?스콜라|\\bScholar\\s*Kyobo'] },
+      pages: { main: [{ pathIs: ['/', '/main.ink'] }] },
+      titleHints: ['.article-title', '.title', 'h3', 'h2'],
     },
   ],
   [

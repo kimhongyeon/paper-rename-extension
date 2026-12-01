@@ -22,7 +22,6 @@ export function extractTitle(
   rules: TextRules = koTextRules,
 ): { titleMain: string; titleSub: string } {
   const sourceTitleSelectors: Record<string, string[]> = {
-    '교보 스콜라': ['.article-title', '.title', 'h3', 'h2'],
     KoreaScience: ['.articleTitle', '.title', '.paper-title', 'h1', 'h2'],
     ScienceON: ['.title', '.tit', '.paper-title', 'h1', 'h2'],
     KRM: ['.title', '.tit', '.subject', 'h1', 'h2'],

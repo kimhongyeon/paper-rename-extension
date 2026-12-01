@@ -1355,7 +1355,13 @@ export function createPaperBackground(options = {}) {
     const finish = (entry) => callback(entry || null);
     const now = Date.now();
     const first = selectContextEntry(downloadItem, now, focusInfo);
-    if (shouldWaitForRissEnrichment(first, downloadItem, now)) {
+    // B14(PLAN.md 8절): 페이지가 뜬 직후의 다운로드는 콘텐츠 스크립트의 정보(로드 뒤 0.5초, 클릭 때)보다 결정이 먼저
+    // 올 수 있다. 학술 사이트의 문서 다운로드인데 맞는 정보가 아직 없으면 한 번 짧게(CONTEXT_SETTLE_DELAY_MS) 기다린다.
+    const mayArriveLate =
+      !first &&
+      isDocumentDownload(downloadItem) &&
+      downloadValues(downloadItem).some((value) => constants.isAcademicSite(value));
+    if (mayArriveLate || shouldWaitForRissEnrichment(first, downloadItem, now)) {
       setTimeout(() => chooseAfterRestore(downloadItem, finish, focusInfo), constants.CONTEXT_SETTLE_DELAY_MS);
       return;
     }

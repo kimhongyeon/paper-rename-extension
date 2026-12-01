@@ -58,10 +58,12 @@ export function chooseExtension(_originalFilename: unknown, downloadItem?: Downl
 }
 
 /** 논문: 끝의 확장자가 문서 확장자일 때만 뗀다(B4, 'Node.js'를 지키려고) */
+// 3.12: 원래는 확장자를 ?·# 앞에서 찾고 글자 끝에서 그 길이만큼 잘라, "a.pdf?x=1"이 "a.pdf"가 되는 식으로 엉뚱한 글자를 뗐다.
+// 이제 글자 끝이 실제로 문서 확장자일 때만 뗀다.
 export function stripPaperExtension(value: unknown): string {
   const text = String(value || '');
-  const extension = extensionFromFilename(text);
-  return extension && DOCUMENT_EXTENSIONS.test(extension) ? text.slice(0, -extension.length) : text;
+  const match = text.match(/\.[A-Za-z0-9]{1,8}$/);
+  return match && DOCUMENT_EXTENSIONS.test(match[0].toLowerCase()) ? text.slice(0, -match[0].length) : text;
 }
 
 /** 보고서: 끝의 문서 확장자를 뗀다(대소문자 무시) */

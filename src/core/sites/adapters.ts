@@ -104,6 +104,7 @@ const DETAILS: ReadonlyArray<readonly [string, AdapterDetails]> = [
         paths: [cs('(?:^|/)article/JAKO\\d{6,}\\.page$')],
         titles: ['\\bKoreaScience\\b'],
       },
+      titleHints: ['.articleTitle', '.title', '.paper-title', 'h1', 'h2'],
     },
   ],
   [

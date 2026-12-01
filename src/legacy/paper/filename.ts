@@ -207,6 +207,41 @@ function resolveSeparator(token) {
   return SEPARATOR_VALUES[token.value] || String(token.text || token.value || '');
 }
 
+// B1(PLAN.md 8절): 값 사이의 연속 구분자. 원래는 마지막 구분자만 남겨 APA의 ')' + ', '가 ', '가 되고
+// ' ' + '('의 공백이 사라졌다(`김영희·박철수(2025, 「제목」`). 이제
+// - 괄호가 아닌 구분자는 앞의 괄호 뒤에 붙은 '괄호가 아닌 꼬리'만 바꾼다(빈 필드를 건너뛸 때 마지막 것이 이긴다).
+// - 괄호는 접지 않고 붙인다. 단 닫는 괄호가 아직 값이 없는 여는 괄호를 만나면 둘 다 지운다(빈 괄호 방지).
+const OPENING_BRACKETS = '([{';
+const CLOSING_BRACKETS = ')]}';
+
+function addSeparator(pending, separator) {
+  if (!separator) return pending;
+  const isBracket = separator.length === 1 && (OPENING_BRACKETS + CLOSING_BRACKETS).includes(separator);
+  if (!isBracket) {
+    const lastBracket = Math.max(
+      ...[...OPENING_BRACKETS, ...CLOSING_BRACKETS].map((bracket) => pending.lastIndexOf(bracket)),
+    );
+    return pending.slice(0, lastBracket + 1) + separator;
+  }
+  const closingIndex = CLOSING_BRACKETS.indexOf(separator);
+  if (closingIndex >= 0) {
+    const opener = pending.lastIndexOf(OPENING_BRACKETS[closingIndex]);
+    if (opener >= 0) {
+      // 여는 괄호와 이 닫는 괄호 사이에 값이 없었다. 둘 다 지우고 여는 괄호 앞의 구분자를 남긴다.
+      return pending.slice(0, opener);
+    }
+  }
+  return pending + separator;
+}
+
+function openingBrackets(pending) {
+  return [...pending].filter((char) => OPENING_BRACKETS.includes(char)).join('');
+}
+
+function closingBrackets(pending) {
+  return [...pending].filter((char) => CLOSING_BRACKETS.includes(char)).join('');
+}
+
 function renderTemplate(meta, settings) {
   const activeSettings = safeSettings(settings);
   let output = '';
@@ -218,7 +253,7 @@ function renderTemplate(meta, settings) {
       continue;
     }
     if (token.kind === 'separator') {
-      pendingSeparator = resolveSeparator(token);
+      pendingSeparator = addSeparator(pendingSeparator, resolveSeparator(token));
       continue;
     }
     const value = citation.fieldValue
@@ -227,13 +262,14 @@ function renderTemplate(meta, settings) {
     if (!value) {
       continue;
     }
-    if (hasValue) {
-      output += pendingSeparator || '';
-    }
+    // 첫 값 앞에서는 여는 괄호만 남긴다(앞의 쉼표·공백은 버린다).
+    output += hasValue ? pendingSeparator : openingBrackets(pendingSeparator);
     output += value;
     hasValue = true;
     pendingSeparator = '';
   }
+  // 마지막 값 뒤에서는 닫는 괄호만 남긴다.
+  output += closingBrackets(pendingSeparator);
 
   const compact = citation.compactPunctuation ? citation.compactPunctuation(output) : normalizeSpaces(output);
   return compact || (citation.renderFullCitation ? citation.renderFullCitation(meta, activeSettings) : '');

@@ -13,6 +13,7 @@ import * as citation from './citation';
 import * as constants from './constants';
 import * as filename from './filename';
 import * as metadataModule from './metadata';
+import { PRESETS } from './presets';
 
 export function startPaperPopup() {
   const sampleMetadata = {
@@ -77,96 +78,6 @@ export function startPaperPopup() {
   const popupByteLimit = detectPopupByteLimit();
 
   const els = {};
-  const PRESETS = {
-    default: {
-      template: [
-        { kind: 'field', value: 'authors' },
-        { kind: 'separator', value: 'commaSpace' },
-        { kind: 'field', value: 'year' },
-        { kind: 'separator', value: 'commaSpace' },
-        { kind: 'field', value: 'title' },
-        { kind: 'separator', value: 'commaSpace' },
-        { kind: 'field', value: 'journal' },
-        { kind: 'separator', value: 'space' },
-        { kind: 'field', value: 'volumeIssue' },
-        { kind: 'separator', value: 'commaSpace' },
-        { kind: 'field', value: 'publisher' },
-      ],
-      includePages: false,
-    },
-    academic: {
-      template: [
-        { kind: 'field', value: 'authors' },
-        { kind: 'separator', value: 'commaSpace' },
-        { kind: 'field', value: 'title' },
-        { kind: 'separator', value: 'commaSpace' },
-        { kind: 'field', value: 'journal' },
-        { kind: 'separator', value: 'space' },
-        { kind: 'field', value: 'volumeIssue' },
-        { kind: 'separator', value: 'commaSpace' },
-        { kind: 'field', value: 'publisher' },
-        { kind: 'separator', value: 'commaSpace' },
-        { kind: 'field', value: 'year' },
-      ],
-      includePages: false,
-    },
-    apa: {
-      template: [
-        { kind: 'field', value: 'authors' },
-        { kind: 'separator', value: 'space' },
-        { kind: 'separator', value: 'openParen' },
-        { kind: 'field', value: 'year' },
-        { kind: 'separator', value: 'closeParen' },
-        { kind: 'separator', value: 'commaSpace' },
-        { kind: 'field', value: 'title' },
-        { kind: 'separator', value: 'commaSpace' },
-        { kind: 'field', value: 'journal' },
-        { kind: 'separator', value: 'commaSpace' },
-        { kind: 'field', value: 'volumeIssue' },
-      ],
-      includePages: false,
-    },
-    chicago: {
-      template: [
-        { kind: 'field', value: 'authors' },
-        { kind: 'separator', value: 'commaSpace' },
-        { kind: 'field', value: 'year' },
-        { kind: 'separator', value: 'commaSpace' },
-        { kind: 'field', value: 'title' },
-        { kind: 'separator', value: 'commaSpace' },
-        { kind: 'field', value: 'journal' },
-        { kind: 'separator', value: 'commaSpace' },
-        { kind: 'field', value: 'volumeIssue' },
-        { kind: 'separator', value: 'commaSpace' },
-        { kind: 'field', value: 'publisher' },
-      ],
-      includePages: false,
-    },
-    ieee: {
-      template: [
-        { kind: 'field', value: 'authors' },
-        { kind: 'separator', value: 'commaSpace' },
-        { kind: 'field', value: 'title' },
-        { kind: 'separator', value: 'commaSpace' },
-        { kind: 'field', value: 'journal' },
-        { kind: 'separator', value: 'commaSpace' },
-        { kind: 'field', value: 'volumeIssue' },
-        { kind: 'separator', value: 'commaSpace' },
-        { kind: 'field', value: 'year' },
-      ],
-      includePages: false,
-    },
-    'year-first': {
-      template: [
-        { kind: 'field', value: 'year' },
-        { kind: 'separator', value: 'commaSpace' },
-        { kind: 'field', value: 'authors' },
-        { kind: 'separator', value: 'commaSpace' },
-        { kind: 'field', value: 'title' },
-      ],
-      includePages: false,
-    },
-  };
 
   // 2.13(PLAN.md S13): 원형 없는 객체. 이름은 checkPresetName을 통과한 것만 들어온다.
   let customPresets = emptyCustomPresets();

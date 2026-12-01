@@ -1,0 +1,81 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`built-in preset outputs (snapshot, 10 presets × 4 items) > builtin:academic / 다인공저 1`] = `"이차원 외 6명, 「공저 논문」, 『학보』 7(2), 학회, 2020"`;
+
+exports[`built-in preset outputs (snapshot, 10 presets × 4 items) > builtin:academic / 보고서 1`] = `"정읍 고부구읍성, 전북문화재연구원, 2009"`;
+
+exports[`built-in preset outputs (snapshot, 10 presets × 4 items) > builtin:academic / 일반논문 1`] = `"김영희·박철수, 「근대 문학의 매체성과 독자: 잡지 문화를 중심으로」, 『한국문학연구』 42(3), 한국문학회, 2025"`;
+
+exports[`built-in preset outputs (snapshot, 10 presets × 4 items) > builtin:academic / 학위논문 1`] = `"홍길동, 『학위논문 제목』, 한국대학교 석사학위논문, 2025"`;
+
+exports[`built-in preset outputs (snapshot, 10 presets × 4 items) > builtin:apa / 다인공저 1`] = `"이차원 외 6명 (2020), 「공저 논문」, 『학보』, 7(2)"`;
+
+exports[`built-in preset outputs (snapshot, 10 presets × 4 items) > builtin:apa / 보고서 1`] = `"(2009), 정읍 고부구읍성"`;
+
+exports[`built-in preset outputs (snapshot, 10 presets × 4 items) > builtin:apa / 일반논문 1`] = `"김영희·박철수 (2025), 「근대 문학의 매체성과 독자: 잡지 문화를 중심으로」, 『한국문학연구』, 42(3)"`;
+
+exports[`built-in preset outputs (snapshot, 10 presets × 4 items) > builtin:apa / 학위논문 1`] = `"홍길동 (2025), 『학위논문 제목』"`;
+
+exports[`built-in preset outputs (snapshot, 10 presets × 4 items) > builtin:chicago / 다인공저 1`] = `"이차원 외 6명, 2020, 「공저 논문」, 『학보』, 7(2), 학회"`;
+
+exports[`built-in preset outputs (snapshot, 10 presets × 4 items) > builtin:chicago / 보고서 1`] = `"2009, 정읍 고부구읍성, 전북문화재연구원"`;
+
+exports[`built-in preset outputs (snapshot, 10 presets × 4 items) > builtin:chicago / 일반논문 1`] = `"김영희·박철수, 2025, 「근대 문학의 매체성과 독자: 잡지 문화를 중심으로」, 『한국문학연구』, 42(3), 한국문학회"`;
+
+exports[`built-in preset outputs (snapshot, 10 presets × 4 items) > builtin:chicago / 학위논문 1`] = `"홍길동, 2025, 『학위논문 제목』, 한국대학교 석사학위논문"`;
+
+exports[`built-in preset outputs (snapshot, 10 presets × 4 items) > builtin:default / 다인공저 1`] = `"이차원 외 6명, 2020, 「공저 논문」, 『학보』 7(2), 학회"`;
+
+exports[`built-in preset outputs (snapshot, 10 presets × 4 items) > builtin:default / 보고서 1`] = `"2009, 정읍 고부구읍성, 전북문화재연구원"`;
+
+exports[`built-in preset outputs (snapshot, 10 presets × 4 items) > builtin:default / 일반논문 1`] = `"김영희·박철수, 2025, 「근대 문학의 매체성과 독자: 잡지 문화를 중심으로」, 『한국문학연구』 42(3), 한국문학회"`;
+
+exports[`built-in preset outputs (snapshot, 10 presets × 4 items) > builtin:default / 학위논문 1`] = `"홍길동, 2025, 『학위논문 제목』, 한국대학교 석사학위논문"`;
+
+exports[`built-in preset outputs (snapshot, 10 presets × 4 items) > builtin:ieee / 다인공저 1`] = `"이차원 외 6명, 「공저 논문」, 『학보』, 7(2), 2020"`;
+
+exports[`built-in preset outputs (snapshot, 10 presets × 4 items) > builtin:ieee / 보고서 1`] = `"정읍 고부구읍성, 2009"`;
+
+exports[`built-in preset outputs (snapshot, 10 presets × 4 items) > builtin:ieee / 일반논문 1`] = `"김영희·박철수, 「근대 문학의 매체성과 독자: 잡지 문화를 중심으로」, 『한국문학연구』, 42(3), 2025"`;
+
+exports[`built-in preset outputs (snapshot, 10 presets × 4 items) > builtin:ieee / 학위논문 1`] = `"홍길동, 『학위논문 제목』, 2025"`;
+
+exports[`built-in preset outputs (snapshot, 10 presets × 4 items) > builtin:report-archive / 다인공저 1`] = `"학회 2020 「공저 논문」"`;
+
+exports[`built-in preset outputs (snapshot, 10 presets × 4 items) > builtin:report-archive / 보고서 1`] = `"전북문화재연구원 2009 정읍 고부구읍성"`;
+
+exports[`built-in preset outputs (snapshot, 10 presets × 4 items) > builtin:report-archive / 일반논문 1`] = `"한국문학회 2025 「근대 문학의 매체성과 독자: 잡지 문화를 중심으로」"`;
+
+exports[`built-in preset outputs (snapshot, 10 presets × 4 items) > builtin:report-archive / 학위논문 1`] = `"한국대학교 2025 『학위논문 제목』"`;
+
+exports[`built-in preset outputs (snapshot, 10 presets × 4 items) > builtin:report-citation / 다인공저 1`] = `"학회, 2020, 「공저 논문」"`;
+
+exports[`built-in preset outputs (snapshot, 10 presets × 4 items) > builtin:report-citation / 보고서 1`] = `"전북문화재연구원, 2009, 정읍 고부구읍성"`;
+
+exports[`built-in preset outputs (snapshot, 10 presets × 4 items) > builtin:report-citation / 일반논문 1`] = `"한국문학회, 2025, 「근대 문학의 매체성과 독자: 잡지 문화를 중심으로」"`;
+
+exports[`built-in preset outputs (snapshot, 10 presets × 4 items) > builtin:report-citation / 학위논문 1`] = `"한국대학교, 2025, 『학위논문 제목』"`;
+
+exports[`built-in preset outputs (snapshot, 10 presets × 4 items) > builtin:report-permit / 다인공저 1`] = `"학회, 2020, 「공저 논문」"`;
+
+exports[`built-in preset outputs (snapshot, 10 presets × 4 items) > builtin:report-permit / 보고서 1`] = `"2024-0607 전북문화재연구원, 2009, 정읍 고부구읍성"`;
+
+exports[`built-in preset outputs (snapshot, 10 presets × 4 items) > builtin:report-permit / 일반논문 1`] = `"한국문학회, 2025, 「근대 문학의 매체성과 독자: 잡지 문화를 중심으로」"`;
+
+exports[`built-in preset outputs (snapshot, 10 presets × 4 items) > builtin:report-permit / 학위논문 1`] = `"한국대학교, 2025, 『학위논문 제목』"`;
+
+exports[`built-in preset outputs (snapshot, 10 presets × 4 items) > builtin:report-title / 다인공저 1`] = `"「공저 논문」"`;
+
+exports[`built-in preset outputs (snapshot, 10 presets × 4 items) > builtin:report-title / 보고서 1`] = `"정읍 고부구읍성"`;
+
+exports[`built-in preset outputs (snapshot, 10 presets × 4 items) > builtin:report-title / 일반논문 1`] = `"「근대 문학의 매체성과 독자: 잡지 문화를 중심으로」"`;
+
+exports[`built-in preset outputs (snapshot, 10 presets × 4 items) > builtin:report-title / 학위논문 1`] = `"『학위논문 제목』"`;
+
+exports[`built-in preset outputs (snapshot, 10 presets × 4 items) > builtin:year-first / 다인공저 1`] = `"2020, 이차원 외 6명, 「공저 논문」"`;
+
+exports[`built-in preset outputs (snapshot, 10 presets × 4 items) > builtin:year-first / 보고서 1`] = `"2009, 정읍 고부구읍성"`;
+
+exports[`built-in preset outputs (snapshot, 10 presets × 4 items) > builtin:year-first / 일반논문 1`] = `"2025, 김영희·박철수, 「근대 문학의 매체성과 독자: 잡지 문화를 중심으로」"`;
+
+exports[`built-in preset outputs (snapshot, 10 presets × 4 items) > builtin:year-first / 학위논문 1`] = `"2025, 홍길동, 『학위논문 제목』"`;

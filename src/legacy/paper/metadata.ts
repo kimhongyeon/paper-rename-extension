@@ -38,6 +38,8 @@ import {
 } from '../../core/extract/standard/citation-export';
 import { findDoi, normalizeDoi } from '../../core/extract/standard/doi';
 import { parseCrossrefWork } from '../../core/extract/standard/crossref';
+import { extractPaper } from '../../core/extract/paper';
+import { toPaperMetadata } from '../../core/model/convert';
 import {
   applyFactsToMetadata,
   collectFactsFromDocument,
@@ -843,6 +845,31 @@ function extractFromDocument(doc, url) {
   return normalizeMetadata(meta);
 }
 
+// 4.3(PLAN.md 10.1): 추출 파이프라인(core/extract/paper)으로 돈다. 출처 판정·첫 화면/목록 화면 거르기·빈 메타데이터·정리(normalizeMetadata)는
+// extractFromDocument와 같고, 그 사이의 "정해진 순서로 덮어쓰기"만 출처 순위 병합으로 바뀐다.
+function extractFromDocumentPipeline(doc, url) {
+  const pageUrl = url || (globalThis.location && globalThis.location.href) || '';
+  let source = detectSource(pageUrl);
+  if (source === (SOURCES.UNKNOWN || 'unknown') && doc) {
+    source = detectSourceFromDocument(doc, pageUrl);
+  }
+  const meta = blankMetadata(source, pageUrl);
+  if (!doc) {
+    return meta;
+  }
+  if ((isAcademicMainPage(pageUrl) && !hasScholarlyMetadata(doc)) || isAcademicListPage(pageUrl, source)) {
+    return meta;
+  }
+  let parsedUrl;
+  try {
+    parsedUrl = new URL(pageUrl);
+  } catch (_error) {
+    parsedUrl = new URL('about:blank');
+  }
+  const result = extractPaper({ document: doc, url: parsedUrl }, source);
+  return normalizeMetadata(Object.assign(meta, toPaperMetadata(result.item)));
+}
+
 function normalizeMetadata(meta) {
   const next = Object.assign(blankMetadata(meta && meta.source, meta && meta.pageUrl), meta || {});
   next.authors = Array.isArray(next.authors)
@@ -1161,6 +1188,7 @@ export {
   pathSignatureSource,
   isSiteNameTitle,
   extractFromDocument,
+  extractFromDocumentPipeline,
   hasScholarlyMetadata,
   fixTypography,
   isAcademicListPage,

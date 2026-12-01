@@ -131,9 +131,15 @@ describe('콘텐츠 스크립트에서 돌 수 있다', () => {
   it('src/core/extract는 zod·템플릿 엔진·React를 가져오지 않는다', async () => {
     const fs = await import('node:fs');
     const path = await import('node:path');
-    const dir = path.resolve('src/core/extract');
-    for (const file of fs.readdirSync(dir).filter((name) => name.endsWith('.ts'))) {
-      const text = fs.readFileSync(path.join(dir, file), 'utf8');
+    // 4.3: 하위 폴더(standard·heuristic·sites)까지, 그리고 파이프라인이 가져오는 core/model도 본다.
+    const files = [path.resolve('src/core/extract'), path.resolve('src/core/model')].flatMap((dir) =>
+      (fs.readdirSync(dir, { recursive: true }) as string[])
+        .filter((name) => name.endsWith('.ts'))
+        .map((name) => path.join(dir, name)),
+    );
+    expect(files.length).toBeGreaterThan(15);
+    for (const file of files) {
+      const text = fs.readFileSync(file, 'utf8');
       const imports = [...text.matchAll(/from '([^']+)'/g)].map((match) => match[1]);
       for (const spec of imports) {
         expect(spec, `${file}: ${spec}`).not.toMatch(/^zod$|^react|\/format\/|wxt\/utils\/storage/);

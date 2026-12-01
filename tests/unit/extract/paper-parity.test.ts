@@ -1,0 +1,78 @@
+// 4.3(PLAN.md 10.1): legacy extractFromDocument("정해진 순서로 덮어쓰기")와 추출 파이프라인(extractFromDocumentPipeline, 출처 순위 병합)을
+// 모든 논문 픽스처에서 정리까지 마친 legacy 메타데이터 전체(모든 칸)로 견준다. 사이트 픽스처는 사이트 주소와 모르는 사이트 주소 두 번 돌린다.
+// 달라지는 곳은 EXPECTED에 판정과 함께 적는다. 새로 달라지는 곳이 생기면 이 테스트가 실패한다.
+// 4.3에서 런타임을 파이프라인으로 바꾼 뒤에도 legacy 함수가 남아 있는 동안(4.14) 회귀 검사로 둔다.
+import fs from 'node:fs';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+import * as metadata from '../../../src/legacy/paper/metadata';
+
+type Meta = Record<string, unknown>;
+const legacy = metadata as unknown as {
+  extractFromDocument(doc: Document, url: string): Meta;
+  extractFromDocumentPipeline(doc: Document, url: string): Meta;
+};
+
+const SITE_URLS: Record<string, string> = {
+  riss: 'https://www.riss.kr/search/detail/DetailView.do?p_mat_type=1a0202e37d52c72d&control_no=abc',
+  kci: 'https://www.kci.go.kr/kciportal/ci/sereArticleSearch/ciSereArtiView.kci?sereArticleSearchBean.artiId=ART00001',
+  kiss: 'https://kiss.kstudy.com/Detail/Ar?key=3912345',
+  dbpia: 'https://www.dbpia.co.kr/journal/articleDetail?nodeId=NODE11111111',
+  earticle: 'https://www.earticle.net/Article/A412345',
+  scholar: 'https://scholar.kyobobook.co.kr/article/detail/4010012345',
+  koreascience: 'https://www.koreascience.kr/article/JAKO202412345678.page',
+  scienceon: 'https://scienceon.kisti.re.kr/srch/selectPORSrchArticle.do?cn=JAKO202412345678',
+  krm: 'https://www.krm.or.kr/krmts/search/detailview/research.html?dbGubun=SD&m201_id=10012345',
+  nanet: 'https://dl.nanet.go.kr/detail/KDMT1202112345',
+  nl: 'https://www.nl.go.kr/NL/contents/search.do?resultType=detail&cn=KINX2021123',
+  seoul: 'https://history.seoul.go.kr/archive/bbsctt/view.do?bbscttSn=2212200487',
+  dcollection: 'https://scholar.dcollection.net/srch/srchDetail/200000611177',
+};
+const UNKNOWN_URL = 'https://journal.example.org/article/view/1';
+
+const FIXTURE_DIRS = ['tests/fixtures/paper', 'tests/fixtures/standard', 'e2e/fixtures'];
+const files = FIXTURE_DIRS.flatMap((dir) =>
+  fs
+    .readdirSync(dir)
+    .filter((name) => name.endsWith('.html'))
+    .map((name) => path.join(dir, name)),
+);
+const cases = files.flatMap((file) => {
+  const site = path.basename(file, '.html').split('-')[0] as string;
+  const urls = SITE_URLS[site] ? [SITE_URLS[site], UNKNOWN_URL] : [UNKNOWN_URL];
+  return urls.map((url) => [file, url] as const);
+});
+
+/** 달라지는 픽스처(모르는 사이트 주소에서)와 판정 */
+const EXPECTED: Record<string, { fields: string[]; verdict: string }> = {
+  'tests/fixtures/standard/jsonld-vs-meta.html': {
+    fields: ['authors', 'titleMain', 'journalName'],
+    verdict: '4.2 판정과 같다: 새 쪽이 맞다(JSON-LD > DC > OG. legacy는 og:site_name을 학술지로 썼다).',
+  },
+  'tests/fixtures/standard/coins-only.html': {
+    fields: ['authors', 'titleMain', 'journalName', 'volume', 'year', 'pageFirst', 'pageLast', 'doi'],
+    verdict: '새 출처(COinS, 페이지에 하나만 있을 때). legacy는 읽지 못했다.',
+  },
+  'tests/fixtures/standard/pages-label-vs-highwire.html': {
+    fields: ['pageFirst', 'pageLast'],
+    verdict:
+      '새 쪽이 맞다. legacy 표 라벨은 쪽수만 앞 출처를 덮어썼다(다른 칸은 빈 칸만 채웠다). 10.1 순위대로 출판사가 넣은 citation_firstpage·lastpage가 이긴다.',
+  },
+};
+
+describe('논문 추출: legacy extractFromDocument와 파이프라인', () => {
+  it.each(cases)('%s @ %s', (file, url) => {
+    const html = fs.readFileSync(file, 'utf8');
+    const doc = () => new DOMParser().parseFromString(html, 'text/html');
+    const before = legacy.extractFromDocument(doc(), url);
+    const after = legacy.extractFromDocumentPipeline(doc(), url);
+    const differing = Object.keys({ ...before, ...after }).filter(
+      (key) => JSON.stringify(before[key]) !== JSON.stringify(after[key]),
+    );
+    expect(differing).toEqual(EXPECTED[file]?.fields ?? []);
+  });
+
+  it('달라지는 곳 목록에 없는 픽스처를 적지 않는다', () => {
+    for (const file of Object.keys(EXPECTED)) expect(files).toContain(file);
+  });
+});

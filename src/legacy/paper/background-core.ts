@@ -5,15 +5,7 @@
 import { readBoundedText } from '../../core/net/bounded-text';
 import { typeAllowsRename } from '../../core/download/document-type';
 import { capContexts } from '../../core/match/context-cap';
-import {
-  conflictingPaperIds,
-  downloadUrlMatches,
-  downloadValues,
-  isDocumentDownload,
-  isLikelyViewerDownload,
-  normalizeUrl,
-} from '../../core/match/paper-match';
-import * as paperMatch from '../../core/match/paper-match';
+import { downloadValues, isDocumentDownload, isLikelyViewerDownload } from '../../core/match/paper-match';
 import * as contextStore from '../../core/match/context-store';
 import { createPaperMatcher } from '../../core/match/paper-matcher';
 import * as tabGraph from '../../core/match/tab-graph';
@@ -36,25 +28,27 @@ export function createPaperBackground(options = {}) {
   const matcher = createPaperMatcher(store, {
     hasContextMetadata,
     knownHostPatterns: constants.KNOWN_HOST_PATTERNS || [],
+    isUsableTitle: (title) =>
+      !metadataModule || typeof metadataModule.isUsableTitle !== 'function' || metadataModule.isUsableTitle(title),
+    extractDcollectionId: (urlText) => metadataModule.extractDcollectionId(urlText),
+    filenameFromUrl: (value) => filenameModule.filenameFromUrl(value),
   });
   const {
     hasExplicitContextMatch,
     isTrustedPaperContext,
-    sameKnownPaperHost,
-    isActiveTabEntry,
-    lineageLink,
-    navigatedAwayFrom,
     resolveDownloadTabId,
     withResolvedTab,
     withFocusedTab,
     mayNeedFocusedTab,
-    childStayedOnViewer,
-    childLooksLikeViewer,
     hasRelatedTrustedContext,
+    extractPaperId,
+    contextScore,
+    contextAge,
+    selectContextMatch,
+    selectContextEntry,
   } = matcher;
   let recentDiagnostics = [];
   let diagnosticsEnabled = false;
-  const OPENER_CONTEXT_COPY_WINDOW_MS = 5000;
   // onDeterminingFilename 안에서 fetch가 다운로드를 붙잡고 있지 않도록 상한을 둔다.
   // 포커스/활성 탭 조회가 응답하지 않아도 다운로드가 멈추지 않도록 하는 상한.
   const FOCUS_INFO_TIMEOUT_MS = 700;
@@ -315,10 +309,6 @@ export function createPaperBackground(options = {}) {
     );
   }
 
-  function basename(value) {
-    return filenameModule.filenameFromUrl(value || '');
-  }
-
   function truncateDiagnosticValue(value, maxLength) {
     const text = String(value || '');
     const max = maxLength || 240;
@@ -457,10 +447,6 @@ export function createPaperBackground(options = {}) {
     return metadataModule.extractDcollectionId(urlText);
   }
 
-  function extractPaperId(urlText) {
-    return paperMatch.extractPaperId(urlText, extractDcollectionId);
-  }
-
   // 2.4(PLAN.md S3): 서비스 워커가 dCollection 상세 페이지를 쿠키를 실어 가져와 정규식으로 파싱하던 마지막 수단을
   // 지웠다. 같은 일을 dCollection 페이지의 콘텐츠 스크립트가 다운로드 버튼을 누를 때 같은 출처로 미리 한다
   // (content-core.ts의 enrichDcollectionContextFromDetail).
@@ -540,209 +526,6 @@ export function createPaperBackground(options = {}) {
       if (before !== store.pageContexts.length) persistContexts();
     });
     persistTabGraphSoon();
-  }
-
-  function contextScore(entry, downloadItem, now, focusInfo) {
-    if (!entry || !entry.context || !downloadItem) {
-      return 0;
-    }
-    const context = entry.context;
-    const itemUrl = normalizeUrl(downloadItem.finalUrl || downloadItem.url || '');
-    const itemReferrer = normalizeUrl(downloadItem.referrer || downloadItem.tabUrl || '');
-    const contextUrl = normalizeUrl(context.downloadUrl || '');
-    const pageUrl = normalizeUrl(context.pageUrl || '');
-    const originalFilename = normalizeUrl(
-      context.originalFilename || (context.metadata && context.metadata.originalFilename) || '',
-    );
-    const itemFilename = normalizeUrl(downloadItem.filename || '');
-    let score = 0;
-    const age = now - context.capturedAt;
-    // 같은 탭이라도 그 뒤에 다른 페이지로 옮겨 가서 받은 파일이면 같은 탭 가산점을 주지 않는다.
-    const sameTab =
-      Number.isInteger(downloadItem.tabId) &&
-      downloadItem.tabId >= 0 &&
-      entry.tabId === downloadItem.tabId &&
-      !navigatedAwayFrom(entry, downloadItem);
-    // 이 다운로드 탭을 연 조상 탭(원문보기 팝업·새 탭 뷰어의 부모)에서 온 정보인가.
-    // 자식 탭이 열리기 전에 담긴 정보만 인정한다. 그 뒤에 부모 탭이 다른 논문으로 옮겨 갔다면
-    // 그건 지금 받는 파일과 관계없다.
-    const lineage = !sameTab && validTabId(entry.tabId) ? lineageLink(downloadItem.tabId, entry.tabId) : null;
-    const lineageValid = Boolean(
-      lineage &&
-      context.capturedAt <= lineage.at + 2000 &&
-      childStayedOnViewer(downloadItem, lineage) &&
-      childLooksLikeViewer(downloadItem, entry),
-    );
-    const freshContext = age >= 0 && age <= OPENER_CONTEXT_COPY_WINDOW_MS;
-    // 약한 근거(같은 학술 사이트라는 사실, 최근에 담겼다는 사실)는 여러 창에 학술
-    // 사이트를 띄워두면 전부 동점이 된다. 지금 보고 있지 않은 탭의 컨텍스트에는
-    // 이 가산점을 주지 않아, 다른 창의 논문 이름이 넘어오는 것을 막는다.
-    // 강한 근거(논문 ID·URL·같은 탭·원본 파일명 일치)는 그대로 인정한다.
-    const weakEvidenceAllowed = isActiveTabEntry(entry, focusInfo);
-
-    const itemId = extractPaperId(itemUrl) || extractPaperId(itemReferrer);
-    const contextId = extractPaperId(pageUrl) || extractPaperId(contextUrl);
-    if (itemId && contextId && itemId === contextId) {
-      score += 12;
-    } else if (conflictingPaperIds(extractPaperId(itemUrl), contextId)) {
-      // 다운로드 URL이 다른 논문 ID를 가리키면 어떤 가산점으로도 이 정보를 쓰지 않는다.
-      return -100;
-    }
-
-    if (sameTab) {
-      score += 8;
-    }
-    if (lineageValid) {
-      score += lineage.depth === 1 ? 8 : 6;
-    }
-    // 2.3(PLAN.md S2): 원본은 두 주소가 서로를 부분 문자열로 포함하기만 해도 가산했다. 그래서 컨텍스트가
-    // 사이트 첫 화면(https://www.riss.kr/) 같은 주소를 밝히면 그 사이트의 모든 다운로드에 붙었다.
-    // 이제는 정확히 같거나, 같은 출처에서 루트가 아닌 경로로 시작하는 경우(예: 뒤에 ?download=1이 붙음)만 인정한다.
-    if (contextUrl && itemUrl && downloadUrlMatches(contextUrl, itemUrl)) {
-      score += 8;
-    }
-    if (
-      pageUrl &&
-      itemReferrer &&
-      (itemReferrer === pageUrl || itemReferrer.includes(pageUrl) || pageUrl.includes(itemReferrer))
-    ) {
-      score += 6;
-    }
-    if (
-      weakEvidenceAllowed &&
-      (sameTab || freshContext) &&
-      pageUrl &&
-      itemUrl &&
-      sameKnownPaperHost(pageUrl, itemUrl)
-    ) {
-      score += 5;
-    }
-    if (
-      weakEvidenceAllowed &&
-      (sameTab || freshContext) &&
-      contextUrl &&
-      itemUrl &&
-      sameKnownPaperHost(contextUrl, itemUrl)
-    ) {
-      score += 5;
-    }
-    if (contextUrl && itemUrl && basename(contextUrl) && itemUrl.includes(basename(contextUrl))) {
-      score += 4;
-    }
-    if (originalFilename && itemFilename && itemFilename.includes(originalFilename)) {
-      score += 4;
-    }
-
-    if (weakEvidenceAllowed) {
-      if (freshContext && !entry.consumedAt) {
-        score += 3;
-      } else if (age >= 0 && age < constants.CONTEXT_TTL_MS) {
-        score += 1;
-      }
-    }
-
-    // 여러 창에 학술 사이트를 띄워둔 상태에서 창 간 오염을 막는 축이다.
-    if (focusInfo && Number.isInteger(entry.tabId) && entry.tabId >= 0) {
-      if (entry.tabId === focusInfo.focusedTabId) {
-        score += 6;
-      } else if (Array.isArray(focusInfo.activeTabIds) && focusInfo.activeTabIds.includes(entry.tabId)) {
-        score += 2;
-      }
-    }
-    return score;
-  }
-
-  function contextAge(entry, now) {
-    return now - (entry && entry.context ? entry.context.capturedAt : 0);
-  }
-
-  function isFreshContextEntry(entry, now) {
-    const age = contextAge(entry, now);
-    return age >= 0 && age <= OPENER_CONTEXT_COPY_WINDOW_MS;
-  }
-
-  function contextIdForEntry(entry) {
-    if (!entry || !entry.context) {
-      return '';
-    }
-    return extractPaperId(entry.context.pageUrl) || extractPaperId(entry.context.downloadUrl);
-  }
-
-  function itemIdForDownload(downloadItem) {
-    return (
-      extractPaperId((downloadItem && (downloadItem.finalUrl || downloadItem.url)) || '') ||
-      extractPaperId((downloadItem && (downloadItem.referrer || downloadItem.tabUrl)) || '')
-    );
-  }
-
-  function selectContextMatch(downloadItem, nowValue, focusInfo) {
-    const now = Number(nowValue) || Date.now();
-    cleanupContexts(now);
-    let best = null;
-    const knownAcademicDownload = downloadValues(downloadItem).some((value) => constants.isAcademicSite(value));
-    const explicit = store.pendingContexts.filter(
-      (entry) => isTrustedPaperContext(entry.context) && hasExplicitContextMatch(entry.context, downloadItem),
-    );
-    // The public download handler gates unknown hosts on an explicit match first.
-    // Preserve legacy viewer matching for callers already carrying academic evidence.
-    // 다운로드 주소가 다른 논문 ID를 가리키는 정보는 어떤 폴백에서도 후보가 아니다.
-    const downloadPaperId = extractPaperId((downloadItem && (downloadItem.finalUrl || downloadItem.url)) || '');
-    const candidates = (!knownAcademicDownload && explicit.length ? explicit : store.pendingContexts).filter(
-      (entry) => !conflictingPaperIds(downloadPaperId, contextIdForEntry(entry)),
-    );
-    for (const entry of candidates) {
-      const score = contextScore(entry, downloadItem, now, focusInfo);
-      if (
-        !best ||
-        score > best.score ||
-        (score === best.score && entry.context.capturedAt > best.entry.context.capturedAt)
-      ) {
-        best = { entry, score, reason: 'best-score' };
-      }
-    }
-    if ((!best || best.score < 4) && candidates.length === 1) {
-      const only = candidates[0];
-      if (
-        !only.consumedAt &&
-        isFreshContextEntry(only, now) &&
-        only.context.metadata &&
-        only.context.metadata.titleMain &&
-        isActiveTabEntry(only, focusInfo)
-      ) {
-        best = { entry: only, score: best ? best.score : 0, reason: 'single-fresh-context' };
-      }
-    }
-    if ((!best || best.score < 3) && isLikelyViewerDownload(downloadItem)) {
-      const recent = candidates
-        .filter((entry) => {
-          const title = entry && entry.context && entry.context.metadata && entry.context.metadata.titleMain;
-          return (
-            !entry.consumedAt &&
-            isFreshContextEntry(entry, now) &&
-            title &&
-            isActiveTabEntry(entry, focusInfo) &&
-            (!metadataModule ||
-              typeof metadataModule.isUsableTitle !== 'function' ||
-              metadataModule.isUsableTitle(title))
-          );
-        })
-        .sort((left, right) => right.context.capturedAt - left.context.capturedAt)[0];
-      if (recent) {
-        best = { entry: recent, score: 3, reason: 'recent-viewer-context' };
-      }
-    }
-    if (!best || best.score < 3) {
-      return null;
-    }
-    return Object.assign(best, {
-      itemId: itemIdForDownload(downloadItem),
-      contextId: contextIdForEntry(best.entry),
-    });
-  }
-
-  function selectContextEntry(downloadItem, nowValue, focusInfo) {
-    const match = selectContextMatch(downloadItem, nowValue, focusInfo);
-    return match ? match.entry : null;
   }
 
   function chooseContextEntry(downloadItem, nowValue, focusInfo) {

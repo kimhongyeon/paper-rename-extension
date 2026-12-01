@@ -4,9 +4,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { it } from 'vitest';
-import * as citation from '../../../src/legacy/paper/citation';
+import * as citation from '../../helpers/legacy-paper-citation';
 import * as constants from '../../../src/legacy/paper/constants';
-import * as filename from '../../../src/legacy/paper/filename';
+import * as filename from '../../helpers/legacy-paper-filename';
 import * as metadata from '../../../src/legacy/paper/metadata';
 import { renderPaperBibtex, renderPaperRis } from '../../../src/core/format/paper-export';
 

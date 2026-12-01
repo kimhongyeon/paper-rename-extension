@@ -9,7 +9,7 @@ import { afterEach, beforeEach, it, vi } from 'vitest';
 import { runDecisionWithCallback } from '../../../src/core/download/run-decision';
 import { createReportBackground } from '../../../src/core/background/report-background';
 import * as extractors from '../../../src/legacy/report/page-extractors';
-import * as filename from '../../../src/legacy/report/filename';
+import * as filename from '../../helpers/legacy-report-filename';
 
 void extractors;
 void fs;

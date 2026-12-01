@@ -1,5 +1,5 @@
-// 논문 팝업의 내장 프리셋. B1(PLAN.md 8절) 스냅샷 테스트를 위해 팝업에서 떼어냈다(본문 그대로).
-// 3.5에서 src/core/format/presets.ts로 옮기며 ID를 붙인다.
+// legacy 논문 팝업의 내장 프리셋(0.2.x, 본문 그대로). 3.12에서 src/legacy에서 테스트 픽스처로 옮겼다.
+// 새 내장 프리셋(src/core/format/presets.ts)이 이것을 변환한 것과 같은지 확인하고(presets.test), 마이그레이션 픽스처로 쓴다.
 export const PRESETS = {
   default: {
     template: [

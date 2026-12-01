@@ -1,8 +1,8 @@
 // @ts-nocheck -- 1단계 이식 테스트. 원본: legacy-paper/tests/thesis.test.cjs. 단언은 node:assert를 유지한다.
 import assert from 'node:assert/strict';
 import { it as test } from 'vitest';
-import * as citation from '../../../src/legacy/paper/citation';
-import * as filename from '../../../src/legacy/paper/filename';
+import * as citation from '../../helpers/legacy-paper-citation';
+import * as filename from '../../helpers/legacy-paper-filename';
 import * as metadata from '../../../src/legacy/paper/metadata';
 import { renderPaperBibtex, renderPaperRis } from '../../../src/core/format/paper-export';
 

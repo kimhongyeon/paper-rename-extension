@@ -6,8 +6,8 @@ import { fromPaperMetadata, fromReportContext } from '../../../src/core/model/co
 import { fromLegacyPaperSettings, fromLegacyReportSettings } from '../../../src/core/format/legacy-template';
 import { renderTemplate, renderTokens, type Template, type Token } from '../../../src/core/format/template';
 import * as metadata from '../../../src/legacy/paper/metadata';
-import { PRESETS } from '../../../src/legacy/paper/presets';
-import * as reportFilename from '../../../src/legacy/report/filename';
+import { PRESETS } from '../../fixtures/legacy-paper-presets';
+import * as reportFilename from '../../helpers/legacy-report-filename';
 
 const f = (field: string, options?: object): Token =>
   ({ kind: 'field', field, ...(options ? { options } : {}) }) as Token;

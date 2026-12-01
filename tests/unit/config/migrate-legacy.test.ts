@@ -10,7 +10,7 @@ import {
 import { DEFAULT_SETTINGS, readSettings } from '../../../src/core/config/settings';
 import { renderTemplate } from '../../../src/core/format/template';
 import { listUserPresets } from '../../../src/core/storage/user-presets';
-import { PRESETS } from '../../../src/legacy/paper/presets';
+import { PRESETS } from '../../fixtures/legacy-paper-presets';
 
 const fld = (value: string) => ({ kind: 'field', value });
 const sep = (value: string) => ({ kind: 'separator', value });

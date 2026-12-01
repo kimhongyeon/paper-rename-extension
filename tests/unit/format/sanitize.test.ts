@@ -7,8 +7,8 @@ import {
   sanitizeFilenameBase,
   truncateToUnits,
 } from '../../../src/core/format/sanitize';
-import * as paperFilename from '../../../src/legacy/paper/filename';
-import * as reportFilename from '../../../src/legacy/report/filename';
+import * as paperFilename from '../../helpers/legacy-paper-filename';
+import * as reportFilename from '../../helpers/legacy-report-filename';
 
 const base = (value: string) => sanitizeFilenameBase(value, { maxChars: 180 });
 const EMOJI = '\u{1F4D6}'; // 서로게이트 페어 하나(UTF-16 2단위, UTF-8 4바이트)

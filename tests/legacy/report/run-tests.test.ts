@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { it } from 'vitest';
 import * as extractors from '../../../src/legacy/report/page-extractors';
-import * as filename from '../../../src/legacy/report/filename';
+import * as filename from '../../helpers/legacy-report-filename';
 
 function fakeControl(attrs) {
   return {

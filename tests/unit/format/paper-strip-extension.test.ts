@@ -1,6 +1,6 @@
 // B4(PLAN.md 8절): 논문 파일명 끝의 실제 글자를 확장자로 오인해 지우지 않는다.
 import { describe, expect, it } from 'vitest';
-import * as filename from '../../../src/legacy/paper/filename';
+import * as filename from '../../helpers/legacy-paper-filename';
 
 const settings = { template: [{ kind: 'field', value: 'title' }] };
 const pdf = { filename: 'download.pdf', mime: 'application/pdf', url: 'https://x.example/download.pdf' };

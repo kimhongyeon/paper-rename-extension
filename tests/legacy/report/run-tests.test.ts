@@ -588,12 +588,13 @@ it('extractTableFactsFromDocument normalizes label spacing and rejects oversized
 });
 
 // 원본 "package metadata and LICENSE use GPL-2.0-only"를 통합 레포의 루트 파일에 맞춰 옮겼다.
+// 원작자가 두 레포의 라이선스를 MIT로 바꿨으므로(원본 90cf9f3) MIT를 확인한다.
 // 원본 "manifest and package versions stay aligned"는 옮기지 않는다: WXT가 manifest 버전을 package.json에서 만들므로
 // 두 값이 어긋날 수 없다.
-it('package metadata and LICENSE use GPL-2.0-only', () => {
+it('package metadata and LICENSE use MIT', () => {
   const packageJson = JSON.parse(fs.readFileSync(path.resolve('package.json'), 'utf8'));
   const licenseText = fs.readFileSync(path.resolve('LICENSE'), 'utf8');
 
-  assert.equal(packageJson.license, 'GPL-2.0-only');
-  assert.match(licenseText, /GNU GENERAL PUBLIC LICENSE\s+Version 2, June 1991/);
+  assert.equal(packageJson.license, 'MIT');
+  assert.match(licenseText, /^MIT License\b/);
 });

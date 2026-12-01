@@ -13,6 +13,8 @@ import {
   isUsableTitle,
   metaContent,
   normalizeSpaces,
+  parsePages,
+  parseVolumeIssue,
   parseYear,
   q,
   qAll,
@@ -24,6 +26,10 @@ import {
   textOf,
   uniqueValues,
 } from '../../core/extract/ko-text';
+import {
+  parseHighwireMetaTags as parseGoogleScholarMetaTags,
+  parseUniversalMetaTags,
+} from '../../core/extract/standard/meta-tags';
 
 const SOURCES = constants.SOURCES || {};
 
@@ -35,66 +41,6 @@ function isThesis(meta) {
       normalizeSpaces(meta.thesisDegree) ||
       /학위\s*논문/.test(normalizeSpaces(meta.publisher))),
   );
-}
-
-function parsePages(value) {
-  const text = normalizeSpaces(value)
-    .replace(/[–—~〜]/g, '-')
-    // BibTeX는 쪽 범위를 "15--42"로 쓴다. 연속 하이픈을 하나로 모은다.
-    .replace(/-{2,}/g, '-')
-    .replace(/쪽/g, '')
-    .replace(/pp?\./gi, '');
-  const range = text.match(/(\d+)\s*-\s*(\d+)/);
-  if (range) {
-    return { pageFirst: range[1], pageLast: range[2] };
-  }
-  const one = text.match(/\b(\d+)\b/);
-  return one ? { pageFirst: one[1], pageLast: '' } : {};
-}
-
-function parseVolumeIssue(value) {
-  const text = normalizeSpaces(value);
-  let volume = '';
-  let issue = '';
-  // vol./no. 패턴 — 이전에 safeVol/volNo로 이중 정의되어 volNo가 safeVol을 덮어새는 버그가 있었음 — 하나로 통합
-  const matchVol = text.match(/vol\.?\s*([0-9A-Za-z\uac00-\ud7a3.-]+)/i);
-  const matchNo = text.match(/no\.?\s*([0-9A-Za-z\uac00-\ud7a3.-]+)/i);
-  const matchKorean = text.match(/(\d+)\s*\uad8c\s*(?:(\d+)\s*\ud638)?/);
-  const compact = text.match(/(\d+)\s*\(\s*(\d+)\s*\)/);
-  const koreanVolume = text.match(/(?:\uc81c\s*)?(\d+)\s*(?:\uad8c|\uc9d1|\ud638)/);
-  const koreanIssue = text.match(/(?:\uc81c\s*)?\d+\s*(?:\uad8c|\uc9d1)\s*(?:\uc81c\s*)?(\d+)\s*\ud638/);
-
-  if (matchVol) {
-    volume = matchVol[1].replace(/[-,.;]+$/g, '');
-  }
-  if (matchKorean) {
-    volume = volume || matchKorean[1];
-    issue = issue || matchKorean[2] || '';
-  }
-  if (matchNo && matchNo[1] !== '-') {
-    issue = issue || matchNo[1].replace(/[-,.;]+$/g, '');
-  }
-  if (!volume && compact) {
-    volume = compact[1];
-    issue = compact[2];
-  }
-  if (!volume && koreanVolume) {
-    volume = koreanVolume[1];
-  }
-  if (!issue && koreanIssue) {
-    issue = koreanIssue[1];
-  }
-  // KCI 검색 행 표기: "27()" = 권 27/호 없음, "(54)" = 호 54
-  if (!volume && !issue) {
-    const bareVolume = text.match(/^(\d+)\(\)$/);
-    const bareIssue = text.match(/^\((\d+)\)$/);
-    if (bareVolume) {
-      volume = bareVolume[1];
-    } else if (bareIssue) {
-      issue = bareIssue[1];
-    }
-  }
-  return { volume, issue };
 }
 
 function parseDcollectionVolumeLine(value) {
@@ -381,56 +327,6 @@ function parseDcollectionDom(doc) {
   return applyFactsToMetadata(out, facts);
 }
 
-function parseGoogleScholarMetaTags(doc) {
-  const out = {};
-  const title = metaContent(doc, ["meta[name='citation_title']", "meta[property='citation_title']"]);
-  if (title && isUsableTitle(title)) {
-    Object.assign(out, splitTitle(title));
-  }
-  const authors = qAll(doc, "meta[name='citation_author'], meta[property='citation_author']")
-    .map((el) => cleanValue(el && el.getAttribute && el.getAttribute('content')))
-    .filter(Boolean);
-  if (authors.length) {
-    out.authors = splitAuthors(authors.join(';'));
-  }
-  const journal = metaContent(doc, ["meta[name='citation_journal_title']", "meta[property='citation_journal_title']"]);
-  if (journal) {
-    out.journalName = removeNonKoreanParen(journal);
-  }
-  const publisher = metaContent(doc, ["meta[name='citation_publisher']", "meta[property='citation_publisher']"]);
-  if (publisher) {
-    out.publisher = removeNonKoreanParen(publisher);
-  }
-  const date = metaContent(doc, [
-    "meta[name='citation_publication_date']",
-    "meta[property='citation_publication_date']",
-    "meta[name='citation_date']",
-  ]);
-  if (date) {
-    const year = parseYear(date);
-    if (year) {
-      out.year = year;
-    }
-  }
-  const volume = metaContent(doc, ["meta[name='citation_volume']", "meta[property='citation_volume']"]);
-  if (volume) {
-    out.volume = volume;
-  }
-  const issue = metaContent(doc, ["meta[name='citation_issue']", "meta[property='citation_issue']"]);
-  if (issue) {
-    out.issue = issue;
-  }
-  const firstpage = metaContent(doc, ["meta[name='citation_firstpage']", "meta[property='citation_firstpage']"]);
-  if (firstpage) {
-    out.pageFirst = firstpage;
-  }
-  const lastpage = metaContent(doc, ["meta[name='citation_lastpage']", "meta[property='citation_lastpage']"]);
-  if (lastpage) {
-    out.pageLast = lastpage;
-  }
-  return out;
-}
-
 function parseGoogleScholarMetaTagsFromHtml(html) {
   const out = {};
   const title = firstHtmlText(html, [
@@ -678,103 +574,6 @@ function parseJsonLdFromHtml(html) {
     }
   }
   return {};
-}
-
-function parseUniversalMetaTags(doc) {
-  const out = {};
-  const scholar = parseGoogleScholarMetaTags(doc);
-  Object.assign(out, scholar);
-
-  const dcTitle = metaContent(doc, ["meta[name='DC.title']", "meta[name='dc.title']", "meta[name='DC.Title']"]);
-  if (dcTitle && !out.titleMain) {
-    Object.assign(out, splitTitle(dcTitle));
-  }
-  const dcAuthors = qAll(
-    doc,
-    "meta[name='DC.creator'], meta[name='dc.creator'], meta[name='DC.Creator'], meta[name='DC.author'], meta[name='dc.author']",
-  )
-    .map((el) => cleanValue(el && el.getAttribute && el.getAttribute('content')))
-    .filter(Boolean);
-  if (dcAuthors.length && (!out.authors || out.authors.length === 0)) {
-    out.authors = splitAuthors(dcAuthors.join(';'));
-  }
-  const dcPublisher = metaContent(doc, [
-    "meta[name='DC.publisher']",
-    "meta[name='dc.publisher']",
-    "meta[name='DC.Publisher']",
-  ]);
-  if (dcPublisher && !out.publisher) {
-    out.publisher = removeNonKoreanParen(dcPublisher);
-  }
-  const dcDate = metaContent(doc, [
-    "meta[name='DC.date']",
-    "meta[name='dc.date']",
-    "meta[name='DC.Date']",
-    "meta[name='DC.issued']",
-    "meta[name='dc.issued']",
-  ]);
-  if (dcDate && !out.year) {
-    const year = parseYear(dcDate);
-    if (year) {
-      out.year = year;
-    }
-  }
-  const dcJournal = metaContent(doc, ["meta[name='DC.relation']", "meta[name='dc.relation']"]);
-  if (dcJournal && !out.journalName) {
-    out.journalName = removeNonKoreanParen(dcJournal);
-  }
-
-  const ogTitle = metaContent(doc, ["meta[property='og:title']", "meta[name='twitter:title']"]);
-  if (ogTitle && !out.titleMain && isUsableTitle(ogTitle)) {
-    Object.assign(out, splitTitle(ogTitle));
-  }
-  const ogSiteName = metaContent(doc, ["meta[property='og:site_name']", "meta[name='citation_journal_title']"]);
-  if (ogSiteName && !out.journalName) {
-    out.journalName = removeNonKoreanParen(ogSiteName);
-  }
-  const ogPublisher = metaContent(doc, ["meta[property='article:publisher']", "meta[property='og:publisher']"]);
-  if (ogPublisher && !out.publisher) {
-    out.publisher = removeNonKoreanParen(ogPublisher);
-  }
-  const ogAuthor = metaContent(doc, [
-    "meta[property='article:author']",
-    "meta[name='author']",
-    "meta[property='og:author']",
-  ]);
-  if (ogAuthor && (!out.authors || out.authors.length === 0)) {
-    out.authors = splitAuthors(ogAuthor);
-  }
-  const ogDate = metaContent(doc, [
-    "meta[property='article:published_time']",
-    "meta[property='article:modified_time']",
-    "meta[name='pubdate']",
-    "meta[name='publish_date']",
-  ]);
-  if (ogDate && !out.year) {
-    const year = parseYear(ogDate);
-    if (year) {
-      out.year = year;
-    }
-  }
-
-  // 일반 SEO 메타 태그 폴백 추가 (copyright는 기관명이 저자로 오인되므로 제외)
-  const stdAuthor = metaContent(doc, ["meta[name='author']", "meta[name='creator']"]);
-  if (stdAuthor && (!out.authors || out.authors.length === 0)) {
-    out.authors = splitAuthors(stdAuthor);
-  }
-  const stdPublisher = metaContent(doc, ["meta[name='publisher']"]);
-  if (stdPublisher && !out.publisher) {
-    out.publisher = removeNonKoreanParen(stdPublisher);
-  }
-  const stdDate = metaContent(doc, ["meta[name='pubdate']", "meta[name='publish_date']", "meta[name='date']"]);
-  if (stdDate && !out.year) {
-    const year = parseYear(stdDate);
-    if (year) {
-      out.year = year;
-    }
-  }
-
-  return out;
 }
 
 function parseUniversalMetaTagsFromHtml(html) {

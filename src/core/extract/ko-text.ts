@@ -438,3 +438,63 @@ export function isUsableTitle(value: unknown): boolean {
 export function isMetadataUiLabel(value: unknown): boolean {
   return /^(?:논문정보|초록|키워드|참고문헌|인용현황|원문\s*찾아보기|Download|Loading)$/i.test(cleanValue(value));
 }
+
+export function parsePages(value: unknown): { pageFirst?: string; pageLast?: string } {
+  const text = normalizeSpaces(value)
+    .replace(/[–—~〜]/g, '-')
+    // BibTeX는 쪽 범위를 "15--42"로 쓴다. 연속 하이픈을 하나로 모은다.
+    .replace(/-{2,}/g, '-')
+    .replace(/쪽/g, '')
+    .replace(/pp?\./gi, '');
+  const range = text.match(/(\d+)\s*-\s*(\d+)/);
+  if (range) {
+    return { pageFirst: range[1] as string, pageLast: range[2] as string };
+  }
+  const one = text.match(/\b(\d+)\b/);
+  return one ? { pageFirst: one[1] as string, pageLast: '' } : {};
+}
+
+export function parseVolumeIssue(value: unknown): { volume: string; issue: string } {
+  const text = normalizeSpaces(value);
+  let volume = '';
+  let issue = '';
+  // vol./no. 패턴 — 이전에 safeVol/volNo로 이중 정의되어 volNo가 safeVol을 덮어새는 버그가 있었음 — 하나로 통합
+  const matchVol = text.match(/vol\.?\s*([0-9A-Za-z\uac00-\ud7a3.-]+)/i);
+  const matchNo = text.match(/no\.?\s*([0-9A-Za-z\uac00-\ud7a3.-]+)/i);
+  const matchKorean = text.match(/(\d+)\s*\uad8c\s*(?:(\d+)\s*\ud638)?/);
+  const compact = text.match(/(\d+)\s*\(\s*(\d+)\s*\)/);
+  const koreanVolume = text.match(/(?:\uc81c\s*)?(\d+)\s*(?:\uad8c|\uc9d1|\ud638)/);
+  const koreanIssue = text.match(/(?:\uc81c\s*)?\d+\s*(?:\uad8c|\uc9d1)\s*(?:\uc81c\s*)?(\d+)\s*\ud638/);
+
+  if (matchVol) {
+    volume = (matchVol[1] as string).replace(/[-,.;]+$/g, '');
+  }
+  if (matchKorean) {
+    volume = volume || (matchKorean[1] as string);
+    issue = issue || (matchKorean[2] as string) || '';
+  }
+  if (matchNo && (matchNo[1] as string) !== '-') {
+    issue = issue || (matchNo[1] as string).replace(/[-,.;]+$/g, '');
+  }
+  if (!volume && compact) {
+    volume = compact[1] as string;
+    issue = compact[2] as string;
+  }
+  if (!volume && koreanVolume) {
+    volume = koreanVolume[1] as string;
+  }
+  if (!issue && koreanIssue) {
+    issue = koreanIssue[1] as string;
+  }
+  // KCI 검색 행 표기: "27()" = 권 27/호 없음, "(54)" = 호 54
+  if (!volume && !issue) {
+    const bareVolume = text.match(/^(\d+)\(\)$/);
+    const bareIssue = text.match(/^\((\d+)\)$/);
+    if (bareVolume) {
+      volume = bareVolume[1] as string;
+    } else if (bareIssue) {
+      issue = bareIssue[1] as string;
+    }
+  }
+  return { volume, issue };
+}

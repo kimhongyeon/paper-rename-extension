@@ -41,6 +41,9 @@ const DEFAULT_TEMPLATE = [
 
 // 구 기본 템플릿 — v0.1 이전에 저장된 설정을 새 기본값으로 자동 업그레이드하기 위해 보존
 // 사용자가 이 순서를 저장했으면 DEFAULT_TEMPLATE으로 교체한다
+// B9: 이 표식이 있는 설정은 옛 기본 템플릿 교체를 이미 거친 것이다.
+const TEMPLATE_VERSION = 2;
+
 const OLD_DEFAULT_TEMPLATE = [
   { kind: 'field', value: 'authors' },
   { kind: 'separator', value: 'commaSpace' },
@@ -162,10 +165,15 @@ function filenameFromUrl(url) {
 
 function safeSettings(settings) {
   const merged = Object.assign({}, constants.DEFAULT_SETTINGS || {}, settings || {});
+  // B9(PLAN.md 8절): 옛 기본 템플릿 교체는 표식(templateVersion)이 없는 예전 저장본에만 한 번 한다.
+  // 원래는 읽을 때마다 바꿔, 사용자가 같은 순서를 일부러 골라도 지킬 수 없었다. 결과에는 항상 표식을 달아
+  // 팝업이 저장하면 표식이 남는다.
+  const migrated = Number(merged.templateVersion) >= TEMPLATE_VERSION;
+  merged.templateVersion = TEMPLATE_VERSION;
   if (
     !Array.isArray(merged.template) ||
     merged.template.length === 0 ||
-    sameTemplate(merged.template, OLD_DEFAULT_TEMPLATE)
+    (!migrated && sameTemplate(merged.template, OLD_DEFAULT_TEMPLATE))
   ) {
     merged.template = clone(DEFAULT_TEMPLATE);
   } else {

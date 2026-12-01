@@ -2,6 +2,7 @@
 // - 출처마다 기본 순위가 있다. 순위가 높은 값이 이긴다. 순위가 같으면 확신도가 높은 값, 그것도 같으면 먼저 있던 값.
 // - 'user'(사용자가 고친 값)가 최상위다.
 // - 'llm'은 결정론적 출처의 값을 덮어쓰지 않는다(가장 낮은 순위라 빈 필드만 채운다).
+// - 자료 유형 'unknown'은 값이 없는 것처럼 다룬다(아는 유형이 늘 이긴다).
 import type { BibItem, FieldSource, Sourced, SourcedBibItem } from './bib-item';
 
 /**
@@ -40,6 +41,17 @@ export function mergeSourced(...items: Array<SourcedBibItem | null | undefined>)
     if (!item) continue;
     for (const [key, candidate] of Object.entries(item) as Array<[keyof BibItem, Sourced<unknown> | undefined]>) {
       if (!candidate) continue;
+      if (key === 'type') {
+        // 4.1: 'unknown'은 "모른다"는 뜻이라 순위가 높아도 아는 유형을 지우지 않고, 아는 유형은 늘 'unknown'을 바꾼다.
+        // (학위논문 판정이 추출 단계의 type으로 옮겨 간다, 9.1. 유형을 모르는 추출기가 그것을 지우면 안 된다.)
+        const current = result.type;
+        const candidateKnown = candidate.value !== 'unknown';
+        const currentKnown = Boolean(current && current.value !== 'unknown');
+        if (candidateKnown !== currentKnown) {
+          if (candidateKnown) result.type = candidate;
+          continue;
+        }
+      }
       if (outranks(candidate, result[key])) result[key] = candidate;
     }
   }

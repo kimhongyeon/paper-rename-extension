@@ -65,6 +65,21 @@ describe('runExtractors', () => {
     }
   });
 
+  it('같은 출처의 추출기를 둘 두면 받지 않는다(동점이 목록 순서에 기대게 된다)', () => {
+    expect(() =>
+      runExtractors(input(PAGE), [fixed('heuristic', { title: 'a' }), fixed('heuristic', { title: 'b' })]),
+    ).toThrow(/heuristic/);
+  });
+
+  it('유형을 모르는 높은 순위 추출기가 낮은 순위의 학위논문 판정을 지우지 않는다', () => {
+    const result = runExtractors(input(PAGE), [
+      fixed('bibtex', { title: 'BibTeX 제목' }),
+      { id: 'highwire', extract: () => toSourced({ type: 'thesis', genre: '석사학위논문' }, 'highwire', 0.9) },
+    ]);
+    expect(result.item.type).toBe('thesis');
+    expect(result.item.title).toBe('BibTeX 제목');
+  });
+
   it('같은 순위면 확신도가 높은 값', () => {
     const result = runExtractors(input(PAGE), [
       fixed('ris', { title: '확신 낮음' }, 0.3),

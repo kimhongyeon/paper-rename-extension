@@ -71,6 +71,16 @@ describe('mergeSourced (PLAN.md 9.1)', () => {
     }
   });
 
+  it("4.1: 자료 유형을 모르는 값('unknown')은 순위가 높아도 아는 유형을 지우지 않고, 아는 유형은 'unknown'을 바꾼다", () => {
+    const unknownHigh = toSourced({ type: 'unknown', title: '제목' }, 'bibtex', 1);
+    const thesisLow = toSourced({ type: 'thesis' }, 'highwire', 0.5);
+    expect(mergeSourced(unknownHigh, thesisLow).type?.value).toBe('thesis');
+    expect(mergeSourced(thesisLow, unknownHigh).type?.value).toBe('thesis');
+    // 아는 유형끼리는 순위대로
+    const articleHigh = toSourced({ type: 'article-journal' }, 'bibtex', 1);
+    expect(mergeSourced(thesisLow, articleHigh).type?.value).toBe('article-journal');
+  });
+
   it('toSourced는 빈 값을 빼고 확신도를 0~1로 자른다', () => {
     expect(toSourced({ type: 'unknown', title: '', author: [] }, 'heuristic', 3)).toEqual({
       type: { value: 'unknown', source: 'heuristic', confidence: 1 },

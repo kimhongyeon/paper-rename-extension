@@ -4,17 +4,8 @@
 // fillEmptyFields로 다시 짰다(결과는 같다). 출처마다의 걸러내기도 그대로다: citation_title·og:title만 isUsableTitle로 거르고
 // dc.title은 거르지 않는다, og:site_name이 없으면 citation_journal_title을 학술지로, DC.relation을 학술지로 읽는다.
 // 값은 legacy 논문 메타데이터의 모양(titleMain·authors[]·journalName …)으로 낸다. 추출기(출처가 붙은 서지)로 바꾸는 일은 extractors.ts.
-import {
-  cleanValue,
-  isUsableTitle,
-  metaContent,
-  parseYear,
-  qAll,
-  removeNonKoreanParen,
-  splitAuthors,
-  splitTitle,
-  type ParentNodeLike,
-} from '../ko-text';
+import { cleanValue, isUsableTitle, metaContent, parseYear, qAll, type ParentNodeLike } from '../text';
+import { removeNonKoreanParen, splitAuthors, splitTitle } from '../../locale/ko/text';
 
 /** legacy 논문 메타데이터의 칸(일부) */
 export interface PaperFields {

@@ -2,7 +2,6 @@
 // 원본: legacy-paper/src/metadata.js. 1단계 이식: 본문 로직은 그대로 두고 모듈 형식만 바꿨다.
 import * as constants from './constants';
 import {
-  cleanAuthorName,
   cleanLabel,
   cleanValue,
   fixTypography,
@@ -14,14 +13,17 @@ import {
   parsePages,
   parseVolumeIssue,
   parseYear,
+  textOf,
+  uniqueValues,
+} from '../../core/extract/text';
+import {
+  cleanAuthorName,
   removeAffiliationParens,
   removeNonKoreanParen,
   splitAuthors,
   splitTitle,
   stripParallelTitle,
-  textOf,
-  uniqueValues,
-} from '../../core/extract/ko-text';
+} from '../../core/locale/ko/text';
 import {
   parseHighwireMetaTags as parseGoogleScholarMetaTags,
   parseUniversalMetaTags,

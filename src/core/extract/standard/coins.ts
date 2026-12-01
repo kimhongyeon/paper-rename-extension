@@ -1,16 +1,8 @@
 // COinS 파서 (PLAN.md 10.1, 4.2, 새로 더함). <span class="Z3988" title="ctx_ver=Z39.88-2004&rft.atitle=…">
 // 참고문헌 도구(Zotero 등)용 OpenURL ContextObject다. 값은 legacy 논문 메타데이터의 모양으로 낸다(다른 표준 파서와 같이).
 import { normalizeDoi } from './doi';
-import {
-  cleanValue,
-  isUsableTitle,
-  parsePages,
-  parseYear,
-  qAll,
-  splitAuthors,
-  splitTitle,
-  type ParentNodeLike,
-} from '../ko-text';
+import { cleanValue, isUsableTitle, parsePages, parseYear, qAll, type ParentNodeLike } from '../text';
+import { splitAuthors, splitTitle } from '../../locale/ko/text';
 import type { PaperFields } from './meta-tags';
 
 /** 학위논문이라고 밝힌 경우(rft.genre=dissertation 또는 dissertation 형식) */

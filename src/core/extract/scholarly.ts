@@ -5,7 +5,7 @@
 // 표시라 글 하나짜리 페이지가 아니어도 붙는다).
 // 제목이 쓸 만한지(사이트 메뉴 문구가 아닌지)는 로케일 규칙이라(4.4) 부르는 쪽이 넘긴다.
 import type { BibItem } from '../model/bib-item';
-import { isUsableTitle, type ParentNodeLike } from './ko-text';
+import { isUsableTitle, type ParentNodeLike } from './text';
 import { runExtractors } from './pipeline';
 import { dublinCoreExtractor, highwireExtractor } from './standard/extractors';
 import { hasScholarlyArticleJsonLd } from './standard/json-ld';

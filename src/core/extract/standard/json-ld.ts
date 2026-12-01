@@ -2,16 +2,8 @@
 // 글 종류(ScholarlyArticle·Thesis …) 노드를 먼저, 그다음 사이트·사람 같은 종류가 아닌 노드를 본다. 값은 legacy 논문 메타데이터의 모양.
 // JSON 값은 모양을 알 수 없어 이 파일은 any를 쓴다(읽는 쪽에서 typeof로 확인한다).
 /* eslint-disable @typescript-eslint/no-explicit-any -- 위 이유 */
-import {
-  isUsableTitle,
-  parsePages,
-  parseYear,
-  qAll,
-  removeNonKoreanParen,
-  splitAuthors,
-  splitTitle,
-  type ParentNodeLike,
-} from '../ko-text';
+import { isUsableTitle, parsePages, parseYear, qAll, type ParentNodeLike } from '../text';
+import { removeNonKoreanParen, splitAuthors, splitTitle } from '../../locale/ko/text';
 import type { PaperFields } from './meta-tags';
 
 export const NON_ARTICLE_LD_TYPES =

@@ -131,8 +131,12 @@ describe('콘텐츠 스크립트에서 돌 수 있다', () => {
   it('src/core/extract는 zod·템플릿 엔진·React를 가져오지 않는다', async () => {
     const fs = await import('node:fs');
     const path = await import('node:path');
-    // 4.3: 하위 폴더(standard·heuristic·sites)까지, 그리고 파이프라인이 가져오는 core/model도 본다.
-    const files = [path.resolve('src/core/extract'), path.resolve('src/core/model')].flatMap((dir) =>
+    // 4.3: 하위 폴더(standard·heuristic·sites)까지, 그리고 파이프라인이 가져오는 core/model도 본다. 4.4: core/locale도 본다.
+    const files = [
+      path.resolve('src/core/extract'),
+      path.resolve('src/core/model'),
+      path.resolve('src/core/locale'),
+    ].flatMap((dir) =>
       (fs.readdirSync(dir, { recursive: true }) as string[])
         .filter((name) => name.endsWith('.ts'))
         .map((name) => path.join(dir, name)),

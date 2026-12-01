@@ -2,7 +2,8 @@
 // 문서를 읽는 추출기가 아니라 백그라운드가 받아 온 JSON을 읽는 파서다(값은 빈 칸만 채운다, 순위 crossref).
 // 응답 JSON의 모양을 알 수 없어 이 파일은 any를 쓴다.
 /* eslint-disable @typescript-eslint/no-explicit-any -- 위 이유 */
-import { cleanValue, parsePages, parseYear, splitTitle } from '../ko-text';
+import { cleanValue, parsePages, parseYear } from '../text';
+import { splitTitle } from '../../locale/ko/text';
 import { normalizeDoi } from './doi';
 import type { PaperFields } from './meta-tags';
 

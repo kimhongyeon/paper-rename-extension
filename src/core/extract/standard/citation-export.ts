@@ -2,7 +2,8 @@
 // 사이트가 "인용하기·내보내기"로 페이지에 넣어 둔 BibTeX·RIS 블록을 찾아 읽는다. 값은 legacy 논문 메타데이터의 모양.
 // 파싱한 필드 묶음은 모양이 정해지지 않아 이 파일은 any를 쓴다.
 /* eslint-disable @typescript-eslint/no-explicit-any -- 위 이유 */
-import { cleanValue, parsePages, parseYear, splitTitle, type ParentNodeLike } from '../ko-text';
+import { cleanValue, parsePages, parseYear, type ParentNodeLike } from '../text';
+import { splitTitle } from '../../locale/ko/text';
 import { normalizeDoi } from './doi';
 import type { PaperFields } from './meta-tags';
 

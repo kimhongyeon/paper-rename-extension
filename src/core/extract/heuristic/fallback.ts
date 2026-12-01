@@ -9,11 +9,10 @@ import {
   metaContent,
   parseYear,
   qAll,
-  splitAuthors,
-  splitTitle,
   textOf,
   type ParentNodeLike,
-} from '../ko-text';
+} from '../text';
+import { splitAuthors, splitTitle } from '../../locale/ko/text';
 
 export function extractTitle(
   doc: ParentNodeLike & { title?: string },

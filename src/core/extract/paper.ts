@@ -5,7 +5,8 @@
 //   legacy 출처 이름(예: 'KCI')으로 고른다.
 // - heuristic: 제목(사이트별 선택자 → og:title → <title>), 저자 요소, 본문 연도, doi.org 링크. 가장 낮은 축이라 빈 칸만 채운다.
 // 콘텐츠 스크립트에서 돈다: 템플릿 엔진·zod를 가져오지 않는다.
-import { splitAuthors, textOf, type ParentNodeLike } from './ko-text';
+import { textOf, type ParentNodeLike } from './text';
+import { splitAuthors } from '../locale/ko/text';
 import { runExtractors, type ExtractResult } from './pipeline';
 import type { ExtractInput, Extractor } from './types';
 import { bodyYear, extractAuthorsBySelector, extractTitle } from './heuristic/fallback';

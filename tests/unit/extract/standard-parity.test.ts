@@ -9,7 +9,7 @@ import * as metadata from '../../../src/legacy/paper/metadata';
 import { parseUniversalMetaTags, type PaperFields } from '../../../src/core/extract/standard/meta-tags';
 import { extractStandard } from '../../../src/core/extract/standard/extractors';
 import { isScholarlyPage } from '../../../src/core/extract/scholarly';
-import { splitAuthors } from '../../../src/core/extract/ko-text';
+import { splitAuthors } from '../../../src/core/locale/ko/text';
 import { fromPaperMetadata } from '../../../src/core/model/convert';
 import type { BibItem } from '../../../src/core/model/bib-item';
 

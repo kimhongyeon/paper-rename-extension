@@ -1,6 +1,6 @@
 // DOI 찾기 (PLAN.md 10.1, 4.2). legacy metadata에서 그대로 옮겼다(동작은 같다).
 // 메타 태그(citation_doi·dc.identifier 등)를 먼저, 없으면 doi.org 링크와 본문 글자에서 찾는다.
-import { metaContent, type ParentNodeLike } from '../ko-text';
+import { metaContent, type ParentNodeLike } from '../text';
 
 export function normalizeDoi(value: unknown): string {
   const text = String(value || '').trim();

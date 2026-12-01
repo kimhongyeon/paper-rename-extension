@@ -7,7 +7,7 @@
 // 아직 런타임에 연결하지 않았다. legacy metadata의 extractFromDocument는 4.3이 끝날 때 이 추출기들로 바꾼다.
 import { fromPaperMetadata, looksLikeThesis, type PaperMetadataLike } from '../../model/convert';
 import { toSourced, type FieldSource, type SourcedBibItem } from '../../model/bib-item';
-import { metaContent } from '../ko-text';
+import { metaContent } from '../text';
 import { runExtractors, type ExtractResult } from '../pipeline';
 import type { ExtractInput, Extractor } from '../types';
 import {

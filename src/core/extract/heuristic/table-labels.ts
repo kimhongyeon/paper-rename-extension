@@ -13,12 +13,10 @@ import {
   parseYear,
   q,
   qAll,
-  removeNonKoreanParen,
-  splitAuthors,
-  splitTitle,
   textOf,
   type ParentNodeLike,
-} from '../ko-text';
+} from '../text';
+import { removeNonKoreanParen, splitAuthors, splitTitle } from '../../locale/ko/text';
 import type { PaperFields } from '../standard/meta-tags';
 
 /** 라벨 → 값 */

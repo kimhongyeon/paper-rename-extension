@@ -4,6 +4,7 @@
 // - 'llm'은 결정론적 출처의 값을 덮어쓰지 않는다(가장 낮은 순위라 빈 필드만 채운다).
 // - 자료 유형 'unknown'은 값이 없는 것처럼 다룬다(아는 유형이 늘 이긴다).
 // - 부제는 제목을 낸 출처의 것만 쓴다(제목 없이 부제만 있으면 버린다).
+// - 학위논문의 발행기관(수여 기관)·학과·학위는 학위논문임을 알아본 출처의 것을 쓴다(그런 출처에 값이 없을 때만 다른 출처).
 import type { BibItem, FieldSource, Sourced, SourcedBibItem } from './bib-item';
 
 /**
@@ -70,5 +71,21 @@ export function mergeSourced(...items: Array<SourcedBibItem | null | undefined>)
       if (outranks(candidate, result[key])) result[key] = candidate;
     }
   }
+  // 4.3: 학위논문을 알아보지 못한 출처의 publisher는 일반 발행처 문구다(citation_publisher "OO대학교 대학원" 등).
+  // 학위논문 사항을 읽은 출처는 수여 기관을 따로 정리해 두므로(표 라벨·사이트 DOM·BibTeX school) 그 값이 순위보다 앞선다.
+  // 사용자가 고친 값은 그래도 이긴다.
+  if (result.type?.value === 'thesis') {
+    for (const key of THESIS_FIELDS) {
+      let best: Sourced<unknown> | undefined;
+      for (const item of items) {
+        const candidate = item?.[key];
+        if (!candidate || (item.type?.value !== 'thesis' && candidate.source !== 'user')) continue;
+        if (outranks(candidate, best)) best = candidate;
+      }
+      if (best) result[key] = best;
+    }
+  }
   return result as SourcedBibItem;
 }
+
+const THESIS_FIELDS = ['publisher', 'department', 'genre'] as const;

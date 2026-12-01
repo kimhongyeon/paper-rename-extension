@@ -32,9 +32,25 @@ export function sourcedFromFields(
   confidence = STANDARD_CONFIDENCE,
 ): SourcedBibItem | null {
   if (!fields || !Object.keys(fields).length) return null;
-  const item = fromPaperMetadata(fields as PaperMetadataLike);
+  const item = fromPaperMetadata(withoutComposedThesisPublisher(fields) as PaperMetadataLike);
   item.type = fields[COINS_THESIS] === true || looksLikeThesis(fields as PaperMetadataLike) ? 'thesis' : 'unknown';
   return toSourced(item, source, confidence);
+}
+
+/**
+ * 4.3: legacy 표 라벨(applyFactsToMetadata)은 학위논문의 publisher를 "기관 학과 학위"로 이어 붙인다. 기관을 못 찾으면 "학과 학위"만 남는데,
+ * 이것은 발행기관이 아니라 다른 칸을 이어 붙인 문구라 버린다(다른 출처의 발행기관이 채우게. legacy는 앞 출처의 publisher에서 기관을 찾았다).
+ * 다른 출처가 없으면 toPaperMetadata가 같은 문구를 다시 만든다.
+ */
+function withoutComposedThesisPublisher(fields: PaperFields): PaperFields {
+  const institution = String(fields.thesisInstitution || '').trim();
+  const composed = [fields.thesisDept, fields.thesisDegree]
+    .map((value) => String(value || '').trim())
+    .filter(Boolean)
+    .join(' ');
+  if (institution || !composed || String(fields.publisher || '').trim() !== composed) return fields;
+  const { publisher: _publisher, ...rest } = fields;
+  return rest;
 }
 
 function withDoi(fields: PaperFields, doi: string): PaperFields {

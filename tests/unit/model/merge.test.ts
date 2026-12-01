@@ -95,6 +95,29 @@ describe('mergeSourced (PLAN.md 9.1)', () => {
     expect(mergeSourced(onlySub).subtitle).toBeUndefined();
   });
 
+  it('4.3: 학위논문의 발행기관·학과·학위는 학위논문임을 알아본 출처를 따른다(사용자 값은 그래도 이긴다)', () => {
+    const highwire = toSourced({ type: 'unknown', title: '읍성', publisher: '한국대학교 대학원' }, 'highwire', 0.9);
+    const table = toSourced(
+      { type: 'thesis', publisher: '한국대학교', department: '사학과', genre: '석사학위논문' },
+      'table-label',
+      0.6,
+    );
+    expect(fromSourced(mergeSourced(highwire, table))).toMatchObject({
+      type: 'thesis',
+      title: '읍성',
+      publisher: '한국대학교',
+      department: '사학과',
+    });
+    // 학위논문 출처에 발행기관이 없으면 다른 출처가 채운다
+    const noInstitution = toSourced({ type: 'thesis', genre: '석사학위논문' }, 'table-label', 0.6);
+    expect(fromSourced(mergeSourced(highwire, noInstitution)).publisher).toBe('한국대학교 대학원');
+    // 학위논문이 아니면 순위대로
+    const article = toSourced({ type: 'unknown', publisher: '표 발행처' }, 'table-label', 0.6);
+    expect(fromSourced(mergeSourced(highwire, article)).publisher).toBe('한국대학교 대학원');
+    const userEdit = toSourced({ type: 'unknown', publisher: '고친 기관' }, 'user', 1);
+    expect(fromSourced(mergeSourced(highwire, table, userEdit)).publisher).toBe('고친 기관');
+  });
+
   it('toSourced는 빈 값을 빼고 확신도를 0~1로 자른다', () => {
     expect(toSourced({ type: 'unknown', title: '', author: [] }, 'heuristic', 3)).toEqual({
       type: { value: 'unknown', source: 'heuristic', confidence: 1 },

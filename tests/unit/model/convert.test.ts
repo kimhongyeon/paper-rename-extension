@@ -1,7 +1,14 @@
 // 3.2(PLAN.md 9.1): 기존 두 메타데이터 → BibItem. 입력은 실제 추출기가 e2e 픽스처에서 만든 값을 쓴다.
 import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { fromPaperMetadata, fromReportContext, issuedFrom, namesFrom, pageFrom } from '../../../src/core/model/convert';
+import {
+  fromPaperMetadata,
+  fromReportContext,
+  issuedFrom,
+  namesFrom,
+  pageFrom,
+  toPaperMetadata,
+} from '../../../src/core/model/convert';
 import * as metadata from '../../../src/legacy/paper/metadata';
 import * as extractors from '../../../src/legacy/report/page-extractors';
 
@@ -115,5 +122,54 @@ describe('helpers', () => {
     expect(pageFrom('15', '42')).toBe('15-42');
     expect(pageFrom('15', '15')).toBe('15');
     expect(pageFrom('', '42')).toBe('');
+  });
+});
+
+describe('toPaperMetadata (4.3)', () => {
+  it('학술지 논문: 칸을 되돌리고 빈 칸은 만들지 않는다', () => {
+    expect(
+      toPaperMetadata({
+        type: 'article-journal',
+        title: '고구려 산성',
+        subtitle: '축조 기법',
+        author: [{ literal: '홍길동' }, { given: 'Gil-dong', family: 'Hong' }],
+        issued: { year: 2024, month: 5 },
+        containerTitle: '고구려발해연구',
+        volume: '12',
+        page: '15-42',
+        DOI: '10.1/x',
+      }),
+    ).toEqual({
+      titleMain: '고구려 산성',
+      titleSub: '축조 기법',
+      authors: ['홍길동', 'Gil-dong Hong'],
+      year: '2024',
+      journalName: '고구려발해연구',
+      volume: '12',
+      pageFirst: '15',
+      pageLast: '42',
+      doi: '10.1/x',
+    });
+  });
+
+  it('학위논문: 수여 기관·학과·학위로 나누고 publisher는 이어 붙인다. 다시 바꾸면 같은 BibItem', () => {
+    const item = {
+      type: 'thesis' as const,
+      title: '읍성',
+      publisher: '한국대학교',
+      department: '사학과',
+      genre: '석사학위논문',
+    };
+    const meta = toPaperMetadata(item);
+    expect(meta).toMatchObject({
+      thesisInstitution: '한국대학교',
+      thesisDept: '사학과',
+      thesisDegree: '석사학위논문',
+      publisher: '한국대학교 사학과 석사학위논문',
+    });
+    expect(fromPaperMetadata(meta)).toEqual(item);
+    const noInstitution = toPaperMetadata({ type: 'thesis', department: '고고학과', genre: '석사학위논문' });
+    expect(noInstitution.publisher).toBe('고고학과 석사학위논문');
+    expect(noInstitution.thesisInstitution).toBeUndefined();
   });
 });

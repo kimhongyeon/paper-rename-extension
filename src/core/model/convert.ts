@@ -149,3 +149,65 @@ export function fromReportContext(context: ReportContextLike | null | undefined)
   setIf(item, 'URL', text(source.pageUrl));
   return item;
 }
+
+/** legacy 논문 메타데이터의 모양(toPaperMetadata가 내는 칸). 빈 칸은 만들지 않는다. */
+export interface PaperMetadataFields {
+  authors?: string[];
+  titleMain?: string;
+  titleSub?: string;
+  journalName?: string;
+  volume?: string;
+  issue?: string;
+  publisher?: string;
+  year?: string;
+  pageFirst?: string;
+  pageLast?: string;
+  doi?: string;
+  thesisInstitution?: string;
+  thesisDept?: string;
+  thesisDegree?: string;
+}
+
+function nameText(name: Name): string {
+  return (name.literal || [name.given, name.family].filter(Boolean).join(' ')).trim();
+}
+
+/**
+ * BibItem → legacy 논문 메타데이터 (4.3). 추출 파이프라인의 결과를 콘텐츠 스크립트·백그라운드·팝업이 주고받는 모양으로 되돌린다.
+ * 학위논문은 publisher·department·genre를 thesisInstitution·thesisDept·thesisDegree로 두고, publisher는 legacy 표 라벨처럼
+ * "기관 학과 학위"로 이어 붙인다. fromPaperMetadata로 다시 바꾸면 같은 BibItem이 된다(파일명·인용이 달라지지 않는다).
+ */
+export function toPaperMetadata(item: BibItem): PaperMetadataFields {
+  const out: PaperMetadataFields = {};
+  const set = <K extends keyof PaperMetadataFields>(key: K, value: PaperMetadataFields[K] | ''): void => {
+    if (value === '' || value === undefined) return;
+    out[key] = value as PaperMetadataFields[K];
+  };
+  const authors = (item.author || []).map(nameText).filter(Boolean);
+  if (authors.length) out.authors = authors;
+  set('titleMain', text(item.title));
+  set('titleSub', text(item.subtitle));
+  set('journalName', text(item.containerTitle));
+  set('volume', text(item.volume));
+  set('issue', text(item.issue));
+  if (item.issued?.year) out.year = String(item.issued.year);
+  const page = text(item.page);
+  if (page) {
+    const [first = '', last = ''] = page.split('-').map((part) => part.trim());
+    set('pageFirst', first);
+    set('pageLast', last);
+  }
+  set('doi', text(item.DOI));
+  if (item.type === 'thesis') {
+    const institution = text(item.publisher);
+    const department = text(item.department);
+    const degree = text(item.genre);
+    set('thesisInstitution', institution);
+    set('thesisDept', department);
+    set('thesisDegree', degree);
+    set('publisher', [institution, department, degree].filter(Boolean).join(' '));
+  } else {
+    set('publisher', text(item.publisher));
+  }
+  return out;
+}

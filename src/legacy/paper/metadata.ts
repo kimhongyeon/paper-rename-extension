@@ -41,6 +41,8 @@ import {
 import { findDoi, normalizeDoi } from '../../core/extract/standard/doi';
 import { parseCrossrefWork } from '../../core/extract/standard/crossref';
 import { textRulesFor } from '../../core/extract/text-rules';
+import { findAdapter } from '../../core/sites/adapter-match';
+import { builtinAdapters } from '../../core/sites/adapters';
 import { extractPaper } from '../../core/extract/paper';
 import { isScholarlyPage } from '../../core/extract/scholarly';
 import { toPaperMetadata } from '../../core/model/convert';
@@ -870,7 +872,13 @@ function extractFromDocumentPipeline(doc, url) {
   } catch (_error) {
     parsedUrl = new URL('about:blank');
   }
-  const result = extractPaper({ document: doc, url: parsedUrl }, source);
+  // 4.5: 사이트 어댑터를 넘긴다(지금은 언어만 쓴다). legacy가 출처를 알면 그 이름의 어댑터, 모르면 주소·등록 도메인으로 찾는다.
+  // 문서 흔적은 위 detectSourceFromDocument가 이미 봤으므로 다시 보지 않는다(같은 판정이다, tests/unit/sites/adapter-match).
+  const adapter =
+    source !== (SOURCES.UNKNOWN || 'unknown')
+      ? builtinAdapters().find((candidate) => candidate.spec.legacySource === source)
+      : findAdapter(pageUrl);
+  const result = extractPaper({ document: doc, url: parsedUrl, adapter: adapter && adapter.spec }, source);
   return normalizeMetadata(Object.assign(meta, toPaperMetadata(result.item)));
 }
 

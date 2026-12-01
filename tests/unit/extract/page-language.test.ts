@@ -78,3 +78,23 @@ describe('detectPageLanguage: 학술지·발행기관', () => {
     ).toBe('en');
   });
 });
+
+describe('4.5: 파이프라인이 사이트 어댑터를 넘긴다', () => {
+  const pipeline = async (url: string) => {
+    const metadata = (await import('../../../src/legacy/paper/metadata')) as unknown as {
+      extractFromDocumentPipeline(d: Document, u: string): Record<string, unknown>;
+    };
+    return metadata.extractFromDocumentPipeline(
+      doc(
+        '<html lang="en"><meta name="citation_title" content="Roman Concrete"><meta name="citation_author" content="Smith, John"></html>',
+      ),
+      url,
+    );
+  };
+  it('legacy 출처 이름이 없는 국내 등록 사이트(국회도서관)도 어댑터의 언어(ko)를 쓴다', async () => {
+    expect(await pipeline('https://dl.nanet.go.kr/detail/KDMT1')).toMatchObject({ language: 'ko', source: 'unknown' });
+  });
+  it('구글 스칼라 어댑터는 언어를 정하지 않아 문서로 판정한다', async () => {
+    expect(await pipeline('https://scholar.google.com/x')).toMatchObject({ language: 'en' });
+  });
+});

@@ -50,11 +50,21 @@ it('one press on a bulk download button clicks each row download once', () => {
   startReportContent();
   vi.runOnlyPendingTimers();
 
+  // 사이트가 mousedown에서 ZIP을 시작해도(원래처럼) 막는다.
+  let siteMousedown = 0;
+  bulk.addEventListener('mousedown', () => {
+    siteMousedown += 1;
+  });
   // 마우스로 한 번 누름: pointerdown → mousedown → click
+  const pressed: Event[] = [];
   for (const type of ['pointerdown', 'mousedown', 'click']) {
     const EventType = type === 'pointerdown' ? PointerEvent : MouseEvent;
-    bulk.dispatchEvent(new EventType(type, { bubbles: true, cancelable: true }));
+    const event = new EventType(type, { bubbles: true, cancelable: true });
+    pressed.push(event);
+    bulk.dispatchEvent(event);
   }
+  expect(pressed.map((event) => event.defaultPrevented)).toEqual([true, true, true]);
+  expect(siteMousedown).toBe(0);
   vi.advanceTimersByTime(2000);
   expect(counts).toEqual([1, 1]);
 

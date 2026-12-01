@@ -888,13 +888,15 @@ export function startReportContent() {
   }
 
   // B2(PLAN.md 8절): 원래는 pointerdown·mousedown·click(그리고 Enter keydown) 모두에서 우회를 돌려, 한 번 누르면
-  // 각 행의 다운로드가 여러 번 눌렸다. click에서만 돌리고(키보드로 누르면 브라우저가 click을 만든다), 같은 버튼을
-  // 짧은 시간에 다시 누른 것은 무시한다.
+  // 각 행의 다운로드가 여러 번 눌렸다. 이제 행 클릭은 click에서만 예약하고(키보드로 누르면 브라우저가 click을 만든다),
+  // 같은 버튼을 짧은 시간에 다시 누른 것은 무시한다. pointerdown·mousedown은 원래처럼 사이트의 ZIP 시작만 막는다.
+  // keydown은 막지 않는다(막으면 브라우저가 click을 만들지 않는다).
   const ZIP_INTERCEPT_DEBOUNCE_MS = 1000;
   let lastZipIntercept = { control: null, at: 0 };
 
   function handleZipDownloadIntercept(event) {
-    if (!extensionEnabled || !event || event.type !== 'click') {
+    const suppressOnly = event && (event.type === 'pointerdown' || event.type === 'mousedown');
+    if (!extensionEnabled || !event || (event.type !== 'click' && !suppressOnly)) {
       return;
     }
 
@@ -1003,6 +1005,9 @@ export function startReportContent() {
 
     event.preventDefault();
     event.stopPropagation();
+    if (suppressOnly) {
+      return;
+    }
 
     const now = Date.now();
     if (lastZipIntercept.control === control && now - lastZipIntercept.at < ZIP_INTERCEPT_DEBOUNCE_MS) {

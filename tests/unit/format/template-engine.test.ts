@@ -97,6 +97,20 @@ describe('output locale', () => {
     expect(renderTemplate(en([f('title')]), { ...english, type: 'thesis' })).toBe('“Roman Concrete”');
     expect(renderTemplate(en([f('title')]), { ...english, type: 'report' })).toBe('Roman Concrete');
   });
+  it('인용문 토큰이 없는 en 프리셋의 기본 인용문도 en으로 그린다', async () => {
+    const { renderPaperPresetCitation } = await import('../../../src/core/format/render');
+    const meta = {
+      authors: ['A', 'B', 'C', 'D', 'E', 'F'],
+      titleMain: 'Roman Concrete',
+      year: '2021',
+      pageFirst: '1',
+      pageLast: '9',
+    };
+    expect(renderPaperPresetCitation(meta, tpl([f('title')], { locale: 'en' }))).toBe(
+      'A et al., 2021, “Roman Concrete”, pp. 1-9',
+    );
+    expect(renderPaperPresetCitation(meta, tpl([f('title')]))).toBe('A 외 5명, 2021, 「Roman Concrete」, 1-9쪽');
+  });
   it('템플릿의 wrap·joiner는 로케일 기본값보다 앞선다', () => {
     expect(renderTemplate(en([f('title', { wrap: 'single-corner' })]), english)).toBe('「Roman Concrete」');
     expect(renderTemplate(en([f('authors', { joiner: '·' })]), english)).toBe('John Smith·Jane Doe');

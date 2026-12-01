@@ -5,9 +5,14 @@ import { fromPaperMetadata, fromReportContext, type PaperMetadataLike, type Repo
 import { paperCitationTemplate } from './legacy-template';
 import { renderTemplateText, type Template } from './template';
 
-/** 프리셋의 인용문 토큰. 프리셋에 citation이 없으면 legacy 전체 인용문과 같은 기본 템플릿 */
+/**
+ * 프리셋의 인용문 토큰. 프리셋에 citation이 없으면 legacy 전체 인용문과 같은 기본 템플릿.
+ * 4.4: 기본 템플릿도 프리셋의 출력 로케일로 그린다(en 프리셋이 "외 N명"·"쪽"으로 쓰지 않게).
+ */
 function paperCitationOf(preset: Template): Template {
-  return preset.citation ? { ...preset, byType: preset.citation } : paperCitationTemplate({});
+  return preset.citation
+    ? { ...preset, byType: preset.citation }
+    : { ...paperCitationTemplate({}), locale: preset.locale };
 }
 
 /** 3.10: 프리셋(새 템플릿)으로 논문 인용문을 만든다 */

@@ -37,7 +37,7 @@
     },
     "citation": "장재원 외 5명, 2017, 「미주신경성 실신 증례보고 1례」, 『대한한방내과학회지』 38(2), 대한한방내과학회, 240-245쪽",
     "filenameEn": "장재원 et al., 2017, “미주신경성 실신 증례보고 1례”, 대한한방내과학회지 38(2), 대한한방내과학회",
-    "citationEn": "장재원 외 5명, 2017, 「미주신경성 실신 증례보고 1례」, 『대한한방내과학회지』 38(2), 대한한방내과학회, 240-245쪽"
+    "citationEn": "장재원 et al., 2017, “미주신경성 실신 증례보고 1례”, 대한한방내과학회지 38(2), 대한한방내과학회, pp. 240-245"
   },
   "tests/fixtures/paper/dbpia-real.html @ unknown": {
     "metadata": {
@@ -77,7 +77,7 @@
     },
     "citation": "장재원 외 5명, 2017, 「미주신경성 실신 증례보고 1례」, 『대한한방내과학회지』 38(2), 대한한방내과학회, 240-245쪽",
     "filenameEn": "장재원 et al., 2017, “미주신경성 실신 증례보고 1례”, 대한한방내과학회지 38(2), 대한한방내과학회",
-    "citationEn": "장재원 외 5명, 2017, 「미주신경성 실신 증례보고 1례」, 『대한한방내과학회지』 38(2), 대한한방내과학회, 240-245쪽"
+    "citationEn": "장재원 et al., 2017, “미주신경성 실신 증례보고 1례”, 대한한방내과학회지 38(2), 대한한방내과학회, pp. 240-245"
   },
   "tests/fixtures/paper/dbpia.html @ dbpia": {
     "metadata": {
@@ -112,7 +112,7 @@
     },
     "citation": "서도윤, 2022, 「문학장과 출판 네트워크」, 『인문학연구』 9(4), 인문학연구소, 77-99쪽",
     "filenameEn": "서도윤, 2022, “문학장과 출판 네트워크”, 인문학연구 9(4), 인문학연구소",
-    "citationEn": "서도윤, 2022, 「문학장과 출판 네트워크」, 『인문학연구』 9(4), 인문학연구소, 77-99쪽"
+    "citationEn": "서도윤, 2022, “문학장과 출판 네트워크”, 인문학연구 9(4), 인문학연구소, pp. 77-99"
   },
   "tests/fixtures/paper/dbpia.html @ unknown": {
     "metadata": {
@@ -147,7 +147,7 @@
     },
     "citation": "서도윤, 2022, 「문학장과 출판 네트워크」, 『인문학연구』 9(4), 인문학연구소, 77-99쪽",
     "filenameEn": "서도윤, 2022, “문학장과 출판 네트워크”, 인문학연구 9(4), 인문학연구소",
-    "citationEn": "서도윤, 2022, 「문학장과 출판 네트워크」, 『인문학연구』 9(4), 인문학연구소, 77-99쪽"
+    "citationEn": "서도윤, 2022, “문학장과 출판 네트워크”, 인문학연구 9(4), 인문학연구소, pp. 77-99"
   },
   "tests/fixtures/paper/earticle-real.html @ earticle": {
     "metadata": {
@@ -183,7 +183,7 @@
     },
     "citation": "한슬기·김명주, 2018, 「사물인터넷 기기 보안평가를 위한 기술요소 기반의 모델 설계 및 체크리스트 적용」, 『융합보안논문지』 18(2), 한국융합보안학회, 49-58쪽",
     "filenameEn": "한슬기 & 김명주, 2018, “사물인터넷 기기 보안평가를 위한 기술요소 기반의 모델 설계 및 체크리스트 적용”, 융합보안논문지 18(2), 한국융합보안학회",
-    "citationEn": "한슬기·김명주, 2018, 「사물인터넷 기기 보안평가를 위한 기술요소 기반의 모델 설계 및 체크리스트 적용」, 『융합보안논문지』 18(2), 한국융합보안학회, 49-58쪽"
+    "citationEn": "한슬기 & 김명주, 2018, “사물인터넷 기기 보안평가를 위한 기술요소 기반의 모델 설계 및 체크리스트 적용”, 융합보안논문지 18(2), 한국융합보안학회, pp. 49-58"
   },
   "tests/fixtures/paper/earticle-real.html @ unknown": {
     "metadata": {
@@ -219,7 +219,7 @@
     },
     "citation": "한슬기·김명주, 2018, 「사물인터넷 기기 보안평가를 위한 기술요소 기반의 모델 설계 및 체크리스트 적용」, 『융합보안논문지』 18(2), 한국융합보안학회, 49-58쪽",
     "filenameEn": "한슬기 & 김명주, 2018, “사물인터넷 기기 보안평가를 위한 기술요소 기반의 모델 설계 및 체크리스트 적용”, 융합보안논문지 18(2), 한국융합보안학회",
-    "citationEn": "한슬기·김명주, 2018, 「사물인터넷 기기 보안평가를 위한 기술요소 기반의 모델 설계 및 체크리스트 적용」, 『융합보안논문지』 18(2), 한국융합보안학회, 49-58쪽"
+    "citationEn": "한슬기 & 김명주, 2018, “사물인터넷 기기 보안평가를 위한 기술요소 기반의 모델 설계 및 체크리스트 적용”, 융합보안논문지 18(2), 한국융합보안학회, pp. 49-58"
   },
   "tests/fixtures/paper/earticle.html @ earticle": {
     "metadata": {
@@ -254,7 +254,7 @@
     },
     "citation": "한지우, 2021, 「근대 독서 문화의 형성」, 『독서문화연구』 7(1), 독서문화학회, 33-58쪽",
     "filenameEn": "한지우, 2021, “근대 독서 문화의 형성”, 독서문화연구 7(1), 독서문화학회",
-    "citationEn": "한지우, 2021, 「근대 독서 문화의 형성」, 『독서문화연구』 7(1), 독서문화학회, 33-58쪽"
+    "citationEn": "한지우, 2021, “근대 독서 문화의 형성”, 독서문화연구 7(1), 독서문화학회, pp. 33-58"
   },
   "tests/fixtures/paper/earticle.html @ unknown": {
     "metadata": {
@@ -289,7 +289,7 @@
     },
     "citation": "한지우, 2021, 「근대 독서 문화의 형성」, 『독서문화연구』 7(1), 독서문화학회, 33-58쪽",
     "filenameEn": "한지우, 2021, “근대 독서 문화의 형성”, 독서문화연구 7(1), 독서문화학회",
-    "citationEn": "한지우, 2021, 「근대 독서 문화의 형성」, 『독서문화연구』 7(1), 독서문화학회, 33-58쪽"
+    "citationEn": "한지우, 2021, “근대 독서 문화의 형성”, 독서문화연구 7(1), 독서문화학회, pp. 33-58"
   },
   "tests/fixtures/paper/kci-realistic.html @ kci": {
     "metadata": {
@@ -324,7 +324,7 @@
     },
     "citation": "이차원, 2025, 「백제 한성기 몽촌토성의 성격과 기능」, 『백제학보』 제53호, 5-60쪽",
     "filenameEn": "이차원, 2025, “백제 한성기 몽촌토성의 성격과 기능”, 백제학보 no. 53",
-    "citationEn": "이차원, 2025, 「백제 한성기 몽촌토성의 성격과 기능」, 『백제학보』 제53호, 5-60쪽"
+    "citationEn": "이차원, 2025, “백제 한성기 몽촌토성의 성격과 기능”, 백제학보 no. 53, pp. 5-60"
   },
   "tests/fixtures/paper/kci-realistic.html @ unknown": {
     "metadata": {
@@ -359,7 +359,7 @@
     },
     "citation": "이차원, 2025, 「백제 한성기 몽촌토성의 성격과 기능」, 『백제학보』 제53호, 5-60쪽",
     "filenameEn": "이차원, 2025, “백제 한성기 몽촌토성의 성격과 기능”, 백제학보 no. 53",
-    "citationEn": "이차원, 2025, 「백제 한성기 몽촌토성의 성격과 기능」, 『백제학보』 제53호, 5-60쪽"
+    "citationEn": "이차원, 2025, “백제 한성기 몽촌토성의 성격과 기능”, 백제학보 no. 53, pp. 5-60"
   },
   "tests/fixtures/paper/kci.html @ kci": {
     "metadata": {
@@ -394,7 +394,7 @@
     },
     "citation": "이민정, 2024, 「한국 고전 서사의 공간 연구」, 『고전문학과 해석』 18(2), 한국고전문학회, 101-128쪽",
     "filenameEn": "이민정, 2024, “한국 고전 서사의 공간 연구”, 고전문학과 해석 18(2), 한국고전문학회",
-    "citationEn": "이민정, 2024, 「한국 고전 서사의 공간 연구」, 『고전문학과 해석』 18(2), 한국고전문학회, 101-128쪽"
+    "citationEn": "이민정, 2024, “한국 고전 서사의 공간 연구”, 고전문학과 해석 18(2), 한국고전문학회, pp. 101-128"
   },
   "tests/fixtures/paper/kci.html @ unknown": {
     "metadata": {
@@ -429,7 +429,7 @@
     },
     "citation": "이민정, 2024, 「한국 고전 서사의 공간 연구」, 『고전문학과 해석』 18(2), 한국고전문학회, 101-128쪽",
     "filenameEn": "이민정, 2024, “한국 고전 서사의 공간 연구”, 고전문학과 해석 18(2), 한국고전문학회",
-    "citationEn": "이민정, 2024, 「한국 고전 서사의 공간 연구」, 『고전문학과 해석』 18(2), 한국고전문학회, 101-128쪽"
+    "citationEn": "이민정, 2024, “한국 고전 서사의 공간 연구”, 고전문학과 해석 18(2), 한국고전문학회, pp. 101-128"
   },
   "tests/fixtures/paper/kiss.html @ kiss": {
     "metadata": {
@@ -465,7 +465,7 @@
     },
     "citation": "최하늘·장수진, 2023, 「일제강점기 잡지 번역의 양상」, 『현대문학사』 12(1), 현대문학사학회, 5-31쪽",
     "filenameEn": "최하늘 & 장수진, 2023, “일제강점기 잡지 번역의 양상”, 현대문학사 12(1), 현대문학사학회",
-    "citationEn": "최하늘·장수진, 2023, 「일제강점기 잡지 번역의 양상」, 『현대문학사』 12(1), 현대문학사학회, 5-31쪽"
+    "citationEn": "최하늘 & 장수진, 2023, “일제강점기 잡지 번역의 양상”, 현대문학사 12(1), 현대문학사학회, pp. 5-31"
   },
   "tests/fixtures/paper/kiss.html @ unknown": {
     "metadata": {
@@ -501,7 +501,7 @@
     },
     "citation": "최하늘·장수진, 2023, 「일제강점기 잡지 번역의 양상」, 『현대문학사』 12(1), 현대문학사학회, 5-31쪽",
     "filenameEn": "최하늘 & 장수진, 2023, “일제강점기 잡지 번역의 양상”, 현대문학사 12(1), 현대문학사학회",
-    "citationEn": "최하늘·장수진, 2023, 「일제강점기 잡지 번역의 양상」, 『현대문학사』 12(1), 현대문학사학회, 5-31쪽"
+    "citationEn": "최하늘 & 장수진, 2023, “일제강점기 잡지 번역의 양상”, 현대문학사 12(1), 현대문학사학회, pp. 5-31"
   },
   "tests/fixtures/paper/koreascience.html @ koreascience": {
     "metadata": {
@@ -537,7 +537,7 @@
     },
     "citation": "강민호·유서연, 2024, 「과학기술 지식정보 활용 연구」, 『정보관리학회지』 39(2), 한국정보관리학회, 55-80쪽",
     "filenameEn": "강민호 & 유서연, 2024, “과학기술 지식정보 활용 연구”, 정보관리학회지 39(2), 한국정보관리학회",
-    "citationEn": "강민호·유서연, 2024, 「과학기술 지식정보 활용 연구」, 『정보관리학회지』 39(2), 한국정보관리학회, 55-80쪽"
+    "citationEn": "강민호 & 유서연, 2024, “과학기술 지식정보 활용 연구”, 정보관리학회지 39(2), 한국정보관리학회, pp. 55-80"
   },
   "tests/fixtures/paper/koreascience.html @ unknown": {
     "metadata": {
@@ -573,7 +573,7 @@
     },
     "citation": "강민호·유서연, 2024, 「과학기술 지식정보 활용 연구」, 『정보관리학회지』 39(2), 한국정보관리학회, 55-80쪽",
     "filenameEn": "강민호 & 유서연, 2024, “과학기술 지식정보 활용 연구”, 정보관리학회지 39(2), 한국정보관리학회",
-    "citationEn": "강민호·유서연, 2024, 「과학기술 지식정보 활용 연구」, 『정보관리학회지』 39(2), 한국정보관리학회, 55-80쪽"
+    "citationEn": "강민호 & 유서연, 2024, “과학기술 지식정보 활용 연구”, 정보관리학회지 39(2), 한국정보관리학회, pp. 55-80"
   },
   "tests/fixtures/paper/krm.html @ krm": {
     "metadata": {
@@ -608,7 +608,7 @@
     },
     "citation": "문하린, 2022, 「지역 문화 연구의 자료화 방안」, 『인문사회연구』 14(1), 한국인문사회학회, 9-27쪽",
     "filenameEn": "문하린, 2022, “지역 문화 연구의 자료화 방안”, 인문사회연구 14(1), 한국인문사회학회",
-    "citationEn": "문하린, 2022, 「지역 문화 연구의 자료화 방안」, 『인문사회연구』 14(1), 한국인문사회학회, 9-27쪽"
+    "citationEn": "문하린, 2022, “지역 문화 연구의 자료화 방안”, 인문사회연구 14(1), 한국인문사회학회, pp. 9-27"
   },
   "tests/fixtures/paper/krm.html @ unknown": {
     "metadata": {
@@ -643,7 +643,7 @@
     },
     "citation": "문하린, 2022, 「지역 문화 연구의 자료화 방안」, 『인문사회연구』 14(1), 한국인문사회학회, 9-27쪽",
     "filenameEn": "문하린, 2022, “지역 문화 연구의 자료화 방안”, 인문사회연구 14(1), 한국인문사회학회",
-    "citationEn": "문하린, 2022, 「지역 문화 연구의 자료화 방안」, 『인문사회연구』 14(1), 한국인문사회학회, 9-27쪽"
+    "citationEn": "문하린, 2022, “지역 문화 연구의 자료화 방안”, 인문사회연구 14(1), 한국인문사회학회, pp. 9-27"
   },
   "tests/fixtures/paper/riss.html @ riss": {
     "metadata": {
@@ -679,7 +679,7 @@
     },
     "citation": "김영희·박철수, 2025, 「근대 문학의 매체성과 독자: 잡지 문화를 중심으로」, 『한국문학연구』 42(3), 한국문학회, 15-42쪽",
     "filenameEn": "김영희 & 박철수, 2025, “근대 문학의 매체성과 독자: 잡지 문화를 중심으로”, 한국문학연구 42(3), 한국문학회",
-    "citationEn": "김영희·박철수, 2025, 「근대 문학의 매체성과 독자: 잡지 문화를 중심으로」, 『한국문학연구』 42(3), 한국문학회, 15-42쪽"
+    "citationEn": "김영희 & 박철수, 2025, “근대 문학의 매체성과 독자: 잡지 문화를 중심으로”, 한국문학연구 42(3), 한국문학회, pp. 15-42"
   },
   "tests/fixtures/paper/riss.html @ unknown": {
     "metadata": {
@@ -715,7 +715,7 @@
     },
     "citation": "김영희·박철수, 2025, 「근대 문학의 매체성과 독자: 잡지 문화를 중심으로」, 『한국문학연구』 42(3), 한국문학회, 15-42쪽",
     "filenameEn": "김영희 & 박철수, 2025, “근대 문학의 매체성과 독자: 잡지 문화를 중심으로”, 한국문학연구 42(3), 한국문학회",
-    "citationEn": "김영희·박철수, 2025, 「근대 문학의 매체성과 독자: 잡지 문화를 중심으로」, 『한국문학연구』 42(3), 한국문학회, 15-42쪽"
+    "citationEn": "김영희 & 박철수, 2025, “근대 문학의 매체성과 독자: 잡지 문화를 중심으로”, 한국문학연구 42(3), 한국문학회, pp. 15-42"
   },
   "tests/fixtures/paper/scholar.html @ scholar": {
     "metadata": {
@@ -750,7 +750,7 @@
     },
     "citation": "오나래, 2020, 「서사 구조와 기억의 정치」, 『문화와 서사』 5(2), 문화서사학회, 201-224쪽",
     "filenameEn": "오나래, 2020, “서사 구조와 기억의 정치”, 문화와 서사 5(2), 문화서사학회",
-    "citationEn": "오나래, 2020, 「서사 구조와 기억의 정치」, 『문화와 서사』 5(2), 문화서사학회, 201-224쪽"
+    "citationEn": "오나래, 2020, “서사 구조와 기억의 정치”, 문화와 서사 5(2), 문화서사학회, pp. 201-224"
   },
   "tests/fixtures/paper/scholar.html @ unknown": {
     "metadata": {
@@ -785,7 +785,7 @@
     },
     "citation": "오나래, 2020, 「서사 구조와 기억의 정치」, 『문화와 서사』 5(2), 문화서사학회, 201-224쪽",
     "filenameEn": "오나래, 2020, “서사 구조와 기억의 정치”, 문화와 서사 5(2), 문화서사학회",
-    "citationEn": "오나래, 2020, 「서사 구조와 기억의 정치」, 『문화와 서사』 5(2), 문화서사학회, 201-224쪽"
+    "citationEn": "오나래, 2020, “서사 구조와 기억의 정치”, 문화와 서사 5(2), 문화서사학회, pp. 201-224"
   },
   "tests/fixtures/paper/scienceon.html @ scienceon": {
     "metadata": {
@@ -820,7 +820,7 @@
     },
     "citation": "정다은, 2023, 「데이터 기반 연구성과 분석」, 『한국데이터정보과학회지』 31(4), 한국데이터정보과학회, 701-720쪽",
     "filenameEn": "정다은, 2023, “데이터 기반 연구성과 분석”, 한국데이터정보과학회지 31(4), 한국데이터정보과학회",
-    "citationEn": "정다은, 2023, 「데이터 기반 연구성과 분석」, 『한국데이터정보과학회지』 31(4), 한국데이터정보과학회, 701-720쪽"
+    "citationEn": "정다은, 2023, “데이터 기반 연구성과 분석”, 한국데이터정보과학회지 31(4), 한국데이터정보과학회, pp. 701-720"
   },
   "tests/fixtures/paper/scienceon.html @ unknown": {
     "metadata": {
@@ -855,7 +855,7 @@
     },
     "citation": "정다은, 2023, 「데이터 기반 연구성과 분석」, 『한국데이터정보과학회지』 31(4), 한국데이터정보과학회, 701-720쪽",
     "filenameEn": "정다은, 2023, “데이터 기반 연구성과 분석”, 한국데이터정보과학회지 31(4), 한국데이터정보과학회",
-    "citationEn": "정다은, 2023, 「데이터 기반 연구성과 분석」, 『한국데이터정보과학회지』 31(4), 한국데이터정보과학회, 701-720쪽"
+    "citationEn": "정다은, 2023, “데이터 기반 연구성과 분석”, 한국데이터정보과학회지 31(4), 한국데이터정보과학회, pp. 701-720"
   },
   "tests/fixtures/standard/bibtex-vs-highwire.html @ unknown": {
     "metadata": {
@@ -890,7 +890,7 @@
     },
     "citation": "김비브, 2022, 「인용 내보내기 제목」, 『내보내기 학술지』 12(3), 15-42쪽",
     "filenameEn": "김비브, 2022, “인용 내보내기 제목”, 내보내기 학술지 12(3)",
-    "citationEn": "김비브, 2022, 「인용 내보내기 제목」, 『내보내기 학술지』 12(3), 15-42쪽"
+    "citationEn": "김비브, 2022, “인용 내보내기 제목”, 내보내기 학술지 12(3), pp. 15-42"
   },
   "tests/fixtures/standard/blog-post.html @ unknown": {
     "metadata": {
@@ -925,7 +925,7 @@
     },
     "citation": "블로거, 2024, 「주말 경주 답사 후기」, 『여행 블로그』",
     "filenameEn": "블로거, 2024, “주말 경주 답사 후기”, 여행 블로그",
-    "citationEn": "블로거, 2024, 「주말 경주 답사 후기」, 『여행 블로그』"
+    "citationEn": "블로거, 2024, “주말 경주 답사 후기”, 여행 블로그"
   },
   "tests/fixtures/standard/coins-only.html @ unknown": {
     "metadata": {
@@ -960,7 +960,7 @@
     },
     "citation": "김철수, 2024, 「백제 한성기 토기의 편년」, 『백제학보』 제48호, 1-30쪽",
     "filenameEn": "김철수, 2024, “백제 한성기 토기의 편년”, 백제학보 vol. 48",
-    "citationEn": "김철수, 2024, 「백제 한성기 토기의 편년」, 『백제학보』 제48호, 1-30쪽"
+    "citationEn": "김철수, 2024, “백제 한성기 토기의 편년”, 백제학보 vol. 48, pp. 1-30"
   },
   "tests/fixtures/standard/coins-reference-list.html @ unknown": {
     "metadata": {
@@ -993,7 +993,7 @@
     },
     "citation": "「참고문헌: 삼국시대 고고학」",
     "filenameEn": "“참고문헌: 삼국시대 고고학”",
-    "citationEn": "「참고문헌: 삼국시대 고고학」"
+    "citationEn": "“참고문헌: 삼국시대 고고학”"
   },
   "tests/fixtures/standard/en-journal-article.html @ unknown": {
     "metadata": {
@@ -1030,7 +1030,7 @@
     },
     "citation": "John Smith·Jane A. Doe·María García-López, 2021, 「Energy = Mass: Revisiting Mortar Chemistry in Roman Concrete」, 『Journal of Archaeological Science (JAS)』 제7호, Elsevier (Amsterdam), 101-118쪽",
     "filenameEn": "John Smith & Jane A. Doe & María García-López, 2021, “Energy = Mass: Revisiting Mortar Chemistry in Roman Concrete”, Journal of Archaeological Science (JAS) no. 7, Elsevier (Amsterdam)",
-    "citationEn": "John Smith·Jane A. Doe·María García-López, 2021, 「Energy = Mass: Revisiting Mortar Chemistry in Roman Concrete」, 『Journal of Archaeological Science (JAS)』 제7호, Elsevier (Amsterdam), 101-118쪽"
+    "citationEn": "John Smith & Jane A. Doe & María García-López, 2021, “Energy = Mass: Revisiting Mortar Chemistry in Roman Concrete”, Journal of Archaeological Science (JAS) no. 7, Elsevier (Amsterdam), pp. 101-118"
   },
   "tests/fixtures/standard/en-long-title.html @ unknown": {
     "metadata": {
@@ -1066,7 +1066,7 @@
     },
     "citation": "Andrei Ionescu·Katrin Weber, 2022, 「Multi-proxy reconstruction of land use, vegetation change and settlement dynamics in the lower Danube floodplain during the Neolithic and Chalcolithic periods based on pollen, phytolith and radiocarbon evidence from three stratified sites」, 『Journal of Heritage Science』 10(3)",
     "filenameEn": "Andrei Ionescu & Katrin Weber, 2022, “Multi-proxy reconstruction of land use, vegetation change and settlement dynamics in the lower Danube floodplain during the Neolithic and Chalcolithic periods based on pollen, phytolith and radiocarbon evidence from three stratified sites”, Journal of Heritage Science 10(3)",
-    "citationEn": "Andrei Ionescu·Katrin Weber, 2022, 「Multi-proxy reconstruction of land use, vegetation change and settlement dynamics in the lower Danube floodplain during the Neolithic and Chalcolithic periods based on pollen, phytolith and radiocarbon evidence from three stratified sites」, 『Journal of Heritage Science』 10(3)"
+    "citationEn": "Andrei Ionescu & Katrin Weber, 2022, “Multi-proxy reconstruction of land use, vegetation change and settlement dynamics in the lower Danube floodplain during the Neolithic and Chalcolithic periods based on pollen, phytolith and radiocarbon evidence from three stratified sites”, Journal of Heritage Science 10(3)"
   },
   "tests/fixtures/standard/en-og-only.html @ unknown": {
     "metadata": {
@@ -1099,7 +1099,7 @@
     },
     "citation": "「New light on Bronze Age trade routes」",
     "filenameEn": "“New light on Bronze Age trade routes”",
-    "citationEn": "「New light on Bronze Age trade routes」"
+    "citationEn": "“New light on Bronze Age trade routes”"
   },
   "tests/fixtures/standard/jsonld-article-only.html @ unknown": {
     "metadata": {
@@ -1134,7 +1134,7 @@
     },
     "citation": "박저자, 「제목과 저자만 있는 학술 글」",
     "filenameEn": "박저자, “제목과 저자만 있는 학술 글”",
-    "citationEn": "박저자, 「제목과 저자만 있는 학술 글」"
+    "citationEn": "박저자, “제목과 저자만 있는 학술 글”"
   },
   "tests/fixtures/standard/jsonld-vs-meta.html @ unknown": {
     "metadata": {
@@ -1169,7 +1169,7 @@
     },
     "citation": "홍길동, 2023, 「구조화된 제목: 구조화된 부제」, 『고구려발해연구』, 고구려발해학회",
     "filenameEn": "홍길동, 2023, “구조화된 제목: 구조화된 부제”, 고구려발해연구, 고구려발해학회",
-    "citationEn": "홍길동, 2023, 「구조화된 제목: 구조화된 부제」, 『고구려발해연구』, 고구려발해학회"
+    "citationEn": "홍길동, 2023, “구조화된 제목: 구조화된 부제”, 고구려발해연구, 고구려발해학회"
   },
   "tests/fixtures/standard/ko-parallel-title.html @ unknown": {
     "metadata": {
@@ -1205,7 +1205,7 @@
     },
     "citation": "김철수·이영희, 2023, 「한국 고대 성곽의 축조 기법」, 『한국성곽학보』 제12호, 한국성곽학회, 45-78쪽",
     "filenameEn": "김철수 & 이영희, 2023, “한국 고대 성곽의 축조 기법”, 한국성곽학보 vol. 12, 한국성곽학회",
-    "citationEn": "김철수·이영희, 2023, 「한국 고대 성곽의 축조 기법」, 『한국성곽학보』 제12호, 한국성곽학회, 45-78쪽"
+    "citationEn": "김철수 & 이영희, 2023, “한국 고대 성곽의 축조 기법”, 한국성곽학보 vol. 12, 한국성곽학회, pp. 45-78"
   },
   "tests/fixtures/standard/pages-label-vs-highwire.html @ unknown": {
     "metadata": {
@@ -1240,7 +1240,7 @@
     },
     "citation": "박영희, 2023, 「고분 출토 금동관의 제작 기법」, 『한국고고학보』, 101-130쪽",
     "filenameEn": "박영희, 2023, “고분 출토 금동관의 제작 기법”, 한국고고학보",
-    "citationEn": "박영희, 2023, 「고분 출토 금동관의 제작 기법」, 『한국고고학보』, 101-130쪽"
+    "citationEn": "박영희, 2023, “고분 출토 금동관의 제작 기법”, 한국고고학보, pp. 101-130"
   },
   "tests/fixtures/standard/thesis-label-no-institution.html @ unknown": {
     "metadata": {
@@ -1275,7 +1275,7 @@
     },
     "citation": "정하늘, 2021, 『삼국시대 산성의 입지』, 한국대학교 석사학위논문",
     "filenameEn": "정하늘, 2021, “삼국시대 산성의 입지”, 한국대학교 석사학위논문",
-    "citationEn": "정하늘, 2021, 『삼국시대 산성의 입지』, 한국대학교 석사학위논문"
+    "citationEn": "정하늘, 2021, “삼국시대 산성의 입지”, 한국대학교 석사학위논문"
   },
   "tests/fixtures/standard/thesis-label-vs-highwire.html @ unknown": {
     "metadata": {
@@ -1310,7 +1310,7 @@
     },
     "citation": "최민수, 2020, 『조선 후기 읍성의 축조와 운영』, 한국대학교 석사학위논문",
     "filenameEn": "최민수, 2020, “조선 후기 읍성의 축조와 운영”, 한국대학교 석사학위논문",
-    "citationEn": "최민수, 2020, 『조선 후기 읍성의 축조와 운영』, 한국대학교 석사학위논문"
+    "citationEn": "최민수, 2020, “조선 후기 읍성의 축조와 운영”, 한국대학교 석사학위논문"
   },
   "e2e/fixtures/dbpia.html @ dbpia": {
     "metadata": {
@@ -1345,7 +1345,7 @@
     },
     "citation": "서도윤, 2022, 「문학장과 출판 네트워크」, 『인문학연구』 9(4), 인문학연구소, 77-99쪽",
     "filenameEn": "서도윤, 2022, “문학장과 출판 네트워크”, 인문학연구 9(4), 인문학연구소",
-    "citationEn": "서도윤, 2022, 「문학장과 출판 네트워크」, 『인문학연구』 9(4), 인문학연구소, 77-99쪽"
+    "citationEn": "서도윤, 2022, “문학장과 출판 네트워크”, 인문학연구 9(4), 인문학연구소, pp. 77-99"
   },
   "e2e/fixtures/dbpia.html @ unknown": {
     "metadata": {
@@ -1380,7 +1380,7 @@
     },
     "citation": "서도윤, 2022, 「문학장과 출판 네트워크」, 『인문학연구』 9(4), 인문학연구소, 77-99쪽",
     "filenameEn": "서도윤, 2022, “문학장과 출판 네트워크”, 인문학연구 9(4), 인문학연구소",
-    "citationEn": "서도윤, 2022, 「문학장과 출판 네트워크」, 『인문학연구』 9(4), 인문학연구소, 77-99쪽"
+    "citationEn": "서도윤, 2022, “문학장과 출판 네트워크”, 인문학연구 9(4), 인문학연구소, pp. 77-99"
   },
   "e2e/fixtures/dcollection.html @ dcollection": {
     "metadata": {
@@ -1416,7 +1416,7 @@
     },
     "citation": "임초롱·주상훈, 2022, 「경운궁 흥덕전의 조영 및 사용 연혁과 설행된 의례의 특징」, 『문화재』 55(1), 국립문화재연구소, 281-304쪽",
     "filenameEn": "임초롱 & 주상훈, 2022, “경운궁 흥덕전의 조영 및 사용 연혁과 설행된 의례의 특징”, 문화재 55(1), 국립문화재연구소",
-    "citationEn": "임초롱·주상훈, 2022, 「경운궁 흥덕전의 조영 및 사용 연혁과 설행된 의례의 특징」, 『문화재』 55(1), 국립문화재연구소, 281-304쪽"
+    "citationEn": "임초롱 & 주상훈, 2022, “경운궁 흥덕전의 조영 및 사용 연혁과 설행된 의례의 특징”, 문화재 55(1), 국립문화재연구소, pp. 281-304"
   },
   "e2e/fixtures/dcollection.html @ unknown": {
     "metadata": {
@@ -1452,7 +1452,7 @@
     },
     "citation": "임초롱·주상훈, 2022, 「경운궁 흥덕전의 조영 및 사용 연혁과 설행된 의례의 특징」, 『문화재』 55(1), 국립문화재연구소, 281-304쪽",
     "filenameEn": "임초롱 & 주상훈, 2022, “경운궁 흥덕전의 조영 및 사용 연혁과 설행된 의례의 특징”, 문화재 55(1), 국립문화재연구소",
-    "citationEn": "임초롱·주상훈, 2022, 「경운궁 흥덕전의 조영 및 사용 연혁과 설행된 의례의 특징」, 『문화재』 55(1), 국립문화재연구소, 281-304쪽"
+    "citationEn": "임초롱 & 주상훈, 2022, “경운궁 흥덕전의 조영 및 사용 연혁과 설행된 의례의 특징”, 문화재 55(1), 국립문화재연구소, pp. 281-304"
   },
   "e2e/fixtures/earticle.html @ earticle": {
     "metadata": {
@@ -1487,7 +1487,7 @@
     },
     "citation": "한지우, 2021, 「근대 독서 문화의 형성」, 『독서문화연구』 7(1), 독서문화학회, 33-58쪽",
     "filenameEn": "한지우, 2021, “근대 독서 문화의 형성”, 독서문화연구 7(1), 독서문화학회",
-    "citationEn": "한지우, 2021, 「근대 독서 문화의 형성」, 『독서문화연구』 7(1), 독서문화학회, 33-58쪽"
+    "citationEn": "한지우, 2021, “근대 독서 문화의 형성”, 독서문화연구 7(1), 독서문화학회, pp. 33-58"
   },
   "e2e/fixtures/earticle.html @ unknown": {
     "metadata": {
@@ -1522,7 +1522,7 @@
     },
     "citation": "한지우, 2021, 「근대 독서 문화의 형성」, 『독서문화연구』 7(1), 독서문화학회, 33-58쪽",
     "filenameEn": "한지우, 2021, “근대 독서 문화의 형성”, 독서문화연구 7(1), 독서문화학회",
-    "citationEn": "한지우, 2021, 「근대 독서 문화의 형성」, 『독서문화연구』 7(1), 독서문화학회, 33-58쪽"
+    "citationEn": "한지우, 2021, “근대 독서 문화의 형성”, 독서문화연구 7(1), 독서문화학회, pp. 33-58"
   },
   "e2e/fixtures/kci.html @ kci": {
     "metadata": {
@@ -1557,7 +1557,7 @@
     },
     "citation": "이민정, 2024, 「한국 고전 서사의 공간 연구」, 『고전문학과 해석』 18(2), 한국고전문학회, 101-128쪽",
     "filenameEn": "이민정, 2024, “한국 고전 서사의 공간 연구”, 고전문학과 해석 18(2), 한국고전문학회",
-    "citationEn": "이민정, 2024, 「한국 고전 서사의 공간 연구」, 『고전문학과 해석』 18(2), 한국고전문학회, 101-128쪽"
+    "citationEn": "이민정, 2024, “한국 고전 서사의 공간 연구”, 고전문학과 해석 18(2), 한국고전문학회, pp. 101-128"
   },
   "e2e/fixtures/kci.html @ unknown": {
     "metadata": {
@@ -1592,7 +1592,7 @@
     },
     "citation": "이민정, 2024, 「한국 고전 서사의 공간 연구」, 『고전문학과 해석』 18(2), 한국고전문학회, 101-128쪽",
     "filenameEn": "이민정, 2024, “한국 고전 서사의 공간 연구”, 고전문학과 해석 18(2), 한국고전문학회",
-    "citationEn": "이민정, 2024, 「한국 고전 서사의 공간 연구」, 『고전문학과 해석』 18(2), 한국고전문학회, 101-128쪽"
+    "citationEn": "이민정, 2024, “한국 고전 서사의 공간 연구”, 고전문학과 해석 18(2), 한국고전문학회, pp. 101-128"
   },
   "e2e/fixtures/kiss.html @ kiss": {
     "metadata": {
@@ -1628,7 +1628,7 @@
     },
     "citation": "최하늘·장수진, 2023, 「일제강점기 잡지 번역의 양상」, 『현대문학사』 12(1), 현대문학사학회, 5-31쪽",
     "filenameEn": "최하늘 & 장수진, 2023, “일제강점기 잡지 번역의 양상”, 현대문학사 12(1), 현대문학사학회",
-    "citationEn": "최하늘·장수진, 2023, 「일제강점기 잡지 번역의 양상」, 『현대문학사』 12(1), 현대문학사학회, 5-31쪽"
+    "citationEn": "최하늘 & 장수진, 2023, “일제강점기 잡지 번역의 양상”, 현대문학사 12(1), 현대문학사학회, pp. 5-31"
   },
   "e2e/fixtures/kiss.html @ unknown": {
     "metadata": {
@@ -1664,7 +1664,7 @@
     },
     "citation": "최하늘·장수진, 2023, 「일제강점기 잡지 번역의 양상」, 『현대문학사』 12(1), 현대문학사학회, 5-31쪽",
     "filenameEn": "최하늘 & 장수진, 2023, “일제강점기 잡지 번역의 양상”, 현대문학사 12(1), 현대문학사학회",
-    "citationEn": "최하늘·장수진, 2023, 「일제강점기 잡지 번역의 양상」, 『현대문학사』 12(1), 현대문학사학회, 5-31쪽"
+    "citationEn": "최하늘 & 장수진, 2023, “일제강점기 잡지 번역의 양상”, 현대문학사 12(1), 현대문학사학회, pp. 5-31"
   },
   "e2e/fixtures/koreascience.html @ koreascience": {
     "metadata": {
@@ -1700,7 +1700,7 @@
     },
     "citation": "강민호·유서연, 2024, 「과학기술 지식정보 활용 연구」, 『정보관리학회지』 39(2), 한국정보관리학회, 55-80쪽",
     "filenameEn": "강민호 & 유서연, 2024, “과학기술 지식정보 활용 연구”, 정보관리학회지 39(2), 한국정보관리학회",
-    "citationEn": "강민호·유서연, 2024, 「과학기술 지식정보 활용 연구」, 『정보관리학회지』 39(2), 한국정보관리학회, 55-80쪽"
+    "citationEn": "강민호 & 유서연, 2024, “과학기술 지식정보 활용 연구”, 정보관리학회지 39(2), 한국정보관리학회, pp. 55-80"
   },
   "e2e/fixtures/koreascience.html @ unknown": {
     "metadata": {
@@ -1736,7 +1736,7 @@
     },
     "citation": "강민호·유서연, 2024, 「과학기술 지식정보 활용 연구」, 『정보관리학회지』 39(2), 한국정보관리학회, 55-80쪽",
     "filenameEn": "강민호 & 유서연, 2024, “과학기술 지식정보 활용 연구”, 정보관리학회지 39(2), 한국정보관리학회",
-    "citationEn": "강민호·유서연, 2024, 「과학기술 지식정보 활용 연구」, 『정보관리학회지』 39(2), 한국정보관리학회, 55-80쪽"
+    "citationEn": "강민호 & 유서연, 2024, “과학기술 지식정보 활용 연구”, 정보관리학회지 39(2), 한국정보관리학회, pp. 55-80"
   },
   "e2e/fixtures/krm.html @ krm": {
     "metadata": {
@@ -1771,7 +1771,7 @@
     },
     "citation": "문하린, 2022, 「지역 문화 연구의 자료화 방안」, 『인문사회연구』 14(1), 한국인문사회학회, 9-27쪽",
     "filenameEn": "문하린, 2022, “지역 문화 연구의 자료화 방안”, 인문사회연구 14(1), 한국인문사회학회",
-    "citationEn": "문하린, 2022, 「지역 문화 연구의 자료화 방안」, 『인문사회연구』 14(1), 한국인문사회학회, 9-27쪽"
+    "citationEn": "문하린, 2022, “지역 문화 연구의 자료화 방안”, 인문사회연구 14(1), 한국인문사회학회, pp. 9-27"
   },
   "e2e/fixtures/krm.html @ unknown": {
     "metadata": {
@@ -1806,7 +1806,7 @@
     },
     "citation": "문하린, 2022, 「지역 문화 연구의 자료화 방안」, 『인문사회연구』 14(1), 한국인문사회학회, 9-27쪽",
     "filenameEn": "문하린, 2022, “지역 문화 연구의 자료화 방안”, 인문사회연구 14(1), 한국인문사회학회",
-    "citationEn": "문하린, 2022, 「지역 문화 연구의 자료화 방안」, 『인문사회연구』 14(1), 한국인문사회학회, 9-27쪽"
+    "citationEn": "문하린, 2022, “지역 문화 연구의 자료화 방안”, 인문사회연구 14(1), 한국인문사회학회, pp. 9-27"
   },
   "e2e/fixtures/nanet.html @ nanet": {
     "metadata": {
@@ -1841,7 +1841,7 @@
     },
     "citation": "정해인, 2021, 「고려시대 청자 가마터 연구 nanet」, 『미술사학연구』 제310호, 7-40쪽",
     "filenameEn": "정해인, 2021, “고려시대 청자 가마터 연구 nanet”, 미술사학연구 vol. 310",
-    "citationEn": "정해인, 2021, 「고려시대 청자 가마터 연구 nanet」, 『미술사학연구』 제310호, 7-40쪽"
+    "citationEn": "정해인, 2021, “고려시대 청자 가마터 연구 nanet”, 미술사학연구 vol. 310, pp. 7-40"
   },
   "e2e/fixtures/nanet.html @ unknown": {
     "metadata": {
@@ -1876,7 +1876,7 @@
     },
     "citation": "정해인, 2021, 「고려시대 청자 가마터 연구 nanet」, 『미술사학연구』 제310호, 7-40쪽",
     "filenameEn": "정해인, 2021, “고려시대 청자 가마터 연구 nanet”, 미술사학연구 vol. 310",
-    "citationEn": "정해인, 2021, 「고려시대 청자 가마터 연구 nanet」, 『미술사학연구』 제310호, 7-40쪽"
+    "citationEn": "정해인, 2021, “고려시대 청자 가마터 연구 nanet”, 미술사학연구 vol. 310, pp. 7-40"
   },
   "e2e/fixtures/nl.html @ nl": {
     "metadata": {
@@ -1911,7 +1911,7 @@
     },
     "citation": "정해인, 2021, 「고려시대 청자 가마터 연구 nl」, 『미술사학연구』 제310호, 7-40쪽",
     "filenameEn": "정해인, 2021, “고려시대 청자 가마터 연구 nl”, 미술사학연구 vol. 310",
-    "citationEn": "정해인, 2021, 「고려시대 청자 가마터 연구 nl」, 『미술사학연구』 제310호, 7-40쪽"
+    "citationEn": "정해인, 2021, “고려시대 청자 가마터 연구 nl”, 미술사학연구 vol. 310, pp. 7-40"
   },
   "e2e/fixtures/nl.html @ unknown": {
     "metadata": {
@@ -1946,7 +1946,7 @@
     },
     "citation": "정해인, 2021, 「고려시대 청자 가마터 연구 nl」, 『미술사학연구』 제310호, 7-40쪽",
     "filenameEn": "정해인, 2021, “고려시대 청자 가마터 연구 nl”, 미술사학연구 vol. 310",
-    "citationEn": "정해인, 2021, 「고려시대 청자 가마터 연구 nl」, 『미술사학연구』 제310호, 7-40쪽"
+    "citationEn": "정해인, 2021, “고려시대 청자 가마터 연구 nl”, 미술사학연구 vol. 310, pp. 7-40"
   },
   "e2e/fixtures/riss.html @ riss": {
     "metadata": {
@@ -1982,7 +1982,7 @@
     },
     "citation": "김영희·박철수, 2025, 「근대 문학의 매체성과 독자: 잡지 문화를 중심으로」, 『한국문학연구』 42(3), 한국문학회, 15-42쪽",
     "filenameEn": "김영희 & 박철수, 2025, “근대 문학의 매체성과 독자: 잡지 문화를 중심으로”, 한국문학연구 42(3), 한국문학회",
-    "citationEn": "김영희·박철수, 2025, 「근대 문학의 매체성과 독자: 잡지 문화를 중심으로」, 『한국문학연구』 42(3), 한국문학회, 15-42쪽"
+    "citationEn": "김영희 & 박철수, 2025, “근대 문학의 매체성과 독자: 잡지 문화를 중심으로”, 한국문학연구 42(3), 한국문학회, pp. 15-42"
   },
   "e2e/fixtures/riss.html @ unknown": {
     "metadata": {
@@ -2018,7 +2018,7 @@
     },
     "citation": "김영희·박철수, 2025, 「근대 문학의 매체성과 독자: 잡지 문화를 중심으로」, 『한국문학연구』 42(3), 한국문학회, 15-42쪽",
     "filenameEn": "김영희 & 박철수, 2025, “근대 문학의 매체성과 독자: 잡지 문화를 중심으로”, 한국문학연구 42(3), 한국문학회",
-    "citationEn": "김영희·박철수, 2025, 「근대 문학의 매체성과 독자: 잡지 문화를 중심으로」, 『한국문학연구』 42(3), 한국문학회, 15-42쪽"
+    "citationEn": "김영희 & 박철수, 2025, “근대 문학의 매체성과 독자: 잡지 문화를 중심으로”, 한국문학연구 42(3), 한국문학회, pp. 15-42"
   },
   "e2e/fixtures/scholar.html @ scholar": {
     "metadata": {
@@ -2053,7 +2053,7 @@
     },
     "citation": "오나래, 2020, 「서사 구조와 기억의 정치」, 『문화와 서사』 5(2), 문화서사학회, 201-224쪽",
     "filenameEn": "오나래, 2020, “서사 구조와 기억의 정치”, 문화와 서사 5(2), 문화서사학회",
-    "citationEn": "오나래, 2020, 「서사 구조와 기억의 정치」, 『문화와 서사』 5(2), 문화서사학회, 201-224쪽"
+    "citationEn": "오나래, 2020, “서사 구조와 기억의 정치”, 문화와 서사 5(2), 문화서사학회, pp. 201-224"
   },
   "e2e/fixtures/scholar.html @ unknown": {
     "metadata": {
@@ -2088,7 +2088,7 @@
     },
     "citation": "오나래, 2020, 「서사 구조와 기억의 정치」, 『문화와 서사』 5(2), 문화서사학회, 201-224쪽",
     "filenameEn": "오나래, 2020, “서사 구조와 기억의 정치”, 문화와 서사 5(2), 문화서사학회",
-    "citationEn": "오나래, 2020, 「서사 구조와 기억의 정치」, 『문화와 서사』 5(2), 문화서사학회, 201-224쪽"
+    "citationEn": "오나래, 2020, “서사 구조와 기억의 정치”, 문화와 서사 5(2), 문화서사학회, pp. 201-224"
   },
   "e2e/fixtures/scienceon.html @ scienceon": {
     "metadata": {
@@ -2123,7 +2123,7 @@
     },
     "citation": "정다은, 2023, 「데이터 기반 연구성과 분석」, 『한국데이터정보과학회지』 31(4), 한국데이터정보과학회, 701-720쪽",
     "filenameEn": "정다은, 2023, “데이터 기반 연구성과 분석”, 한국데이터정보과학회지 31(4), 한국데이터정보과학회",
-    "citationEn": "정다은, 2023, 「데이터 기반 연구성과 분석」, 『한국데이터정보과학회지』 31(4), 한국데이터정보과학회, 701-720쪽"
+    "citationEn": "정다은, 2023, “데이터 기반 연구성과 분석”, 한국데이터정보과학회지 31(4), 한국데이터정보과학회, pp. 701-720"
   },
   "e2e/fixtures/scienceon.html @ unknown": {
     "metadata": {
@@ -2158,7 +2158,7 @@
     },
     "citation": "정다은, 2023, 「데이터 기반 연구성과 분석」, 『한국데이터정보과학회지』 31(4), 한국데이터정보과학회, 701-720쪽",
     "filenameEn": "정다은, 2023, “데이터 기반 연구성과 분석”, 한국데이터정보과학회지 31(4), 한국데이터정보과학회",
-    "citationEn": "정다은, 2023, 「데이터 기반 연구성과 분석」, 『한국데이터정보과학회지』 31(4), 한국데이터정보과학회, 701-720쪽"
+    "citationEn": "정다은, 2023, “데이터 기반 연구성과 분석”, 한국데이터정보과학회지 31(4), 한국데이터정보과학회, pp. 701-720"
   },
   "e2e/fixtures/seoul.html @ seoul": {
     "metadata": {
@@ -2193,7 +2193,7 @@
     },
     "citation": "이지희, 2022, 「조선 전기 청기와의 제작과 유약 원료의 수급문제」, 『서울과 역사』 제111호, 서울역사편찬원",
     "filenameEn": "이지희, 2022, “조선 전기 청기와의 제작과 유약 원료의 수급문제”, 서울과 역사 vol. 111, 서울역사편찬원",
-    "citationEn": "이지희, 2022, 「조선 전기 청기와의 제작과 유약 원료의 수급문제」, 『서울과 역사』 제111호, 서울역사편찬원"
+    "citationEn": "이지희, 2022, “조선 전기 청기와의 제작과 유약 원료의 수급문제”, 서울과 역사 vol. 111, 서울역사편찬원"
   },
   "e2e/fixtures/seoul.html @ unknown": {
     "metadata": {
@@ -2228,6 +2228,6 @@
     },
     "citation": "이지희, 2022, 「조선 전기 청기와의 제작과 유약 원료의 수급문제」, 『서울과 역사』 제111호",
     "filenameEn": "이지희, 2022, “조선 전기 청기와의 제작과 유약 원료의 수급문제”, 서울과 역사 vol. 111",
-    "citationEn": "이지희, 2022, 「조선 전기 청기와의 제작과 유약 원료의 수급문제」, 『서울과 역사』 제111호"
+    "citationEn": "이지희, 2022, “조선 전기 청기와의 제작과 유약 원료의 수급문제”, 서울과 역사 vol. 111"
   }
 }

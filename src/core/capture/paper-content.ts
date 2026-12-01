@@ -18,7 +18,7 @@ import {
   blankMetadata as legacy_blankMetadata,
   detectSource as legacy_detectSource,
   extractDcollectionId as legacy_extractDcollectionId,
-  extractFromDocument as legacy_extractFromDocument,
+  extractFromDocumentPipeline as legacy_extractFromDocumentPipeline,
   hasScholarlyMetadata as legacy_hasScholarlyMetadata,
   isAcademicListPage as legacy_isAcademicListPage,
   isUsableTitle as legacy_isUsableTitle,
@@ -80,7 +80,8 @@ const metadataModule: PaperMetadataApi = {
   blankMetadata: legacy_blankMetadata as unknown as PaperMetadataApi['blankMetadata'],
   detectSource: legacy_detectSource as unknown as PaperMetadataApi['detectSource'],
   extractDcollectionId: legacy_extractDcollectionId as unknown as PaperMetadataApi['extractDcollectionId'],
-  extractFromDocument: legacy_extractFromDocument as unknown as PaperMetadataApi['extractFromDocument'],
+  // 4.3(PLAN.md 10.1): 추출은 파이프라인(출처 순위 병합)으로 돈다. legacy extractFromDocument는 비교 테스트용으로 4.14까지 남는다.
+  extractFromDocument: legacy_extractFromDocumentPipeline as unknown as PaperMetadataApi['extractFromDocument'],
   hasScholarlyMetadata: legacy_hasScholarlyMetadata as unknown as PaperMetadataApi['hasScholarlyMetadata'],
   isAcademicListPage: legacy_isAcademicListPage as unknown as PaperMetadataApi['isAcademicListPage'],
   isUsableTitle: legacy_isUsableTitle as unknown as PaperMetadataApi['isUsableTitle'],

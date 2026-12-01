@@ -70,6 +70,7 @@ export type FieldSource =
   | 'highwire'
   | 'dublin-core'
   | 'json-ld'
+  | 'coins'
   | 'opengraph'
   | 'table-label'
   | 'heuristic'
@@ -84,6 +85,7 @@ export const FIELD_SOURCES: readonly FieldSource[] = [
   'highwire',
   'dublin-core',
   'json-ld',
+  'coins',
   'opengraph',
   'table-label',
   'heuristic',

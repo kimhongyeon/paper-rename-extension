@@ -45,6 +45,7 @@ describe('mergeSourced (PLAN.md 9.1)', () => {
       'highwire',
       'json-ld',
       'dublin-core',
+      'coins',
       'table-label',
       'opengraph',
       'heuristic',
@@ -79,6 +80,19 @@ describe('mergeSourced (PLAN.md 9.1)', () => {
     // 아는 유형끼리는 순위대로
     const articleHigh = toSourced({ type: 'article-journal' }, 'bibtex', 1);
     expect(mergeSourced(thesisLow, articleHigh).type?.value).toBe('article-journal');
+  });
+
+  it('4.2: 부제는 제목을 낸 출처를 따른다(다른 출처의 부제를 붙이지 않는다)', () => {
+    const highwire = toSourced({ type: 'unknown', title: '고구려 산성' }, 'highwire', 0.9);
+    const dc = toSourced({ type: 'unknown', title: '다른 제목', subtitle: '다른 부제' }, 'dublin-core', 0.9);
+    const merged = fromSourced(mergeSourced(dc, highwire));
+    expect(merged.title).toBe('고구려 산성');
+    expect(merged.subtitle).toBeUndefined();
+    const withSub = toSourced({ type: 'unknown', title: '고구려 산성', subtitle: '축조 기법' }, 'highwire', 0.9);
+    expect(fromSourced(mergeSourced(withSub, dc))).toMatchObject({ title: '고구려 산성', subtitle: '축조 기법' });
+    // 제목을 낸 출처가 없으면 부제도 없다
+    const onlySub = { subtitle: { value: '홀로 부제', source: 'opengraph' as const, confidence: 1 } };
+    expect(mergeSourced(onlySub).subtitle).toBeUndefined();
   });
 
   it('toSourced는 빈 값을 빼고 확신도를 0~1로 자른다', () => {

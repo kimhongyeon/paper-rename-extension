@@ -1,6 +1,7 @@
 // @ts-nocheck -- 1단계 이식 코드. 2.18에서 나누며 타입을 붙인다(PLAN.md 8.1).
 // 원본: legacy-archreport/src/content.js. 1단계 이식: 즉시 실행 함수를 내보내는 함수로 바꾸고 전역 모듈 참조를 import로 바꿨다.
 // 본문은 그대로다. 리스너 등록 등 부수 효과는 이 함수를 부를 때 일어난다.
+import { findBulkDownloadTargets } from '../../core/capture/report-capture';
 import {
   activateElement,
   checkedFileIndexes,
@@ -723,98 +724,14 @@ export function startReportContent() {
       return;
     }
 
-    let combinedText =
-      (control.textContent || '').trim() +
-      ' ' +
-      (control.value || '') +
-      ' ' +
-      (control.getAttribute('title') || '') +
-      ' ' +
-      (control.getAttribute('alt') || '') +
-      ' ' +
-      (control.getAttribute('class') || '') +
-      ' ' +
-      (control.getAttribute('id') || '');
-
-    const images = control.querySelectorAll('img');
-    for (const img of images) {
-      combinedText +=
-        ' ' +
-        (img.getAttribute('alt') || '') +
-        ' ' +
-        (img.getAttribute('title') || '') +
-        ' ' +
-        (img.getAttribute('src') || '');
-    }
-    combinedText = extractors.normalizeSpaces(combinedText);
-
-    const source = (control.getAttribute('href') || '') + ' ' + (control.getAttribute('onclick') || '');
-
-    const isZipTrigger =
-      /일괄\s*다운|전체\s*다운|선택\s*다운|묶음\s*다운|모두\s*다운|일괄\s*내려받기|전체\s*내려받기|선택\s*내려받기|묶음\s*내려받기|모두\s*내려받기/i.test(
-        combinedText,
-      ) ||
-      (/zip/i.test(combinedText) && /down|다운/i.test(combinedText)) ||
-      (/all/i.test(combinedText) && /down|다운/i.test(combinedText)) ||
-      /fn_getZip|ZipDownload|fileZip|zipDown|allDown|all_down|down_all|downloadAll|allDownload|allFileDown|fn_all_download|fn_download_all|fn_file_all_down/i.test(
-        source,
-      );
-
-    if (!isZipTrigger) {
+    // 일괄 다운로드 버튼인지, 대신 누를 행의 다운로드 버튼이 무엇인지(core/capture/report-capture)
+    const targetButtons = findBulkDownloadTargets(control, document, {
+      normalizeSpaces: (value) => extractors.normalizeSpaces(value),
+      isDownloadControl: (element) => extractors.isDownloadControl(element),
+    });
+    if (!targetButtons) {
       return;
     }
-
-    const isSelectTrigger = /선택\s*다운|선택\s*내려받기/i.test(combinedText) || /select/i.test(combinedText);
-
-    const checkboxes = Array.from(document.querySelectorAll("input[type='checkbox']")).filter(
-      (cb) =>
-        cb.id !== 'checkAll' &&
-        cb.id !== 'allCheck' &&
-        !cb.classList.contains('all') &&
-        !cb.classList.contains('checkAll'),
-    );
-
-    const checkedBoxes = checkboxes.filter((cb) => cb.checked);
-
-    let targetButtons = [];
-
-    if (checkedBoxes.length > 0) {
-      checkedBoxes.forEach((cb) => {
-        const row = cb.closest('tr, li, div');
-        if (!row) return;
-        const btn = Array.from(row.querySelectorAll('a, button, img, input')).find(
-          (el) => el !== control && extractors.isDownloadControl(el),
-        );
-        if (btn) {
-          targetButtons.push(btn);
-        }
-      });
-    } else {
-      if (isSelectTrigger) {
-        return;
-      }
-
-      if (checkboxes.length > 0) {
-        checkboxes.forEach((cb) => {
-          const row = cb.closest('tr, li, div');
-          if (!row) return;
-          const btn = Array.from(row.querySelectorAll('a, button, img, input')).find(
-            (el) => el !== control && extractors.isDownloadControl(el),
-          );
-          if (btn) {
-            targetButtons.push(btn);
-          }
-        });
-      }
-
-      if (targetButtons.length === 0) {
-        targetButtons = Array.from(document.querySelectorAll('a, button, img, input')).filter(
-          (el) => el !== control && extractors.isDownloadControl(el),
-        );
-      }
-    }
-
-    targetButtons = Array.from(new Set(targetButtons));
 
     if (targetButtons.length === 0) {
       return;

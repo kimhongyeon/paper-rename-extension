@@ -4,7 +4,6 @@
 // chrome.* 콜백 호출과 hasChromeApi 검사는 2.18까지 그대로 둔다(크롬에서 WXT의 browser는 chrome과 같다).
 import { capContexts } from '../../core/match/context-cap';
 import { typeAllowsRename } from '../../core/download/document-type';
-import { runDecisionWithCallback } from '../../core/download/run-decision';
 import { isSaneReportContext } from '../../core/messaging/guard';
 import { hostMatchesDomain } from '../../core/sites/registry';
 import * as constants from './constants';
@@ -26,7 +25,6 @@ export function createReportBackground(options = {}) {
   const STORAGE_KEY = constants.SETTINGS_STORAGE_KEY;
   const CONTEXT_TTL_MS = 30 * 60 * 1000;
   const DOWNLOAD_STATE_TTL_MS = 10 * 60 * 1000;
-  const DOWNLOAD_FILENAME_LISTENER_IDLE_MS = 2 * 60 * 1000;
   const ZIP_REMOVE_RETRY_DELAYS_MS = [0, 500, 2000];
   const EMINWON_HOST = constants.HOSTS.EMINWON;
   const EMINWON_SOURCE = constants.SOURCES.EMINWON;
@@ -37,7 +35,6 @@ export function createReportBackground(options = {}) {
   let pendingContexts = [];
   let tabSources = {};
   let zipDownloadStates = {};
-  let downloadFilenameListenerRegistered = false;
   let settingsLoaded = false;
 
   // Windows(NTFS)는 문자 수 제한(180자)이 먼저 걸리고, macOS(APFS)/리눅스(ext4 등)는
@@ -79,52 +76,6 @@ export function createReportBackground(options = {}) {
 
   function consumeLastError() {
     return typeof chrome !== 'undefined' && chrome.runtime ? chrome.runtime.lastError : null;
-  }
-
-  function downloadFilenameEvent() {
-    return hasChromeApi(['downloads', 'onDeterminingFilename']) ? chrome.downloads.onDeterminingFilename : null;
-  }
-
-  // MV3 서비스 워커는 30초만 쉬어도 내려간다. 예전에는 보고서 페이지 정보가 들어올 때만
-  // 파일명 리스너를 붙였다가 2분 뒤 떼었는데, 그 사이 워커가 내려가면 리스너도 정보도 사라져
-  // 다운로드 순간 아무도 이름을 정하지 않는 일이 생겼다. 이제 리스너는 시작할 때 한 번,
-  // 동기적으로 붙이고(크롬이 잠든 워커를 깨워 이벤트를 전달할 수 있도록) 다운로드마다
-  // 우리 몫인지 즉시 판단한다. 우리 몫이 아니면 아무것도 제안하지 않고 바로 돌려준다.
-  function registerDownloadFilenameListener() {
-    const event = downloadFilenameEvent();
-    if (!event || typeof event.addListener !== 'function') {
-      return false;
-    }
-    if (
-      !downloadFilenameListenerRegistered &&
-      (!event.hasListener || !event.hasListener(handleDownloadFilenameDetermination))
-    ) {
-      event.addListener(handleDownloadFilenameDetermination);
-    }
-    downloadFilenameListenerRegistered = true;
-    return true;
-  }
-
-  // 이전 버전과의 호환용 이름. 리스너는 항상 붙어 있고, 켜짐 여부만 돌려준다.
-  function armDownloadFilenameListener() {
-    return registerDownloadFilenameListener() && settingsCache.enabled !== false;
-  }
-
-  function refreshDownloadFilenameListener() {
-    cleanupContexts(Date.now());
-    return downloadFilenameListenerRegistered && settingsCache.enabled !== false && pendingContexts.length > 0;
-  }
-
-  function unregisterDownloadFilenameListener() {
-    const event = downloadFilenameEvent();
-    if (
-      event &&
-      typeof event.removeListener === 'function' &&
-      (!event.hasListener || event.hasListener(handleDownloadFilenameDetermination))
-    ) {
-      event.removeListener(handleDownloadFilenameDetermination);
-    }
-    downloadFilenameListenerRegistered = false;
   }
 
   // ── 상태 보존 ──
@@ -789,11 +740,6 @@ export function createReportBackground(options = {}) {
     return best.entry;
   }
 
-  function chooseContext(item) {
-    const entry = chooseContextEntry(item);
-    return entry ? entry.context : null;
-  }
-
   function notifyEminwonQueueDownloadStarted(entry, downloadItem, suggestedFilename) {
     const context = entry && entry.context;
     if (!context || context.source !== EMINWON_SOURCE || !context.queueBatchId) {
@@ -920,20 +866,6 @@ export function createReportBackground(options = {}) {
     });
   }
 
-  // downloads.onDeterminingFilename 리스너 모양의 함수. 통합 확장에서는 엔트리포인트가 리스너를 하나만 두므로
-  // 실제로는 등록되지 않고, 원본 테스트(armDownloadFilenameListener 경유)만 쓴다(PLAN.md B13에서 정리).
-  // 원본은 공존 프로토콜을 거쳤다. 상대 확장이 없을 때와 같은 결과(자기 결정 + 검사)를 낸다.
-  function handleDownloadFilenameDetermination(downloadItem, suggest) {
-    runDecisionWithCallback(decideReportFilename, downloadItem, (suggestion) => {
-      try {
-        suggest(suggestion);
-      } catch (_error) {
-        consumeLastError();
-      }
-    });
-    return true;
-  }
-
   function decideDownloadFilename(downloadItem, safeSuggest) {
     try {
       if (!settingsCache.enabled) {
@@ -1052,9 +984,7 @@ export function createReportBackground(options = {}) {
 
     // onMessageExternal(공존 프로토콜)은 두 확장을 합치면서 없앴다.
 
-    chrome.action.onClicked.addListener(() => {
-      chrome.runtime.openOptionsPage();
-    });
+    // 2.17(B13): chrome.action.onClicked(설정 페이지 열기)는 지웠다. 툴바에 팝업이 있어 이 이벤트는 오지 않는다.
 
     // B5(PLAN.md 8절): onCreated·onChanged의 DownloadItem에는 탭 ID가 없다. 원래는 그대로 넘겨 순차 다운로드 요청이
     // 탭 없이 나가 실패했다. 설정과 저장된 탭 출처를 읽은 뒤 referrer로 탭을 찾아 넘긴다.
@@ -1229,11 +1159,7 @@ export function createReportBackground(options = {}) {
       get zipDownloadStates() {
         return zipDownloadStates;
       },
-      get downloadFilenameListenerRegistered() {
-        return downloadFilenameListenerRegistered;
-      },
       reset() {
-        unregisterDownloadFilenameListener();
         stateRestored = true;
         stateRestoreWaiters = [];
         needsPersistAfterRestore = false;
@@ -1248,14 +1174,11 @@ export function createReportBackground(options = {}) {
         settingsCache = filenameModule.mergeSettings(settings);
       },
     },
-    armDownloadFilenameListener,
     decideReportFilename,
     resolveDownloadTabId,
     cleanupContexts,
-    chooseContext,
     chooseContextEntry,
     eminwonFrameIds,
-    handleDownloadFilenameDetermination,
     hasEminwonQueueContext,
     hasEminwonTabEvidence,
     isAcademicHostDownload,
@@ -1265,10 +1188,8 @@ export function createReportBackground(options = {}) {
     maybeCancelEminwonZip,
     notifyEminwonQueueDownloadStarted,
     rememberTabSource,
-    refreshDownloadFilenameListener,
     requestEminwonQueue,
     sendQueueMessage,
-    unregisterDownloadFilenameListener,
     updateActionState,
     zipState,
     registerListeners,

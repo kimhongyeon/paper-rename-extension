@@ -150,7 +150,6 @@ export function startReportContent() {
       Object.assign({}, context, {
         source: constants.SOURCES.EMINWON,
         pageUrl: context.pageUrl || location.href,
-        pageTitle: context.pageTitle || document.title,
         capturedAt: Date.now(),
       }),
     );
@@ -202,7 +201,6 @@ export function startReportContent() {
       source: sourceName(),
       sourceKind: controlData.sourceKind,
       pageUrl: location.href,
-      pageTitle: document.title,
       reportTitle,
       year,
       agency,
@@ -215,7 +213,6 @@ export function startReportContent() {
       originalFilename: controlData.originalFilename || fileTitle,
       fileTitle,
       fileIdx: controlData.fileIdx || '',
-      menuIdx: controlData.menuIdx || '',
       sequenceNumber,
       capturedAt: Date.now(),
     });

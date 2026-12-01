@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, it, vi } from 'vitest';
+import { runDecisionWithCallback } from '../../../src/core/download/run-decision';
 import { createReportBackground } from '../../../src/legacy/report/background-core';
 import * as extractors from '../../../src/legacy/report/page-extractors';
 import * as filename from '../../../src/legacy/report/filename';
@@ -15,6 +16,16 @@ void fs;
 void path;
 
 const background = createReportBackground();
+
+// 2.17(B13): 테스트 전용이던 armDownloadFilenameListener·chooseContext를 지웠다. 엔트리포인트처럼 결정 함수를
+// runDecisionWithCallback으로 부르고, 고른 컨텍스트는 chooseContextEntry로 본다.
+function decide(item, callback) {
+  runDecisionWithCallback(background.decideReportFilename, item, callback);
+}
+function chooseContext(item) {
+  const entry = background.chooseContextEntry(item);
+  return entry ? entry.context : null;
+}
 
 beforeEach(() => {
   vi.stubGlobal('chrome', undefined);
@@ -309,19 +320,15 @@ it('background leaves e-minwon ZIP untouched while extension is disabled', () =>
   }
 });
 
-it('background keeps no pending work without context', () => {
-  const filenameEvent = fakeChromeEvent();
-  global.chrome = {
-    downloads: {
-      onDeterminingFilename: filenameEvent,
-    },
-  };
-
+it('background suggests nothing without context', () => {
+  global.chrome = { runtime: { lastError: null } };
   try {
     background._state.reset();
-
-    // 리스너는 항상 붙어 있지만(워커 재시작 대비), 담긴 정보가 없으면 할 일이 없다.
-    assert.equal(background.refreshDownloadFilenameListener(), false);
+    let suggestion = 'untouched';
+    decide({ id: 100, tabId: 12, filename: 'source.pdf', url: 'https://www.heritage.go.kr/source.pdf' }, (value) => {
+      suggestion = value;
+    });
+    assert.equal(suggestion, undefined);
   } finally {
     background._state.reset();
     delete global.chrome;
@@ -356,12 +363,8 @@ it('persistent filename listener renames a matched report and consumes its conte
       },
     });
 
-    assert.equal(background.armDownloadFilenameListener(), true);
-    assert.equal(filenameEvent.listeners.length, 1);
-    assert.equal(background._state.downloadFilenameListenerRegistered, true);
-
     let suggestion;
-    filenameEvent.listeners[0](
+    decide(
       {
         id: 101,
         tabId: 12,
@@ -378,8 +381,6 @@ it('persistent filename listener renames a matched report and consumes its conte
       conflictAction: 'uniquify',
     });
     assert.equal(background._state.pendingContexts.length, 0);
-    // 다음 다운로드를 위해 리스너는 그대로 남는다.
-    assert.equal(filenameEvent.listeners.length, 1);
   } finally {
     background._state.reset();
     delete global.chrome;
@@ -407,14 +408,10 @@ it('disabled extension suggests nothing even with pending context', () => {
       },
     });
 
-    assert.equal(background.armDownloadFilenameListener(), false);
     let suggestion = 'untouched';
-    filenameEvent.listeners[0](
-      { id: 7, tabId: 3, filename: 'source.pdf', url: 'https://www.heritage.go.kr/source.pdf' },
-      (value) => {
-        suggestion = value;
-      },
-    );
+    decide({ id: 7, tabId: 3, filename: 'source.pdf', url: 'https://www.heritage.go.kr/source.pdf' }, (value) => {
+      suggestion = value;
+    });
     assert.equal(suggestion, undefined);
   } finally {
     background._state.reset();
@@ -515,8 +512,8 @@ it('background consumes e-minwon queue contexts in queue order', () => {
     },
   );
 
-  const first = background.chooseContext({ tabId: 5, filename: 'download.pdf' });
-  const second = background.chooseContext({ tabId: 5, filename: 'download.pdf' });
+  const first = chooseContext({ tabId: 5, filename: 'download.pdf' });
+  const second = chooseContext({ tabId: 5, filename: 'download.pdf' });
 
   assert.equal(first.sequenceNumber, '1');
   assert.equal(second.sequenceNumber, '2');
@@ -538,7 +535,7 @@ it('background consumes e-minwon queue context for tabless e-minwon downloads', 
     },
   });
 
-  const context = background.chooseContext({
+  const context = chooseContext({
     tabId: -1,
     url: 'https://www.e-minwon.go.kr/download/file.pdf',
     filename: 'download.pdf',
@@ -563,7 +560,7 @@ it('background consumes e-minwon queue context when download item omits tabId', 
     },
   });
 
-  const context = background.chooseContext({
+  const context = chooseContext({
     url: 'https://www.e-minwon.go.kr/kuploadProxy.do?k00=x',
     filename: 'download.pdf',
   });
@@ -587,7 +584,7 @@ it('background ignores e-minwon queue context for unrelated same-tab downloads',
     },
   });
 
-  const context = background.chooseContext({
+  const context = chooseContext({
     tabId: 5,
     url: 'https://example.test/unrelated.pdf',
     filename: 'download.pdf',
@@ -621,10 +618,8 @@ it("background defers to another extension's renamed download", () => {
         capturedAt: Date.now(),
       },
     });
-    background.armDownloadFilenameListener();
-
     let suggestion;
-    filenameEvent.listeners[0](
+    decide(
       {
         id: 201,
         tabId: 12,
@@ -669,10 +664,8 @@ it('background defers on academic hosts even for same-tab contexts', () => {
         capturedAt: Date.now(),
       },
     });
-    background.armDownloadFilenameListener();
-
     let suggestion;
-    filenameEvent.listeners[0](
+    decide(
       {
         id: 202,
         tabId: 13,
@@ -720,10 +713,8 @@ it('background renames e-minwon queue downloads even when another extension rena
         capturedAt: Date.now(),
       },
     });
-    background.armDownloadFilenameListener();
-
     let suggestion;
-    filenameEvent.listeners[0](
+    decide(
       {
         id: 203,
         tabId: 5,

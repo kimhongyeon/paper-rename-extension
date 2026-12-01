@@ -1,21 +1,46 @@
-// @ts-nocheck -- 1단계 이식 코드. 2.18에서 나누며 타입을 붙인다(PLAN.md 8.1).
-// 원본: legacy-archreport/src/background.js. 1단계 이식: 모듈 최상위 상태를 팩토리 안으로 옮기고,
-// 공존 프로토콜(coop.js)과 다운로드·메시지 리스너 등록을 뺐다. 그 밖의 본문은 그대로다.
-// chrome.* 콜백 호출과 hasChromeApi 검사는 2.18까지 그대로 둔다(크롬에서 WXT의 browser는 chrome과 같다).
-import { capContexts } from '../../core/match/context-cap';
-import { createReportMatcher, reportDownloadValues as downloadValues } from '../../core/match/report-match';
-import { createEminwonZip, isZipDownload } from '../../core/sites/modules/eminwon-zip';
-import { typeAllowsRename } from '../../core/download/document-type';
-import { isSaneReportContext } from '../../core/messaging/guard';
-import { hostMatchesDomain } from '../../core/sites/registry';
-import * as constants from './constants';
-import * as filenameModule from './filename';
+// 보고서 쪽 서비스 워커 런타임: 상태 보존·설정·리스너 등록·파일명 결정 흐름·e-minwon 중계·메시지 처리 (PLAN.md 8.1).
+// 원본: legacy-archreport/src/background.js → src/legacy/report/background-core.ts(1단계) → 여기(2.18, 타입을 붙여 옮김).
+// 짝짓기는 core/match/report-match, ZIP 취소는 core/sites/modules/eminwon-zip에 있다. chrome.* 콜백 호출과
+// hasChromeApi 검사는 6.9대로 그대로 둔다. @ts-nocheck인 legacy 모듈(filename)은 쓰는 함수의 모양을 적어 쓴다.
+import { capContexts } from '../match/context-cap';
+import { createReportMatcher, reportDownloadValues as downloadValues } from '../match/report-match';
+import { createEminwonZip, isZipDownload } from '../sites/modules/eminwon-zip';
+import { typeAllowsRename } from '../download/document-type';
+import { isSaneReportContext } from '../messaging/guard';
+import { hostMatchesDomain } from '../sites/registry';
+import * as constants from '../../legacy/report/constants';
+import * as legacyFilename from '../../legacy/report/filename';
+import type { ChromeApi, ChromeMessageSender } from '../browser/chrome-api';
+import type { ReportContext, ReportEntry } from '../match/report-match';
+import type { TabSource, ZipItemLike } from '../sites/modules/eminwon-zip';
+
+// 전역 chrome(테스트에서는 가짜 객체)을 부를 때 읽는다. 타입만 붙인다(2.18).
+declare const chrome: ChromeApi;
+
+/** legacy/report/filename.ts(@ts-nocheck)에서 쓰는 함수의 모양 */
+interface ReportSettings {
+  enabled?: boolean;
+  template?: unknown[];
+  [key: string]: unknown;
+}
+interface ReportFilenameApi {
+  mergeSettings(stored?: unknown): ReportSettings;
+  renderFilename(context: unknown, settings: unknown, downloadItem?: unknown, options?: { maxBytes?: number }): string;
+  filenameFromUrl(url: unknown): string;
+  withDerivedContext(context: unknown): ReportContext;
+}
+const filenameModule = legacyFilename as unknown as ReportFilenameApi;
+
+interface CreateReportBackgroundOptions {
+  onEnabledChange?: (enabled: boolean) => void;
+}
+type DownloadItemLike = ZipItemLike & { byExtensionId?: string; byExtensionName?: string };
 
 /**
  * @param options.onEnabledChange 주어지면 updateActionState가 툴바를 직접 바꾸지 않고 켜짐 여부만 알린다.
  *   통합 확장에서는 두 쪽의 상태를 합쳐 엔트리포인트가 툴바를 정한다(원본 테스트는 옵션 없이 원래 동작을 쓴다).
  */
-export function createReportBackground(options = {}) {
+export function createReportBackground(options: CreateReportBackgroundOptions = {}) {
   const MESSAGE_TYPE = constants.MESSAGES.DOWNLOAD_CONTEXT;
   const PAGE_READY_TYPE = constants.MESSAGES.PAGE_READY;
   const START_EMINWON_QUEUE_TYPE = constants.MESSAGES.START_EMINWON_QUEUE;
@@ -34,7 +59,11 @@ export function createReportBackground(options = {}) {
 
   let settingsCache = filenameModule.mergeSettings();
   // 수집한 보고서 정보, 탭 출처, ZIP 다운로드 상태. 상태는 이 인스턴스가 갖고 core 모듈에 넘긴다(2.18).
-  const reportState = { pendingContexts: [], tabSources: {}, zipDownloadStates: {} };
+  const reportState = {
+    pendingContexts: [] as ReportEntry[],
+    tabSources: {} as Record<string, TabSource>,
+    zipDownloadStates: {} as Record<string, import('../sites/modules/eminwon-zip').ZipState>,
+  };
   // e-minwon ZIP을 취소하고 순차 다운로드를 요청한다(core/sites/modules/eminwon-zip).
   const {
     hasEminwonUrl,
@@ -70,17 +99,15 @@ export function createReportBackground(options = {}) {
 
   // Windows(NTFS)는 문자 수 제한(180자)이 먼저 걸리고, macOS(APFS)/리눅스(ext4 등)는
   // 255 UTF-8 바이트가 먼저 걸린다. 플랫폼에 맞춰 바이트 상한을 정한다.
-  function detectFilenameByteLimit() {
+  function detectFilenameByteLimit(): number {
     const cap = Number(constants.MAX_FILENAME_BYTES) || 235;
     try {
       if (typeof navigator === 'undefined') {
         return cap;
       }
+      const nav = navigator as Navigator & { userAgentData?: { platform?: string } };
       const platform = String(
-        (navigator.userAgentData && navigator.userAgentData.platform) ||
-          navigator.platform ||
-          navigator.userAgent ||
-          '',
+        (nav.userAgentData && nav.userAgentData.platform) || navigator.platform || navigator.userAgent || '',
       );
       return /^win|windows/i.test(platform) ? 0 : cap;
     } catch (_error) {
@@ -90,15 +117,15 @@ export function createReportBackground(options = {}) {
 
   const filenameByteLimit = detectFilenameByteLimit();
 
-  function hasChromeApi(path) {
-    let current = typeof chrome !== 'undefined' ? chrome : null;
+  function hasChromeApi(path: string[]): boolean {
+    let current: unknown = typeof chrome !== 'undefined' ? chrome : null;
     for (const key of path) {
-      current = current && current[key];
+      current = current && (current as Record<string, unknown>)[key];
     }
     return Boolean(current);
   }
 
-  function debugWarn(message, detail) {
+  function debugWarn(message: string, detail?: unknown) {
     if (typeof console === 'undefined' || !console.warn) {
       return;
     }
@@ -113,9 +140,9 @@ export function createReportBackground(options = {}) {
   // 수집한 보고서 정보와 탭 출처를 storage.session에 둔다(브라우저를 닫으면 사라지고 디스크에 남지 않는다).
   const STATE_STORAGE_KEY = 'archReportDownloadState';
   let stateRestored = false;
-  let stateRestoreWaiters = [];
+  let stateRestoreWaiters: Array<() => void> = [];
   let needsPersistAfterRestore = false;
-  let forgottenTabsDuringRestore = new Set();
+  let forgottenTabsDuringRestore = new Set<string>();
 
   function stateArea() {
     if (hasChromeApi(['storage', 'session', 'get'])) return chrome.storage.session;
@@ -132,7 +159,9 @@ export function createReportBackground(options = {}) {
         },
         () => consumeLastError(),
       );
-    } catch (_error) {}
+    } catch (_error) {
+      // 저장소가 없거나 닫힌 경우: 메모리 상태만으로 계속한다.
+    }
   }
 
   function persistState() {
@@ -147,7 +176,7 @@ export function createReportBackground(options = {}) {
     writeStateToStorage();
   }
 
-  function restoreState(callback) {
+  function restoreState(callback?: () => void) {
     const done = typeof callback === 'function' ? callback : () => {};
     if (stateRestored) {
       done();
@@ -172,7 +201,9 @@ export function createReportBackground(options = {}) {
       waiters.forEach((fn) => {
         try {
           fn();
-        } catch (_error) {}
+        } catch (_error) {
+          // 기다리던 쪽 하나의 오류가 다른 쪽의 복원 완료 알림을 막지 않게 한다.
+        }
       });
     };
     const area = stateArea();
@@ -186,9 +217,10 @@ export function createReportBackground(options = {}) {
       area.get(STATE_STORAGE_KEY, (result) => {
         consumeLastError();
         clearTimeout(timer);
-        const stored = result && result[STATE_STORAGE_KEY];
+        const stored = (result && result[STATE_STORAGE_KEY]) as
+          { pendingContexts?: ReportEntry[]; tabSources?: Record<string, TabSource> } | undefined;
         if (stored && !stateRestored) {
-          const key = (entry) =>
+          const key = (entry: ReportEntry) =>
             JSON.stringify([
               entry.tabId,
               entry.frameId,
@@ -196,11 +228,11 @@ export function createReportBackground(options = {}) {
               entry.context && entry.context.originalFilename,
               entry.context && entry.context.capturedAt,
             ]);
-          const merged = new Map();
+          const merged = new Map<string, ReportEntry>();
           (Array.isArray(stored.pendingContexts) ? stored.pendingContexts : [])
             .concat(reportState.pendingContexts)
-            .filter((entry) => entry && entry.context)
-            .forEach((entry) => merged.set(key(entry), entry));
+            .filter((entry: ReportEntry) => entry && entry.context)
+            .forEach((entry: ReportEntry) => merged.set(key(entry), entry));
           reportState.pendingContexts = Array.from(merged.values());
           reportState.tabSources = Object.assign({}, stored.tabSources || {}, reportState.tabSources);
           cleanupContexts(Date.now());
@@ -213,7 +245,7 @@ export function createReportBackground(options = {}) {
     }
   }
 
-  function updateActionState(settings) {
+  function updateActionState(settings?: unknown) {
     if (typeof options.onEnabledChange === 'function') {
       options.onEnabledChange(filenameModule.mergeSettings(settings).enabled !== false);
       return;
@@ -252,7 +284,7 @@ export function createReportBackground(options = {}) {
     });
   }
 
-  function cleanupContexts(now) {
+  function cleanupContexts(now: number) {
     // B10(PLAN.md 8절): 전체 30개 대신 탭마다 30개, 전체 200개.
     reportState.pendingContexts = capContexts(
       reportState.pendingContexts.filter((entry) => now - entry.context.capturedAt < CONTEXT_TTL_MS),
@@ -271,14 +303,14 @@ export function createReportBackground(options = {}) {
     }
   }
 
-  function isRenamedByOtherExtension(item) {
+  function isRenamedByOtherExtension(item: DownloadItemLike | null | undefined): boolean {
     // byExtensionId/Name identify the initiator, not a filename-changing extension.
     if (item && item.byExtensionId && hasChromeApi(['runtime', 'id'])) return item.byExtensionId !== chrome.runtime.id;
     const name = String((item && item.byExtensionName) || '').trim();
     return Boolean(name) && !name.includes(OWN_EXTENSION_NAME);
   }
 
-  function isAcademicHostDownload(item) {
+  function isAcademicHostDownload(item: DownloadItemLike | null | undefined): boolean {
     // 2.1: 보고서 쪽이 손을 떼는 판단이라 느슨한 판정을 쓴다(PLAN.md S1).
     return downloadValues(item).some((value) => constants.sitePolicy.looksLikeAcademicSite(value));
   }
@@ -289,7 +321,7 @@ export function createReportBackground(options = {}) {
     );
   }
 
-  function ensureTabSource(tabId) {
+  function ensureTabSource(tabId: number): TabSource {
     const key = String(tabId);
     if (!reportState.tabSources[key]) {
       reportState.tabSources[key] = {
@@ -305,25 +337,25 @@ export function createReportBackground(options = {}) {
     return reportState.tabSources[key];
   }
 
-  function rememberTabSource(tabId, source, pageUrl, frameId) {
-    if (!Number.isInteger(tabId) || tabId < 0 || !source) {
+  function rememberTabSource(tabId: unknown, source: unknown, pageUrl: unknown, frameId: unknown) {
+    if (!Number.isInteger(tabId) || (tabId as number) < 0 || !source) {
       return;
     }
 
-    const entry = ensureTabSource(tabId);
+    const entry = ensureTabSource(tabId as number);
     const isEminwon = source === EMINWON_SOURCE || String(pageUrl || '').includes(EMINWON_HOST);
     if (isEminwon || entry.source === 'unknown') {
-      entry.source = isEminwon ? EMINWON_SOURCE : source;
+      entry.source = isEminwon ? EMINWON_SOURCE : (source as string);
     }
     if (pageUrl) {
-      entry.pageUrl = pageUrl;
+      entry.pageUrl = pageUrl as string;
     }
     entry.capturedAt = Date.now();
 
-    if (Number.isInteger(frameId) && frameId >= 0) {
+    if (Number.isInteger(frameId) && (frameId as number) >= 0) {
       entry.frames[String(frameId)] = {
-        source,
-        pageUrl: pageUrl || '',
+        source: source as string,
+        pageUrl: (pageUrl as string) || '',
         capturedAt: entry.capturedAt,
       };
     }
@@ -334,16 +366,16 @@ export function createReportBackground(options = {}) {
   // 페이지가 가짜 컨텍스트를 넣거나 순차 다운로드를 시킬 수 있었다.
   // 물어볼 프레임은 기록된 주소가 e-minwon 호스트인 프레임뿐이다. 기록된 주소는 관문이 발신 프레임과 같은 출처일 때만
   // 받아 준 값이므로(resolvePageUrl), 그 프레임이 실제로 e-minwon 출처라는 뜻이다.
-  function isEminwonHostUrl(url) {
+  function isEminwonHostUrl(url: unknown): boolean {
     try {
-      const parsed = new URL(url);
+      const parsed = new URL(url as string);
       return parsed.protocol === 'https:' && !parsed.port && hostMatchesDomain(parsed.hostname, EMINWON_HOST);
     } catch (_error) {
       return false;
     }
   }
 
-  function eminwonResponderFrameIds(tabId, requesterFrameId) {
+  function eminwonResponderFrameIds(tabId: number, requesterFrameId: unknown): number[] {
     const source = tabSource(tabId);
     if (!source || !source.frames) {
       return [];
@@ -354,14 +386,18 @@ export function createReportBackground(options = {}) {
       .filter((frameId) => Number.isInteger(frameId) && frameId >= 0);
   }
 
-  function sanitizeRelayedContexts(contexts) {
+  function sanitizeRelayedContexts(contexts: unknown): unknown[] {
     if (!Array.isArray(contexts)) {
       return [];
     }
     return contexts.filter(isSaneReportContext).slice(0, EMINWON_RELAY_MAX_CONTEXTS);
   }
 
-  function relayEminwonContexts(tabId, requesterFrameId, sendResponse) {
+  function relayEminwonContexts(
+    tabId: number,
+    requesterFrameId: unknown,
+    sendResponse: (response?: unknown) => void,
+  ): boolean {
     const targets = eminwonResponderFrameIds(tabId, requesterFrameId);
     if (targets.length === 0 || !hasChromeApi(['tabs', 'sendMessage'])) {
       sendResponse({ contexts: [] });
@@ -374,7 +410,9 @@ export function createReportBackground(options = {}) {
         if (finished) {
           return;
         }
-        const contexts = error ? [] : sanitizeRelayedContexts(response && response.contexts);
+        const contexts = error
+          ? []
+          : sanitizeRelayedContexts(response && (response as { contexts?: unknown }).contexts);
         remaining -= 1;
         if (contexts.length > 0 || remaining === 0) {
           finished = true;
@@ -385,11 +423,11 @@ export function createReportBackground(options = {}) {
     return true;
   }
 
-  function ensureReady(callback) {
+  function ensureReady(callback: () => void) {
     whenSettingsReady(() => restoreState(callback));
   }
 
-  function whenSettingsReady(done) {
+  function whenSettingsReady(done: () => void) {
     if (settingsLoaded || !hasChromeApi(['storage', 'sync', 'get'])) {
       done();
       return;
@@ -415,9 +453,9 @@ export function createReportBackground(options = {}) {
   // coop.js가 다운로드마다 한 번만 부르고, 자기 리스너와 논문 확장의 문의가 결과를 함께 쓴다.
   // 크롬의 DownloadItem에는 탭 ID가 없다. 다운로드를 시작한 페이지(referrer)가 어느 탭의 어느
   // 프레임이었는지로 탭을 알아내 e-minwon 큐·같은 탭 판정이 실제로 동작하게 한다.
-  function resolveDownloadTabId(item) {
+  function resolveDownloadTabId(item: DownloadItemLike | null | undefined): number {
     if (!item) return -1;
-    if (Number.isInteger(item.tabId) && item.tabId >= 0) return item.tabId;
+    if (Number.isInteger(item.tabId) && (item.tabId as number) >= 0) return item.tabId as number;
     const referrer = item.referrer || '';
     if (!referrer) return -1;
     const same = constants.sitePolicy.sameUrl;
@@ -446,16 +484,16 @@ export function createReportBackground(options = {}) {
     return best ? best.tabId : -1;
   }
 
-  function withResolvedTab(item) {
-    if (!item || (Number.isInteger(item.tabId) && item.tabId >= 0)) return item;
+  function withResolvedTab<T extends DownloadItemLike | null | undefined>(item: T): T {
+    if (!item || (Number.isInteger(item.tabId) && (item.tabId as number) >= 0)) return item;
     const tabId = resolveDownloadTabId(item);
-    return tabId >= 0 ? Object.assign({}, item, { tabId }) : item;
+    return tabId >= 0 ? (Object.assign({}, item, { tabId }) as T) : item;
   }
 
-  function decideReportFilename(rawDownloadItem, callback) {
+  function decideReportFilename(rawDownloadItem: DownloadItemLike, callback: (suggestion?: unknown) => void) {
     const downloadItem = rawDownloadItem;
     let finished = false;
-    const done = (suggestion) => {
+    const done = (suggestion?: unknown) => {
       if (finished) return;
       finished = true;
       callback(suggestion);
@@ -486,7 +524,7 @@ export function createReportBackground(options = {}) {
     });
   }
 
-  function decideDownloadFilename(downloadItem, safeSuggest) {
+  function decideDownloadFilename(downloadItem: DownloadItemLike, safeSuggest: (suggestion?: unknown) => void) {
     try {
       if (!settingsCache.enabled) {
         safeSuggest();
@@ -550,7 +588,7 @@ export function createReportBackground(options = {}) {
     } catch (error) {
       debugWarn('leaving download filename unchanged after filename handler error', {
         downloadId: downloadItem && downloadItem.id,
-        message: error && error.message,
+        message: error && (error as { message?: string }).message,
       });
       safeSuggest();
     }
@@ -564,7 +602,7 @@ export function createReportBackground(options = {}) {
     return hasChromeApi(['storage', 'session', 'get']) ? chrome.storage.session : null;
   }
 
-  function forgetReportMetadata(tabId) {
+  function forgetReportMetadata(tabId: number) {
     const area = reportMetadataArea();
     if (area) area.remove([`${REPORT_METADATA_KEY_PREFIX}${tabId}`], () => consumeLastError());
   }
@@ -677,7 +715,11 @@ export function createReportBackground(options = {}) {
     });
   }
 
-  function onMessage(message, sender, sendResponse) {
+  function onMessage(
+    message: Record<string, unknown> | null | undefined,
+    sender: ChromeMessageSender | null | undefined,
+    sendResponse: (response?: unknown) => void,
+  ) {
     if (!message) {
       return;
     }
@@ -686,7 +728,7 @@ export function createReportBackground(options = {}) {
 
     if (message.type === REPORT_METADATA_EXTRACTED_TYPE && sender && sender.tab) {
       const tabId = sender.tab.id;
-      const metadata = message.metadata;
+      const metadata = message.metadata as { url?: string; isTableExtract?: boolean } | undefined;
       if (!metadata) {
         return;
       }
@@ -697,7 +739,7 @@ export function createReportBackground(options = {}) {
       const key = `${REPORT_METADATA_KEY_PREFIX}${tabId}`;
       area.get(key, (result) => {
         consumeLastError();
-        const existing = result && result[key];
+        const existing = (result && result[key]) as { url?: string; isTableExtract?: boolean } | undefined;
         const samePage = existing && constants.sitePolicy.sameUrl(existing.url, metadata.url);
         if (!existing || !samePage || metadata.isTableExtract || !existing.isTableExtract) {
           area.set({ [key]: metadata }, () => consumeLastError());
@@ -707,7 +749,7 @@ export function createReportBackground(options = {}) {
     }
 
     if (message.type === EMINWON_CONTEXT_REQUEST_TYPE && sender && sender.tab) {
-      return relayEminwonContexts(sender.tab.id, sender.frameId, sendResponse);
+      return relayEminwonContexts(sender.tab.id as number, sender.frameId, sendResponse);
     }
 
     if (message.type === PAGE_READY_TYPE && sender && sender.tab) {
@@ -754,12 +796,12 @@ export function createReportBackground(options = {}) {
       });
 
       if (existingIndex >= 0) {
-        reportState.pendingContexts[existingIndex].context = context;
-        reportState.pendingContexts[existingIndex].frameId = frameId;
+        (reportState.pendingContexts[existingIndex] as ReportEntry).context = context;
+        (reportState.pendingContexts[existingIndex] as ReportEntry).frameId = frameId;
       } else {
         reportState.pendingContexts.push({
           context,
-          tabId,
+          tabId: tabId as number,
           frameId,
         });
       }
@@ -790,7 +832,7 @@ export function createReportBackground(options = {}) {
         reportState.zipDownloadStates = {};
         settingsCache = filenameModule.mergeSettings();
       },
-      setSettings(settings) {
+      setSettings(settings: unknown) {
         settingsCache = filenameModule.mergeSettings(settings);
       },
     },

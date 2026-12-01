@@ -7,7 +7,7 @@
 import { vi } from 'vitest';
 import { createActionState, startBackground } from '../../../src/core/background/start';
 import { createPaperBackground } from '../../../src/core/background/paper-background';
-import { createReportBackground } from '../../../src/legacy/report/background-core';
+import { createReportBackground } from '../../../src/core/background/report-background';
 
 const realSetTimeout = globalThis.setTimeout;
 const realClearTimeout = globalThis.clearTimeout;

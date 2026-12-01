@@ -1,7 +1,10 @@
 // 원본: legacy-archreport/src/page-extractors.js. 1단계 이식: 본문 로직은 그대로 두고 모듈 형식만 바꿨다.
 import { capText, FIELD_TEXT_MAX_CHARS, PAGE_TEXT_MAX_CHARS } from '../../core/config/limits';
 import { findPdfName, isLineBreak } from '../../core/text/pdf-name';
-import { filenameFromUrl as legacyFilenameFromUrl, stripPdfExtension as legacyStripPdfExtension } from './filename';
+import {
+  reportFilenameFromUrl as legacyFilenameFromUrl,
+  stripPdfExtension as legacyStripPdfExtension,
+} from '../../core/format/file-name-parts';
 
 // 2.19: @ts-nocheck를 떼며 타입을 붙였다(본문은 그대로). filename.ts(@ts-nocheck)는 쓰는 함수의 모양을 적어 쓴다.
 interface FilenameHelperApi {

@@ -19,10 +19,7 @@ import { capText, PAGE_TEXT_MAX_CHARS } from '../config/limits';
 import { findPdfName, isFilenameForbidden } from '../text/pdf-name';
 import * as constants from '../../legacy/report/constants';
 import * as legacyExtractors from '../../legacy/report/page-extractors';
-import {
-  deriveAttachmentTitle as legacyDeriveAttachmentTitle,
-  withDerivedContext as legacyWithDerivedContext,
-} from '../../legacy/report/filename';
+import { deriveAttachmentTitle, withDerivedContext } from '../format/report-context';
 import { enabledFrom, gateKeys, touchesGate } from '../config/enabled-gate';
 import type { ChromeApi } from '../browser/chrome-api';
 
@@ -84,7 +81,7 @@ interface ReportExtractorsApi {
   normalizeSpaces(value: unknown): string;
   parseDownloadControl(control: unknown): ControlData | null;
 }
-/** legacy/report/filename.ts(@ts-nocheck)에서 쓰는 함수의 모양 */
+/** 보고서 컨텍스트 정리 함수의 모양(core/format/report-context) */
 interface ReportFilenameApi {
   deriveAttachmentTitle(reportTitle: unknown, fileTitle?: unknown, originalFilename?: unknown): string;
   withDerivedContext(context: unknown): ReportPageContext;
@@ -110,8 +107,8 @@ interface QueueWaiter {
 }
 // 이름으로 가져와 쓰는 함수만 번들에 남게 한다(모듈 객체를 통째로 넘기면 3.4의 새 엔진까지 콘텐츠 스크립트에 들어간다).
 const filename: ReportFilenameApi = {
-  deriveAttachmentTitle: legacyDeriveAttachmentTitle as unknown as ReportFilenameApi['deriveAttachmentTitle'],
-  withDerivedContext: legacyWithDerivedContext as unknown as ReportFilenameApi['withDerivedContext'],
+  deriveAttachmentTitle,
+  withDerivedContext: withDerivedContext as unknown as ReportFilenameApi['withDerivedContext'],
 };
 
 export function startReportContent() {

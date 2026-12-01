@@ -12,7 +12,7 @@ import {
 } from './paper-capture';
 import type { ControlLike } from './paper-capture';
 import * as constants from '../../legacy/paper/constants';
-import { filenameFromUrl as legacyFilenameFromUrl } from '../../legacy/paper/filename';
+import { paperFilenameFromUrl } from '../format/file-name-parts';
 import { enabledFrom, gateKeys, touchesGate } from '../config/enabled-gate';
 import {
   blankMetadata as legacy_blankMetadata,
@@ -42,7 +42,7 @@ type PaperMetadata = StoredMetadata & {
   year?: string;
 };
 
-/** legacy/paper/filename.ts(@ts-nocheck)에서 쓰는 함수의 모양 */
+/** 주소의 파일 이름 함수의 모양(core/format/file-name-parts) */
 interface PaperFilenameApi {
   filenameFromUrl(url: unknown): string;
 }
@@ -62,7 +62,7 @@ interface PaperMetadataApi {
 }
 // 이름으로 가져와 쓰는 함수만 번들에 남게 한다(모듈 객체를 통째로 넘기면 3.4의 새 엔진까지 콘텐츠 스크립트에 들어간다).
 const filenameModule: PaperFilenameApi = {
-  filenameFromUrl: legacyFilenameFromUrl as unknown as PaperFilenameApi['filenameFromUrl'],
+  filenameFromUrl: paperFilenameFromUrl,
 };
 
 /** 백그라운드로 보내는 다운로드 정보 */

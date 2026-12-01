@@ -1,30 +1,13 @@
 // 팝업의 미리보기·표시 도우미 (PLAN.md 9.5, 3.10). React와 브라우저 API 없이 테스트할 수 있게 따로 둔다.
-// 확장자·길이·폴더 처리는 아직 legacy filename 모듈의 renderFilename이 한다(3.12에서 core로 옮긴다).
+// 확장자·길이·폴더 처리는 백그라운드와 같은 core/format/filename이 한다(3.12).
 import type { Settings } from '../../core/config/settings';
 import { renderPaperPresetCitation } from '../../core/format/render';
 import { renderPaperBibtex, renderPaperRis } from '../../core/format/paper-export';
 import { BUILTIN_PAPER_PRESETS, BUILTIN_REPORT_PRESETS } from '../../core/format/presets';
 import { templateUsesField, type FieldKey, type Template } from '../../core/format/template';
 import type { EditablePaperField, UserEdits } from '../../core/match/user-edits';
-import {
-  renderFilename as legacyPaperRenderFilename,
-  stripKnownExtension as legacyStripKnownExtension,
-} from '../../legacy/paper/filename';
-import {
-  normalizeSpaces as legacyNormalizeSpaces,
-  renderFilename as legacyReportRenderFilename,
-} from '../../legacy/report/filename';
-
-type RenderFilename = (
-  meta: unknown,
-  settings: unknown,
-  downloadItem?: unknown,
-  options?: { maxBytes?: number },
-) => string;
-const paperRenderFilename = legacyPaperRenderFilename as unknown as RenderFilename;
-const reportRenderFilename = legacyReportRenderFilename as unknown as RenderFilename;
-const stripKnownExtension = legacyStripKnownExtension as unknown as (value: string) => string;
-const normalizeSpaces = legacyNormalizeSpaces as unknown as (value: unknown) => string;
+import { renderPaperFilename, renderReportFilename } from '../../core/format/filename';
+import { normalizeSpaces, stripPaperExtension } from '../../core/format/file-name-parts';
 
 /** legacy 논문 메타데이터(팝업이 보이고 고치는 모양) */
 export interface PaperMeta {
@@ -68,13 +51,9 @@ export function withEdits(original: PaperMeta, edits: UserEdits): PaperMeta {
 
 /** 다운로드 이름 미리보기(백그라운드와 같은 설정·프리셋으로) */
 export function paperFilenamePreview(meta: PaperMeta, preset: Template, settings: Settings, maxBytes: number): string {
-  return paperRenderFilename(
+  return renderPaperFilename(
     meta,
-    {
-      preset,
-      maxFilenameLength: settings.maxFilenameLength,
-      downloadFolder: settings.downloadFolder,
-    },
+    { preset, maxFilenameLength: settings.maxFilenameLength, downloadFolder: settings.downloadFolder },
     { filename: 'article.pdf' },
     { maxBytes },
   );
@@ -95,13 +74,13 @@ export function exportFilename(
   settings: Settings,
   format: 'bibtex' | 'ris',
 ): string {
-  const rendered = paperRenderFilename(
+  const rendered = renderPaperFilename(
     meta,
     { preset, maxFilenameLength: settings.maxFilenameLength },
     { filename: 'citation.txt' },
     { maxBytes: filenameByteLimit() },
   );
-  const base = stripKnownExtension(rendered.split('/').pop() || '') || 'citation';
+  const base = stripPaperExtension(rendered.split('/').pop() || '') || 'citation';
   return `${base}${format === 'ris' ? '.ris' : '.bib'}`;
 }
 
@@ -165,8 +144,20 @@ export function reportContext(meta: ReportMeta): Record<string, string> {
   return context;
 }
 
-export function reportFilenamePreview(meta: ReportMeta, preset: Template, maxBytes: number): string {
-  return reportRenderFilename(reportContext(meta), { preset }, undefined, { maxBytes });
+export function reportFilenamePreview(
+  meta: ReportMeta,
+  preset: Template,
+  settings: Settings,
+  maxBytes: number,
+): string {
+  return renderReportFilename(
+    reportContext(meta),
+    { preset, maxFilenameLength: settings.maxFilenameLength },
+    undefined,
+    {
+      maxBytes,
+    },
+  );
 }
 
 // ── 프리셋 고르기 ──

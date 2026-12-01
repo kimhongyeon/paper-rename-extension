@@ -41,7 +41,10 @@ export function ReportPanel({ api, tab, settings, onSettingsChange, userPresets 
 
   const preset = resolvePreset('report', settings.activePreset.report, userPresets);
   const choices = presetChoices('report', userPresets);
-  const preview = useMemo(() => (meta ? reportFilenamePreview(meta, preset, filenameByteLimit()) : ''), [meta, preset]);
+  const preview = useMemo(
+    () => (meta ? reportFilenamePreview(meta, preset, settings, filenameByteLimit()) : ''),
+    [meta, preset, settings],
+  );
   const citation = useMemo(
     () =>
       meta

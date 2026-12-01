@@ -24,7 +24,10 @@ import { createPaperMatcher } from '../match/paper-matcher';
 import * as tabGraph from '../match/tab-graph';
 import { validTabId } from '../match/tab-graph';
 import * as constants from '../../legacy/paper/constants';
-import * as legacyFilename from '../../legacy/paper/filename';
+import { renderPaperFilename } from '../format/filename';
+import { paperFilenameFromUrl } from '../format/file-name-parts';
+import { defaultRuntimeConfig } from '../config/runtime-settings';
+import type { Template } from '../format/template';
 import * as legacyMetadata from '../../legacy/paper/metadata';
 import type { ContextEntry, StoredContext, StoredMetadata } from '../match/context-store';
 import type { DownloadLike } from '../match/paper-match';
@@ -39,16 +42,34 @@ declare const chrome: ChromeApi;
  * @param options.onEnabledChange 주어지면 updateActionState가 툴바를 직접 바꾸지 않고 켜짐 여부만 알린다.
  *   통합 확장에서는 두 쪽의 상태를 합쳐 엔트리포인트가 툴바를 정한다(원본 테스트는 옵션 없이 원래 동작을 쓴다).
  */
-/** legacy/paper/filename.ts(@ts-nocheck)에서 쓰는 함수의 모양 */
+/** 논문 쪽이 쓰는 설정(통합 설정과 활성 프리셋에서 만든다, 3.10·3.12) */
 interface PaperSettings {
-  enabled?: boolean;
-  useCrossref?: boolean;
-  [key: string]: unknown;
+  enabled: boolean;
+  useCrossref: boolean;
+  maxFilenameLength: number;
+  downloadFolder: string;
+  preset: Template;
 }
-interface PaperFilenameApi {
-  safeSettings(settings?: unknown): PaperSettings;
-  renderFilename(meta: unknown, settings: unknown, downloadItem?: unknown, options?: { maxBytes?: number }): string;
-  filenameFromUrl(url: unknown): string;
+
+function paperSettingsFrom(config: RuntimeConfig): PaperSettings {
+  return {
+    enabled: config.settings.enabled.paper,
+    useCrossref: config.settings.useCrossref,
+    maxFilenameLength: config.settings.maxFilenameLength,
+    downloadFolder: config.settings.downloadFolder,
+    preset: config.presets.paper,
+  };
+}
+
+const defaultPaperSettings = (): PaperSettings => paperSettingsFrom(defaultRuntimeConfig());
+
+/** 테스트가 넘기는 일부 값(예: { useCrossref: true })을 기본값 위에 얹는다 */
+function withPaperSettings(partial: unknown): PaperSettings {
+  const next = defaultPaperSettings();
+  const value = (partial || {}) as Partial<PaperSettings>;
+  if (typeof value.enabled === 'boolean') next.enabled = value.enabled;
+  if (typeof value.useCrossref === 'boolean') next.useCrossref = value.useCrossref;
+  return next;
 }
 /** legacy/paper/metadata.ts(@ts-nocheck)에서 쓰는 함수의 모양 */
 interface PaperMetadataApi {
@@ -56,7 +77,6 @@ interface PaperMetadataApi {
   extractDcollectionId(url: string): string;
   parseCrossrefWork(work: unknown): StoredMetadata;
 }
-const filenameModule = legacyFilename as unknown as PaperFilenameApi;
 const metadataModule = legacyMetadata as unknown as PaperMetadataApi;
 
 interface SenderLike {
@@ -82,7 +102,7 @@ interface CreatePaperBackgroundOptions {
 }
 
 export function createPaperBackground(options: CreatePaperBackgroundOptions = {}) {
-  let settingsCache = filenameModule.safeSettings();
+  let settingsCache = defaultPaperSettings();
   // 수집한 논문 정보, 팝업용 페이지 정보, 탭 계보(원문보기/뷰어가 새 탭·팝업으로 열려도 "어느 논문 페이지에서 열었는지")와
   // 탭 최상위 주소, 저장·복원 상태. 상태는 이 인스턴스가 갖는다(core/match/context-store, tab-graph).
   const store = contextStore.createContextStore(constants.CONTEXT_TTL_MS);
@@ -94,7 +114,7 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
     isUsableTitle: (title) =>
       !metadataModule || typeof metadataModule.isUsableTitle !== 'function' || metadataModule.isUsableTitle(title),
     extractDcollectionId: (urlText) => metadataModule.extractDcollectionId(urlText),
-    filenameFromUrl: (value) => filenameModule.filenameFromUrl(value),
+    filenameFromUrl: (value) => paperFilenameFromUrl(value),
   });
   const {
     hasExplicitContextMatch,
@@ -205,7 +225,7 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
     const metadata = Object.assign({}, contextMetadata, {
       originalFilename: contextMetadata.originalFilename || entry.context.originalFilename,
     });
-    return filenameModule.renderFilename(metadata, settingsCache, downloadItem, {
+    return renderPaperFilename(metadata, settingsCache, downloadItem, {
       maxBytes: filenameByteLimit,
     });
   }
@@ -224,13 +244,13 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
 
   function updateActionState(settings?: unknown) {
     if (typeof options.onEnabledChange === 'function') {
-      options.onEnabledChange(filenameModule.safeSettings(settings).enabled !== false);
+      options.onEnabledChange((settings as PaperSettings | undefined)?.enabled !== false);
       return;
     }
     if (!hasChromeApi(['action'])) {
       return;
     }
-    const enabled = filenameModule.safeSettings(settings).enabled !== false;
+    const enabled = (settings as PaperSettings | undefined)?.enabled !== false;
     if (chrome.action.setBadgeText) {
       chrome.action.setBadgeText({ text: enabled ? '' : constants.ACTION.OFF_BADGE_TEXT });
     }
@@ -242,17 +262,6 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
         title: enabled ? constants.ACTION.DEFAULT_TITLE : constants.ACTION.DISABLED_TITLE,
       });
     }
-  }
-
-  // legacy filename 모듈이 받는 모양으로 바꾼다. 템플릿은 preset(새 템플릿)으로 넘긴다.
-  function paperSettingsFrom(config: RuntimeConfig): PaperSettings {
-    return filenameModule.safeSettings({
-      enabled: config.settings.enabled.paper,
-      maxFilenameLength: config.settings.maxFilenameLength,
-      downloadFolder: config.settings.downloadFolder,
-      useCrossref: config.settings.useCrossref,
-      preset: config.presets.paper,
-    });
   }
 
   function syncGet(keys: string[], callback: (items: Record<string, unknown> | undefined) => void) {
@@ -269,7 +278,7 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
   function loadSettings(callback?: (settings: PaperSettings) => void) {
     const done = typeof callback === 'function' ? callback : () => {};
     if (!hasChromeApi(['storage', 'sync', 'get'])) {
-      settingsCache = filenameModule.safeSettings(settingsCache);
+      // 저장소를 쓸 수 없으면 지금 값 그대로.
       updateActionState(settingsCache);
       done(settingsCache);
       return;
@@ -1195,13 +1204,13 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
         recentDiagnostics = [];
         diagnosticsEnabled = false;
         userEdits = null;
-        settingsCache = filenameModule.safeSettings();
+        settingsCache = defaultPaperSettings();
       },
       setDiagnosticsEnabled(enabled: unknown) {
         diagnosticsEnabled = Boolean(enabled);
       },
       setSettings(settings: unknown) {
-        settingsCache = filenameModule.safeSettings(settings);
+        settingsCache = withPaperSettings(settings);
       },
     },
     chooseContextEntry,

@@ -10,7 +10,11 @@ import { isSaneReportContext } from '../messaging/guard';
 import { hostMatchesDomain } from '../sites/registry';
 import { isRuntimeSettingsKey, loadRuntimeConfig, type RuntimeConfig } from '../config/runtime-settings';
 import * as constants from '../../legacy/report/constants';
-import * as legacyFilename from '../../legacy/report/filename';
+import { renderReportFilename } from '../format/filename';
+import { reportFilenameFromUrl } from '../format/file-name-parts';
+import { withDerivedContext } from '../format/report-context';
+import { defaultRuntimeConfig } from '../config/runtime-settings';
+import type { Template } from '../format/template';
 import type { ChromeApi, ChromeMessageSender } from '../browser/chrome-api';
 import type { ReportContext, ReportEntry } from '../match/report-match';
 import type { TabSource, ZipItemLike } from '../sites/modules/eminwon-zip';
@@ -18,19 +22,30 @@ import type { TabSource, ZipItemLike } from '../sites/modules/eminwon-zip';
 // 전역 chrome(테스트에서는 가짜 객체)을 부를 때 읽는다. 타입만 붙인다(2.18).
 declare const chrome: ChromeApi;
 
-/** legacy/report/filename.ts(@ts-nocheck)에서 쓰는 함수의 모양 */
+/** 보고서 쪽이 쓰는 설정(통합 설정과 활성 프리셋에서 만든다, 3.10·3.12) */
 interface ReportSettings {
-  enabled?: boolean;
-  template?: unknown[];
-  [key: string]: unknown;
+  enabled: boolean;
+  preset: Template;
+  maxFilenameLength: number;
 }
-interface ReportFilenameApi {
-  mergeSettings(stored?: unknown): ReportSettings;
-  renderFilename(context: unknown, settings: unknown, downloadItem?: unknown, options?: { maxBytes?: number }): string;
-  filenameFromUrl(url: unknown): string;
-  withDerivedContext(context: unknown): ReportContext;
+
+function reportSettingsFrom(config: RuntimeConfig): ReportSettings {
+  return {
+    enabled: config.settings.enabled.report,
+    preset: config.presets.report,
+    maxFilenameLength: config.settings.maxFilenameLength,
+  };
 }
-const filenameModule = legacyFilename as unknown as ReportFilenameApi;
+
+const defaultReportSettings = (): ReportSettings => reportSettingsFrom(defaultRuntimeConfig());
+
+/** 테스트가 넘기는 일부 값(예: { enabled: false })을 기본값 위에 얹는다 */
+function withReportSettings(partial: unknown): ReportSettings {
+  const next = defaultReportSettings();
+  const value = (partial || {}) as Partial<ReportSettings>;
+  if (typeof value.enabled === 'boolean') next.enabled = value.enabled;
+  return next;
+}
 
 interface CreateReportBackgroundOptions {
   onEnabledChange?: (enabled: boolean) => void;
@@ -57,7 +72,7 @@ export function createReportBackground(options: CreateReportBackgroundOptions = 
   const DOWNLOAD_DEBUG_PREFIX = '[archreport]';
   const OWN_EXTENSION_NAME = constants.COEXISTENCE.OWN_EXTENSION_NAME;
 
-  let settingsCache = filenameModule.mergeSettings();
+  let settingsCache = defaultReportSettings();
   // 수집한 보고서 정보, 탭 출처, ZIP 다운로드 상태. 상태는 이 인스턴스가 갖고 core 모듈에 넘긴다(2.18).
   const reportState = {
     pendingContexts: [] as ReportEntry[],
@@ -93,7 +108,7 @@ export function createReportBackground(options: CreateReportBackgroundOptions = 
     cleanupContexts: (now) => cleanupContexts(now),
     hasEminwonUrl,
     hasEminwonTabEvidence,
-    filenameFromUrl: (value) => filenameModule.filenameFromUrl(value),
+    filenameFromUrl: (value) => reportFilenameFromUrl(value),
   });
   let settingsLoaded = false;
 
@@ -247,14 +262,14 @@ export function createReportBackground(options: CreateReportBackgroundOptions = 
 
   function updateActionState(settings?: unknown) {
     if (typeof options.onEnabledChange === 'function') {
-      options.onEnabledChange(filenameModule.mergeSettings(settings).enabled !== false);
+      options.onEnabledChange((settings as ReportSettings | undefined)?.enabled !== false);
       return;
     }
     if (!hasChromeApi(['action'])) {
       return;
     }
 
-    const enabled = filenameModule.mergeSettings(settings).enabled !== false;
+    const enabled = (settings as ReportSettings | undefined)?.enabled !== false;
     if (chrome.action.setBadgeText) {
       chrome.action.setBadgeText({
         text: enabled ? '' : constants.ACTION.DISABLED_BADGE_TEXT,
@@ -270,15 +285,6 @@ export function createReportBackground(options: CreateReportBackgroundOptions = 
         title: enabled ? constants.ACTION.DEFAULT_TITLE : constants.ACTION.DISABLED_TITLE,
       });
     }
-  }
-
-  // legacy filename 모듈이 받는 모양으로 바꾼다. 템플릿은 preset(새 템플릿)으로 넘긴다.
-  function reportSettingsFrom(config: RuntimeConfig): ReportSettings {
-    return filenameModule.mergeSettings({
-      enabled: config.settings.enabled.report,
-      preset: config.presets.report,
-      maxFilenameLength: config.settings.maxFilenameLength,
-    });
   }
 
   function syncGet(keys: string[], callback: (items: Record<string, unknown> | undefined) => void) {
@@ -587,7 +593,7 @@ export function createReportBackground(options: CreateReportBackgroundOptions = 
       }
 
       const context = entry.context;
-      const filename = filenameModule.renderFilename(context, settingsCache, downloadItem, {
+      const filename = renderReportFilename(context, settingsCache, downloadItem, {
         maxBytes: filenameByteLimit,
       });
       if (!filename) {
@@ -777,7 +783,7 @@ export function createReportBackground(options: CreateReportBackgroundOptions = 
     }
 
     if (message.type === MESSAGE_TYPE && message.context) {
-      const context = filenameModule.withDerivedContext(message.context);
+      const context = withDerivedContext(message.context as Record<string, unknown>) as unknown as ReportContext;
       context.capturedAt = context.capturedAt || Date.now();
 
       const tabId = sender && sender.tab ? sender.tab.id : -1;
@@ -848,10 +854,10 @@ export function createReportBackground(options: CreateReportBackgroundOptions = 
         reportState.pendingContexts = [];
         reportState.tabSources = {};
         reportState.zipDownloadStates = {};
-        settingsCache = filenameModule.mergeSettings();
+        settingsCache = defaultReportSettings();
       },
       setSettings(settings: unknown) {
-        settingsCache = filenameModule.mergeSettings(settings);
+        settingsCache = withReportSettings(settings);
       },
     },
     decideReportFilename,

@@ -109,3 +109,13 @@ describe('Crossref 제목도 페이지 언어의 규칙으로 나눈다', () => 
     expect(parseCrossrefWork(payload).titleMain).toBe('Energy');
   });
 });
+
+describe('isUsableTitle의 길이 상한', () => {
+  it('한글이 있으면 180자, 없으면 300자', async () => {
+    const { isUsableTitle } = await import('../../../src/core/extract/text');
+    expect(isUsableTitle(`가${'나'.repeat(180)}`)).toBe(false);
+    expect(isUsableTitle(`가${'나'.repeat(170)}`)).toBe(true);
+    expect(isUsableTitle(`Multi-proxy ${'reconstruction '.repeat(15)}`.trim())).toBe(true);
+    expect(isUsableTitle('a'.repeat(301))).toBe(false);
+  });
+});

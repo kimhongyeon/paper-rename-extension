@@ -299,7 +299,9 @@ export function isUsableTitle(value: unknown): boolean {
   if (/(?:Copyright|rights\s*reserved|KERIS|학술연구정보서비스|대국민\s*서비스|국내·국외\s*학술정보)/i.test(text)) {
     return false;
   }
-  if (text.length < 4 || text.length > 180) {
+  // 4.4: 180자 상한은 한국어 제목에 맞춘 것이다. 로마자 제목은 같은 내용에 글자가 두 배쯤 들어 한글이 없으면 300자까지 받는다.
+  // 페이지 언어가 아니라 글 자체로 정해, 같은 판정을 쓰는 백그라운드·콘텐츠 스크립트·매처가 같은 답을 낸다.
+  if (text.length < 4 || text.length > (/[가-힣]/.test(text) ? 180 : 300)) {
     return false;
   }
   // 뷰어 팝업·프록시 화면은 문서 제목이 사이트 이름뿐이다("한국학술지인용색인").

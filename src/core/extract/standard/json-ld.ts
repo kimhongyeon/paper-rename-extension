@@ -167,3 +167,29 @@ export function parseJsonLd(doc: ParentNodeLike): PaperFields {
   }
   return {};
 }
+
+/**
+ * 논문 페이지 판정의 JSON-LD 경로 (4.3). legacy hasScholarlyMetadata에서 그대로 옮겼다: @type ScholarlyArticle 노드에
+ * 제목(headline·name)과 저자가 있으면 참. @graph·배열도 본다. 제목이 쓸 만한지는 보지 않는다(legacy와 같다).
+ */
+export function hasScholarlyArticleJsonLd(doc: ParentNodeLike): boolean {
+  const scholarly = (node: any): boolean => {
+    if (!node || typeof node !== 'object') return false;
+    if (Array.isArray(node)) return node.some(scholarly);
+    const types: unknown[] = [].concat(node['@type'] || []);
+    if (
+      types.some((type) => /(?:^|\/)ScholarlyArticle$/i.test(String(type))) &&
+      (node.headline || node.name) &&
+      node.author
+    )
+      return true;
+    return Array.isArray(node['@graph']) && node['@graph'].some(scholarly);
+  };
+  return qAll(doc, 'script[type="application/ld+json"]').some((script) => {
+    try {
+      return scholarly(JSON.parse(script.textContent || ''));
+    } catch (_error) {
+      return false;
+    }
+  });
+}

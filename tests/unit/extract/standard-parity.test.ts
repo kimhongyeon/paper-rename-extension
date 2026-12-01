@@ -8,8 +8,8 @@ import { describe, expect, it } from 'vitest';
 import * as metadata from '../../../src/legacy/paper/metadata';
 import { parseUniversalMetaTags, type PaperFields } from '../../../src/core/extract/standard/meta-tags';
 import { extractStandard } from '../../../src/core/extract/standard/extractors';
-import { hasScholarlyIdentity } from '../../../src/core/extract/scholarly';
-import { isUsableTitle, splitAuthors } from '../../../src/core/extract/ko-text';
+import { isScholarlyPage } from '../../../src/core/extract/scholarly';
+import { splitAuthors } from '../../../src/core/extract/ko-text';
 import { fromPaperMetadata } from '../../../src/core/model/convert';
 import type { BibItem } from '../../../src/core/model/bib-item';
 
@@ -93,20 +93,11 @@ const EXPECTED: Record<string, { fields: string[]; verdict: string }> = {
   },
 };
 
-/** 논문 페이지 판정이 달라지는 픽스처와 판정 */
-const SCHOLARLY_EXPECTED: Record<string, { legacy: boolean; next: boolean; verdict: string }> = {
-  'tests/fixtures/standard/jsonld-article-only.html': {
-    legacy: true,
-    next: false,
-    verdict:
-      'legacy hasScholarlyMetadata의 JSON-LD 경로(ScholarlyArticle + 제목 + 저자, 식별 정보 없이)가 새 판정에는 없다. 4.3에서 판정을 바꿀 때 JSON-LD 추출기가 글 종류를 알려 주게 해 같은 경로를 더한다.',
-  },
-  'tests/fixtures/standard/coins-only.html': {
-    legacy: false,
-    next: true,
-    verdict: '새 출처(COinS)의 제목·저자·학술지로 논문 페이지로 본다. legacy는 COinS를 읽지 않았다.',
-  },
-};
+/**
+ * 논문 페이지 판정이 달라지는 픽스처와 판정. 4.3에서 판정을 isScholarlyPage(citation_*·DC 추출기 + JSON-LD ScholarlyArticle)로 바꾸며
+ * 4.2에 적었던 두 곳(jsonld-article-only: JSON-LD 경로가 없었다, coins-only: COinS로 참)이 legacy와 같아졌다.
+ */
+const SCHOLARLY_EXPECTED: Record<string, { legacy: boolean; next: boolean; verdict: string }> = {};
 
 describe('표준 출처: legacy 흐름과 새 파이프라인', () => {
   it.each(files)('%s', (file) => {
@@ -118,7 +109,7 @@ describe('표준 출처: legacy 흐름과 새 파이프라인', () => {
     expect(differing).toEqual(EXPECTED[file]?.fields ?? []);
     const scholarly = {
       legacy: legacy.hasScholarlyMetadata(doc),
-      next: hasScholarlyIdentity(result.item, isUsableTitle),
+      next: isScholarlyPage(doc),
     };
     const expectedScholarly = SCHOLARLY_EXPECTED[file];
     if (expectedScholarly)

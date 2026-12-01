@@ -12,6 +12,7 @@ import {
 } from '../../../src/core/extract/standard/extractors';
 import { fromSourced } from '../../../src/core/model/bib-item';
 import type { Extractor } from '../../../src/core/extract/types';
+import { isScholarlyPage } from '../../../src/core/extract/scholarly';
 
 const input = (head: string, body = '') => ({
   document: new DOMParser().parseFromString(`<html><head>${head}</head><body>${body}</body></html>`, 'text/html'),
@@ -105,5 +106,56 @@ describe('표준 추출기', () => {
     );
     expect(result.item.title).toBe('내보내기 제목');
     expect(result.sourced.title?.source).toBe('bibtex');
+  });
+
+  it('4.3: COinS는 페이지에 하나만 있을 때만 읽는다(참고문헌 목록·검색 결과는 여러 개)', () => {
+    const span = (title: string) =>
+      `<span class="Z3988" title="ctx_ver=Z39.88-2004&amp;rft.atitle=${encodeURIComponent(title)}&amp;rft.au=%ED%99%8D&amp;rft.date=2020"></span>`;
+    expect(run(coinsExtractor, '', span('가야 토기'))).toMatchObject({ title: '가야 토기' });
+    expect(run(coinsExtractor, '', span('가야 토기') + span('신라 왕릉'))).toBeNull();
+  });
+
+  it('4.3: Dublin Core는 이름의 대소문자를 가리지 않고 DCTERMS도 읽는다', () => {
+    const item = run(
+      dublinCoreExtractor,
+      `<meta name="dcterms.title" content="백제 기와"><meta name="DCTERMS.creator" content="박백제">
+       <meta name="dc.Date" content="2021-03-01"><meta name="DC.PUBLISHER" content="백제학회">`,
+    );
+    expect(item).toMatchObject({ title: '백제 기와', author: [{ literal: '박백제' }], issued: { year: 2021 } });
+    expect(item?.publisher).toBe('백제학회');
+  });
+});
+
+describe('논문 페이지 판정 isScholarlyPage (4.3)', () => {
+  const doc = (head: string, body = '') => input(head, body).document;
+  it('citation_*: 제목 + 저자 + 학술지·DOI·연도 중 하나', () => {
+    const base = `<meta name="citation_title" content="고구려 산성의 축조 기법"><meta name="citation_author" content="홍길동">`;
+    expect(isScholarlyPage(doc(base))).toBe(false);
+    expect(isScholarlyPage(doc(base + `<meta name="citation_publication_date" content="2024">`))).toBe(true);
+  });
+  it('Dublin Core·DCTERMS(대소문자 무관)도 본다. 출처를 섞어도 된다', () => {
+    expect(
+      isScholarlyPage(
+        doc(
+          `<meta name="DCTERMS.title" content="백제 기와의 변천"><meta name="citation_author" content="박백제"><meta name="dcterms.issued" content="2021">`,
+        ),
+      ),
+    ).toBe(true);
+  });
+  it('JSON-LD ScholarlyArticle은 제목·저자만으로 참', () => {
+    const ld = (type: string) =>
+      `<script type="application/ld+json">{"@graph":[{"@type":"${type}","headline":"신라 왕릉의 구조","author":{"name":"이신라"}}]}</script>`;
+    expect(isScholarlyPage(doc(ld('ScholarlyArticle')))).toBe(true);
+    expect(isScholarlyPage(doc(ld('BlogPosting')))).toBe(false);
+  });
+  it('Open Graph·일반 SEO 태그·COinS만으로는 거짓', () => {
+    expect(
+      isScholarlyPage(
+        doc(
+          `<meta property="og:title" content="주말 경주 답사 후기"><meta name="author" content="블로거"><meta name="date" content="2024-05-01">`,
+          `<span class="Z3988" title="ctx_ver=Z39.88-2004&amp;rft.atitle=%EA%B0%80%EC%95%BC&amp;rft.au=%ED%99%8D&amp;rft.jtitle=x&amp;rft.date=2020"></span>`,
+        ),
+      ),
+    ).toBe(false);
   });
 });

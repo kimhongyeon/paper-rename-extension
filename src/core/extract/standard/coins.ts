@@ -6,7 +6,7 @@ import {
   isUsableTitle,
   parsePages,
   parseYear,
-  q,
+  qAll,
   splitAuthors,
   splitTitle,
   type ParentNodeLike,
@@ -17,8 +17,11 @@ import type { PaperFields } from './meta-tags';
 export const COINS_THESIS = '__coinsThesis';
 
 export function parseCoins(doc: ParentNodeLike): PaperFields {
-  const span = q(doc, 'span.Z3988[title]');
-  const raw = span && span.getAttribute('title');
+  // 4.3: 참고문헌 목록·검색 결과·위키 문서는 COinS를 여러 개 담는다. 그 가운데 어느 것도 이 페이지의 글이라 할 수 없어
+  // 페이지에 하나만 있을 때만 읽는다.
+  const spans = qAll(doc, 'span.Z3988[title]');
+  if (spans.length !== 1) return {};
+  const raw = spans[0]?.getAttribute('title');
   if (!raw) return {};
   let params: URLSearchParams;
   try {

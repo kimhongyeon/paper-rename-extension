@@ -38,6 +38,32 @@ function authorsFrom(doc: ParentNodeLike, selector: string): string[] {
     .filter(Boolean);
 }
 
+// 4.3: Dublin Core 이름은 사이트마다 대소문자가 다르다(DC.title·dc.Title·DCTERMS.title …). CSS의 [name='…' i]는 Chrome에서는 되지만
+// 테스트용 DOM(happy-dom)에서는 대소문자를 가린다. 그래서 이름을 소문자로 견준다.
+function metaElementsByName(doc: ParentNodeLike, names: readonly string[]): Element[] {
+  const wanted = new Set(names.map((name) => name.toLowerCase()));
+  return qAll(doc, 'meta[name]').filter((el) => wanted.has(String(el.getAttribute('name') || '').toLowerCase()));
+}
+
+/** 이름 목록의 순서대로 처음 값이 있는 메타 태그 */
+function metaContentByName(doc: ParentNodeLike, names: readonly string[]): string {
+  const elements = metaElementsByName(doc, names);
+  for (const name of names) {
+    for (const el of elements) {
+      if (String(el.getAttribute('name') || '').toLowerCase() !== name.toLowerCase()) continue;
+      const value = cleanValue(el.getAttribute('content'));
+      if (value) return value;
+    }
+  }
+  return '';
+}
+
+function authorsByName(doc: ParentNodeLike, names: readonly string[]): string[] {
+  return metaElementsByName(doc, names)
+    .map((el) => cleanValue(el.getAttribute('content')))
+    .filter(Boolean);
+}
+
 /** citation_* 메타 태그 */
 export function parseHighwireMetaTags(doc: ParentNodeLike): PaperFields {
   const out: PaperFields = {};
@@ -90,39 +116,27 @@ export function parseHighwireMetaTags(doc: ParentNodeLike): PaperFields {
 /** Dublin Core 메타 태그(DC.*) */
 export function parseDublinCoreMetaTags(doc: ParentNodeLike): PaperFields {
   const out: PaperFields = {};
-  const dcTitle = metaContent(doc, ["meta[name='DC.title']", "meta[name='dc.title']", "meta[name='DC.Title']"]);
+  // 4.3: 이름의 대소문자를 가리지 않고 DCTERMS(dcterms.*)도 읽는다(논문 페이지 판정이 legacy처럼 이 둘을 보도록).
+  const dcTitle = metaContentByName(doc, ['dc.title', 'dcterms.title']);
   if (dcTitle) {
     Object.assign(out, splitTitle(dcTitle));
   }
-  const dcAuthors = authorsFrom(
-    doc,
-    "meta[name='DC.creator'], meta[name='dc.creator'], meta[name='DC.Creator'], meta[name='DC.author'], meta[name='dc.author']",
-  );
+  const dcAuthors = authorsByName(doc, ['dc.creator', 'dc.author', 'dcterms.creator']);
   if (dcAuthors.length) {
     out.authors = splitAuthors(dcAuthors.join(';'));
   }
-  const dcPublisher = metaContent(doc, [
-    "meta[name='DC.publisher']",
-    "meta[name='dc.publisher']",
-    "meta[name='DC.Publisher']",
-  ]);
+  const dcPublisher = metaContentByName(doc, ['dc.publisher', 'dcterms.publisher']);
   if (dcPublisher) {
     out.publisher = removeNonKoreanParen(dcPublisher);
   }
-  const dcDate = metaContent(doc, [
-    "meta[name='DC.date']",
-    "meta[name='dc.date']",
-    "meta[name='DC.Date']",
-    "meta[name='DC.issued']",
-    "meta[name='dc.issued']",
-  ]);
+  const dcDate = metaContentByName(doc, ['dc.date', 'dc.issued', 'dcterms.issued', 'dcterms.date']);
   if (dcDate) {
     const year = parseYear(dcDate);
     if (year) {
       out.year = year;
     }
   }
-  const dcJournal = metaContent(doc, ["meta[name='DC.relation']", "meta[name='dc.relation']"]);
+  const dcJournal = metaContentByName(doc, ['dc.relation']);
   if (dcJournal) {
     out.journalName = removeNonKoreanParen(dcJournal);
   }

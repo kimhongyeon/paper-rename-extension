@@ -3,7 +3,8 @@
 // 공존 프로토콜(coop.js)과 다운로드·메시지 리스너 등록을 뺐다. 그 밖의 본문은 그대로다.
 // chrome.* 콜백 호출과 hasChromeApi 검사는 2.18까지 그대로 둔다(크롬에서 WXT의 browser는 chrome과 같다).
 import { capContexts } from '../../core/match/context-cap';
-import { createReportMatcher } from '../../core/match/report-match';
+import { createReportMatcher, reportDownloadValues as downloadValues } from '../../core/match/report-match';
+import { createEminwonZip, isZipDownload } from '../../core/sites/modules/eminwon-zip';
 import { typeAllowsRename } from '../../core/download/document-type';
 import { isSaneReportContext } from '../../core/messaging/guard';
 import { hostMatchesDomain } from '../../core/sites/registry';
@@ -26,7 +27,6 @@ export function createReportBackground(options = {}) {
   const STORAGE_KEY = constants.SETTINGS_STORAGE_KEY;
   const CONTEXT_TTL_MS = 30 * 60 * 1000;
   const DOWNLOAD_STATE_TTL_MS = 10 * 60 * 1000;
-  const ZIP_REMOVE_RETRY_DELAYS_MS = [0, 500, 2000];
   const EMINWON_HOST = constants.HOSTS.EMINWON;
   const EMINWON_SOURCE = constants.SOURCES.EMINWON;
   const DOWNLOAD_DEBUG_PREFIX = '[archreport]';
@@ -35,13 +35,35 @@ export function createReportBackground(options = {}) {
   let settingsCache = filenameModule.mergeSettings();
   // 수집한 보고서 정보, 탭 출처, ZIP 다운로드 상태. 상태는 이 인스턴스가 갖고 core 모듈에 넘긴다(2.18).
   const reportState = { pendingContexts: [], tabSources: {}, zipDownloadStates: {} };
+  // e-minwon ZIP을 취소하고 순차 다운로드를 요청한다(core/sites/modules/eminwon-zip).
+  const {
+    hasEminwonUrl,
+    tabSource,
+    eminwonFrameIds,
+    hasEminwonTabEvidence,
+    isLikelyEminwonDownload,
+    zipState,
+    sendQueueMessage,
+    requestEminwonQueue,
+    scheduleZipRemoval,
+    maybeCancelEminwonZip,
+    notifyEminwonQueueDownloadStarted,
+  } = createEminwonZip(reportState, {
+    eminwonHost: EMINWON_HOST,
+    eminwonSource: EMINWON_SOURCE,
+    startQueueType: START_EMINWON_QUEUE_TYPE,
+    queueDownloadStartedType: EMINWON_QUEUE_DOWNLOAD_STARTED_TYPE,
+    isEnabled: () => Boolean(settingsCache.enabled),
+    cleanupContexts: (now) => cleanupContexts(now),
+    debugWarn: (message, detail) => debugWarn(message, detail),
+  });
   // 다운로드와 보고서 정보를 짝짓는 판정(core/match/report-match). 넘기는 함수들은 아래의 함수 선언이다.
   const { chooseContextEntry } = createReportMatcher(reportState, {
     contextTtlMs: CONTEXT_TTL_MS,
     eminwonSource: EMINWON_SOURCE,
     cleanupContexts: (now) => cleanupContexts(now),
-    hasEminwonUrl: (item) => hasEminwonUrl(item),
-    hasEminwonTabEvidence: (tabId) => hasEminwonTabEvidence(tabId),
+    hasEminwonUrl,
+    hasEminwonTabEvidence,
     filenameFromUrl: (value) => filenameModule.filenameFromUrl(value),
   });
   let settingsLoaded = false;
@@ -249,27 +271,6 @@ export function createReportBackground(options = {}) {
     }
   }
 
-  function downloadValues(item) {
-    return [
-      item && item.filename,
-      item && item.finalUrl,
-      item && item.url,
-      item && item.referrer,
-      item && item.tabUrl,
-    ].map((value) => String(value || ''));
-  }
-
-  function isZipDownload(item) {
-    return (
-      downloadValues(item).some((value) => /\.zip(?:[?#].*)?$/i.test(value)) ||
-      /zip/i.test(String((item && item.mime) || ''))
-    );
-  }
-
-  function hasEminwonUrl(item) {
-    return downloadValues(item).some((value) => value.includes(EMINWON_HOST));
-  }
-
   function isRenamedByOtherExtension(item) {
     // byExtensionId/Name identify the initiator, not a filename-changing extension.
     if (item && item.byExtensionId && hasChromeApi(['runtime', 'id'])) return item.byExtensionId !== chrome.runtime.id;
@@ -286,20 +287,6 @@ export function createReportBackground(options = {}) {
     return reportState.pendingContexts.some(
       (entry) => entry.context && entry.context.source === EMINWON_SOURCE && entry.context.queueBatchId,
     );
-  }
-
-  function hasEminwonTabEvidence(tabId) {
-    if (!Number.isInteger(tabId) || tabId < 0) {
-      return false;
-    }
-    const entry = reportState.tabSources[String(tabId)];
-    if (!entry) {
-      return false;
-    }
-    if (entry.source === EMINWON_SOURCE || String(entry.pageUrl || '').includes(EMINWON_HOST)) {
-      return true;
-    }
-    return eminwonFrameIds(tabId).length > 0;
   }
 
   function ensureTabSource(tabId) {
@@ -339,71 +326,6 @@ export function createReportBackground(options = {}) {
         pageUrl: pageUrl || '',
         capturedAt: entry.capturedAt,
       };
-    }
-  }
-
-  function tabSource(tabId) {
-    cleanupContexts(Date.now());
-    return reportState.tabSources[String(tabId)] || null;
-  }
-
-  function eminwonFrameIds(tabId) {
-    const source = tabSource(tabId);
-    if (!source || !source.frames) {
-      return [];
-    }
-    return Object.entries(source.frames)
-      .filter(
-        ([, frame]) => frame && (frame.source === EMINWON_SOURCE || String(frame.pageUrl || '').includes(EMINWON_HOST)),
-      )
-      .map(([frameId]) => Number(frameId))
-      .filter((frameId) => Number.isInteger(frameId) && frameId >= 0);
-  }
-
-  function isLikelyEminwonDownload(item) {
-    if (hasEminwonUrl(item)) {
-      return true;
-    }
-
-    const source = item && Number.isInteger(item.tabId) ? tabSource(item.tabId) : null;
-    if (source && (source.source === EMINWON_SOURCE || String(source.pageUrl || '').includes(EMINWON_HOST))) {
-      return true;
-    }
-
-    return reportState.pendingContexts.some(
-      (entry) =>
-        entry.context &&
-        entry.context.source === EMINWON_SOURCE &&
-        item &&
-        item.tabId >= 0 &&
-        entry.tabId === item.tabId,
-    );
-  }
-
-  function zipState(downloadId) {
-    const key = String(downloadId);
-    if (!reportState.zipDownloadStates[key]) {
-      reportState.zipDownloadStates[key] = {
-        createdAt: Date.now(),
-        cancelRequested: false,
-        queueRequested: false,
-        queueStarted: false,
-        removeAttempts: 0,
-      };
-    }
-    return reportState.zipDownloadStates[key];
-  }
-
-  function sendQueueMessage(tabId, frameId, payload, callback) {
-    const handleResponse = (response) => {
-      const error = consumeLastError();
-      callback(error, response, frameId);
-    };
-
-    try {
-      chrome.tabs.sendMessage(tabId, payload, Number.isInteger(frameId) ? { frameId } : {}, handleResponse);
-    } catch (error) {
-      callback(error, null, frameId);
     }
   }
 
@@ -460,181 +382,6 @@ export function createReportBackground(options = {}) {
         }
       });
     });
-    return true;
-  }
-
-  function requestEminwonQueue(downloadItem, callback) {
-    const done = typeof callback === 'function' ? callback : () => {};
-    if (
-      !downloadItem ||
-      !Number.isInteger(downloadItem.tabId) ||
-      downloadItem.tabId < 0 ||
-      !hasChromeApi(['tabs', 'sendMessage'])
-    ) {
-      done(false, { reason: 'queue-message-unavailable' });
-      return;
-    }
-
-    const state = zipState(downloadItem.id);
-    if (state.queueStarted) {
-      done(true, { reason: 'queue-already-started' });
-      return;
-    }
-    if (state.queueRequested) {
-      done(false, { reason: 'queue-request-already-pending' });
-      return;
-    }
-    state.queueRequested = true;
-
-    const payload = {
-      type: START_EMINWON_QUEUE_TYPE,
-      downloadId: downloadItem.id,
-    };
-    const frameIds = Array.from(new Set(eminwonFrameIds(downloadItem.tabId)));
-    const targets = frameIds.length ? frameIds : [null];
-    let finished = false;
-    let remaining = targets.length;
-    let lastFailure = null;
-
-    targets.forEach((frameId) => {
-      sendQueueMessage(downloadItem.tabId, frameId, payload, (error, response, respondedFrameId) => {
-        if (finished) {
-          return;
-        }
-        if (error) {
-          debugWarn('e-minwon queue message failed', {
-            downloadId: downloadItem.id,
-            frameId: respondedFrameId,
-            message: error.message,
-          });
-          lastFailure = { reason: 'message-failed', message: error.message, frameId: respondedFrameId };
-          remaining -= 1;
-          if (remaining === 0) {
-            state.queueRequested = false;
-            done(false, lastFailure);
-          }
-          return;
-        }
-        if (response && response.started) {
-          finished = true;
-          state.queueStarted = true;
-          done(true, response);
-          return;
-        }
-        debugWarn('e-minwon queue did not start', {
-          downloadId: downloadItem.id,
-          frameId: respondedFrameId,
-          reason: response && response.reason,
-          detail: response && response.detail,
-        });
-        lastFailure = response || { reason: 'queue-not-started', frameId: respondedFrameId };
-        remaining -= 1;
-        if (remaining === 0) {
-          state.queueRequested = false;
-          done(false, lastFailure);
-        }
-      });
-    });
-  }
-
-  function removeZipArtifact(downloadId) {
-    if (!Number.isInteger(downloadId) || !hasChromeApi(['downloads'])) {
-      return;
-    }
-
-    const state = zipState(downloadId);
-    state.removeAttempts += 1;
-
-    if (chrome.downloads.removeFile) {
-      chrome.downloads.removeFile(downloadId, () => {
-        consumeLastError();
-      });
-    }
-    if (chrome.downloads.erase) {
-      chrome.downloads.erase({ id: downloadId }, () => {
-        consumeLastError();
-      });
-    }
-  }
-
-  function scheduleZipRemoval(downloadId) {
-    if (!Number.isInteger(downloadId)) {
-      return;
-    }
-    ZIP_REMOVE_RETRY_DELAYS_MS.forEach((delay) => {
-      setTimeout(() => removeZipArtifact(downloadId), delay);
-    });
-  }
-
-  function cancelEminwonZip(downloadItem) {
-    if (!downloadItem || !Number.isInteger(downloadItem.id)) {
-      return;
-    }
-
-    const state = zipState(downloadItem.id);
-    requestEminwonQueue(downloadItem, (started, detail) => {
-      if (!started) {
-        debugWarn('leaving e-minwon ZIP download because queue did not start', {
-          downloadId: downloadItem.id,
-          detail,
-        });
-        return;
-      }
-
-      if (state.cancelRequested) {
-        scheduleZipRemoval(downloadItem.id);
-        return;
-      }
-
-      state.cancelRequested = true;
-      if (hasChromeApi(['downloads', 'cancel'])) {
-        chrome.downloads.cancel(downloadItem.id, () => {
-          consumeLastError();
-          scheduleZipRemoval(downloadItem.id);
-        });
-      } else {
-        scheduleZipRemoval(downloadItem.id);
-      }
-    });
-  }
-
-  function maybeCancelEminwonZip(downloadItem) {
-    if (!settingsCache.enabled) {
-      return false;
-    }
-    if (!isZipDownload(downloadItem)) {
-      return false;
-    }
-    if (!isLikelyEminwonDownload(downloadItem)) {
-      return false;
-    }
-
-    cancelEminwonZip(downloadItem);
-    return true;
-  }
-
-  function notifyEminwonQueueDownloadStarted(entry, downloadItem, suggestedFilename) {
-    const context = entry && entry.context;
-    if (!context || context.source !== EMINWON_SOURCE || !context.queueBatchId) {
-      return false;
-    }
-    if (!hasChromeApi(['tabs', 'sendMessage']) || !Number.isInteger(entry.tabId) || entry.tabId < 0) {
-      return false;
-    }
-
-    sendQueueMessage(
-      entry.tabId,
-      entry.frameId,
-      {
-        type: EMINWON_QUEUE_DOWNLOAD_STARTED_TYPE,
-        queueBatchId: context.queueBatchId,
-        queueOrder: context.queueOrder || '',
-        queueTargetIndex: context.queueTargetIndex || '',
-        downloadId: downloadItem && downloadItem.id,
-        filename: suggestedFilename || '',
-      },
-      () => {},
-    );
     return true;
   }
 

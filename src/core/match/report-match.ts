@@ -50,6 +50,17 @@ export interface ReportMatchDeps {
   filenameFromUrl(url: unknown): string;
 }
 
+/** 판정에 쓰는 다운로드 주소·이름 값들(보고서 쪽 순서와 빈 값 처리) */
+export function reportDownloadValues(item: (ReportItemLike & { mime?: string }) | null | undefined): string[] {
+  return [
+    item && item.filename,
+    item && item.finalUrl,
+    item && item.url,
+    item && item.referrer,
+    item && item.tabUrl,
+  ].map((value) => String(value || ''));
+}
+
 export function normalizeReportUrl(value: unknown): string {
   if (!value) {
     return '';

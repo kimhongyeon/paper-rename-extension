@@ -12,7 +12,7 @@ import {
   type UserEdits,
 } from '../../core/match/user-edits';
 import { Button } from '../components/Button';
-import type { ActiveTab, PaperInfo, PopupApi } from './api';
+import type { ActiveTab, EditTarget, PaperInfo, PopupApi } from './api';
 import {
   exportFilename,
   fieldText,
@@ -92,7 +92,15 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
     };
   }, [api, tab]);
 
-  const target = info && info.academic && info.pageUrl ? { pageUrl: info.pageUrl, doi: info.original.doi } : null;
+  const target: EditTarget | null =
+    info && info.academic && info.pageUrl
+      ? {
+          paperKey: info.paperKey,
+          pageUrl: info.pageUrl,
+          doi: info.original.doi,
+          title: typeof info.original.titleMain === 'string' ? info.original.titleMain : undefined,
+        }
+      : null;
   const send = useEditSender(api, target, (ok) => {
     if (!ok) showStatus('고친 값을 저장하지 못했습니다');
   });

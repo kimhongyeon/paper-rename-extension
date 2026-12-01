@@ -34,6 +34,7 @@ const PAPER: PaperInfo = {
   edits: {},
   sources: { authors: 'page', titleMain: 'page', journalName: 'page', volume: 'crossref', year: 'page' },
   pageUrl: TAB.url as string,
+  paperKey: 'id:www.riss.kr:control_no:A1|잘못읽은제목',
   academic: true,
 };
 
@@ -88,7 +89,12 @@ describe('논문 화면', () => {
     await userEvent.type(title, '고친 제목');
     await waitFor(() =>
       expect(api.saveEdits).toHaveBeenLastCalledWith(
-        { pageUrl: TAB.url, doi: '10.1234/abc' },
+        {
+          paperKey: 'id:www.riss.kr:control_no:A1|잘못읽은제목',
+          pageUrl: TAB.url,
+          doi: '10.1234/abc',
+          title: '잘못 읽은 제목',
+        },
         { titleMain: '고친 제목' },
       ),
     );

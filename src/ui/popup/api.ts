@@ -18,14 +18,24 @@ export interface PaperInfo {
   sources: Partial<Record<EditablePaperField, DisplaySource>>;
   /** 고친 값을 보낼 때 논문을 가리키는 주소 */
   pageUrl: string;
+  /** 백그라운드가 정한 논문 열쇠(있으면 고친 값을 보낼 때 그대로 돌려준다) */
+  paperKey?: string;
   /** 학술 페이지로 판정했는가(아니면 직접 입력 안내) */
   academic: boolean;
+}
+
+/** 고친 값을 보낼 논문 */
+export interface EditTarget {
+  paperKey?: string;
+  pageUrl: string;
+  doi?: string;
+  title?: string;
 }
 
 export interface PopupApi {
   activeTab(): Promise<ActiveTab>;
   paperInfo(tab: ActiveTab): Promise<PaperInfo>;
-  saveEdits(target: { pageUrl: string; doi?: string }, edits: UserEdits): Promise<boolean>;
+  saveEdits(target: EditTarget, edits: UserEdits): Promise<boolean>;
   reportInfo(tab: ActiveTab): Promise<ReportMeta | null>;
   copyText(text: string): Promise<boolean>;
   saveTextFile(filename: string, text: string): Promise<boolean>;
@@ -83,6 +93,7 @@ async function paperInfo(tab: ActiveTab): Promise<PaperInfo> {
       edits?: UserEdits;
       sources?: PaperInfo['sources'];
       pageUrl?: string;
+      paperKey?: string;
     } | null;
     if (stored && stored.success) {
       const original = stored.original || stored.metadata || EMPTY;
@@ -91,6 +102,7 @@ async function paperInfo(tab: ActiveTab): Promise<PaperInfo> {
         edits: stored.edits || {},
         sources: stored.sources || fieldSources(original, stored.edits),
         pageUrl: stored.pageUrl || String(original.pageUrl || url),
+        paperKey: stored.paperKey,
         academic: true,
       };
     }
@@ -111,7 +123,7 @@ async function paperInfo(tab: ActiveTab): Promise<PaperInfo> {
   };
 }
 
-async function saveEdits(target: { pageUrl: string; doi?: string }, edits: UserEdits): Promise<boolean> {
+async function saveEdits(target: EditTarget, edits: UserEdits): Promise<boolean> {
   try {
     const response = (await browser.runtime.sendMessage({ type: PAPER_MESSAGES.SET_USER_EDITS, target, edits })) as {
       success?: boolean;

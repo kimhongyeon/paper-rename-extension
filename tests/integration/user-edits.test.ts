@@ -38,11 +38,19 @@ function capture(w: Worker, pageUrl: string, metadata: Record<string, unknown>, 
   );
 }
 
-function setEdits(w: Worker, pageUrl: string, edits: Record<string, unknown>, sender?: unknown) {
+/** 팝업처럼: 탭 정보에서 받은 열쇠를 그대로 돌려준다 */
+function keyFor(w: Worker, tabId = 22): string {
+  const info = w.message({ type: 'paper-rename-get-tab-page-info', tabId }, undefined) as unknown as {
+    paperKey: string;
+  };
+  return info.paperKey;
+}
+
+function setEdits(w: Worker, target: Record<string, unknown>, edits: Record<string, unknown>, sender?: unknown) {
   let response: unknown;
   w.chrome.runtime.onMessage.listeners.forEach((fn: (m: unknown, s: unknown, r: (v: unknown) => void) => void) =>
     fn(
-      { type: 'paper-rename-set-user-edits', target: { pageUrl }, edits },
+      { type: 'paper-rename-set-user-edits', target, edits },
       sender ?? { id: w.chrome.runtime.id, url: `chrome-extension://${w.chrome.runtime.id}/popup.html` },
       (value) => {
         response = value;
@@ -69,7 +77,7 @@ describe('팝업에서 고친 서지(B11)', () => {
   it('고친 제목이 다운로드 이름에 쓰인다', async () => {
     const w = worker();
     capture(w, PAGE_A, { titleMain: '잘못 읽은 제목' });
-    expect(setEdits(w, PAGE_A, { titleMain: '고친 제목' })).toMatchObject({ success: true });
+    expect(setEdits(w, { paperKey: keyFor(w) }, { titleMain: '고친 제목' })).toMatchObject({ success: true });
     const name = await download(w);
     expect(name).toContain('고친 제목');
     expect(name).not.toContain('잘못 읽은 제목');
@@ -78,7 +86,7 @@ describe('팝업에서 고친 서지(B11)', () => {
   it('페이지를 다시 수집해도 고친 값이 남는다', async () => {
     const w = worker();
     capture(w, PAGE_A, { titleMain: '잘못 읽은 제목' });
-    setEdits(w, PAGE_A, { titleMain: '고친 제목' });
+    setEdits(w, { paperKey: keyFor(w) }, { titleMain: '고친 제목' });
     capture(w, PAGE_A, { titleMain: '잘못 읽은 제목' });
     expect(await download(w)).toContain('고친 제목');
   });
@@ -86,7 +94,7 @@ describe('팝업에서 고친 서지(B11)', () => {
   it('워커가 다시 떠도(session) 고친 값이 남는다', async () => {
     const first = worker();
     capture(first, PAGE_A, { titleMain: '잘못 읽은 제목' });
-    setEdits(first, PAGE_A, { titleMain: '고친 제목' });
+    setEdits(first, { paperKey: keyFor(first) }, { titleMain: '고친 제목' });
     await new Promise((resolve) => setTimeout(resolve, 400)); // 컨텍스트 저장(디바운스)
     const restarted = worker({ data: first.data });
     expect(await download(restarted)).toContain('고친 제목');
@@ -95,7 +103,7 @@ describe('팝업에서 고친 서지(B11)', () => {
   it('같은 탭에서 다른 논문으로 옮기면 고친 값을 쓰지 않는다', async () => {
     const w = worker();
     capture(w, PAGE_A, { titleMain: '첫 논문' });
-    setEdits(w, PAGE_A, { titleMain: '고친 첫 논문' });
+    setEdits(w, { paperKey: keyFor(w) }, { titleMain: '고친 첫 논문' });
     capture(w, PAGE_B, { titleMain: '둘째 논문' });
     const name = await download(w, PAGE_B.replace('detail/DetailView', 'download/FullTextDownload'));
     expect(name).toContain('둘째 논문');
@@ -112,7 +120,8 @@ describe('팝업에서 고친 서지(B11)', () => {
       vi.fn(async () => ({ ok: true, headers: new Headers(), text: async () => body, json: async () => work })),
     );
     const w = worker({ data: { settings: { ...structuredClone(DEFAULT_SETTINGS), useCrossref: true } } });
-    setEdits(w, PAGE_A, { journalName: '' });
+    // 정보가 아직 없을 때(콘텐츠 스크립트에 직접 물은 경우)는 주소·DOI로 보낸다. DOI가 있으면 열쇠는 DOI다.
+    setEdits(w, { pageUrl: PAGE_A, doi: '10.1234/abc' }, { journalName: '' });
     capture(w, PAGE_A, { titleMain: '고구려 산성의 축조 기법', journalName: '', doi: '10.1234/abc' });
     await vi.waitFor(() => {
       const contexts = w.paper._state.pendingContexts as Array<{ context: { metadata: Record<string, unknown> } }>;
@@ -132,7 +141,7 @@ describe('팝업에서 고친 서지(B11)', () => {
   it('팝업용 정보에 고친 값을 얹은 서지, 원래 값, 고친 값, 출처를 준다', () => {
     const w = worker();
     capture(w, PAGE_A, { titleMain: '잘못 읽은 제목' });
-    setEdits(w, PAGE_A, { titleMain: '고친 제목', authors: ['김철수', ''] });
+    setEdits(w, { paperKey: keyFor(w) }, { titleMain: '고친 제목', authors: ['김철수', ''] });
     const info = w.message({ type: 'paper-rename-get-tab-page-info', tabId: 22 }, undefined) as unknown as Record<
       string,
       unknown
@@ -147,11 +156,49 @@ describe('팝업에서 고친 서지(B11)', () => {
     });
   });
 
+  it('검색 결과 목록에서 한 행에서 고친 값은 다른 행의 다운로드에 쓰지 않는다(목록 주소가 같아도)', async () => {
+    const w = worker();
+    // 목록 주소에 검색 번호(key)가 있어 논문 번호처럼 보인다. 두 행의 컨텍스트는 같은 페이지 주소를 갖는다.
+    const LIST = 'https://www.riss.kr/search/Search.do?query=%EA%B3%A0%EA%B5%AC%EB%A0%A4&key=abc';
+    const row = (title: string, id: string) =>
+      w.message(
+        {
+          type: 'paper-rename-download-context',
+          context: {
+            scholarly: true,
+            metadata: { titleMain: title, authors: ['홍길동'], year: '2025', source: 'RISS' },
+            pageUrl: LIST,
+            downloadUrl: `https://www.riss.kr/search/download/FullTextDownload.do?control_no=${id}`,
+            capturedAt: Date.now(),
+          },
+        },
+        { tab: { id: 22 }, frameId: 0, url: LIST },
+      );
+    const rowDownload = (id: string) =>
+      w.download({
+        id: Math.floor(Math.random() * 1e9),
+        url: `https://www.riss.kr/search/download/FullTextDownload.do?control_no=${id}`,
+        finalUrl: `https://www.riss.kr/search/download/FullTextDownload.do?control_no=${id}`,
+        referrer: LIST,
+        filename: 'FullText.pdf',
+        mime: 'application/pdf',
+        tabId: 22,
+      }) as Promise<({ filename: string } | undefined)[]>;
+    row('첫째 행 논문 제목', 'R1');
+    setEdits(w, { paperKey: keyFor(w) }, { titleMain: '고친 첫째 행' });
+    row('둘째 행 논문 제목', 'R2');
+    const second = (await rowDownload('R2'))[0]?.filename;
+    expect(second).toContain('둘째 행 논문 제목');
+    expect(second).not.toContain('고친 첫째 행');
+    row('첫째 행 논문 제목', 'R1');
+    expect((await rowDownload('R1'))[0]?.filename).toContain('고친 첫째 행');
+  });
+
   it('빈 수정을 보내면 고친 값을 지운다(원래 값으로 되돌리기)', async () => {
     const w = worker();
     capture(w, PAGE_A, { titleMain: '원래 제목' });
-    setEdits(w, PAGE_A, { titleMain: '고친 제목' });
-    setEdits(w, PAGE_A, {});
+    setEdits(w, { paperKey: keyFor(w) }, { titleMain: '고친 제목' });
+    setEdits(w, { paperKey: keyFor(w) }, {});
     expect(await download(w)).toContain('원래 제목');
   });
 
@@ -160,7 +207,7 @@ describe('팝업에서 고친 서지(B11)', () => {
     capture(w, PAGE_A, { titleMain: '원래 제목' });
     const response = setEdits(
       w,
-      PAGE_A,
+      { paperKey: keyFor(w) },
       { titleMain: '가짜 제목' },
       { id: w.chrome.runtime.id, tab: { id: 22 }, url: PAGE_A },
     );
@@ -170,8 +217,8 @@ describe('팝업에서 고친 서지(B11)', () => {
 
   it('모르는 필드나 너무 긴 값은 받지 않는다', () => {
     const w = worker();
-    expect(setEdits(w, PAGE_A, { pageUrl: 'https://evil.example' })).toEqual({ success: false });
-    expect(setEdits(w, PAGE_A, { titleMain: 'x'.repeat(600) })).toEqual({ success: false });
-    expect(setEdits(w, 'not a url', { titleMain: '제목' })).toEqual({ success: false });
+    expect(setEdits(w, { pageUrl: PAGE_A }, { pageUrl: 'https://evil.example' })).toEqual({ success: false });
+    expect(setEdits(w, { pageUrl: PAGE_A }, { titleMain: 'x'.repeat(600) })).toEqual({ success: false });
+    expect(setEdits(w, { pageUrl: 'not a url' }, { titleMain: '제목' })).toEqual({ success: false });
   });
 });

@@ -16,14 +16,36 @@ const extractId = (url: string) => {
 };
 
 describe('paperKeyOf', () => {
-  it('주소의 논문 번호(호스트 포함) → DOI → 페이지 주소 순', () => {
-    expect(paperKeyOf({ pageUrl: 'https://www.riss.kr/d?control_no=A1#top' }, extractId)).toBe(
-      'id:www.riss.kr:control_no:A1',
-    );
+  it('DOI가 있으면 DOI 하나로 정한다', () => {
     expect(
-      paperKeyOf({ pageUrl: 'https://x.example/a', metadata: { doi: 'https://doi.org/10.1/ABC' } }, extractId),
+      paperKeyOf(
+        {
+          pageUrl: 'https://www.riss.kr/d?control_no=A1',
+          metadata: { doi: 'https://doi.org/10.1/ABC', titleMain: '제목' },
+        },
+        extractId,
+      ),
     ).toBe('doi:10.1/abc');
-    expect(paperKeyOf({ pageUrl: 'https://x.example/a?b=1#c' }, extractId)).toBe('url:https://x.example/a?b=1');
+  });
+
+  it('없으면 논문 번호(호스트 포함) 또는 페이지 주소에 원래 제목을 붙인다', () => {
+    expect(
+      paperKeyOf(
+        { pageUrl: 'https://www.riss.kr/d?control_no=A1#top', metadata: { titleMain: '고구려 산성 연구' } },
+        extractId,
+      ),
+    ).toBe('id:www.riss.kr:control_no:A1|고구려산성연구');
+    expect(paperKeyOf({ pageUrl: 'https://x.example/a?b=1#c', metadata: { titleMain: 'Some Title' } }, extractId)).toBe(
+      'url:https://x.example/a?b=1|sometitle',
+    );
+    expect(paperKeyOf({ pageUrl: 'https://x.example/a' }, extractId)).toBe('url:https://x.example/a');
+  });
+
+  it('같은 목록 주소의 두 행은 열쇠가 다르다', () => {
+    const list = 'https://www.riss.kr/search/Search.do?control_no=LIST';
+    expect(paperKeyOf({ pageUrl: list, metadata: { titleMain: '첫째' } }, extractId)).not.toBe(
+      paperKeyOf({ pageUrl: list, metadata: { titleMain: '둘째' } }, extractId),
+    );
   });
 
   it('정할 수 없으면 빈 문자열(http(s)가 아닌 주소도)', () => {

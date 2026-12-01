@@ -9,6 +9,7 @@ import { isRuntimeSettingsKey, loadRuntimeConfig, type RuntimeConfig } from '../
 import {
   applyUserEdits,
   fieldSources,
+  isPaperKey,
   paperKeyOf,
   parseUserEdits,
   parseUserEditsMap,
@@ -171,12 +172,16 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
     return key && userEdits ? userEdits[key]?.fields : undefined;
   }
 
+  // 팝업은 탭 정보에서 받은 열쇠(paperKey)를 그대로 돌려준다. 백그라운드에 정보가 없던 페이지(콘텐츠 스크립트에 직접
+  // 물은 경우)는 주소·DOI·원래 제목으로 같은 규칙의 열쇠를 만든다.
   function saveUserEdits(
-    target: { pageUrl?: unknown; doi?: unknown },
+    target: { paperKey?: unknown; pageUrl?: unknown; doi?: unknown; title?: unknown },
     edits: UserEdits,
     callback: (result: { success: boolean; paperKey?: string }) => void,
   ) {
-    const key = paperKeyOf({ pageUrl: target.pageUrl, metadata: { doi: target.doi } }, extractPaperId);
+    const key = isPaperKey(target.paperKey)
+      ? target.paperKey
+      : paperKeyOf({ pageUrl: target.pageUrl, metadata: { doi: target.doi, titleMain: target.title } }, extractPaperId);
     if (!key) {
       callback({ success: false });
       return;
@@ -1055,7 +1060,12 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
     }
     if (message && message.type === constants.MESSAGES.SET_USER_EDITS) {
       const edits = parseUserEdits(message.edits);
-      const target = (message.target || {}) as { pageUrl?: unknown; doi?: unknown };
+      const target = (message.target || {}) as {
+        paperKey?: unknown;
+        pageUrl?: unknown;
+        doi?: unknown;
+        title?: unknown;
+      };
       if (!edits) {
         sendResponse({ success: false });
         return false;

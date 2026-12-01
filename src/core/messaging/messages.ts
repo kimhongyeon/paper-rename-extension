@@ -15,7 +15,7 @@ export const PAPER_MESSAGES = {
   GET_PAGE_INFO: 'paper-rename-get-page-info',
   /** 팝업 → 백그라운드: 탭의 저장된 서지. `{ tabId }` → `{ success, academic?, metadata? }` */
   GET_TAB_PAGE_INFO: 'paper-rename-get-tab-page-info',
-  /** 팝업 → 백그라운드: 고친 서지(B11, 3.10). `{ target: { pageUrl, doi? }, edits }` → `{ success, paperKey? }` */
+  /** 팝업 → 백그라운드: 고친 서지(B11, 3.10). `{ target: { paperKey? | pageUrl, doi?, title? }, edits }` → `{ success, paperKey? }` */
   SET_USER_EDITS: 'paper-rename-set-user-edits',
   /** 개발용(콘솔) → 백그라운드: 다운로드 진단 기록 */
   GET_DOWNLOAD_DIAGNOSTICS: 'paper-rename-get-download-diagnostics',

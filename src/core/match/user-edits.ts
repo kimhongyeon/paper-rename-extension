@@ -78,10 +78,6 @@ export function parseUserEditsMap(value: unknown): UserEditsMap {
   return map;
 }
 
-function isPaperKey(key: string): boolean {
-  return /^(id|doi|url):/.test(key) && key.length <= 600;
-}
-
 function normalizeDoi(value: unknown): string {
   return String(value ?? '')
     .trim()
@@ -101,21 +97,41 @@ function normalizePageUrl(value: unknown): string {
   }
 }
 
+function normalizeTitle(value: unknown): string {
+  return String(value ?? '')
+    .normalize('NFC')
+    .replace(/\s+/g, '')
+    .toLowerCase()
+    .slice(0, 200);
+}
+
 /**
- * 논문의 열쇠. 사이트의 논문 번호(주소에서) → DOI → 페이지 주소 순으로 쓴다. 정할 수 없으면 빈 문자열.
+ * 논문의 열쇠. 정할 수 없으면 빈 문자열.
+ * - DOI가 있으면 DOI 하나로 정한다(논문을 유일하게 가리킨다).
+ * - 없으면 사이트의 논문 번호(주소에서, 호스트와 함께) 또는 페이지 주소에 **원래 제목**을 붙인다. 검색 결과 목록에서는
+ *   여러 논문이 같은 페이지 주소(목록 주소)를 갖고, 목록 주소에 검색 번호(key 등)가 들어 있으면 논문 번호처럼 보이기도 한다.
+ *   제목을 붙여 한 행에서 고친 값이 다른 행의 다운로드에 쓰이지 않게 한다. 제목은 수집한 값(고치기 전)이라 고쳐도 열쇠가
+ *   바뀌지 않는다. 다시 수집하면서 제목이 달라지면 고친 값이 따라가지 않는다(다른 논문에 새는 쪽보다 안전하다).
  * @param extractPaperId 주소에서 논문 번호를 꺼내는 함수(core/match/paper-matcher의 것)
  */
 export function paperKeyOf(
-  context: { pageUrl?: unknown; metadata?: { doi?: unknown } | null } | null | undefined,
+  context: { pageUrl?: unknown; metadata?: { doi?: unknown; titleMain?: unknown } | null } | null | undefined,
   extractPaperId: (url: string) => string,
 ): string {
   if (!context) return '';
-  const pageUrl = normalizePageUrl(context.pageUrl);
-  const id = pageUrl ? extractPaperId(pageUrl) : '';
-  if (id) return `id:${new URL(pageUrl).hostname}:${id}`.slice(0, 600);
   const doi = normalizeDoi(context.metadata?.doi);
   if (doi) return `doi:${doi}`.slice(0, 600);
-  return pageUrl ? `url:${pageUrl}`.slice(0, 600) : '';
+  const pageUrl = normalizePageUrl(context.pageUrl);
+  if (!pageUrl) return '';
+  const id = extractPaperId(pageUrl);
+  const base = id ? `id:${new URL(pageUrl).hostname}:${id}` : `url:${pageUrl}`;
+  const title = normalizeTitle(context.metadata?.titleMain);
+  return (title ? `${base}|${title}` : base).slice(0, 600);
+}
+
+/** 화면이 돌려준 열쇠가 이 모양인가(백그라운드가 준 것을 그대로 돌려받는다) */
+export function isPaperKey(key: unknown): key is string {
+  return typeof key === 'string' && /^(id|doi|url):/.test(key) && key.length <= 600;
 }
 
 /** 묶음에 하나를 넣는다(빈 수정이면 지운다). 상한을 넘으면 오래된 것부터 지운다. 새 객체를 돌려준다. */

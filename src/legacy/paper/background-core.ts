@@ -35,6 +35,8 @@ export function createPaperBackground(options = {}) {
   const TAB_GRAPH_TTL_MS = 2 * 60 * 60 * 1000;
   const MAX_TAB_GRAPH_ENTRIES = 200;
   const TAB_GRAPH_GRACE_MS = 2 * 60 * 1000;
+  const TAB_GRAPH_PERSIST_DELAY_MS = 300;
+  let graphPersistTimer = null;
   const MAX_LINEAGE_DEPTH = 4;
   const OPENER_CONTEXT_COPY_WINDOW_MS = 5000;
   // onDeterminingFilename 안에서 fetch가 다운로드를 붙잡고 있지 않도록 상한을 둔다.
@@ -237,6 +239,10 @@ export function createPaperBackground(options = {}) {
     if (!area) {
       return;
     }
+    if (graphPersistTimer) {
+      clearTimeout(graphPersistTimer);
+      graphPersistTimer = null;
+    }
     pruneTabGraph(Date.now());
     area.set(
       {
@@ -263,6 +269,17 @@ export function createPaperBackground(options = {}) {
       return;
     }
     writeContextsToStorage();
+  }
+
+  // 2.12(PLAN.md S11): 탭이 열리거나 주소가 바뀔 때마다 전체 상태를 다시 쓰지 않는다. 탭 계보만 바뀐 것은
+  // 잠깐 모았다가 한 번 쓴다. 논문 정보·팝업 정보·탭 닫힘은 바로 쓰고, 그때 탭 계보도 함께 쓰이므로 대기 중인 쓰기는 취소한다.
+  // 저장은 persistContexts를 거쳐 워커 기동 직후의 복원 보호를 그대로 받는다.
+  function persistTabGraphSoon() {
+    if (graphPersistTimer) return;
+    graphPersistTimer = setTimeout(() => {
+      graphPersistTimer = null;
+      persistContexts();
+    }, TAB_GRAPH_PERSIST_DELAY_MS);
   }
 
   function persistDiagnostics() {
@@ -773,7 +790,7 @@ export function createPaperBackground(options = {}) {
     }
     tabParents[String(childTabId)] = { parent: parentTabId, at: Number(at) || Date.now() };
     pruneTabGraph(Date.now());
-    persistContexts();
+    persistTabGraphSoon();
   }
 
   function recordTabTop(tabId, url, at) {
@@ -789,7 +806,7 @@ export function createPaperBackground(options = {}) {
     const firstSite = previous && previous.firstSite ? previous.firstSite : siteKey(url);
     const firstUrl = previous && previous.firstUrl ? previous.firstUrl : String(url);
     tabTops[String(tabId)] = { url: String(url), at: Number(at) || Date.now(), firstSite, firstUrl };
-    persistContexts();
+    persistTabGraphSoon();
   }
 
   // 2.10b(PLAN.md S8.4 5번): tabs 권한이 없으면 등록·허용 사이트가 아닌 페이지의 주소가 보이지 않는다.
@@ -819,7 +836,7 @@ export function createPaperBackground(options = {}) {
       );
       if (before !== pageContexts.length) persistContexts();
     });
-    persistContexts();
+    persistTabGraphSoon();
   }
 
   // childTabId에서 부모 쪽으로 올라가며 ancestorTabId를 찾는다.

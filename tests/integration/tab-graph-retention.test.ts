@@ -119,3 +119,23 @@ it('a viewer tab opened before the paper info arrived keeps its lineage past the
   const name = results.map((value) => value && value.filename).find(Boolean) || '';
   assert.ok(name.includes('고구려 산성의 축조 기법'), name);
 });
+
+it('a burst of address changes in a tab is written to storage once', async () => {
+  const worker = start();
+  seedPaper(worker, 40);
+  // 첫 이동은 팝업용 페이지 정보를 비우므로 바로 쓴다(그때 탭 계보도 함께 쓰인다). 그 뒤의 연속 이동을 센다.
+  updated(worker, 40, { url: 'https://www.riss.kr/search/detail/DetailView.do?control_no=A2&page=1' });
+  await wait(80);
+  const before = worker.setCalls.length;
+  // 뷰어가 쪽을 넘기며 주소를 연달아 바꾼다.
+  for (let page = 2; page <= 5; page++) {
+    updated(worker, 40, { url: `https://www.riss.kr/search/detail/DetailView.do?control_no=A2&page=${page}` });
+  }
+  opened(worker, { id: 41, openerTabId: 40 });
+  await wait(80);
+  const graphWrites = worker.setCalls.slice(before).filter((keys: string[]) => keys.includes('paperRenameTabGraph'));
+  assert.equal(graphWrites.length, 1);
+  const graph = storedGraph(worker);
+  assert.ok(graph?.tops['40']?.url.endsWith('page=5'));
+  assert.equal(graph?.parents['41']?.parent, 40);
+});

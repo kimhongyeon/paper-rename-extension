@@ -44,3 +44,44 @@ it('a report page without any title uses the attachment name as the report title
   const context = messages.find((m) => m.context && m.context.reportTitle)!.context!;
   expect(context.reportTitle).toBe('경주 월성 발굴조사 보고서');
 });
+
+// B6(PLAN.md 8절): 팝업은 탭의 모든 프레임에 제목을 묻고 먼저 온 답을 쓴다. 제목이 없는 프레임이 빈 답을 먼저
+// 보내면 인용문이 비었다. 이제 줄 정보가 없는 프레임은 답하지 않는다.
+function startOnPage(url: string, title: string | null) {
+  (window as unknown as { happyDOM: { setURL(url: string): void } }).happyDOM.setURL(url);
+  document.head.replaceChildren();
+  const body: HTMLElement[] = [];
+  if (title) {
+    const main = document.createElement('main');
+    const heading = document.createElement('h1');
+    heading.textContent = title;
+    main.append(heading);
+    body.push(main);
+  }
+  document.body.replaceChildren(...body);
+  const listeners: Array<(message: unknown, sender: unknown, sendResponse: (value: unknown) => void) => unknown> = [];
+  vi.stubGlobal('chrome', {
+    runtime: { id: 'test-id', sendMessage() {}, onMessage: { addListener: (fn: never) => listeners.push(fn) } },
+    storage: {
+      sync: { get: (_key: string, cb: (result: Record<string, unknown>) => void) => cb({}) },
+      onChanged: { addListener() {} },
+    },
+  });
+  startReportContent();
+  const ask = () => {
+    const responses: unknown[] = [];
+    listeners.forEach((fn) => fn({ type: 'arch-report-get-title' }, {}, (value) => responses.push(value)));
+    return responses;
+  };
+  return ask;
+}
+
+it('a frame without a report title does not answer the popup', () => {
+  const ask = startOnPage('https://www.heritage.go.kr/upload/frame.html', null);
+  expect(ask()).toEqual([]);
+});
+
+it('a frame with a report title answers the popup', () => {
+  const ask = startOnPage('https://www.heritage.go.kr/heri/report/view.do?id=2', '울산 서하리 240-1번지 유적');
+  expect(ask()).toEqual([{ reportTitle: '울산 서하리 240-1번지 유적' }]);
+});

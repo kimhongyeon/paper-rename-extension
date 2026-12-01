@@ -1152,14 +1152,16 @@ export function startReportContent() {
       return;
     }
 
+    // B6(PLAN.md 8절): 팝업은 탭의 모든 프레임에 묻고 먼저 온 답을 쓴다. 줄 정보가 없는 프레임이 빈 답을 먼저 보내
+    // 인용문이 비는 일이 있었다. 줄 정보가 있을 때만 답한다. 아무도 답하지 않으면 팝업은 저장된 정보로 넘어간다.
     if (message && message.type === GET_REPORT_TITLE_TYPE) {
       if (isEminwonContextFrame()) {
-        const context = buildEminwonContexts()[0];
-        sendResponse(eminwonMetadataFromContext(context) || { reportTitle: '' });
+        const metadata = eminwonMetadataFromContext(buildEminwonContexts()[0]);
+        if (metadata && metadata.reportTitle) sendResponse(metadata);
         return;
       }
       const reportTitle = extractors.extractReportTitleFromDocument(document);
-      sendResponse({ reportTitle: reportTitle || '' });
+      if (reportTitle) sendResponse({ reportTitle });
     }
   });
 

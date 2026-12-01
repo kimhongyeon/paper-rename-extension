@@ -146,7 +146,12 @@ const DETAILS: ReadonlyArray<readonly [string, AdapterDetails]> = [
   ],
   [
     'seoul-history',
-    { language: 'ko', legacySource: '서울역사', match: { urls: [{ host: 'history\\.seoul\\.go\\.kr' }] } },
+    {
+      language: 'ko',
+      legacySource: '서울역사',
+      match: { urls: [{ host: 'history\\.seoul\\.go\\.kr' }] },
+      defaults: { publisher: '서울역사편찬원' },
+    },
   ],
   ['nanet', { language: 'ko' }],
   ['nl', { language: 'ko' }],

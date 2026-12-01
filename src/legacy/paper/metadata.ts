@@ -815,9 +815,6 @@ function normalizeMetadata(meta) {
   if (isMetadataUiLabel(next.issue)) {
     next.issue = '';
   }
-  if (next.source === SOURCES.SEOUL_HISTORY && !next.publisher) {
-    next.publisher = '서울역사편찬원';
-  }
   applyAdapterDefaults(next);
   return next;
 }

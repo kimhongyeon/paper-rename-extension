@@ -4,19 +4,24 @@
 // - 'llm'은 결정론적 출처의 값을 덮어쓰지 않는다(가장 낮은 순위라 빈 필드만 채운다).
 import type { BibItem, FieldSource, Sourced, SourcedBibItem } from './bib-item';
 
-/** 출처별 기본 순위(클수록 우선) */
+/**
+ * 출처별 기본 순위(클수록 우선). 10.1의 순서: user > bibtex·ris > site-adapter > highwire > json-ld > dublin-core
+ * > table-label > opengraph > heuristic > crossref > llm.
+ * 4.1: 3.1의 표를 10.1에 맞췄다. crossref는 페이지에서 얻은 어떤 값도 덮어쓰지 않는다(국내 논문은 Crossref에 영문 값만
+ * 있는 경우가 많아 사이트가 준 한글 값이 늘 우선한다). 내보낸 인용 파일(bibtex·ris)은 사이트가 직접 만든 값이라 맨 위다.
+ */
 export const SOURCE_RANK: Readonly<Record<FieldSource, number>> = {
   user: 100,
+  bibtex: 90,
+  ris: 90,
   'site-adapter': 80,
-  bibtex: 75,
-  ris: 75,
   highwire: 70,
   'json-ld': 65,
   'dublin-core': 60,
-  crossref: 55,
   'table-label': 50,
   opengraph: 40,
   heuristic: 30,
+  crossref: 20,
   llm: 10,
 };
 

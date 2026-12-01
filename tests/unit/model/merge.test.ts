@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fromSourced, toSourced } from '../../../src/core/model/bib-item';
-import { mergeSourced, outranks } from '../../../src/core/model/merge';
+import { mergeSourced, outranks, SOURCE_RANK } from '../../../src/core/model/merge';
 
 describe('mergeSourced (PLAN.md 9.1)', () => {
   const site = toSourced({ type: 'article-journal', title: '사이트 제목', publisher: '학회' }, 'site-adapter', 0.9);
@@ -35,6 +35,40 @@ describe('mergeSourced (PLAN.md 9.1)', () => {
     const b = { value: 'b', source: 'ris' as const, confidence: 0.7 };
     expect(outranks(b, a)).toBe(true);
     expect(outranks({ ...b, confidence: 0.5 }, a)).toBe(false);
+  });
+
+  it('4.1: 순위는 10.1의 순서와 같다', () => {
+    const order = [
+      'user',
+      'bibtex',
+      'site-adapter',
+      'highwire',
+      'json-ld',
+      'dublin-core',
+      'table-label',
+      'opengraph',
+      'heuristic',
+      'crossref',
+      'llm',
+    ] as const;
+    for (let i = 1; i < order.length; i++) {
+      expect(SOURCE_RANK[order[i - 1]!]).toBeGreaterThan(SOURCE_RANK[order[i]!]);
+    }
+    expect(SOURCE_RANK.ris).toBe(SOURCE_RANK.bibtex);
+  });
+
+  it('4.1: crossref는 페이지에서 얻은 어떤 값도 덮어쓰지 않고 빈 칸만 채운다', () => {
+    const crossref = toSourced(
+      { type: 'article-journal', title: 'English Title', containerTitle: 'Journal' },
+      'crossref',
+      1,
+    );
+    for (const source of ['heuristic', 'opengraph', 'table-label', 'highwire'] as const) {
+      const page = toSourced({ type: 'article-journal', title: '한글 제목' }, source, 0.1);
+      const merged = mergeSourced(page, crossref);
+      expect(merged.title?.value).toBe('한글 제목');
+      expect(merged.containerTitle?.source).toBe('crossref');
+    }
   });
 
   it('toSourced는 빈 값을 빼고 확신도를 0~1로 자른다', () => {

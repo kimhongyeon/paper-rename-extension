@@ -1,7 +1,8 @@
-// 4.4(PLAN.md 10.2) 전에 저장한 골든 결과. 모든 논문 픽스처 × 주소(사이트 주소, 모르는 사이트 주소)에서
+// 논문 추출 골든 결과(PLAN.md 10.2, 4.4 시작 전에 처음 저장했다). 모든 논문 픽스처 × 주소(사이트 주소, 모르는 사이트 주소)에서
 // 런타임 경로(extractFromDocumentPipeline)가 내는 정리된 메타데이터 전체와, 그것으로 그린 파일명·인용문을 견준다.
 // paper-parity는 legacy와 새 경로를 견주므로 두 쪽이 함께 쓰는 글자 규칙(ko-text)의 변화를 보지 못한다. 이 테스트는 본다.
 // 결과가 바뀌면 실패한다. 의도한 변화면 판정을 PLAN.md에 적고 `vitest -u`로 다시 저장한다.
+// 4.4에서 바뀐 것: en 프리셋 파일명(출력 로케일), language 칸, 영어 픽스처 세 개(추출 글자 규칙, 제목 길이 상한). 한국어 픽스처는 그대로다.
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -72,7 +73,7 @@ function snapshot(): Record<string, unknown> {
   return out;
 }
 
-describe('논문 추출 골든 결과(4.4 전)', () => {
+describe('논문 추출 골든 결과', () => {
   it('모든 픽스처 × 주소의 메타데이터·파일명·인용문이 저장한 결과와 같다', async () => {
     await expect(`${JSON.stringify(snapshot(), null, 2)}\n`).toMatchFileSnapshot('./golden/paper-pipeline.json');
   });

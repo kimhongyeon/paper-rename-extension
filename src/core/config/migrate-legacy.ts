@@ -6,17 +6,18 @@
 // - archReportSettings: 켜짐(enabled.report), 템플릿은 논문과 같은 방식으로.
 // - allowedSites(2단계): 옮기지 않는다. 그 키(sync:allowedSites)가 그대로 원본이다(3.11).
 // 템플릿 변환에서 버린 필드(새 엔진에 없는 이름)는 결과의 dropped에 적는다.
-// 2.18 이후 원칙대로 legacy 모듈(filename)을 직접 쓴다. 3.12에서 legacy가 지워지기 전에 정리 규칙을 옮긴다.
-import {
-  fromLegacyPaperSettings,
-  fromLegacyReportSettings,
-  paperCitationTemplate,
-  type LegacyPaperSettings,
-} from '../format/legacy-template';
+// 3.12: legacy 설정 정리·변환은 core/config/legacy-settings에 있다(legacy 테스트도 같은 변환을 쓴다).
 import { BUILTIN_PAPER_PRESETS, BUILTIN_REPORT_PRESETS } from '../format/presets';
 import type { Template, TypedTokens } from '../format/template';
 import { deleteUserPreset, saveUserPreset, type SaveResult } from '../storage/user-presets';
 import { sanitizeCustomPresets } from './custom-presets';
+import {
+  LEGACY_PAPER_PRESET_NAMES,
+  normalizeLegacyPaperSettings,
+  normalizeLegacyReportSettings,
+  presetFromLegacyPaper,
+  presetFromLegacyReport,
+} from './legacy-settings';
 import {
   DEFAULT_SETTINGS,
   MAX_FILENAME_LENGTH,
@@ -25,9 +26,6 @@ import {
   settingsItem,
   type Settings,
 } from './settings';
-import { safeSettings as legacyPaperSafeSettings } from '../../legacy/paper/filename';
-import { mergeSettings as legacyReportMergeSettings } from '../../legacy/report/filename';
-import { PRESETS as LEGACY_PAPER_PRESETS } from '../../legacy/paper/presets';
 import { storage } from 'wxt/utils/storage';
 
 export const LEGACY_KEYS = {
@@ -43,36 +41,6 @@ export interface LegacyStored {
   paper?: unknown;
   customPresets?: unknown;
   report?: unknown;
-}
-
-type PaperSettingsLike = LegacyPaperSettings & {
-  enabled?: unknown;
-  maxFilenameLength?: unknown;
-  downloadFolder?: unknown;
-  useCrossref?: unknown;
-};
-
-const paperSafeSettings = legacyPaperSafeSettings as unknown as (settings: unknown) => PaperSettingsLike;
-const reportMergeSettings = legacyReportMergeSettings as unknown as (stored: unknown) => {
-  enabled?: unknown;
-  template?: unknown;
-};
-
-// legacy 기본값과 같은 평면 설정은 빼고 넘긴다. 새 엔진의 기본값이 같으므로, 이렇게 해야 손대지 않은 설정이 내장 프리셋과 같아진다.
-const PAPER_FLAG_DEFAULTS = {
-  titleBracketMode: 'single',
-  journalBracketMode: 'double',
-  thesisTitleBracketMode: 'double',
-  thesisDeptMode: 'none',
-} as const;
-
-function paperFlags(settings: PaperSettingsLike): Omit<LegacyPaperSettings, 'template' | 'includePages'> {
-  const flags: Record<string, unknown> = {};
-  for (const [key, fallback] of Object.entries(PAPER_FLAG_DEFAULTS)) {
-    const value = (settings as Record<string, unknown>)[key];
-    if (value !== undefined && value !== fallback) flags[key] = value;
-  }
-  return flags;
 }
 
 /** 키 순서와 상관없이 같은 구조인가 */
@@ -107,46 +75,32 @@ export interface MigrationPlan {
 export function buildMigration(stored: LegacyStored): MigrationPlan {
   const dropped = new Set<string>();
   const presets: MigrationPlan['presets'] = [];
-  const paper = paperSafeSettings(stored.paper);
-  const flags = paperFlags(paper);
+  const paper = normalizeLegacyPaperSettings(stored.paper);
 
-  const paperConversion = fromLegacyPaperSettings({
-    template: paper.template,
-    includePages: paper.includePages,
-    ...flags,
-  });
+  const paperConversion = presetFromLegacyPaper(paper, paper);
   paperConversion.dropped.forEach((name) => dropped.add(name));
   const paperActive = matchBuiltin(paperConversion.template.byType, BUILTIN_PAPER_PRESETS);
-  // 3.10: 괄호·학과 설정을 바꿔 두었으면 인용문(템플릿이 비었을 때의 파일명 폴백, 팝업의 인용문 복사)에도 그대로 쓴다.
-  const citation = Object.keys(flags).length ? { citation: paperCitationTemplate(flags).byType } : {};
   if (!paperActive) {
     presets.push({
-      template: { ...paperConversion.template, ...citation, id: 'draft', name: IMPORTED_PAPER_PRESET_NAME },
+      template: { ...paperConversion.template, id: 'draft', name: IMPORTED_PAPER_PRESET_NAME },
       activeFor: 'paper',
     });
   }
 
-  const custom = sanitizeCustomPresets(stored.customPresets, Object.keys(LEGACY_PAPER_PRESETS));
+  const custom = sanitizeCustomPresets(stored.customPresets, [...LEGACY_PAPER_PRESET_NAMES]);
   for (const [name, preset] of Object.entries(custom)) {
-    const conversion = fromLegacyPaperSettings({
-      template: preset.template,
-      includePages: preset.includePages,
-      ...flags,
-    });
+    const conversion = presetFromLegacyPaper(preset, paper);
     conversion.dropped.forEach((field) => dropped.add(field));
-    presets.push({ template: { ...conversion.template, ...citation, id: 'draft', name } });
+    presets.push({ template: { ...conversion.template, id: 'draft', name } });
   }
 
-  const report = reportMergeSettings(stored.report);
-  const reportConversion = fromLegacyReportSettings({ template: report.template });
+  const report = normalizeLegacyReportSettings(stored.report);
+  const reportConversion = presetFromLegacyReport(report);
   reportConversion.dropped.forEach((name) => dropped.add(name));
-  // 보고서 프리셋은 byType.default만 쓴다(변환기는 report 칸에도 같은 토큰을 넣는다).
-  const reportActive = matchBuiltin({ default: reportConversion.template.byType.default }, BUILTIN_REPORT_PRESETS);
+  const reportActive = matchBuiltin(reportConversion.template.byType, BUILTIN_REPORT_PRESETS);
   if (!reportActive) {
-    // 보고서 프리셋은 byType.default만 쓴다(유형별 템플릿이 없다).
-    const tokens = reportConversion.template.byType.default;
     presets.push({
-      template: { id: 'draft', name: IMPORTED_REPORT_PRESET_NAME, locale: 'ko', byType: { default: tokens } },
+      template: { ...reportConversion.template, id: 'draft', name: IMPORTED_REPORT_PRESET_NAME },
       activeFor: 'report',
     });
   }

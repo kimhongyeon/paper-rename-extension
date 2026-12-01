@@ -1,16 +1,23 @@
 // @ts-nocheck -- 1단계 이식 코드. 타입은 해당 코드를 다시 쓰는 단계에서 붙인다(PLAN.md 6.4).
 // 원본: legacy-paper/src/metadata.js. 1단계 이식: 본문 로직은 그대로 두고 모듈 형식만 바꿨다.
 import * as constants from './constants';
-import * as citation from './citation';
 
 const SOURCES = constants.SOURCES || {};
 
+// 3.12: legacy citation 모듈을 지우면서 쓰던 두 함수를 그대로 옮겼다(같은 동작).
 function normalizeSpaces(value) {
-  return citation.normalizeSpaces
-    ? citation.normalizeSpaces(value)
-    : String(value || '')
-        .replace(/\s+/g, ' ')
-        .trim();
+  return String(value || '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function isThesis(meta) {
+  return Boolean(
+    meta &&
+    (normalizeSpaces(meta.thesisInstitution) ||
+      normalizeSpaces(meta.thesisDegree) ||
+      /학위\s*논문/.test(normalizeSpaces(meta.publisher))),
+  );
 }
 
 function fixTypography(value) {
@@ -2156,7 +2163,7 @@ function normalizeMetadata(meta) {
   });
   // Thesis records have no journal section. Discard UI text or stale journal
   // metadata even if a generic parser/citation tag populated it earlier.
-  if (citation.isThesis(next)) {
+  if (isThesis(next)) {
     next.journalName = '';
     next.volume = '';
     next.issue = '';

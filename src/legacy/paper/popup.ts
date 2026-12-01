@@ -1,6 +1,13 @@
 // @ts-nocheck -- 1단계 이식 코드. 3단계 React 재설계(3.10·3.11)에서 대체된다.
 // 원본: legacy-paper/popup/popup.js. 1단계 이식: 즉시 실행 함수를 내보내는 함수로 바꾸고 전역 모듈 참조를 import로 바꿨다.
 // 공존 프로토콜 연결 표시(showCoopStatus)는 상대 확장이 없어져 지웠다. 그 밖의 본문은 그대로다.
+import {
+  CUSTOM_PRESETS_MAX,
+  checkPresetName,
+  emptyCustomPresets,
+  presetNameMessage,
+  sanitizeCustomPresets,
+} from '../../core/config/custom-presets';
 import { injectContentScript, ONE_SHOT_RETRIES, ONE_SHOT_RETRY_MS } from '../../core/ui/one-shot';
 import * as citation from './citation';
 import * as constants from './constants';
@@ -161,7 +168,8 @@ export function startPaperPopup() {
     },
   };
 
-  let customPresets = {};
+  // 2.13(PLAN.md S13): 원형 없는 객체. 이름은 checkPresetName을 통과한 것만 들어온다.
+  let customPresets = emptyCustomPresets();
   const CUSTOM_PRESETS_STORAGE_KEY = 'paperRenameCustomPresets';
 
   function isSameTemplate(left, right) {
@@ -788,7 +796,7 @@ export function startPaperPopup() {
     }
     chrome.storage.sync.get([constants.SETTINGS_STORAGE_KEY, CUSTOM_PRESETS_STORAGE_KEY], (result) => {
       settings = filename.safeSettings(result && result[constants.SETTINGS_STORAGE_KEY]);
-      customPresets = (result && result[CUSTOM_PRESETS_STORAGE_KEY]) || {};
+      customPresets = sanitizeCustomPresets(result && result[CUSTOM_PRESETS_STORAGE_KEY], Object.keys(PRESETS));
       syncStaticInputs();
       renderRecipe();
       updateEnabledUi();
@@ -837,10 +845,10 @@ export function startPaperPopup() {
       els.presetSelect.addEventListener('change', () => {
         const val = els.presetSelect.value;
         if (val === 'custom') return;
-        let preset = PRESETS[val];
+        let preset = Object.hasOwn(PRESETS, val) ? PRESETS[val] : null;
         if (!preset && val.startsWith('custom_')) {
-          const customKey = val.replace('custom_', '');
-          preset = customPresets[customKey];
+          const customKey = val.slice('custom_'.length);
+          preset = Object.hasOwn(customPresets, customKey) ? customPresets[customKey] : null;
         }
         if (preset) {
           settings.template = filename.clone(preset.template);
@@ -855,13 +863,18 @@ export function startPaperPopup() {
     if (els.savePresetBtn) {
       els.savePresetBtn.addEventListener('click', () => {
         const name = prompt('새 프리셋 이름을 입력해 주세요:');
-        if (!name) return;
-        const trimmed = name.trim();
-        if (!trimmed) return;
-        if (PRESETS[trimmed] || trimmed === 'custom') {
-          alert('기본 프리셋 이름과 겹칠 수 없습니다.');
+        if (!name || !name.trim()) return;
+        const check = checkPresetName(name, Object.keys(PRESETS));
+        if (!check.ok) {
+          alert(presetNameMessage(check.reason));
           return;
         }
+        const trimmed = check.name;
+        if (!Object.hasOwn(customPresets, trimmed) && Object.keys(customPresets).length >= CUSTOM_PRESETS_MAX) {
+          alert(`사용자 프리셋은 ${CUSTOM_PRESETS_MAX}개까지 저장할 수 있습니다.`);
+          return;
+        }
+        const previous = Object.hasOwn(customPresets, trimmed) ? customPresets[trimmed] : null;
         customPresets[trimmed] = {
           template: filename.clone(settings.template),
           includePages: settings.includePages,
@@ -869,7 +882,8 @@ export function startPaperPopup() {
         if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.sync) {
           chrome.storage.sync.set({ [CUSTOM_PRESETS_STORAGE_KEY]: customPresets }, () => {
             if (chrome.runtime && chrome.runtime.lastError) {
-              delete customPresets[trimmed];
+              if (previous) customPresets[trimmed] = previous;
+              else delete customPresets[trimmed];
               flashStatus('프리셋 저장 실패');
               return;
             }
@@ -888,7 +902,8 @@ export function startPaperPopup() {
       els.deletePresetBtn.addEventListener('click', () => {
         const val = els.presetSelect.value;
         if (!val.startsWith('custom_')) return;
-        const customKey = val.replace('custom_', '');
+        const customKey = val.slice('custom_'.length);
+        if (!Object.hasOwn(customPresets, customKey)) return;
         if (confirm(`'${customKey}' 프리셋을 삭제하시겠습니까?`)) {
           delete customPresets[customKey];
           if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.sync) {

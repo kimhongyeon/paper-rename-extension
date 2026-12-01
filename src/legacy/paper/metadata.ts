@@ -39,6 +39,7 @@ import {
 import { findDoi, normalizeDoi } from '../../core/extract/standard/doi';
 import { parseCrossrefWork } from '../../core/extract/standard/crossref';
 import { extractPaper } from '../../core/extract/paper';
+import { isScholarlyPage } from '../../core/extract/scholarly';
 import { toPaperMetadata } from '../../core/model/convert';
 import {
   applyFactsToMetadata,
@@ -857,7 +858,7 @@ function extractFromDocumentPipeline(doc, url) {
   if (!doc) {
     return meta;
   }
-  if ((isAcademicMainPage(pageUrl) && !hasScholarlyMetadata(doc)) || isAcademicListPage(pageUrl, source)) {
+  if ((isAcademicMainPage(pageUrl) && !isScholarlyPage(doc)) || isAcademicListPage(pageUrl, source)) {
     return meta;
   }
   let parsedUrl;

@@ -19,7 +19,6 @@ import {
   detectSource as legacy_detectSource,
   extractDcollectionId as legacy_extractDcollectionId,
   extractFromDocumentPipeline as legacy_extractFromDocumentPipeline,
-  hasScholarlyMetadata as legacy_hasScholarlyMetadata,
   isAcademicListPage as legacy_isAcademicListPage,
   isUsableTitle as legacy_isUsableTitle,
   normalizeSpaces as legacy_normalizeSpaces,
@@ -28,6 +27,7 @@ import {
   pathSignatureSource as legacy_pathSignatureSource,
 } from '../../legacy/paper/metadata';
 import type { ChromeApi } from '../browser/chrome-api';
+import { isScholarlyPage } from '../extract/scholarly';
 import type { StoredMetadata } from '../match/context-store';
 
 // 전역 chrome(테스트에서는 가짜 객체)을 부를 때 읽는다. 타입만 붙인다(2.18).
@@ -82,7 +82,8 @@ const metadataModule: PaperMetadataApi = {
   extractDcollectionId: legacy_extractDcollectionId as unknown as PaperMetadataApi['extractDcollectionId'],
   // 4.3(PLAN.md 10.1): 추출은 파이프라인(출처 순위 병합)으로 돈다. legacy extractFromDocument는 비교 테스트용으로 4.14까지 남는다.
   extractFromDocument: legacy_extractFromDocumentPipeline as unknown as PaperMetadataApi['extractFromDocument'],
-  hasScholarlyMetadata: legacy_hasScholarlyMetadata as unknown as PaperMetadataApi['hasScholarlyMetadata'],
+  // 4.3: 논문 페이지 판정은 citation_*·Dublin Core 추출기 결과 + JSON-LD ScholarlyArticle(core/extract/scholarly).
+  hasScholarlyMetadata: isScholarlyPage as unknown as PaperMetadataApi['hasScholarlyMetadata'],
   isAcademicListPage: legacy_isAcademicListPage as unknown as PaperMetadataApi['isAcademicListPage'],
   isUsableTitle: legacy_isUsableTitle as unknown as PaperMetadataApi['isUsableTitle'],
   normalizeSpaces: legacy_normalizeSpaces as unknown as PaperMetadataApi['normalizeSpaces'],

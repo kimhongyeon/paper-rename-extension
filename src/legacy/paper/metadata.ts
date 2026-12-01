@@ -2421,11 +2421,21 @@ const RIS_ENTRY_PATTERN = /(^|\n)\s*TY\s{2}-\s*\w/;
 
 // LaTeX 흔적을 걷어낸다. 국내 DB의 BibTeX는 한글을 그대로 담지만,
 // 중괄호 보호({제목})와 이스케이프(\&, \_)는 흔하다.
+// 2.14(PLAN.md S14): 왼쪽부터 한 번에 훑는다. 원래는 \{를 {로 되돌린 뒤 모든 중괄호를 지워
+// 값에 들어 있던 중괄호가 사라졌다. 내보내기(escapeBibtexValue)가 쓰는 \textbackslash{} 등도 되돌린다.
+const LATEX_TEXT_SYMBOLS = { textbackslash: '\\', textasciitilde: '~', textasciicircum: '^' };
+
 function stripLatex(value) {
   return String(value || '')
-    .replace(/\\[a-zA-Z]+\s*/g, ' ')
-    .replace(/\\(.)/g, '$1')
-    .replace(/[{}]/g, '')
+    .replace(
+      /\\(textbackslash|textasciitilde|textasciicircum)(?:\{\}|\s+|(?![A-Za-z]))|\\[a-zA-Z]+\s*|\\(.)|[{}]/g,
+      (match, symbol, escaped) => {
+        if (symbol) return LATEX_TEXT_SYMBOLS[symbol];
+        if (escaped !== undefined) return escaped;
+        if (match === '{' || match === '}') return '';
+        return ' ';
+      },
+    )
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -2458,6 +2468,11 @@ function parseBibtexFields(text) {
       let depth = 0;
       let end = cursor;
       while (end < source.length) {
+        // 이스케이프한 문자(\{, \})는 깊이에 세지 않는다.
+        if (source[end] === '\\') {
+          end += 2;
+          continue;
+        }
         if (source[end] === '{') depth += 1;
         else if (source[end] === '}') {
           depth -= 1;
@@ -2802,6 +2817,31 @@ function fullTitleOf(meta) {
   return sub ? `${main}: ${sub}` : main;
 }
 
+// 2.14(PLAN.md S14): BibTeX 값의 특수 문자를 이스케이프한다. 그대로 두면 짝이 안 맞는 중괄호가 엔트리를 깨뜨리고
+// %는 주석, &·#·_·$는 LaTeX 오류가 된다. 가져올 때는 stripLatex가 되돌린다.
+const BIBTEX_ESCAPES = {
+  '\\': '\\textbackslash{}',
+  '{': '\\{',
+  '}': '\\}',
+  '%': '\\%',
+  '&': '\\&',
+  '#': '\\#',
+  _: '\\_',
+  $: '\\$',
+  '~': '\\textasciitilde{}',
+  '^': '\\textasciicircum{}',
+};
+
+function escapeBibtexValue(value) {
+  return String(value).replace(/[\\{}%&#_$~^]/g, (char) => BIBTEX_ESCAPES[char]);
+}
+
+// url·doi는 BibLaTeX가 글자 그대로 읽는다. 이스케이프하면 역슬래시가 남으므로 그대로 두고,
+// 엔트리를 깨뜨릴 수 있는 중괄호와 역슬래시만 퍼센트 인코딩한다.
+function verbatimBibtexValue(value) {
+  return String(value).replace(/[{}\\]/g, (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`);
+}
+
 function renderBibtex(meta) {
   const data = normalizeMetadata(meta);
   const isThesis = citation.isThesis(data);
@@ -2814,7 +2854,8 @@ function renderBibtex(meta) {
   const push = (key, value) => {
     const text = cleanValue(value);
     if (text) {
-      lines.push(`  ${key} = {${text}}`);
+      const encoded = key === 'url' || key === 'doi' ? verbatimBibtexValue(text) : escapeBibtexValue(text);
+      lines.push(`  ${key} = {${encoded}}`);
     }
   };
   push('author', (Array.isArray(data.authors) ? data.authors : []).join(' and '));

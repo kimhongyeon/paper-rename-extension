@@ -69,8 +69,12 @@ function normalizeSpaces(value) {
         .trim();
 }
 
+// B4(PLAN.md 8절): 원래는 끝의 '.영숫자 1~8자'를 모두 지워 'Intro to Node.js'가 'Intro to Node'가 됐다.
+// 문서 확장자(DOCUMENT_EXTENSIONS)일 때만 지운다.
 function stripKnownExtension(value) {
-  return String(value || '').replace(/\.[A-Za-z0-9]{1,8}$/i, '');
+  const text = String(value || '');
+  const extension = extensionFromFilename(text);
+  return extension && DOCUMENT_EXTENSIONS.test(extension) ? text.slice(0, -extension.length) : text;
 }
 
 function sameTemplate(left, right) {
@@ -292,7 +296,8 @@ function renderFolderPrefix(meta, settings) {
 // 문자 수 한도(사용자 설정, Windows에서 먼저 걸림)와 UTF-8 바이트 한도(macOS/리눅스에서 먼저 걸림)를 함께 적용한다.
 // 2.8(PLAN.md S6): 공통 규칙(core/format/sanitize)을 쓴다. 논문 쪽은 금지 문자를 공백으로 바꾸고 낫표·꺾쇠 안쪽 공백을 붙인다.
 function sanitizeFilenameBase(value, maxBaseLength, maxBaseBytes) {
-  return coreSanitize.sanitizeFilenameBase(stripKnownExtension(value), {
+  // B4: 확장자 떼기는 필드 값 전체가 아니라 원래 파일명에만 한다(renderFilename).
+  return coreSanitize.sanitizeFilenameBase(value, {
     replacement: ' ',
     afterReplace: (text) => text.replace(/\s+([」』〉》≫])/g, '$1').replace(/([「『〈《≪])\s+/g, '$1'),
     maxChars: Number(maxBaseLength) || 180,
@@ -320,8 +325,9 @@ function renderFilename(meta, settings, downloadItem, options) {
     Number.isFinite(byteBudget) && byteBudget > 0 ? Math.max(1, byteBudget - byteLength(extension)) : 0;
   // renderTemplate 내부에서 이미 빈 결과일 때 renderFullCitation 폴백을 수행하므로
   // 여기서 별도로 fallback 계산을 반복하지 않는다
-  const rendered = renderTemplate(Object.assign({}, source, { originalFilename }), activeSettings);
-  const base = sanitizeFilenameBase(rendered || originalFilename || 'paper', maxBaseLength, maxBaseBytes);
+  const originalStem = stripKnownExtension(originalFilename);
+  const rendered = renderTemplate(Object.assign({}, source, { originalFilename: originalStem }), activeSettings);
+  const base = sanitizeFilenameBase(rendered || originalStem || 'paper', maxBaseLength, maxBaseBytes);
   // 길이 한도는 경로 전체가 아니라 파일명 한 조각에 걸리므로,
   // 폴더 접두사는 예산 계산이 끝난 뒤에 붙인다.
   return `${renderFolderPrefix(source, activeSettings)}${base || 'paper'}${extension}`;

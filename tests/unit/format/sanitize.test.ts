@@ -83,15 +83,24 @@ describe('자르기(B8)', () => {
 });
 
 describe('논문·보고서 쪽 sanitizeFilenameBase가 공통 규칙을 쓴다', () => {
-  // 논문 쪽은 확장자처럼 보이는 꼬리(1~8자)를 모두 떼고, 보고서 쪽은 알려진 문서 확장자만 뗀다(원본 동작). 그래서 '.htaccess'는 논문 쪽에서 통째로 확장자로 보고 빈 이름이 된다(호출하는 쪽이 다른 이름으로 대신한다).
+  // 보고서 쪽은 알려진 문서 확장자를 뗀 뒤 정리한다. 논문 쪽은 B4(2.16)부터 확장자를 떼지 않는다(원래 파일명에서만
+  // renderFilename이 문서 확장자를 뗀다). 원래는 '.영숫자 1~8자' 꼬리를 모두 떼 '.htaccess'가 빈 이름이 됐다.
   it.each([
-    ['논문', (v: string, max: number) => paperFilename.sanitizeFilenameBase(v, max, 0), 'afdp', ''],
-    ['보고서', (v: string, max: number) => reportFilename.sanitizeFilenameBase(v, max, 0), 'afdp.exe', 'htaccess'],
-  ])('%s', (_label, sanitize, hiddenExe, dotFile) => {
-    expect(sanitize('a\u202Efdp.exe', 180)).toBe(hiddenExe);
-    expect(sanitize('CON.pdf', 180)).toBe('_CON');
-    expect(sanitize('.htaccess', 180)).toBe(dotFile);
-    expect(sanitize('\u1112\u1161\u11AB\u1100\u1173\u11AF.pdf', 180)).toBe('한글');
+    [
+      '논문',
+      (v: string, max: number) => paperFilename.sanitizeFilenameBase(v, max, 0),
+      { hiddenExe: 'afdp.exe', reserved: '_CON.pdf', dotFile: 'htaccess', hangul: '한글.pdf' },
+    ],
+    [
+      '보고서',
+      (v: string, max: number) => reportFilename.sanitizeFilenameBase(v, max, 0),
+      { hiddenExe: 'afdp.exe', reserved: '_CON', dotFile: 'htaccess', hangul: '한글' },
+    ],
+  ])('%s', (_label, sanitize, expected) => {
+    expect(sanitize('a\u202Efdp.exe', 180)).toBe(expected.hiddenExe);
+    expect(sanitize('CON.pdf', 180)).toBe(expected.reserved);
+    expect(sanitize('.htaccess', 180)).toBe(expected.dotFile);
+    expect(sanitize('\u1112\u1161\u11AB\u1100\u1173\u11AF.pdf', 180)).toBe(expected.hangul);
     expect(sanitize(`${'가'.repeat(9)}${EMOJI}`, 10)).toBe('가'.repeat(9));
   });
 

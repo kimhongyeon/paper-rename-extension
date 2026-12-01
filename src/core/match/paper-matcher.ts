@@ -1,0 +1,276 @@
+// 논문 다운로드가 어느 탭의 어느 논문 정보와 짝인지 정한다 (PLAN.md 8.1, 2.18).
+// src/legacy/paper/background-core.ts에서 옮겼다. 본문은 그대로이고 타입만 붙였다.
+// 상태(store)는 팩토리 인스턴스가 넘기고, legacy 모듈의 값·함수는 deps로 받는다(core는 legacy를 import하지 않는다).
+// paper-match.ts(상태 없는 판정)와 나눈 것은 tab-graph가 paper-match를 쓰기 때문에 순환 import를 피하려는 것이다.
+import {
+  academicSourceUrl,
+  isAcademicSite,
+  isKnownAcademicSite,
+  looksLikeReportSite,
+  sameUrl,
+} from '../sites/site-policy';
+import type { ContextEntry, ContextStore, StoredContext } from './context-store';
+import { hostnameOf, isDocumentDownload, siteKey, VIEWER_LIKE_PATTERN, type DownloadLike } from './paper-match';
+import * as tabGraph from './tab-graph';
+import { validTabId } from './tab-graph';
+
+export interface FocusInfo {
+  focusedTabId?: number;
+  activeTabIds?: number[];
+}
+
+export interface PaperMatchDeps {
+  /** 논문 정보에 쓸 만한 서지가 있는가(background-core의 hasContextMetadata) */
+  hasContextMetadata(context: StoredContext | null | undefined): boolean;
+  /** 같은 학술 DB인지 볼 때 쓰는 호스트 패턴(논문 constants.KNOWN_HOST_PATTERNS) */
+  knownHostPatterns: readonly RegExp[];
+}
+
+// 2.1: 논문 쪽이 손을 떼는 판단이라 느슨한 판정을 쓴다(PLAN.md S1). 논문 constants.isBlacklistedSite와 같다.
+const isBlacklistedSite = looksLikeReportSite;
+
+export function createPaperMatcher(store: ContextStore, deps: PaperMatchDeps) {
+  const graph = store.graph;
+
+  function lineageLink(childTabId: unknown, ancestorTabId: unknown) {
+    return tabGraph.lineageLink(graph, childTabId, ancestorTabId);
+  }
+
+  function hasExplicitContextMatch(context: StoredContext | null | undefined, item: DownloadLike | null | undefined) {
+    if (!context || !item) return false;
+    const same = sameUrl;
+    return (
+      [item.url, item.finalUrl].some((url) => same(context.downloadUrl, url)) ||
+      [item.referrer, item.tabUrl].some((url) => same(context.pageUrl, url))
+    );
+  }
+
+  function isTrustedPaperContext(context: StoredContext | null | undefined): boolean {
+    return Boolean(
+      context &&
+      !isBlacklistedSite(context.pageUrl) &&
+      (isKnownAcademicSite(context.pageUrl) || context.scholarly === true) &&
+      deps.hasContextMetadata(context) &&
+      Boolean(context.metadata && context.metadata.titleMain),
+    );
+  }
+
+  function sameKnownPaperHost(left: unknown, right: unknown): boolean {
+    const leftHost = hostnameOf(academicSourceUrl(left));
+    const rightHost = hostnameOf(academicSourceUrl(right));
+    if (!leftHost || !rightHost) {
+      return false;
+    }
+    const knownHosts = deps.knownHostPatterns || [];
+    return knownHosts.some((pattern) => pattern.test(leftHost) && pattern.test(rightHost));
+  }
+
+  function isActiveTabEntry(entry: ContextEntry | null | undefined, focusInfo: FocusInfo | null | undefined): boolean {
+    if (!focusInfo || !Array.isArray(focusInfo.activeTabIds)) {
+      return true;
+    }
+    const tabId = entry && entry.tabId;
+    if (!Number.isInteger(tabId) || (tabId as number) < 0) {
+      return true;
+    }
+    return focusInfo.activeTabIds.includes(tabId as number);
+  }
+
+  // 같은 탭이 그 컨텍스트를 담은 뒤 다른 페이지로 옮겨 갔고, 다운로드가 그 새 페이지에서
+  // 시작됐다면(referrer가 탭의 현재 주소) 예전 논문 정보는 이 다운로드와 무관하다.
+  function navigatedAwayFrom(
+    entry: ContextEntry | null | undefined,
+    downloadItem: DownloadLike | null | undefined,
+  ): boolean {
+    if (!entry || !entry.context || !downloadItem || !validTabId(downloadItem.tabId)) {
+      return false;
+    }
+    const top = graph.tops[String(downloadItem.tabId)];
+    const referrer = downloadItem.referrer || '';
+    const same = sameUrl;
+    if (!top || entry.context.capturedAt >= top.at || same(top.url, entry.context.pageUrl)) {
+      return false;
+    }
+    // 2.10b: 컨텍스트를 담은 뒤 탭이 주소가 보이지 않는 페이지로 옮겨 갔다. 다운로드가 그 논문 페이지나
+    // 학술 사이트에서 시작된 것이 아니면 예전 논문과 무관하다고 본다(출처를 모르면 옮겨 간 쪽으로 본다).
+    if (top.hidden) {
+      return !(referrer && (same(referrer, entry.context.pageUrl) || isAcademicSite(referrer)));
+    }
+    // 탭이 그 PDF 자체를 띄우고 있다(상세페이지 → PDF로 이동 → 저장). 이건 같은 논문이다.
+    if (same(top.url, downloadItem.url) || same(top.url, downloadItem.finalUrl)) {
+      return false;
+    }
+    if (referrer) {
+      return same(referrer, top.url);
+    }
+    // 출처가 비어 있으면, 탭이 다른 사이트로 옮겨 갔는지로 판단한다.
+    return siteKey(top.url) !== siteKey(entry.context.pageUrl) && !isAcademicSite(top.url);
+  }
+
+  // 크롬의 DownloadItem에는 탭 ID가 없다. 다운로드가 어느 탭에서 시작됐는지 알아낸다.
+  //   1) referrer(다운로드를 시작한 페이지)가 지금 어느 탭의 주소이거나, 어느 탭에서 담은 페이지인가
+  //   2) 그 PDF를 띄워 둔 탭이 있는가(PDF 뷰어에서 저장)
+  // 탭 주소는 등록·허용 사이트에서만 보인다(2.10b, tabs 권한 없음). 2.10b 전에는 webNavigation으로 "다운로드 주소로
+  // 막 이동한 탭"도 찾았지만 권한을 빼며 없앴다. 그런 다운로드는 컨텍스트의 주소·논문 ID 일치로 짝짓는다.
+  function resolveDownloadTabId(downloadItem: DownloadLike | null | undefined): number {
+    if (!downloadItem) return -1;
+    if (validTabId(downloadItem.tabId)) return downloadItem.tabId;
+    const same = sameUrl;
+    const newest = (list: Array<{ tabId: number; at: number }>) => list.sort((a, b) => b.at - a.at)[0];
+    const referrer = downloadItem.referrer || '';
+    if (referrer) {
+      const byTop = newest(
+        Object.entries(graph.tops)
+          .filter(([, top]) => top && same(top.url, referrer))
+          .map(([tabId, top]) => ({ tabId: Number(tabId), at: top.at })),
+      );
+      if (byTop) return byTop.tabId;
+      const byContext = newest(
+        store.pendingContexts
+          .concat(store.pageContexts)
+          .filter((entry) => entry && entry.context && validTabId(entry.tabId) && same(entry.context.pageUrl, referrer))
+          .map((entry) => ({ tabId: entry.tabId, at: entry.context.capturedAt })),
+      );
+      if (byContext) return byContext.tabId;
+    }
+    const urls = [downloadItem.url, downloadItem.finalUrl].filter(Boolean);
+    const byViewer = newest(
+      Object.entries(graph.tops)
+        .filter(([, top]) => top && urls.some((url) => same(top.url, url)))
+        .map(([tabId, top]) => ({ tabId: Number(tabId), at: top.at })),
+    );
+    return byViewer ? byViewer.tabId : -1;
+  }
+
+  function withResolvedTab<T extends DownloadLike | null | undefined>(downloadItem: T): T {
+    if (!downloadItem || validTabId(downloadItem.tabId)) return downloadItem;
+    const tabId = resolveDownloadTabId(downloadItem);
+    return validTabId(tabId) ? (Object.assign({}, downloadItem, { tabId, tabIdResolved: true }) as T) : downloadItem;
+  }
+
+  // 2.10b(PLAN.md S8.4 2번): 다운로드를 시작한 페이지의 주소가 보이지 않으면(허용하지 않은 뷰어 등)
+  // referrer로 탭을 찾을 수 없다. 그때는 다운로드 순간 사용자가 보고 있는 탭을 그 탭으로 본다. 단 다음이 모두 맞을 때만:
+  // - 다운로드에 referrer가 있다(어느 페이지에서 시작했는지 모르면 활성 탭만으로 정하지 않는다)
+  // - 그 탭이 주소가 보이지 않는 페이지에 있다는 기록이 있다. 주소가 보이는 탭이었다면 referrer로 찾았을 것이다.
+  function withFocusedTab<T extends DownloadLike | null | undefined>(
+    downloadItem: T,
+    focusInfo: FocusInfo | null | undefined,
+  ): T {
+    if (!downloadItem || validTabId(downloadItem.tabId) || !downloadItem.referrer) return downloadItem;
+    const tabId = focusInfo && focusInfo.focusedTabId;
+    if (!validTabId(tabId)) return downloadItem;
+    const top = graph.tops[String(tabId)];
+    if (!top || !top.hidden) return downloadItem;
+    return Object.assign({}, downloadItem, { tabId, tabIdResolved: true, tabIdFromFocus: true }) as T;
+  }
+
+  // 지금 보고 있는 탭으로 다운로드의 탭을 정해야 할 수도 있는가(포커스 조회를 문 앞에서 먼저 할지).
+  function mayNeedFocusedTab(downloadItem: DownloadLike | null | undefined): boolean {
+    return Boolean(
+      downloadItem &&
+      !validTabId(downloadItem.tabId) &&
+      downloadItem.referrer &&
+      isDocumentDownload(downloadItem) &&
+      store.pendingContexts.some((entry) => entry && isTrustedPaperContext(entry.context)),
+    );
+  }
+
+  // 다운로드가 그 논문 페이지에서 시작됐다고 볼 수 있는가(같은 사이트에서 시작했거나 출처를 모름).
+  function referrerFitsContext(
+    entry: ContextEntry | null | undefined,
+    downloadItem: DownloadLike | null | undefined,
+  ): boolean {
+    const referrer = downloadItem && downloadItem.referrer;
+    if (!referrer) return true;
+    const pageUrl = entry && entry.context && entry.context.pageUrl;
+    if (sameUrl(referrer, pageUrl)) return true;
+    if (isAcademicSite(referrer)) return true;
+    const left = siteKey(referrer);
+    return Boolean(left && left === siteKey(pageUrl));
+  }
+
+  // 새 탭이 열린 뒤 곧바로(리디렉션 포함) 도착한 페이지에서 받은 것인가. 자식 탭에서 한참 뒤
+  // 다른 사이트로 옮겨 다니다 받은 파일까지 부모 논문 이름을 붙이지 않기 위한 조건이다.
+  function childStayedOnViewer(
+    downloadItem: DownloadLike | null | undefined,
+    link: { at: number } | null | undefined,
+  ): boolean {
+    const top = graph.tops[String(downloadItem && downloadItem.tabId)];
+    if (!top || !link || top.at - link.at <= 15000) return true;
+    // 2.10b: 주소가 보이지 않는 페이지가 한참 뒤에 떴다.
+    // - 처음부터 주소가 보이지 않은 탭(허용하지 않은 뷰어)은 언제 열렸는지 알 수 없으므로(첫 로딩이 느릴 수 있다)
+    //   시간으로 거르지 않고 뷰어 모양 판정(childLooksLikeViewer, referrer 기준)에 맡긴다.
+    // - 주소가 보이던 탭이 나중에 숨은 페이지로 갔으면, 다운로드를 시작한 페이지가 학술 사이트일 때만 뷰어로 본다.
+    if (top.hidden) {
+      if (!top.firstUrl) return true;
+      return Boolean(downloadItem && downloadItem.referrer && isAcademicSite(downloadItem.referrer));
+    }
+    // 같은 사이트 안에서 주소만 바뀐 것(뷰어의 쪽 넘김 등)이거나 학술 사이트면 계속 뷰어로 본다.
+    return siteKey(top.url) === top.firstSite || isAcademicSite(top.url);
+  }
+
+  // 자식 탭이 부모 논문의 원문을 띄운 창으로 보이는가. 학술 사이트이거나, 부모와 같은 사이트이거나,
+  // 주소가 뷰어·원문·PDF 모양일 때만 부모 논문 이름을 물려준다(아무 새 탭에나 붙이지 않도록).
+  function childLooksLikeViewer(
+    downloadItem: DownloadLike | null | undefined,
+    entry: ContextEntry | null | undefined,
+  ): boolean {
+    const top = graph.tops[String(downloadItem && downloadItem.tabId)];
+    // 2.10b: 탭의 주소가 한 번도 보이지 않았으면(허용하지 않은 뷰어) 다운로드를 시작한 페이지 주소(referrer)로 판단한다.
+    const first = (top && (top.firstUrl || top.url)) || (downloadItem && downloadItem.referrer) || '';
+    if (!first) return true;
+    if (
+      isAcademicSite(first) ||
+      [downloadItem && downloadItem.url, downloadItem && downloadItem.finalUrl].some(
+        (url) => url && isAcademicSite(url),
+      )
+    )
+      return true;
+    if (siteKey(first) && siteKey(first) === siteKey(entry && entry.context && entry.context.pageUrl)) return true;
+    try {
+      const parsed = new URL(first);
+      return VIEWER_LIKE_PATTERN.test(decodeURIComponent(parsed.pathname + parsed.search));
+    } catch (_error) {
+      return false;
+    }
+  }
+
+  // 같은 탭이거나 그 탭을 연 조상 탭에서 온 신뢰할 만한 논문 정보가 있는가.
+  function hasRelatedTrustedContext(downloadItem: DownloadLike | null | undefined): boolean {
+    if (!downloadItem || !validTabId(downloadItem.tabId)) {
+      return false;
+    }
+    return store.pendingContexts.some((entry) => {
+      if (!entry || !isTrustedPaperContext(entry.context)) return false;
+      if (entry.tabId === downloadItem.tabId) {
+        return !navigatedAwayFrom(entry, downloadItem) && referrerFitsContext(entry, downloadItem);
+      }
+      const link = lineageLink(downloadItem.tabId, entry.tabId);
+      return Boolean(
+        link &&
+        entry.context.capturedAt <= link.at + 2000 &&
+        childStayedOnViewer(downloadItem, link) &&
+        childLooksLikeViewer(downloadItem, entry),
+      );
+    });
+  }
+
+  return {
+    lineageLink,
+    hasExplicitContextMatch,
+    isTrustedPaperContext,
+    sameKnownPaperHost,
+    isActiveTabEntry,
+    navigatedAwayFrom,
+    resolveDownloadTabId,
+    withResolvedTab,
+    withFocusedTab,
+    mayNeedFocusedTab,
+    referrerFitsContext,
+    childStayedOnViewer,
+    childLooksLikeViewer,
+    hasRelatedTrustedContext,
+  };
+}
+
+export type PaperMatcher = ReturnType<typeof createPaperMatcher>;

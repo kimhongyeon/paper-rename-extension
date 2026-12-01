@@ -15,10 +15,20 @@ export const PAGE_CONTEXTS_STORAGE_KEY = 'paperRenamePageContexts';
 export const TAB_GRAPH_STORAGE_KEY = 'paperRenameTabGraph';
 export const TAB_GRAPH_PERSIST_DELAY_MS = 300;
 
+export interface StoredMetadata {
+  titleMain?: string;
+  originalFilename?: string;
+  [key: string]: unknown;
+}
+
 export interface StoredContext {
   capturedAt: number;
   pageUrl?: string;
   downloadUrl?: string;
+  originalFilename?: string;
+  scholarly?: boolean;
+  source?: string;
+  metadata?: StoredMetadata;
   [key: string]: unknown;
 }
 

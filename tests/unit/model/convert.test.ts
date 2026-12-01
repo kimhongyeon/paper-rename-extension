@@ -1,0 +1,119 @@
+// 3.2(PLAN.md 9.1): 기존 두 메타데이터 → BibItem. 입력은 실제 추출기가 e2e 픽스처에서 만든 값을 쓴다.
+import fs from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { fromPaperMetadata, fromReportContext, issuedFrom, namesFrom, pageFrom } from '../../../src/core/model/convert';
+import * as metadata from '../../../src/legacy/paper/metadata';
+import * as extractors from '../../../src/legacy/report/page-extractors';
+
+const extract = (html: string, url: string) =>
+  (
+    metadata as unknown as { extractFromDocument(doc: Document, url: string): Record<string, unknown> }
+  ).extractFromDocument(new DOMParser().parseFromString(html, 'text/html'), url);
+const fixture = (name: string) => fs.readFileSync(`e2e/fixtures/${name}.html`, 'utf8');
+
+describe('fromPaperMetadata', () => {
+  it('학술지 논문(RISS 픽스처): 부제·권호·쪽을 옮긴다', () => {
+    const url = 'https://www.riss.kr/search/detail/DetailView.do?control_no=A';
+    expect(fromPaperMetadata(extract(fixture('riss'), url))).toEqual({
+      type: 'article-journal',
+      title: '근대 문학의 매체성과 독자',
+      subtitle: '잡지 문화를 중심으로',
+      author: [{ literal: '김영희' }, { literal: '박철수' }],
+      issued: { year: 2025 },
+      containerTitle: '한국문학연구',
+      volume: '42',
+      issue: '3',
+      page: '15-42',
+      publisher: '한국문학회',
+      URL: url,
+    });
+  });
+
+  it('학위논문(RISS 학위논문 DOM): type thesis, 수여 기관이 발행기관, 학위는 genre로', () => {
+    const html = `<html><head><title>학위논문 제목</title></head><body>
+      <section id="thesisInfoDiv"><h3 class="title">학위논문 제목</h3><ul>
+      <li><span class="strong">저자</span> 홍길동</li>
+      <li><span class="strong">학위논문사항</span> 한국대학교 일반대학원, 고고학과, 국내석사, 2025</li>
+      <li><span class="strong">발행년도</span> 2025</li></ul></section></body></html>`;
+    const item = fromPaperMetadata(
+      extract(html, 'https://www.riss.kr/search/detail/DetailView.do?p_mat_type=be54d9b8bc7cdb09'),
+    );
+    expect(item.type).toBe('thesis');
+    expect(item.title).toBe('학위논문 제목');
+    expect(item.author).toEqual([{ literal: '홍길동' }]);
+    expect(item.genre).toBe('석사학위논문');
+    expect(item.publisher).toMatch(/한국대학교/);
+    expect(item.containerTitle).toBeUndefined();
+  });
+
+  it('빈 값은 필드를 만들지 않는다', () => {
+    expect(fromPaperMetadata({ titleMain: '제목', authors: [], doi: '' })).toEqual({ type: 'unknown', title: '제목' });
+    expect(fromPaperMetadata(null)).toEqual({ type: 'unknown' });
+  });
+});
+
+describe('fromReportContext', () => {
+  it('보고서 컨텍스트: reportTitle → title, agency → publisher, type report', () => {
+    expect(
+      fromReportContext({
+        reportTitle: '울산 서하리 240-1번지 유적',
+        year: '2023',
+        agency: '(재)한울문화유산연구원',
+        permitNumber: '2022-0123',
+        siteName: '서하리 유적',
+        province: '울산',
+        district: '울주군',
+        submittedDate: '2023-05-01',
+        sequenceNumber: '2',
+        attachmentTitle: '도판',
+        pageUrl: 'https://www.heritage.go.kr/x',
+      }),
+    ).toEqual({
+      type: 'report',
+      title: '울산 서하리 240-1번지 유적',
+      issued: { year: 2023 },
+      publisher: '(재)한울문화유산연구원',
+      permitNumber: '2022-0123',
+      siteName: '서하리 유적',
+      province: '울산',
+      district: '울주군',
+      submittedDate: '2023-05-01',
+      sequenceNumber: '2',
+      attachmentTitle: '도판',
+      URL: 'https://www.heritage.go.kr/x',
+    });
+  });
+
+  it('보고서 페이지 표에서 읽은 사실도 그대로 옮긴다(실제 추출기)', () => {
+    const doc = new DOMParser().parseFromString(
+      `<table><tr><th>보고서명</th><td>경주 월성 발굴조사 보고서</td></tr><tr><th>발행기관</th><td>국립경주문화유산연구소</td></tr><tr><th>발행년도</th><td>2021</td></tr></table>`,
+      'text/html',
+    );
+    const facts = extractors.extractTableFactsFromDocument(doc);
+    const item = fromReportContext(facts);
+    expect(item.type).toBe('report');
+    expect(item.title).toBe(facts.reportTitle);
+    expect(item.publisher).toBe(facts.agency);
+    expect(item.issued).toEqual({ year: 2021 });
+  });
+
+  it('연도가 없으면 제출일의 연도를 쓴다', () => {
+    expect(fromReportContext({ reportTitle: 'x', submittedDate: '2020.03.04' }).issued).toEqual({ year: 2020 });
+  });
+});
+
+describe('helpers', () => {
+  it('namesFrom은 이름을 나누지 않는다', () => {
+    expect(namesFrom(['Gil-dong Hong', ' 김영희 ', ''])).toEqual([{ literal: 'Gil-dong Hong' }, { literal: '김영희' }]);
+  });
+  it('issuedFrom은 연·월·일을 읽는다', () => {
+    expect(issuedFrom('2023-05-01')).toEqual({ year: 2023, month: 5, day: 1 });
+    expect(issuedFrom('2023년 5월')).toEqual({ year: 2023, month: 5 });
+    expect(issuedFrom('미상')).toBeUndefined();
+  });
+  it('pageFrom', () => {
+    expect(pageFrom('15', '42')).toBe('15-42');
+    expect(pageFrom('15', '15')).toBe('15');
+    expect(pageFrom('', '42')).toBe('');
+  });
+});

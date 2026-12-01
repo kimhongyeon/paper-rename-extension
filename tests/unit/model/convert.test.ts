@@ -172,4 +172,9 @@ describe('toPaperMetadata (4.3)', () => {
     expect(noInstitution.publisher).toBe('고고학과 석사학위논문');
     expect(noInstitution.thesisInstitution).toBeUndefined();
   });
+  it('4.4: 페이지 글의 언어(language)를 옮기고 되돌린다', () => {
+    const item = { type: 'article-journal' as const, title: 'Roman Concrete', containerTitle: 'JAS', language: 'en' };
+    expect(toPaperMetadata(item).language).toBe('en');
+    expect(fromPaperMetadata(toPaperMetadata(item))).toEqual(item);
+  });
 });

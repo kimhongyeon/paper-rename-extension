@@ -7,6 +7,7 @@
 // 콘텐츠 스크립트에서 돈다: 템플릿 엔진·zod를 가져오지 않는다.
 import { textOf, type ParentNodeLike } from './text';
 import { splitAuthors } from '../locale/ko/text';
+import { detectPageLanguage } from './page-language';
 import { runExtractors, type ExtractResult } from './pipeline';
 import type { ExtractInput, Extractor } from './types';
 import { bodyYear, extractAuthorsBySelector, extractTitle } from './heuristic/fallback';
@@ -90,7 +91,13 @@ export function paperExtractors(siteSource: string): Extractor[] {
   return [...STANDARD_EXTRACTORS, tableLabelExtractor, siteDomExtractor(siteSource), heuristicExtractor(siteSource)];
 }
 
-/** 논문 페이지 하나를 추출한다. siteSource는 legacy 출처 이름(사이트 DOM·제목 선택자를 고른다). */
+/**
+ * 논문 페이지 하나를 추출한다. siteSource는 legacy 출처 이름(사이트 DOM·제목 선택자를 고른다).
+ * 4.4: 페이지 글의 언어를 한 번 정해 추출기에 넘기고(추출 규칙을 고른다) 결과 서지의 language에 남긴다.
+ */
 export function extractPaper(input: ExtractInput, siteSource: string): ExtractResult {
-  return runExtractors(input, paperExtractors(siteSource));
+  const language = input.language || input.adapter?.language || detectPageLanguage(input.document, siteSource);
+  const result = runExtractors({ ...input, language }, paperExtractors(siteSource));
+  result.item.language = language;
+  return result;
 }

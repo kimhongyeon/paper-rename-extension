@@ -20,6 +20,8 @@ export interface ExtractInput {
   document: Document;
   url: URL;
   adapter?: SiteAdapter;
+  /** 페이지 글의 언어(core/extract/page-language). 없으면 추출기가 문서에서 정한다 */
+  language?: string;
 }
 
 export interface Extractor {

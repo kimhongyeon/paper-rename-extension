@@ -21,6 +21,8 @@ export interface PaperMetadataLike {
   thesisInstitution?: unknown;
   thesisDept?: unknown;
   thesisDegree?: unknown;
+  /** 페이지 글의 언어(4.4) */
+  language?: unknown;
 }
 
 /** 보고서 컨텍스트의 모양(쓰는 필드만) */
@@ -120,6 +122,7 @@ export function fromPaperMetadata(meta: PaperMetadataLike | null | undefined): B
   setIf(item, 'page', pageFrom(source.pageFirst, source.pageLast));
   setIf(item, 'DOI', text(source.doi));
   setIf(item, 'URL', text(source.pageUrl));
+  setIf(item, 'language', text(source.language));
   if (type === 'thesis') {
     // 학위논문은 수여 기관이 발행기관이다. 수여 기관이 따로 없으면 발행기관 문구를 그대로 둔다.
     setIf(item, 'publisher', text(source.thesisInstitution) || text(source.publisher));
@@ -166,6 +169,7 @@ export interface PaperMetadataFields {
   thesisInstitution?: string;
   thesisDept?: string;
   thesisDegree?: string;
+  language?: string;
 }
 
 function nameText(name: Name): string {
@@ -198,6 +202,7 @@ export function toPaperMetadata(item: BibItem): PaperMetadataFields {
     set('pageLast', last);
   }
   set('doi', text(item.DOI));
+  set('language', text(item.language));
   if (item.type === 'thesis') {
     const institution = text(item.publisher);
     const department = text(item.department);

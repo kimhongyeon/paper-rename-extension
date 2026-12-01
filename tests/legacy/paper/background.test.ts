@@ -10,6 +10,7 @@ import * as citation from '../../../src/legacy/paper/citation';
 import * as constants from '../../../src/legacy/paper/constants';
 import * as filename from '../../../src/legacy/paper/filename';
 import * as metadata from '../../../src/legacy/paper/metadata';
+import { renderPaperBibtex, renderPaperRis } from '../../../src/core/format/paper-export';
 
 void citation;
 void constants;
@@ -1277,8 +1278,8 @@ it('many co-authors pass validation and abbreviate to et al. in Korean while exp
   const rendered = filename.renderFilename(manyMeta, filename.safeSettings(), { filename: 'paper.pdf' });
   assert.ok(rendered.startsWith('장재원 외 11명, 2025,'));
   // BibTeX / RIS 내보내기는 모든 저자를 보존해야 한다.
-  assert.ok(metadata.renderBibtex(manyMeta).includes('윤지후'));
-  assert.ok(metadata.renderRis(manyMeta).includes('AU  - 윤지후'));
+  assert.ok(renderPaperBibtex(manyMeta).includes('윤지후'));
+  assert.ok(renderPaperRis(manyMeta).includes('AU  - 윤지후'));
 
   const westernCoauthors = ['Christopher Alexander', 'Elizabeth Montgomery', 'Benjamin Franklin'];
   assert.equal(

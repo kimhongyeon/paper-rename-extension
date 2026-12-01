@@ -1,6 +1,7 @@
 // @ts-nocheck -- 1단계 이식 코드. 타입은 해당 코드를 다시 쓰는 단계에서 붙인다(PLAN.md 6.4).
 // 원본: legacy-archreport/src/filename.js. 1단계 이식: 본문 로직은 그대로 두고 모듈 형식만 바꿨다.
 import * as coreSanitize from '../../core/format/sanitize';
+import * as coreRender from '../../core/format/render';
 
 const FIELD_LABELS = {
   reportTitle: '보고서제목',
@@ -168,21 +169,6 @@ function sanitizeFilenameBase(value, maxLength, maxBytes) {
   });
 }
 
-function resolveSeparator(token) {
-  if (!token) {
-    return '';
-  }
-  if (token.value === 'custom') {
-    return String(token.text || '');
-  }
-  return SEPARATOR_VALUES[token.value] || String(token.text || token.value || '');
-}
-
-function fieldValue(field, context) {
-  const value = context && Object.prototype.hasOwnProperty.call(context, field) ? context[field] : '';
-  return stripKnownExtension(normalizeSpaces(value));
-}
-
 function deriveAttachmentTitle(reportTitle, fileTitle, originalFilename) {
   const fileStem = stripKnownExtension(normalizeSpaces(fileTitle || originalFilename || ''));
   const report = normalizeSpaces(reportTitle);
@@ -234,44 +220,15 @@ function withDerivedContext(context) {
   return next;
 }
 
+// 3.4(PLAN.md 9.2): 본문은 새 템플릿 엔진(core/format/render)이 만든다. legacy 설정을 새 템플릿으로 바꿔 그린다
+// (괄호 칩은 짝으로 동작한다, B12). 정리·길이 제한은 그대로 여기서 한다.
 function renderTemplate(context, settings, maxLength, maxBytes) {
   const activeSettings = settings && Array.isArray(settings.template) ? settings : DEFAULT_SETTINGS;
-  const derivedContext = withDerivedContext(context);
-
-  let output = '';
-  let pendingSeparator = '';
-  let hasValue = false;
-
-  for (const token of activeSettings.template) {
-    if (!token || !token.kind) {
-      continue;
-    }
-
-    if (token.kind === 'separator') {
-      pendingSeparator = resolveSeparator(token);
-      continue;
-    }
-
-    let value = '';
-    if (token.kind === 'field') {
-      value = fieldValue(token.value, derivedContext);
-    } else if (token.kind === 'text') {
-      value = normalizeSpaces(token.value || token.text || '');
-    }
-
-    if (!value) {
-      continue;
-    }
-
-    if (hasValue) {
-      output += pendingSeparator || '';
-    }
-    output += value;
-    hasValue = true;
-    pendingSeparator = '';
-  }
-
-  return sanitizeFilenameBase(output, maxLength, maxBytes);
+  return sanitizeFilenameBase(
+    coreRender.renderReportText(withDerivedContext(context), activeSettings),
+    maxLength,
+    maxBytes,
+  );
 }
 
 function fallbackBase(context, maxLength, maxBytes) {

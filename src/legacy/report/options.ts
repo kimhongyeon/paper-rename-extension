@@ -1,6 +1,7 @@
 // @ts-nocheck -- 1단계 이식 코드. 3단계 React 재설계(3.10·3.11)에서 대체된다.
 // 원본: legacy-archreport/options/options.js. 1단계 이식: 즉시 실행 함수를 내보내는 함수로 바꾸고 전역 모듈 참조를 import로 바꿨다.
 // 공존 프로토콜 연결 표시(showCoopStatus)는 상대 확장이 없어져 지웠다. 그 밖의 본문은 그대로다.
+import { renderReportCitation } from '../../core/format/render';
 import * as constants from './constants';
 import * as filename from './filename';
 
@@ -492,23 +493,13 @@ export function startReportOptions() {
       return unusableMetadataPattern.test(normalized) ? '' : normalized;
     };
 
-    const formatCitation = (meta) => {
-      const parts = [];
-      const agency = cleanMetadataValue(meta && meta.agency);
-      const year = cleanMetadataValue(meta && meta.year);
-      const reportTitle = cleanMetadataValue(meta && meta.reportTitle);
-
-      if (agency) {
-        parts.push(agency);
-      }
-      if (year) {
-        parts.push(year);
-      }
-      if (reportTitle) {
-        parts.push(`『${reportTitle}』`);
-      }
-      return parts.join(', ');
-    };
+    // 3.4: 새 엔진의 보고서 인용문 템플릿으로 만든다("발행기관, 연도, 『제목』"). 쓸 수 없는 값은 먼저 거른다.
+    const formatCitation = (meta) =>
+      renderReportCitation({
+        agency: cleanMetadataValue(meta && meta.agency),
+        year: cleanMetadataValue(meta && meta.year),
+        reportTitle: cleanMetadataValue(meta && meta.reportTitle),
+      });
 
     const isUsableReportMetadata = (meta) => {
       const title = filename.normalizeSpaces(meta && meta.reportTitle);

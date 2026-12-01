@@ -1,8 +1,8 @@
 // @ts-nocheck -- 1단계 이식 코드. 3단계 새 템플릿 엔진으로 대체되고 3.12에서 삭제되므로 타입을 붙이지 않는다(PLAN.md 6.4).
 // 원본: legacy-paper/src/filename.js. 1단계 이식: 본문 로직은 그대로 두고 모듈 형식만 바꿨다.
 import * as constants from './constants';
-import * as citation from './citation';
 import * as coreSanitize from '../../core/format/sanitize';
+import * as coreRender from '../../core/format/render';
 
 const FIELD_LABELS = {
   authors: '저자',
@@ -62,14 +62,6 @@ const OLD_DEFAULT_TEMPLATE = [
 
 function clone(value) {
   return JSON.parse(JSON.stringify(value));
-}
-
-function normalizeSpaces(value) {
-  return citation.normalizeSpaces
-    ? citation.normalizeSpaces(value)
-    : String(value || '')
-        .replace(/\s+/g, ' ')
-        .trim();
 }
 
 // B4(PLAN.md 8절): 원래는 끝의 '.영숫자 1~8자'를 모두 지워 'Intro to Node.js'가 'Intro to Node'가 됐다.
@@ -207,72 +199,10 @@ function resolveSeparator(token) {
   return SEPARATOR_VALUES[token.value] || String(token.text || token.value || '');
 }
 
-// B1(PLAN.md 8절): 값 사이의 연속 구분자. 원래는 마지막 구분자만 남겨 APA의 ')' + ', '가 ', '가 되고
-// ' ' + '('의 공백이 사라졌다(`김영희·박철수(2025, 「제목」`). 이제
-// - 괄호가 아닌 구분자는 앞의 괄호 뒤에 붙은 '괄호가 아닌 꼬리'만 바꾼다(빈 필드를 건너뛸 때 마지막 것이 이긴다).
-// - 괄호는 접지 않고 붙인다. 단 닫는 괄호가 아직 값이 없는 여는 괄호를 만나면 둘 다 지운다(빈 괄호 방지).
-const OPENING_BRACKETS = '([{';
-const CLOSING_BRACKETS = ')]}';
-
-function addSeparator(pending, separator) {
-  if (!separator) return pending;
-  const isBracket = separator.length === 1 && (OPENING_BRACKETS + CLOSING_BRACKETS).includes(separator);
-  if (!isBracket) {
-    const lastBracket = Math.max(
-      ...[...OPENING_BRACKETS, ...CLOSING_BRACKETS].map((bracket) => pending.lastIndexOf(bracket)),
-    );
-    return pending.slice(0, lastBracket + 1) + separator;
-  }
-  const closingIndex = CLOSING_BRACKETS.indexOf(separator);
-  if (closingIndex >= 0) {
-    const opener = pending.lastIndexOf(OPENING_BRACKETS[closingIndex]);
-    if (opener >= 0) {
-      // 여는 괄호와 이 닫는 괄호 사이에 값이 없었다. 둘 다 지우고 여는 괄호 앞의 구분자를 남긴다.
-      return pending.slice(0, opener);
-    }
-  }
-  return pending + separator;
-}
-
-function openingBrackets(pending) {
-  return [...pending].filter((char) => OPENING_BRACKETS.includes(char)).join('');
-}
-
-function closingBrackets(pending) {
-  return [...pending].filter((char) => CLOSING_BRACKETS.includes(char)).join('');
-}
-
+// 3.4(PLAN.md 9.2): 본문은 새 템플릿 엔진(core/format/render)이 만든다. legacy 설정을 새 템플릿으로 바꿔 그린다
+// (B1의 괄호 처리는 짝 괄호를 group으로 바꾸는 것으로 대신한다). 템플릿 결과가 비면 전체 인용문(원래 동작).
 function renderTemplate(meta, settings) {
-  const activeSettings = safeSettings(settings);
-  let output = '';
-  let pendingSeparator = '';
-  let hasValue = false;
-
-  for (const token of activeSettings.template) {
-    if (!token || !token.kind) {
-      continue;
-    }
-    if (token.kind === 'separator') {
-      pendingSeparator = addSeparator(pendingSeparator, resolveSeparator(token));
-      continue;
-    }
-    const value = citation.fieldValue
-      ? citation.fieldValue(token.value, meta, activeSettings)
-      : normalizeSpaces(meta && meta[token.value]);
-    if (!value) {
-      continue;
-    }
-    // 첫 값 앞에서는 여는 괄호만 남긴다(앞의 쉼표·공백은 버린다).
-    output += hasValue ? pendingSeparator : openingBrackets(pendingSeparator);
-    output += value;
-    hasValue = true;
-    pendingSeparator = '';
-  }
-  // 마지막 값 뒤에서는 닫는 괄호만 남긴다.
-  output += closingBrackets(pendingSeparator);
-
-  const compact = citation.compactPunctuation ? citation.compactPunctuation(output) : normalizeSpaces(output);
-  return compact || (citation.renderFullCitation ? citation.renderFullCitation(meta, activeSettings) : '');
+  return coreRender.renderPaperText(meta, safeSettings(settings));
 }
 
 function byteLength(value) {

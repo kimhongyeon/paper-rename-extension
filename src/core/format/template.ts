@@ -246,8 +246,8 @@ export function defaultName(item: BibItem, locale: 'ko' | 'en'): string {
   return locale === 'en' ? 'paper' : '논문';
 }
 
-/** 템플릿으로 한 줄을 만든다. purpose가 'citation'이면 인용문용 토큰을 먼저 본다. */
-export function renderTemplate(
+/** 폴백 없이 템플릿만 그린다(규칙 1~3). 비면 빈 문자열. */
+export function renderTemplateText(
   template: Template,
   item: BibItem,
   extras: RenderExtras = {},
@@ -257,7 +257,17 @@ export function renderTemplate(
     (purpose === 'citation' ? tokensFor(template.citation, item.type) : undefined) ||
     tokensFor(template.byType, item.type) ||
     [];
-  const rendered = compactPunctuation(renderTokens(tokens, item, extras, template.locale).text);
+  return compactPunctuation(renderTokens(tokens, item, extras, template.locale).text);
+}
+
+/** 템플릿으로 한 줄을 만든다. purpose가 'citation'이면 인용문용 토큰을 먼저 본다. 비면 규칙 4의 폴백. */
+export function renderTemplate(
+  template: Template,
+  item: BibItem,
+  extras: RenderExtras = {},
+  purpose: 'filename' | 'citation' = 'filename',
+): string {
+  const rendered = renderTemplateText(template, item, extras, purpose);
   if (rendered) return rendered;
   const title = normalize([item.title, item.subtitle].filter(Boolean).join(': '));
   if (title) return title;

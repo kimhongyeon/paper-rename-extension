@@ -1,0 +1,243 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`BibTeX·RIS > BibTeX / KCI 1`] = `
+"@article{이민정2024한국,
+  author = {이민정},
+  title = {한국 고전 서사의 공간 연구},
+  journal = {고전문학과 해석},
+  publisher = {한국고전문학회},
+  year = {2024},
+  volume = {18},
+  number = {2},
+  pages = {101--128},
+  url = {https://www.kci.go.kr/kciportal/ci/sereArticleSearch/ciSereArtiView.kci?x=1}
+}
+"
+`;
+
+exports[`BibTeX·RIS > BibTeX / RISS 부제 1`] = `
+"@article{김영희2025근대,
+  author = {김영희 and 박철수},
+  title = {근대 문학의 매체성과 독자: 잡지 문화를 중심으로},
+  journal = {한국문학연구},
+  publisher = {한국문학회},
+  year = {2025},
+  volume = {42},
+  number = {3},
+  pages = {15--42},
+  url = {https://www.riss.kr/search/detail/DetailView.do?control_no=A}
+}
+"
+`;
+
+exports[`BibTeX·RIS > BibTeX / dCollection 공저 1`] = `
+"@article{임초롱2022경운궁,
+  author = {임초롱 and 주상훈},
+  title = {경운궁 흥덕전의 조영 및 사용 연혁과 설행된 의례의 특징},
+  journal = {문화재},
+  publisher = {국립문화재연구소},
+  year = {2022},
+  volume = {55},
+  number = {1},
+  pages = {281--304},
+  url = {https://scholar.dcollection.net/srch/srchDetail/200000611177}
+}
+"
+`;
+
+exports[`BibTeX·RIS > BibTeX / 권만 1`] = `
+"@article{김영희2019제목,
+  author = {김영희},
+  title = {제목},
+  journal = {학보},
+  year = {2019},
+  volume = {12}
+}
+"
+`;
+
+exports[`BibTeX·RIS > BibTeX / 박사 1`] = `
+"@phdthesis{홍길동2025학위논문,
+  author = {홍길동},
+  title = {학위논문 제목},
+  school = {한국대학교},
+  year = {2025},
+  url = {https://www.riss.kr/search/detail/DetailView.do?p_mat_type=be54d9b8bc7cdb09}
+}
+"
+`;
+
+exports[`BibTeX·RIS > BibTeX / 석사 1`] = `
+"@mastersthesis{홍길동2025학위논문,
+  author = {홍길동},
+  title = {학위논문 제목},
+  school = {한국대학교},
+  year = {2025},
+  url = {https://www.riss.kr/search/detail/DetailView.do?p_mat_type=be54d9b8bc7cdb09}
+}
+"
+`;
+
+exports[`BibTeX·RIS > BibTeX / 특수 문자·DOI·다인 공저 1`] = `
+"@article{이차원2020C,
+  author = {이차원 and Lee ChaWon and Smith\\_J and 박영희 and 최민수 and 정다은 and 한지민},
+  title = {C++ \\& 100\\% \\{중괄호\\} \\textbackslash{}path\\_x \\#1: 부제},
+  journal = {R\\&D 연구},
+  publisher = {학회 \\#2},
+  year = {2020},
+  volume = {7},
+  number = {2},
+  pages = {1--9},
+  doi = {10.1000/x_%7By%7D},
+  url = {https://x.example/a_b?c=%7Bd%7D}
+}
+"
+`;
+
+exports[`BibTeX·RIS > RIS / KCI 1`] = `
+"TY  - JOUR
+AU  - 이민정
+TI  - 한국 고전 서사의 공간 연구
+T2  - 고전문학과 해석
+PB  - 한국고전문학회
+PY  - 2024
+VL  - 18
+IS  - 2
+SP  - 101
+EP  - 128
+UR  - https://www.kci.go.kr/kciportal/ci/sereArticleSearch/ciSereArtiView.kci?x=1
+ER  - 
+"
+`;
+
+exports[`BibTeX·RIS > RIS / RISS 부제 1`] = `
+"TY  - JOUR
+AU  - 김영희
+AU  - 박철수
+TI  - 근대 문학의 매체성과 독자: 잡지 문화를 중심으로
+T2  - 한국문학연구
+PB  - 한국문학회
+PY  - 2025
+VL  - 42
+IS  - 3
+SP  - 15
+EP  - 42
+UR  - https://www.riss.kr/search/detail/DetailView.do?control_no=A
+ER  - 
+"
+`;
+
+exports[`BibTeX·RIS > RIS / dCollection 공저 1`] = `
+"TY  - JOUR
+AU  - 임초롱
+AU  - 주상훈
+TI  - 경운궁 흥덕전의 조영 및 사용 연혁과 설행된 의례의 특징
+T2  - 문화재
+PB  - 국립문화재연구소
+PY  - 2022
+VL  - 55
+IS  - 1
+SP  - 281
+EP  - 304
+UR  - https://scholar.dcollection.net/srch/srchDetail/200000611177
+ER  - 
+"
+`;
+
+exports[`BibTeX·RIS > RIS / 권만 1`] = `
+"TY  - JOUR
+AU  - 김영희
+TI  - 제목
+T2  - 학보
+PY  - 2019
+VL  - 12
+ER  - 
+"
+`;
+
+exports[`BibTeX·RIS > RIS / 박사 1`] = `
+"TY  - THES
+AU  - 홍길동
+TI  - 학위논문 제목
+PB  - 한국대학교
+PY  - 2025
+UR  - https://www.riss.kr/search/detail/DetailView.do?p_mat_type=be54d9b8bc7cdb09
+ER  - 
+"
+`;
+
+exports[`BibTeX·RIS > RIS / 석사 1`] = `
+"TY  - THES
+AU  - 홍길동
+TI  - 학위논문 제목
+PB  - 한국대학교
+PY  - 2025
+UR  - https://www.riss.kr/search/detail/DetailView.do?p_mat_type=be54d9b8bc7cdb09
+ER  - 
+"
+`;
+
+exports[`BibTeX·RIS > RIS / 특수 문자·DOI·다인 공저 1`] = `
+"TY  - JOUR
+AU  - 이차원
+AU  - Lee ChaWon
+AU  - Smith_J
+AU  - 박영희
+AU  - 최민수
+AU  - 정다은
+AU  - 한지민
+TI  - C++ & 100% {중괄호} \\path_x #1: 부제
+T2  - R&D 연구
+PB  - 학회 #2
+PY  - 2020
+VL  - 7
+IS  - 2
+SP  - 1
+EP  - 9
+DO  - 10.1000/x_{y}
+UR  - https://x.example/a_b?c={d}
+ER  - 
+"
+`;
+
+exports[`paper citation > {"thesisDeptMode":"plain"} / KCI 1`] = `"이민정, 2024, 「한국 고전 서사의 공간 연구」, 『고전문학과 해석』 18(2), 한국고전문학회, 101-128쪽"`;
+
+exports[`paper citation > {"thesisDeptMode":"plain"} / RISS 부제 1`] = `"김영희·박철수, 2025, 「근대 문학의 매체성과 독자: 잡지 문화를 중심으로」, 『한국문학연구』 42(3), 한국문학회, 15-42쪽"`;
+
+exports[`paper citation > {"thesisDeptMode":"plain"} / dCollection 공저 1`] = `"임초롱·주상훈, 2022, 「경운궁 흥덕전의 조영 및 사용 연혁과 설행된 의례의 특징」, 『문화재』 55(1), 국립문화재연구소, 281-304쪽"`;
+
+exports[`paper citation > {"thesisDeptMode":"plain"} / 권만 1`] = `"김영희, 2019, 「제목」, 『학보』 제12호"`;
+
+exports[`paper citation > {"thesisDeptMode":"plain"} / 박사 1`] = `"홍길동, 2025, 『학위논문 제목』, 한국대학교 고고학과 박사학위논문"`;
+
+exports[`paper citation > {"thesisDeptMode":"plain"} / 석사 1`] = `"홍길동, 2025, 『학위논문 제목』, 한국대학교 고고학과 석사학위논문"`;
+
+exports[`paper citation > {"thesisDeptMode":"plain"} / 특수 문자·DOI·다인 공저 1`] = `"이차원 외 5명, 2020, 「C++ & 100% {중괄호} \\path_x #1: 부제」, 『R&D 연구』 7(2), 학회 #2, 1-9쪽"`;
+
+exports[`paper citation > {"titleBracketMode":"none","journalBracketMode":"angle","thesisTitleBracketMode":"single"} / KCI 1`] = `"이민정, 2024, 한국 고전 서사의 공간 연구, 〈고전문학과 해석〉 18(2), 한국고전문학회, 101-128쪽"`;
+
+exports[`paper citation > {"titleBracketMode":"none","journalBracketMode":"angle","thesisTitleBracketMode":"single"} / RISS 부제 1`] = `"김영희·박철수, 2025, 근대 문학의 매체성과 독자: 잡지 문화를 중심으로, 〈한국문학연구〉 42(3), 한국문학회, 15-42쪽"`;
+
+exports[`paper citation > {"titleBracketMode":"none","journalBracketMode":"angle","thesisTitleBracketMode":"single"} / dCollection 공저 1`] = `"임초롱·주상훈, 2022, 경운궁 흥덕전의 조영 및 사용 연혁과 설행된 의례의 특징, 〈문화재〉 55(1), 국립문화재연구소, 281-304쪽"`;
+
+exports[`paper citation > {"titleBracketMode":"none","journalBracketMode":"angle","thesisTitleBracketMode":"single"} / 권만 1`] = `"김영희, 2019, 제목, 〈학보〉 제12호"`;
+
+exports[`paper citation > {"titleBracketMode":"none","journalBracketMode":"angle","thesisTitleBracketMode":"single"} / 박사 1`] = `"홍길동, 2025, 「학위논문 제목」, 한국대학교 박사학위논문"`;
+
+exports[`paper citation > {"titleBracketMode":"none","journalBracketMode":"angle","thesisTitleBracketMode":"single"} / 석사 1`] = `"홍길동, 2025, 「학위논문 제목」, 한국대학교 석사학위논문"`;
+
+exports[`paper citation > {"titleBracketMode":"none","journalBracketMode":"angle","thesisTitleBracketMode":"single"} / 특수 문자·DOI·다인 공저 1`] = `"이차원 외 5명, 2020, C++ & 100% {중괄호} \\path_x #1: 부제, 〈R&D 연구〉 7(2), 학회 #2, 1-9쪽"`;
+
+exports[`paper citation > {} / KCI 1`] = `"이민정, 2024, 「한국 고전 서사의 공간 연구」, 『고전문학과 해석』 18(2), 한국고전문학회, 101-128쪽"`;
+
+exports[`paper citation > {} / RISS 부제 1`] = `"김영희·박철수, 2025, 「근대 문학의 매체성과 독자: 잡지 문화를 중심으로」, 『한국문학연구』 42(3), 한국문학회, 15-42쪽"`;
+
+exports[`paper citation > {} / dCollection 공저 1`] = `"임초롱·주상훈, 2022, 「경운궁 흥덕전의 조영 및 사용 연혁과 설행된 의례의 특징」, 『문화재』 55(1), 국립문화재연구소, 281-304쪽"`;
+
+exports[`paper citation > {} / 권만 1`] = `"김영희, 2019, 「제목」, 『학보』 제12호"`;
+
+exports[`paper citation > {} / 박사 1`] = `"홍길동, 2025, 『학위논문 제목』, 한국대학교 박사학위논문"`;
+
+exports[`paper citation > {} / 석사 1`] = `"홍길동, 2025, 『학위논문 제목』, 한국대학교 석사학위논문"`;
+
+exports[`paper citation > {} / 특수 문자·DOI·다인 공저 1`] = `"이차원 외 5명, 2020, 「C++ & 100% {중괄호} \\path_x #1: 부제」, 『R&D 연구』 7(2), 학회 #2, 1-9쪽"`;

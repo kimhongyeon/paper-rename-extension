@@ -1,0 +1,167 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`built-in paper presets (snapshot of the legacy-equal output, 6 presets × 6 samples) > academic / none / KCI 학술지 1`] = `"이민정, 「한국 고전 서사의 공간 연구」, 『고전문학과 해석』 18(2), 한국고전문학회, 2024"`;
+
+exports[`built-in paper presets (snapshot of the legacy-equal output, 6 presets × 6 samples) > academic / none / RISS 학술지(부제) 1`] = `"김영희·박철수, 「근대 문학의 매체성과 독자: 잡지 문화를 중심으로」, 『한국문학연구』 42(3), 한국문학회, 2025"`;
+
+exports[`built-in paper presets (snapshot of the legacy-equal output, 6 presets × 6 samples) > academic / none / dCollection 공저 1`] = `"임초롱·주상훈, 「경운궁 흥덕전의 조영 및 사용 연혁과 설행된 의례의 특징」, 『문화재』 55(1), 국립문화재연구소, 2022"`;
+
+exports[`built-in paper presets (snapshot of the legacy-equal output, 6 presets × 6 samples) > academic / none / 다인 공저·로마자 중복 1`] = `"이차원 외 6명, 「공저 논문」, 『학보』 제7호, 학회, 2020"`;
+
+exports[`built-in paper presets (snapshot of the legacy-equal output, 6 presets × 6 samples) > academic / none / 연도 없음 1`] = `"김영희, 「제목」, 『학보』 제4호, 학회"`;
+
+exports[`built-in paper presets (snapshot of the legacy-equal output, 6 presets × 6 samples) > academic / none / 학위논문 1`] = `"홍길동, 『학위논문 제목』, 한국대학교 석사학위논문, 2025"`;
+
+exports[`built-in paper presets (snapshot of the legacy-equal output, 6 presets × 6 samples) > academic / plain / KCI 학술지 1`] = `"이민정, 「한국 고전 서사의 공간 연구」, 『고전문학과 해석』 18(2), 한국고전문학회, 2024"`;
+
+exports[`built-in paper presets (snapshot of the legacy-equal output, 6 presets × 6 samples) > academic / plain / RISS 학술지(부제) 1`] = `"김영희·박철수, 「근대 문학의 매체성과 독자: 잡지 문화를 중심으로」, 『한국문학연구』 42(3), 한국문학회, 2025"`;
+
+exports[`built-in paper presets (snapshot of the legacy-equal output, 6 presets × 6 samples) > academic / plain / dCollection 공저 1`] = `"임초롱·주상훈, 「경운궁 흥덕전의 조영 및 사용 연혁과 설행된 의례의 특징」, 『문화재』 55(1), 국립문화재연구소, 2022"`;
+
+exports[`built-in paper presets (snapshot of the legacy-equal output, 6 presets × 6 samples) > academic / plain / 다인 공저·로마자 중복 1`] = `"이차원 외 6명, 「공저 논문」, 『학보』 제7호, 학회, 2020"`;
+
+exports[`built-in paper presets (snapshot of the legacy-equal output, 6 presets × 6 samples) > academic / plain / 연도 없음 1`] = `"김영희, 「제목」, 『학보』 제4호, 학회"`;
+
+exports[`built-in paper presets (snapshot of the legacy-equal output, 6 presets × 6 samples) > academic / plain / 학위논문 1`] = `"홍길동, 『학위논문 제목』, 한국대학교 고고학과 석사학위논문, 2025"`;
+
+exports[`built-in paper presets (snapshot of the legacy-equal output, 6 presets × 6 samples) > apa / none / KCI 학술지 1`] = `"이민정 (2024), 「한국 고전 서사의 공간 연구」, 『고전문학과 해석』, 18(2)"`;
+
+exports[`built-in paper presets (snapshot of the legacy-equal output, 6 presets × 6 samples) > apa / none / RISS 학술지(부제) 1`] = `"김영희·박철수 (2025), 「근대 문학의 매체성과 독자: 잡지 문화를 중심으로」, 『한국문학연구』, 42(3)"`;
+
+exports[`built-in paper presets (snapshot of the legacy-equal output, 6 presets × 6 samples) > apa / none / dCollection 공저 1`] = `"임초롱·주상훈 (2022), 「경운궁 흥덕전의 조영 및 사용 연혁과 설행된 의례의 특징」, 『문화재』, 55(1)"`;
+
+exports[`built-in paper presets (snapshot of the legacy-equal output, 6 presets × 6 samples) > apa / none / 다인 공저·로마자 중복 1`] = `"이차원 외 6명 (2020), 「공저 논문」, 『학보』, 제7호"`;
+
+exports[`built-in paper presets (snapshot of the legacy-equal output, 6 presets × 6 samples) > apa / none / 연도 없음 1`] = `"김영희, 「제목」, 『학보』, 제4호"`;
+
+exports[`built-in paper presets (snapshot of the legacy-equal output, 6 presets × 6 samples) > apa / none / 학위논문 1`] = `"홍길동 (2025), 『학위논문 제목』"`;
+
+exports[`built-in paper presets (snapshot of the legacy-equal output, 6 presets × 6 samples) > apa / plain / KCI 학술지 1`] = `"이민정 (2024), 「한국 고전 서사의 공간 연구」, 『고전문학과 해석』, 18(2)"`;
+
+exports[`built-in paper presets (snapshot of the legacy-equal output, 6 presets × 6 samples) > apa / plain / RISS 학술지(부제) 1`] = `"김영희·박철수 (2025), 「근대 문학의 매체성과 독자: 잡지 문화를 중심으로」, 『한국문학연구』, 42(3)"`;
+
+exports[`built-in paper presets (snapshot of the legacy-equal output, 6 presets × 6 samples) > apa / plain / dCollection 공저 1`] = `"임초롱·주상훈 (2022), 「경운궁 흥덕전의 조영 및 사용 연혁과 설행된 의례의 특징」, 『문화재』, 55(1)"`;
+
+exports[`built-in paper presets (snapshot of the legacy-equal output, 6 presets × 6 samples) > apa / plain / 다인 공저·로마자 중복 1`] = `"이차원 외 6명 (2020), 「공저 논문」, 『학보』, 제7호"`;
+
+exports[`built-in paper presets (snapshot of the legacy-equal output, 6 presets × 6 samples) > apa / plain / 연도 없음 1`] = `"김영희, 「제목」, 『학보』, 제4호"`;
+
+exports[`built-in paper presets (snapshot of the legacy-equal output, 6 presets × 6 samples) > apa / plain / 학위논문 1`] = `"홍길동 (2025), 『학위논문 제목』"`;
+
+exports[`built-in paper presets (snapshot of the legacy-equal output, 6 presets × 6 samples) > chicago / none / KCI 학술지 1`] = `"이민정, 2024, 「한국 고전 서사의 공간 연구」, 『고전문학과 해석』, 18(2), 한국고전문학회"`;
+
+exports[`built-in paper presets (snapshot of the legacy-equal output, 6 presets × 6 samples) > chicago / none / RISS 학술지(부제) 1`] = `"김영희·박철수, 2025, 「근대 문학의 매체성과 독자: 잡지 문화를 중심으로」, 『한국문학연구』, 42(3), 한국문학회"`;
+
+exports[`built-in paper presets (snapshot of the legacy-equal output, 6 presets × 6 samples) > chicago / none / dCollection 공저 1`] = `"임초롱·주상훈, 2022, 「경운궁 흥덕전의 조영 및 사용 연혁과 설행된 의례의 특징」, 『문화재』, 55(1), 국립문화재연구소"`;
+
+exports[`built-in paper presets (snapshot of the legacy-equal output, 6 presets × 6 samples) > chicago / none / 다인 공저·로마자 중복 1`] = `"이차원 외 6명, 2020, 「공저 논문」, 『학보』, 제7호, 학회"`;
+
+exports[`built-in paper presets (snapshot of the legacy-equal output, 6 presets × 6 samples) > chicago / none / 연도 없음 1`] = `"김영희, 「제목」, 『학보』, 제4호, 학회"`;
+
+exports[`built-in paper presets (snapshot of the legacy-equal output, 6 presets × 6 samples) > chicago / none / 학위논문 1`] = `"홍길동, 2025, 『학위논문 제목』, 한국대학교 석사학위논문"`;
+
+exports[`built-in paper presets (snapshot of the legacy-equal output, 6 presets × 6 samples) > chicago / plain / KCI 학술지 1`] = `"이민정, 2024, 「한국 고전 서사의 공간 연구」, 『고전문학과 해석』, 18(2), 한국고전문학회"`;
+
+exports[`built-in paper presets (snapshot of the legacy-equal output, 6 presets × 6 samples) > chicago / plain / RISS 학술지(부제) 1`] = `"김영희·박철수, 2025, 「근대 문학의 매체성과 독자: 잡지 문화를 중심으로」, 『한국문학연구』, 42(3), 한국문학회"`;
+
+exports[`built-in paper presets (snapshot of the legacy-equal output, 6 presets × 6 samples) > chicago / plain / dCollection 공저 1`] = `"임초롱·주상훈, 2022, 「경운궁 흥덕전의 조영 및 사용 연혁과 설행된 의례의 특징」, 『문화재』, 55(1), 국립문화재연구소"`;
+
+exports[`built-in paper presets (snapshot of the legacy-equal output, 6 presets × 6 samples) > chicago / plain / 다인 공저·로마자 중복 1`] = `"이차원 외 6명, 2020, 「공저 논문」, 『학보』, 제7호, 학회"`;
+
+exports[`built-in paper presets (snapshot of the legacy-equal output, 6 presets × 6 samples) > chicago / plain / 연도 없음 1`] = `"김영희, 「제목」, 『학보』, 제4호, 학회"`;
+
+exports[`built-in paper presets (snapshot of the legacy-equal output, 6 presets × 6 samples) > chicago / plain / 학위논문 1`] = `"홍길동, 2025, 『학위논문 제목』, 한국대학교 고고학과 석사학위논문"`;
+
+exports[`built-in paper presets (snapshot of the legacy-equal output, 6 presets × 6 samples) > default / none / KCI 학술지 1`] = `"이민정, 2024, 「한국 고전 서사의 공간 연구」, 『고전문학과 해석』 18(2), 한국고전문학회"`;
+
+exports[`built-in paper presets (snapshot of the legacy-equal output, 6 presets × 6 samples) > default / none / RISS 학술지(부제) 1`] = `"김영희·박철수, 2025, 「근대 문학의 매체성과 독자: 잡지 문화를 중심으로」, 『한국문학연구』 42(3), 한국문학회"`;
+
+exports[`built-in paper presets (snapshot of the legacy-equal output, 6 presets × 6 samples) > default / none / dCollection 공저 1`] = `"임초롱·주상훈, 2022, 「경운궁 흥덕전의 조영 및 사용 연혁과 설행된 의례의 특징」, 『문화재』 55(1), 국립문화재연구소"`;
+
+exports[`built-in paper presets (snapshot of the legacy-equal output, 6 presets × 6 samples) > default / none / 다인 공저·로마자 중복 1`] = `"이차원 외 6명, 2020, 「공저 논문」, 『학보』 제7호, 학회"`;
+
+exports[`built-in paper presets (snapshot of the legacy-equal output, 6 presets × 6 samples) > default / none / 연도 없음 1`] = `"김영희, 「제목」, 『학보』 제4호, 학회"`;
+
+exports[`built-in paper presets (snapshot of the legacy-equal output, 6 presets × 6 samples) > default / none / 학위논문 1`] = `"홍길동, 2025, 『학위논문 제목』, 한국대학교 석사학위논문"`;
+
+exports[`built-in paper presets (snapshot of the legacy-equal output, 6 presets × 6 samples) > default / plain / KCI 학술지 1`] = `"이민정, 2024, 「한국 고전 서사의 공간 연구」, 『고전문학과 해석』 18(2), 한국고전문학회"`;
+
+exports[`built-in paper presets (snapshot of the legacy-equal output, 6 presets × 6 samples) > default / plain / RISS 학술지(부제) 1`] = `"김영희·박철수, 2025, 「근대 문학의 매체성과 독자: 잡지 문화를 중심으로」, 『한국문학연구』 42(3), 한국문학회"`;
+
+exports[`built-in paper presets (snapshot of the legacy-equal output, 6 presets × 6 samples) > default / plain / dCollection 공저 1`] = `"임초롱·주상훈, 2022, 「경운궁 흥덕전의 조영 및 사용 연혁과 설행된 의례의 특징」, 『문화재』 55(1), 국립문화재연구소"`;
+
+exports[`built-in paper presets (snapshot of the legacy-equal output, 6 presets × 6 samples) > default / plain / 다인 공저·로마자 중복 1`] = `"이차원 외 6명, 2020, 「공저 논문」, 『학보』 제7호, 학회"`;
+
+exports[`built-in paper presets (snapshot of the legacy-equal output, 6 presets × 6 samples) > default / plain / 연도 없음 1`] = `"김영희, 「제목」, 『학보』 제4호, 학회"`;
+
+exports[`built-in paper presets (snapshot of the legacy-equal output, 6 presets × 6 samples) > default / plain / 학위논문 1`] = `"홍길동, 2025, 『학위논문 제목』, 한국대학교 고고학과 석사학위논문"`;
+
+exports[`built-in paper presets (snapshot of the legacy-equal output, 6 presets × 6 samples) > ieee / none / KCI 학술지 1`] = `"이민정, 「한국 고전 서사의 공간 연구」, 『고전문학과 해석』, 18(2), 2024"`;
+
+exports[`built-in paper presets (snapshot of the legacy-equal output, 6 presets × 6 samples) > ieee / none / RISS 학술지(부제) 1`] = `"김영희·박철수, 「근대 문학의 매체성과 독자: 잡지 문화를 중심으로」, 『한국문학연구』, 42(3), 2025"`;
+
+exports[`built-in paper presets (snapshot of the legacy-equal output, 6 presets × 6 samples) > ieee / none / dCollection 공저 1`] = `"임초롱·주상훈, 「경운궁 흥덕전의 조영 및 사용 연혁과 설행된 의례의 특징」, 『문화재』, 55(1), 2022"`;
+
+exports[`built-in paper presets (snapshot of the legacy-equal output, 6 presets × 6 samples) > ieee / none / 다인 공저·로마자 중복 1`] = `"이차원 외 6명, 「공저 논문」, 『학보』, 제7호, 2020"`;
+
+exports[`built-in paper presets (snapshot of the legacy-equal output, 6 presets × 6 samples) > ieee / none / 연도 없음 1`] = `"김영희, 「제목」, 『학보』, 제4호"`;
+
+exports[`built-in paper presets (snapshot of the legacy-equal output, 6 presets × 6 samples) > ieee / none / 학위논문 1`] = `"홍길동, 『학위논문 제목』, 2025"`;
+
+exports[`built-in paper presets (snapshot of the legacy-equal output, 6 presets × 6 samples) > ieee / plain / KCI 학술지 1`] = `"이민정, 「한국 고전 서사의 공간 연구」, 『고전문학과 해석』, 18(2), 2024"`;
+
+exports[`built-in paper presets (snapshot of the legacy-equal output, 6 presets × 6 samples) > ieee / plain / RISS 학술지(부제) 1`] = `"김영희·박철수, 「근대 문학의 매체성과 독자: 잡지 문화를 중심으로」, 『한국문학연구』, 42(3), 2025"`;
+
+exports[`built-in paper presets (snapshot of the legacy-equal output, 6 presets × 6 samples) > ieee / plain / dCollection 공저 1`] = `"임초롱·주상훈, 「경운궁 흥덕전의 조영 및 사용 연혁과 설행된 의례의 특징」, 『문화재』, 55(1), 2022"`;
+
+exports[`built-in paper presets (snapshot of the legacy-equal output, 6 presets × 6 samples) > ieee / plain / 다인 공저·로마자 중복 1`] = `"이차원 외 6명, 「공저 논문」, 『학보』, 제7호, 2020"`;
+
+exports[`built-in paper presets (snapshot of the legacy-equal output, 6 presets × 6 samples) > ieee / plain / 연도 없음 1`] = `"김영희, 「제목」, 『학보』, 제4호"`;
+
+exports[`built-in paper presets (snapshot of the legacy-equal output, 6 presets × 6 samples) > ieee / plain / 학위논문 1`] = `"홍길동, 『학위논문 제목』, 2025"`;
+
+exports[`built-in paper presets (snapshot of the legacy-equal output, 6 presets × 6 samples) > year-first / none / KCI 학술지 1`] = `"2024, 이민정, 「한국 고전 서사의 공간 연구」"`;
+
+exports[`built-in paper presets (snapshot of the legacy-equal output, 6 presets × 6 samples) > year-first / none / RISS 학술지(부제) 1`] = `"2025, 김영희·박철수, 「근대 문학의 매체성과 독자: 잡지 문화를 중심으로」"`;
+
+exports[`built-in paper presets (snapshot of the legacy-equal output, 6 presets × 6 samples) > year-first / none / dCollection 공저 1`] = `"2022, 임초롱·주상훈, 「경운궁 흥덕전의 조영 및 사용 연혁과 설행된 의례의 특징」"`;
+
+exports[`built-in paper presets (snapshot of the legacy-equal output, 6 presets × 6 samples) > year-first / none / 다인 공저·로마자 중복 1`] = `"2020, 이차원 외 6명, 「공저 논문」"`;
+
+exports[`built-in paper presets (snapshot of the legacy-equal output, 6 presets × 6 samples) > year-first / none / 연도 없음 1`] = `"김영희, 「제목」"`;
+
+exports[`built-in paper presets (snapshot of the legacy-equal output, 6 presets × 6 samples) > year-first / none / 학위논문 1`] = `"2025, 홍길동, 『학위논문 제목』"`;
+
+exports[`built-in paper presets (snapshot of the legacy-equal output, 6 presets × 6 samples) > year-first / plain / KCI 학술지 1`] = `"2024, 이민정, 「한국 고전 서사의 공간 연구」"`;
+
+exports[`built-in paper presets (snapshot of the legacy-equal output, 6 presets × 6 samples) > year-first / plain / RISS 학술지(부제) 1`] = `"2025, 김영희·박철수, 「근대 문학의 매체성과 독자: 잡지 문화를 중심으로」"`;
+
+exports[`built-in paper presets (snapshot of the legacy-equal output, 6 presets × 6 samples) > year-first / plain / dCollection 공저 1`] = `"2022, 임초롱·주상훈, 「경운궁 흥덕전의 조영 및 사용 연혁과 설행된 의례의 특징」"`;
+
+exports[`built-in paper presets (snapshot of the legacy-equal output, 6 presets × 6 samples) > year-first / plain / 다인 공저·로마자 중복 1`] = `"2020, 이차원 외 6명, 「공저 논문」"`;
+
+exports[`built-in paper presets (snapshot of the legacy-equal output, 6 presets × 6 samples) > year-first / plain / 연도 없음 1`] = `"김영희, 「제목」"`;
+
+exports[`built-in paper presets (snapshot of the legacy-equal output, 6 presets × 6 samples) > year-first / plain / 학위논문 1`] = `"2025, 홍길동, 『학위논문 제목』"`;
+
+exports[`built-in paper presets (snapshot of the legacy-equal output, 6 presets × 6 samples) > 괄호 모드 설정 1`] = `"김영희·박철수, 2025, 〈근대 문학의 매체성과 독자: 잡지 문화를 중심으로〉, 한국문학연구 42(3), 한국문학회"`;
+
+exports[`built-in report presets (snapshot of the legacy-equal output) > archive / 기관 없음 1`] = `"2021 경주 월성 발굴조사 보고서"`;
+
+exports[`built-in report presets (snapshot of the legacy-equal output) > archive / 보고서 전체 1`] = `"전북문화재연구원 2009 정읍 고부구읍성"`;
+
+exports[`built-in report presets (snapshot of the legacy-equal output) > citation / 기관 없음 1`] = `"2021, 경주 월성 발굴조사 보고서"`;
+
+exports[`built-in report presets (snapshot of the legacy-equal output) > citation / 보고서 전체 1`] = `"전북문화재연구원, 2009, 정읍 고부구읍성"`;
+
+exports[`built-in report presets (snapshot of the legacy-equal output) > custom / 기관 없음 1`] = `"발굴"`;
+
+exports[`built-in report presets (snapshot of the legacy-equal output) > custom / 보고서 전체 1`] = `"발굴_고부구읍성-2"`;
+
+exports[`built-in report presets (snapshot of the legacy-equal output) > permit / 기관 없음 1`] = `"2021, 경주 월성 발굴조사 보고서"`;
+
+exports[`built-in report presets (snapshot of the legacy-equal output) > permit / 보고서 전체 1`] = `"2024-0607 전북문화재연구원, 2009, 정읍 고부구읍성"`;
+
+exports[`built-in report presets (snapshot of the legacy-equal output) > title / 기관 없음 1`] = `"경주 월성 발굴조사 보고서"`;
+
+exports[`built-in report presets (snapshot of the legacy-equal output) > title / 보고서 전체 1`] = `"정읍 고부구읍성"`;

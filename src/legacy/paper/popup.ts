@@ -14,6 +14,8 @@ import * as constants from './constants';
 import * as filename from './filename';
 import * as metadataModule from './metadata';
 import { PRESETS } from './presets';
+import { renderPaperBibtex, renderPaperRis } from '../../core/format/paper-export';
+import { renderPaperCitation } from '../../core/format/render';
 
 export function startPaperPopup() {
   const sampleMetadata = {
@@ -200,7 +202,7 @@ export function startPaperPopup() {
     if (!citationModule || !els.citationOutput) {
       return;
     }
-    els.citationOutput.value = citationModule.renderFullCitation(currentMetadata, settings);
+    els.citationOutput.value = renderPaperCitation(currentMetadata, settings);
   }
 
   function syncMetaInputs() {
@@ -617,7 +619,8 @@ export function startPaperPopup() {
       return '';
     }
     const meta = currentMetadata || sampleMetadata;
-    return format === 'ris' ? metadataModule.renderRis(meta) : metadataModule.renderBibtex(meta);
+    // 3.4: 새 서지 모델(BibItem)에서 만든다(core/format/paper-export).
+    return format === 'ris' ? renderPaperRis(meta) : renderPaperBibtex(meta);
   }
 
   function flashStatus(message) {

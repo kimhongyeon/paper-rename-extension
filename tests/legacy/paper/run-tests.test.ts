@@ -8,6 +8,7 @@ import * as citation from '../../../src/legacy/paper/citation';
 import * as constants from '../../../src/legacy/paper/constants';
 import * as filename from '../../../src/legacy/paper/filename';
 import * as metadata from '../../../src/legacy/paper/metadata';
+import { renderPaperBibtex, renderPaperRis } from '../../../src/core/format/paper-export';
 
 void constants;
 
@@ -1616,7 +1617,7 @@ it('renderBibtex and renderRis round-trip through the parsers', () => {
     doi: '10.1234/abcd',
   };
 
-  const fromBibtex = metadata.parseBibtex(metadata.renderBibtex(meta));
+  const fromBibtex = metadata.parseBibtex(renderPaperBibtex(meta));
   assert.deepEqual(fromBibtex.authors, meta.authors);
   assert.equal(fromBibtex.titleMain, meta.titleMain);
   assert.equal(fromBibtex.titleSub, meta.titleSub);
@@ -1628,7 +1629,7 @@ it('renderBibtex and renderRis round-trip through the parsers', () => {
   assert.equal(fromBibtex.year, meta.year);
   assert.equal(fromBibtex.doi, meta.doi);
 
-  const fromRis = metadata.parseRis(metadata.renderRis(meta));
+  const fromRis = metadata.parseRis(renderPaperRis(meta));
   assert.deepEqual(fromRis.authors, meta.authors);
   assert.equal(fromRis.titleMain, meta.titleMain);
   assert.equal(fromRis.journalName, meta.journalName);
@@ -1637,7 +1638,7 @@ it('renderBibtex and renderRis round-trip through the parsers', () => {
 });
 
 it('bibtex citation keys stay distinct for Korean authors', () => {
-  const keyOf = (meta) => metadata.renderBibtex(meta).split('\n')[0];
+  const keyOf = (meta) => renderPaperBibtex(meta).split('\n')[0];
   const first = keyOf({ authors: ['김영희'], titleMain: '근대 문학의 매체성', year: '2025' });
   const second = keyOf({ authors: ['박철수'], titleMain: '조선 후기 회화', year: '2025' });
 
@@ -1654,13 +1655,13 @@ it('thesis metadata exports as a thesis entry', () => {
     thesisDegree: '석사',
     year: '2026',
   };
-  const bib = metadata.renderBibtex(thesis);
+  const bib = renderPaperBibtex(thesis);
   assert.ok(bib.startsWith('@mastersthesis{'));
   assert.ok(bib.includes('school = {서울시립대학교}'));
   assert.ok(!bib.includes('journal ='));
 
-  assert.ok(metadata.renderRis(thesis).includes('TY  - THES'));
-  assert.ok(metadata.renderBibtex(Object.assign({}, thesis, { thesisDegree: '박사' })).startsWith('@phdthesis{'));
+  assert.ok(renderPaperRis(thesis).includes('TY  - THES'));
+  assert.ok(renderPaperBibtex(Object.assign({}, thesis, { thesisDegree: '박사' })).startsWith('@phdthesis{'));
 });
 
 // ── 0.2.0: 접근 경로와 무관한 매칭 ──

@@ -134,6 +134,62 @@ function convertTokens(
   return groupParens(flat);
 }
 
+/** 학위논문의 발행기관 자리: "기관 [학과] 학위"(legacy는 publisher 한 칸에 합쳐 냈다) */
+export function thesisPublisherGroup(settings: { thesisDeptMode?: unknown }): Token {
+  return {
+    kind: 'group',
+    tokens: [
+      { kind: 'field', field: 'publisher' },
+      ...(settings.thesisDeptMode === 'plain'
+        ? ([
+            { kind: 'text', text: ' ' },
+            { kind: 'field', field: 'department' },
+          ] as Token[])
+        : []),
+      { kind: 'text', text: ' ' },
+      { kind: 'field', field: 'genre' },
+    ],
+  };
+}
+
+/**
+ * legacy 논문의 전체 인용문(citation.renderFullCitation)과 같은 템플릿.
+ * 저자, 연도, 제목, 학술지 권호, 발행기관, 쪽(쪽은 설정과 상관없이 늘 넣는다).
+ */
+export function paperCitationTemplate(settings: LegacyPaperSettings): Template {
+  const comma: Token = { kind: 'text', text: ', ' };
+  const wrapped = (field: 'title' | 'journal', mode: unknown): Token => {
+    const wrap = wrapFromBracketMode(mode);
+    return wrap ? { kind: 'field', field, options: { wrap } } : { kind: 'field', field };
+  };
+  const tokens = (thesis: boolean): Token[] => [
+    { kind: 'field', field: 'authors' },
+    comma,
+    { kind: 'field', field: 'year' },
+    comma,
+    wrapped('title', thesis ? settings.thesisTitleBracketMode : settings.titleBracketMode),
+    comma,
+    {
+      kind: 'group',
+      tokens: [
+        wrapped('journal', settings.journalBracketMode),
+        { kind: 'text', text: ' ' },
+        { kind: 'field', field: 'volumeIssue' },
+      ],
+    },
+    comma,
+    thesis ? thesisPublisherGroup(settings) : { kind: 'field', field: 'publisher' },
+    comma,
+    { kind: 'field', field: 'pages' },
+  ];
+  return {
+    id: 'builtin:paper-citation',
+    name: 'paper citation',
+    locale: 'ko',
+    byType: { default: tokens(false), thesis: tokens(true) },
+  };
+}
+
 export interface LegacyPaperSettings {
   template?: unknown;
   includePages?: unknown;
@@ -167,20 +223,7 @@ export function fromLegacyPaperSettings(
     };
   const base = convertTokens(settings.template, PAPER_SEPARATORS, field(false), 'text', dropped);
   const thesisTokens = convertTokens(settings.template, PAPER_SEPARATORS, field(true), 'text', []);
-  const thesisPublisher: Token = {
-    kind: 'group',
-    tokens: [
-      { kind: 'field', field: 'publisher' },
-      ...(settings.thesisDeptMode === 'plain'
-        ? ([
-            { kind: 'text', text: ' ' },
-            { kind: 'field', field: 'department' },
-          ] as Token[])
-        : []),
-      { kind: 'text', text: ' ' },
-      { kind: 'field', field: 'genre' },
-    ],
-  };
+  const thesisPublisher = thesisPublisherGroup(settings);
   const replacePublisher = (tokens: Token[]): Token[] =>
     tokens.map((token) =>
       token.kind === 'field' && token.field === 'publisher'

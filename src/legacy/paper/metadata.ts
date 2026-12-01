@@ -2781,116 +2781,7 @@ function findDoiInHtml(html) {
 
 // ── 서지 내보내기 형식 생성 (팝업의 .bib/.ris 내보내기) ──
 
-// BibTeX 인용 키. 국내 논문은 로마자 표기가 없어 ASCII만 남기면 전부
-// "paper2025"로 충돌한다. 최근 BibTeX 도구(biber, Zotero, BibLaTeX)는 UTF-8
-// 키를 그대로 받으므로, ASCII가 없으면 한글 이름을 그대로 쓴다.
-function citationKey(meta) {
-  const data = meta || {};
-  const author = (Array.isArray(data.authors) && data.authors[0]) || '';
-  const asciiAuthor = String(author)
-    .replace(/[^A-Za-z]/g, '')
-    .toLowerCase();
-  const keyAuthor = asciiAuthor || String(author).replace(/[^A-Za-z0-9가-힣]/g, '');
-  const year = String(data.year || '').replace(/\D/g, '');
-  const firstWord = String(data.titleMain || '').split(/\s+/)[0] || '';
-  const titleWord = firstWord.replace(/[^A-Za-z0-9가-힣]/g, '').slice(0, 12);
-  return [keyAuthor || 'paper', year, titleWord].filter(Boolean).join('') || 'paper';
-}
-
-function fullTitleOf(meta) {
-  const main = cleanValue(meta.titleMain);
-  const sub = cleanValue(meta.titleSub);
-  return sub ? `${main}: ${sub}` : main;
-}
-
-// 2.14(PLAN.md S14): BibTeX 값의 특수 문자를 이스케이프한다. 그대로 두면 짝이 안 맞는 중괄호가 엔트리를 깨뜨리고
-// %는 주석, &·#·_·$는 LaTeX 오류가 된다. 가져올 때는 stripLatex가 되돌린다.
-const BIBTEX_ESCAPES = {
-  '\\': '\\textbackslash{}',
-  '{': '\\{',
-  '}': '\\}',
-  '%': '\\%',
-  '&': '\\&',
-  '#': '\\#',
-  _: '\\_',
-  $: '\\$',
-  '~': '\\textasciitilde{}',
-  '^': '\\textasciicircum{}',
-};
-
-function escapeBibtexValue(value) {
-  return String(value).replace(/[\\{}%&#_$~^]/g, (char) => BIBTEX_ESCAPES[char]);
-}
-
-// url·doi는 BibLaTeX가 글자 그대로 읽는다. 이스케이프하면 역슬래시가 남으므로 그대로 두고,
-// 엔트리를 깨뜨릴 수 있는 중괄호와 역슬래시만 퍼센트 인코딩한다.
-function verbatimBibtexValue(value) {
-  return String(value).replace(/[{}\\]/g, (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`);
-}
-
-function renderBibtex(meta) {
-  const data = normalizeMetadata(meta);
-  const isThesis = citation.isThesis(data);
-  const type = isThesis
-    ? String(data.thesisDegree || data.publisher || '').includes('박사')
-      ? 'phdthesis'
-      : 'mastersthesis'
-    : 'article';
-  const lines = [];
-  const push = (key, value) => {
-    const text = cleanValue(value);
-    if (text) {
-      const encoded = key === 'url' || key === 'doi' ? verbatimBibtexValue(text) : escapeBibtexValue(text);
-      lines.push(`  ${key} = {${encoded}}`);
-    }
-  };
-  push('author', (Array.isArray(data.authors) ? data.authors : []).join(' and '));
-  push('title', fullTitleOf(data));
-  if (isThesis) {
-    push('school', data.thesisInstitution || data.publisher);
-  } else {
-    push('journal', data.journalName);
-    push('publisher', data.publisher);
-  }
-  push('year', data.year);
-  push('volume', data.volume);
-  push('number', data.issue);
-  if (data.pageFirst) {
-    push('pages', data.pageLast ? `${data.pageFirst}--${data.pageLast}` : String(data.pageFirst));
-  }
-  push('doi', data.doi);
-  push('url', data.pageUrl);
-  return `@${type}{${citationKey(data)},\n${lines.join(',\n')}\n}\n`;
-}
-
-function renderRis(meta) {
-  const data = normalizeMetadata(meta);
-  const isThesis = citation.isThesis(data);
-  const lines = [`TY  - ${isThesis ? 'THES' : 'JOUR'}`];
-  const push = (tag, value) => {
-    const text = cleanValue(value);
-    if (text) {
-      lines.push(`${tag}  - ${text}`);
-    }
-  };
-  (Array.isArray(data.authors) ? data.authors : []).forEach((name) => push('AU', name));
-  push('TI', fullTitleOf(data));
-  if (isThesis) {
-    push('PB', data.thesisInstitution || data.publisher);
-  } else {
-    push('T2', data.journalName);
-    push('PB', data.publisher);
-  }
-  push('PY', data.year);
-  push('VL', data.volume);
-  push('IS', data.issue);
-  push('SP', data.pageFirst);
-  push('EP', data.pageLast);
-  push('DO', data.doi);
-  push('UR', data.pageUrl);
-  lines.push('ER  - ');
-  return `${lines.join('\n')}\n`;
-}
+// 3.4: .bib·.ris 내보내기는 새 서지 모델에서 만든다(core/format/bibliography, core/format/paper-export).
 
 // ── Crossref 응답 파싱 ──
 //
@@ -2979,8 +2870,6 @@ export {
   parseCitationExport,
   parseCrossrefWork,
   parseRis,
-  renderBibtex,
-  renderRis,
   cleanValue,
   cleanAuthorName,
   collectFactsFromDocument,

@@ -4,6 +4,7 @@ import { it as test } from 'vitest';
 import * as citation from '../../../src/legacy/paper/citation';
 import * as filename from '../../../src/legacy/paper/filename';
 import * as metadata from '../../../src/legacy/paper/metadata';
+import { renderPaperBibtex, renderPaperRis } from '../../../src/core/format/paper-export';
 
 // 원본은 linkedom의 parseHTML을 썼다. happy-dom의 DOMParser로 같은 모양을 돌려준다.
 function parseHTML(html) {
@@ -79,11 +80,11 @@ test('RISS thesis DOM normalizes away UI text mistakenly collected as the journa
 });
 
 test('thesis exports also exclude journal and issue from stale metadata', () => {
-  assert.ok(!metadata.renderBibtex(contaminated).includes(notice));
-  assert.ok(metadata.renderBibtex(contaminated).startsWith('@mastersthesis{'));
-  assert.ok(!/\b(?:journal|volume|number)\s*=/.test(metadata.renderBibtex(contaminated)));
-  assert.ok(metadata.renderRis(contaminated).includes('TY  - THES'));
-  assert.ok(!/^(?:T2|VL|IS)  -/m.test(metadata.renderRis(contaminated)));
+  assert.ok(!renderPaperBibtex(contaminated).includes(notice));
+  assert.ok(renderPaperBibtex(contaminated).startsWith('@mastersthesis{'));
+  assert.ok(!/\b(?:journal|volume|number)\s*=/.test(renderPaperBibtex(contaminated)));
+  assert.ok(renderPaperRis(contaminated).includes('TY  - THES'));
+  assert.ok(!/^(?:T2|VL|IS)  -/m.test(renderPaperRis(contaminated)));
 });
 
 test('ordinary journal articles retain journal brackets even with a university publisher', () => {

@@ -1,5 +1,6 @@
 // @ts-nocheck -- 1단계 이식 코드. 3단계 새 템플릿 엔진으로 대체되고 3.12에서 삭제되므로 타입을 붙이지 않는다(PLAN.md 6.4).
 // 원본: legacy-paper/src/citation.js. 1단계 이식: 본문 로직은 그대로 두고 모듈 형식만 바꿨다.
+import * as coreRender from '../../core/format/render';
 
 function normalizeSpaces(value) {
   return String(value || '')
@@ -259,22 +260,9 @@ function fieldValue(field, meta, settings) {
   }
 }
 
+// 3.4(PLAN.md 9.2): 새 템플릿 엔진으로 만든다(core/format/render.renderPaperCitation, 결과는 원래와 같다).
 function renderFullCitation(meta, settings) {
-  const citationSettings = Object.assign({}, settings || {}, { includePages: true });
-  const parts = [
-    fieldValue('authors', meta, citationSettings),
-    fieldValue('year', meta, citationSettings),
-    fieldValue('title', meta, citationSettings),
-  ];
-  const journal = fieldValue('journal', meta, citationSettings);
-  const volumeIssue = fieldValue('volumeIssue', meta, citationSettings);
-  if (journal && volumeIssue) {
-    parts.push(`${journal} ${volumeIssue}`);
-  } else {
-    parts.push(journal || volumeIssue);
-  }
-  parts.push(fieldValue('publisher', meta, citationSettings), fieldValue('pages', meta, citationSettings));
-  return compactPunctuation(parts.filter(Boolean).join(', '));
+  return coreRender.renderPaperCitation(meta, settings || {});
 }
 
 export {

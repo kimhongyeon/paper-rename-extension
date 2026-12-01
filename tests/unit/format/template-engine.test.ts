@@ -5,7 +5,6 @@ import type { BibItem } from '../../../src/core/model/bib-item';
 import { fromPaperMetadata, fromReportContext } from '../../../src/core/model/convert';
 import { fromLegacyPaperSettings, fromLegacyReportSettings } from '../../../src/core/format/legacy-template';
 import { renderTemplate, renderTokens, type Template, type Token } from '../../../src/core/format/template';
-import * as paperFilename from '../../../src/legacy/paper/filename';
 import * as metadata from '../../../src/legacy/paper/metadata';
 import { PRESETS } from '../../../src/legacy/paper/presets';
 import * as reportFilename from '../../../src/legacy/report/filename';
@@ -133,29 +132,23 @@ const paperSamples: Array<[string, Record<string, unknown>]> = [
   ['연도 없음', { authors: ['김영희'], titleMain: '제목', journalName: '학보', issue: '4', publisher: '학회' }],
 ];
 
-describe('parity with legacy paper engine (6 built-in presets × 6 samples)', () => {
+// 3.3에서 legacy 엔진과 같음을 확인했고(5ce4d46), 3.4에서 legacy 함수가 이 엔진을 부르게 되어 그 비교는 자기 자신과의
+// 비교가 됐다. 그때의 결과를 스냅숏으로 고정해 회귀를 잡는다.
+describe('built-in paper presets (snapshot of the legacy-equal output, 6 presets × 6 samples)', () => {
   for (const [presetName, preset] of Object.entries(PRESETS)) {
     for (const thesisDeptMode of ['none', 'plain']) {
       for (const [label, meta] of paperSamples) {
         it(`${presetName} / ${thesisDeptMode} / ${label}`, () => {
-          const settings = { ...preset, thesisDeptMode };
-          const legacy = (
-            paperFilename as unknown as { renderTemplate(m: unknown, s: unknown): string }
-          ).renderTemplate(meta, settings);
-          const { template } = fromLegacyPaperSettings(settings);
-          expect(renderTemplate(template, fromPaperMetadata(meta))).toBe(legacy);
+          const { template } = fromLegacyPaperSettings({ ...preset, thesisDeptMode });
+          expect(renderTemplate(template, fromPaperMetadata(meta))).toMatchSnapshot();
         });
       }
     }
   }
-  it('괄호 모드 설정도 같다', () => {
+  it('괄호 모드 설정', () => {
     const settings = { ...PRESETS.default, titleBracketMode: 'angle', journalBracketMode: 'none', includePages: true };
     const meta = paperSamples[0]?.[1] as Record<string, unknown>;
-    const legacy = (paperFilename as unknown as { renderTemplate(m: unknown, s: unknown): string }).renderTemplate(
-      meta,
-      settings,
-    );
-    expect(renderTemplate(fromLegacyPaperSettings(settings).template, fromPaperMetadata(meta))).toBe(legacy);
+    expect(renderTemplate(fromLegacyPaperSettings(settings).template, fromPaperMetadata(meta))).toMatchSnapshot();
   });
 });
 
@@ -192,19 +185,17 @@ const reportSamples: Array<[string, Record<string, unknown>]> = [
   ['기관 없음', { reportTitle: '경주 월성 발굴조사 보고서', year: '2021', originalFilename: 'a.pdf' }],
 ];
 
-describe('parity with legacy report engine (4 built-in presets + custom text)', () => {
+describe('built-in report presets (snapshot of the legacy-equal output)', () => {
   for (const [presetName, template] of Object.entries(reportPresets)) {
     for (const [label, context] of reportSamples) {
       it(`${presetName} / ${label}`, () => {
         const legacyApi = reportFilename as unknown as {
-          renderTemplate(c: unknown, s: unknown, max: number, bytes: number): string;
           withDerivedContext(c: unknown): Record<string, unknown>;
           sanitizeFilenameBase(v: string, max: number, bytes: number): string;
         };
-        const legacy = legacyApi.renderTemplate(context, { template }, 180, 0);
         const converted = fromLegacyReportSettings({ template }).template;
         const rendered = renderTemplate(converted, fromReportContext(legacyApi.withDerivedContext(context)));
-        expect(legacyApi.sanitizeFilenameBase(rendered, 180, 0)).toBe(legacy);
+        expect(legacyApi.sanitizeFilenameBase(rendered, 180, 0)).toMatchSnapshot();
       });
     }
   }

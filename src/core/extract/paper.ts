@@ -14,6 +14,7 @@ import { adapterByLegacySource } from '../sites/adapter-match';
 import type { ExtractInput, Extractor } from './types';
 import { bodyYear, extractAuthorsBySelector, extractTitle } from './heuristic/fallback';
 import { applyFactsToMetadata, collectFactsFromDocument } from './heuristic/table-labels';
+import { readAdapterFields } from './sites/adapter-fields';
 import { parseDcollectionDom, parseKciCitationText, parseKciDom } from './sites/modules';
 import { findDoi } from './standard/doi';
 import { sourcedFromFields, STANDARD_EXTRACTORS } from './standard/extractors';
@@ -56,9 +57,12 @@ function textRoot(document: BodyDocument): unknown {
 export function siteDomExtractor(siteSource: string): Extractor {
   return {
     id: 'site-adapter',
-    extract: ({ document, adapter }) => {
-      // 4.6: 사이트 코드 모듈은 어댑터의 modules로 고른다(어댑터가 없으면 legacy 출처 이름의 내장 어댑터).
-      const modules = adapter?.modules ?? adapterByLegacySource(siteSource)?.spec.modules ?? [];
+    extract: (input) => {
+      const { document } = input;
+      // 4.6: 어댑터가 없으면 legacy 출처 이름의 내장 어댑터. 선언형 fields를 읽고, 코드 모듈(modules)의 값이 그 위를 덮는다.
+      const adapter = input.adapter ?? adapterByLegacySource(siteSource)?.spec;
+      const modules = adapter?.modules ?? [];
+      const declared = adapter ? readAdapterFields(document, adapter, textRulesOf(input)) : {};
       let fields: PaperFields = {};
       if (modules.includes('kci-dom') || modules.includes('kci-citation')) {
         // legacy와 같이 DOM 다음 인용 문구가 덮어쓴다.
@@ -69,6 +73,7 @@ export function siteDomExtractor(siteSource: string): Extractor {
       } else if (modules.includes('dcollection-dom')) {
         fields = parseDcollectionDom(document);
       }
+      fields = mergePreferExtra(declared, fields);
       delete fields.source;
       return sourcedFromFields(fields, 'site-adapter');
     },

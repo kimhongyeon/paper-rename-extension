@@ -1,0 +1,76 @@
+// 사이트 어댑터의 선언형 필드 규칙 읽기 (PLAN.md 10.3, 4.6). fields의 칸마다 앞의 규칙부터 값을 찾는다.
+// 값은 legacy 논문 메타데이터 모양(PaperFields)으로 내고, 글자 규칙(제목·저자 나누기, 이름 정리)은 페이지 언어의 규칙을 쓴다.
+// 'site-adapter' 출처로 들어간다(순위 80, citation_*보다 높다): 사이트가 화면에 확실히 보여 주는 칸에만 쓴다.
+// 휴리스틱 제목 후보는 fields가 아니라 titleHints다(순위 30).
+// 콘텐츠 스크립트에서 돈다: 템플릿 엔진·zod를 가져오지 않는다.
+import type { AdapterField, SiteAdapter } from '../../sites/adapter';
+import { buildAdapter, type CompiledFieldRule } from '../../sites/adapter-compile';
+import { normalizeDoi } from '../standard/doi';
+import type { PaperFields } from '../standard/meta-tags';
+import { cleanValue, isUsableTitle, parsePages, parseYear, q, qAll, textOf, type ParentNodeLike } from '../text';
+import type { TextRules } from '../text-rules';
+
+function readElement(element: Element | null, attr: string | undefined): string {
+  if (!element) return '';
+  return cleanValue(attr ? element.getAttribute(attr) : textOf(element));
+}
+
+function applyRule(doc: ParentNodeLike, rule: CompiledFieldRule): string {
+  let value = rule.all
+    ? qAll(doc, rule.selector)
+        .map((element) => readElement(element, rule.attr))
+        .filter(Boolean)
+        .join(';')
+    : readElement(q(doc, rule.selector), rule.attr);
+  if (value && rule.pattern) {
+    const match = rule.pattern.exec(value);
+    value = match ? (match[1] ?? match[0]) : '';
+  }
+  for (const strip of rule.strip) value = value.replace(new RegExp(strip.source, `${strip.flags}g`), '');
+  return cleanValue(value);
+}
+
+function firstValue(doc: ParentNodeLike, rules: CompiledFieldRule[] | undefined): string {
+  for (const rule of rules || []) {
+    const value = applyRule(doc, rule);
+    if (value) return value;
+  }
+  return '';
+}
+
+/** 어댑터의 fields로 문서에서 읽은 값. 규칙이 없거나 값이 없으면 빈 객체 */
+export function readAdapterFields(doc: ParentNodeLike, adapter: SiteAdapter, text: TextRules): PaperFields {
+  if (!adapter.fields) return {};
+  const compiled = buildAdapter(adapter).fields;
+  const value = (field: AdapterField) => firstValue(doc, compiled[field]);
+  const out: PaperFields = {};
+  const title = value('title');
+  if (title && isUsableTitle(title)) Object.assign(out, text.splitTitle(title));
+  const subtitle = value('subtitle');
+  if (subtitle) out.titleSub = subtitle;
+  const author = value('author');
+  if (author) {
+    const authors = text.splitAuthors(author);
+    if (authors.length) out.authors = authors;
+  }
+  const journal = value('containerTitle');
+  if (journal) out.journalName = text.cleanName(journal);
+  const publisher = value('publisher');
+  if (publisher) out.publisher = text.cleanName(publisher);
+  const year = parseYear(value('year'));
+  if (year) out.year = year;
+  for (const field of ['volume', 'issue'] as const) {
+    const v = value(field);
+    if (v) out[field] = v;
+  }
+  const page = value('page');
+  if (page) Object.assign(out, parsePages(page));
+  const doi = normalizeDoi(value('DOI'));
+  if (doi) out.doi = doi;
+  // 학위논문: legacy 메타데이터의 학과·학위 칸
+  const department = value('department');
+  if (department) out.thesisDept = department;
+  const genre = value('genre');
+  if (genre) out.thesisDegree = genre;
+  return out;
+}

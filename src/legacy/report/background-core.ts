@@ -529,7 +529,12 @@ export function createReportBackground(options = {}) {
 
   function requestEminwonQueue(downloadItem, callback) {
     const done = typeof callback === 'function' ? callback : () => {};
-    if (!downloadItem || downloadItem.tabId < 0 || !hasChromeApi(['tabs', 'sendMessage'])) {
+    if (
+      !downloadItem ||
+      !Number.isInteger(downloadItem.tabId) ||
+      downloadItem.tabId < 0 ||
+      !hasChromeApi(['tabs', 'sendMessage'])
+    ) {
       done(false, { reason: 'queue-message-unavailable' });
       return;
     }
@@ -1026,8 +1031,10 @@ export function createReportBackground(options = {}) {
       chrome.runtime.openOptionsPage();
     });
 
+    // B5(PLAN.md 8절): onCreated·onChanged의 DownloadItem에는 탭 ID가 없다. 원래는 그대로 넘겨 순차 다운로드 요청이
+    // 탭 없이 나가 실패했다. 설정과 저장된 탭 출처를 읽은 뒤 referrer로 탭을 찾아 넘긴다.
     chrome.downloads.onCreated.addListener((downloadItem) => {
-      maybeCancelEminwonZip(downloadItem);
+      ensureReady(() => maybeCancelEminwonZip(withResolvedTab(downloadItem)));
     });
 
     chrome.downloads.onChanged.addListener((delta) => {
@@ -1044,9 +1051,11 @@ export function createReportBackground(options = {}) {
         if (chrome.runtime.lastError || !items || !items[0]) {
           return;
         }
-        if (maybeCancelEminwonZip(items[0]) && delta.state) {
-          scheduleZipRemoval(delta.id);
-        }
+        ensureReady(() => {
+          if (maybeCancelEminwonZip(withResolvedTab(items[0])) && delta.state) {
+            scheduleZipRemoval(delta.id);
+          }
+        });
       });
     });
 

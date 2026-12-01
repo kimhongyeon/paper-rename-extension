@@ -1,0 +1,49 @@
+// 2.18: e-minwon 페이지에서 상세 표가 없을 때 보이는 파일 행(체크박스 + PDF 이름)으로 컨텍스트를 만드는 경로.
+// 이 경로는 다른 테스트가 지나지 않아, 코어 분해 때 함수 연결이 빠진 것을 잡지 못했다.
+// startReportContent()는 window·document에 리스너를 남기므로 이 파일은 한 인스턴스만 띄운다.
+import { afterEach, expect, it, vi } from 'vitest';
+import { startReportContent } from '../../src/legacy/report/content-core';
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+function fileRow(name: string) {
+  const tr = document.createElement('tr');
+  const check = document.createElement('td');
+  const box = document.createElement('input');
+  box.type = 'checkbox';
+  check.append(box);
+  const title = document.createElement('td');
+  title.textContent = name;
+  tr.append(check, title);
+  return tr;
+}
+
+it('visible e-minwon file rows become contexts for the queue', () => {
+  (window as unknown as { happyDOM: { setURL(url: string): void } }).happyDOM.setURL(
+    'https://www.e-minwon.go.kr/ge/ee/getLinkGrndsRptp.do?id=1',
+  );
+  const table = document.createElement('table');
+  table.append(fileRow('울산 서하리 240-1번지 유적 1권.pdf'), fileRow('울산 서하리 240-1번지 유적 2권.pdf'));
+  document.head.replaceChildren();
+  document.body.replaceChildren(table);
+  const listeners: Array<(message: unknown, sender: unknown, sendResponse: (value: unknown) => void) => unknown> = [];
+  vi.stubGlobal('chrome', {
+    runtime: { id: 'test-id', sendMessage() {}, onMessage: { addListener: (fn: never) => listeners.push(fn) } },
+    storage: {
+      sync: { get: (_key: string, cb: (result: Record<string, unknown>) => void) => cb({}) },
+      onChanged: { addListener() {} },
+    },
+  });
+  startReportContent();
+  const responses: Array<{ contexts?: Array<{ fileTitle?: string }> }> = [];
+  listeners.forEach((fn) =>
+    fn({ type: 'arch-report-eminwon-get-contexts' }, {}, (value) => responses.push(value as never)),
+  );
+  const contexts = responses.find((value) => value && value.contexts)?.contexts || [];
+  expect(contexts.map((context) => context.fileTitle)).toEqual([
+    '울산 서하리 240-1번지 유적 1권.pdf',
+    '울산 서하리 240-1번지 유적 2권.pdf',
+  ]);
+});

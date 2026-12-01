@@ -1,6 +1,17 @@
 // @ts-nocheck -- 1단계 이식 코드. 2.18에서 나누며 타입을 붙인다(PLAN.md 8.1).
 // 원본: legacy-archreport/src/content.js. 1단계 이식: 즉시 실행 함수를 내보내는 함수로 바꾸고 전역 모듈 참조를 import로 바꿨다.
 // 본문은 그대로다. 리스너 등록 등 부수 효과는 이 함수를 부를 때 일어난다.
+import {
+  activateElement,
+  checkedFileIndexes,
+  createEminwonQueueDom,
+  createPlanFailure,
+  createPlanSuccess,
+  EMINWON_CONTROL_SELECTOR,
+  restoreCheckboxes,
+  setCheckboxChecked,
+  uniqueDocuments,
+} from '../../core/sites/modules/eminwon-queue';
 import { capText, PAGE_TEXT_MAX_CHARS } from '../../core/config/limits';
 import { findPdfName, isFilenameForbidden } from '../../core/text/pdf-name';
 import * as constants from './constants';
@@ -21,10 +32,7 @@ export function startReportContent() {
   const EMINWON_QUEUE_AFTER_ACK_DELAY_MS = constants && constants.TIMING.EMINWON_QUEUE_AFTER_ACK_DELAY_MS;
   const EMINWON_QUEUE_CLICK_DELAY_MS = constants && constants.TIMING.EMINWON_QUEUE_CLICK_DELAY_MS;
   const PAGE_INIT_RETRY_DELAYS_MS = constants && constants.TIMING.PAGE_INIT_RETRY_DELAYS_MS;
-  const EMINWON_CONTROL_SELECTOR = 'a, button, input, [onclick]';
-  const EMINWON_FILE_CHECKBOX_HEADER_PATTERN = /\uD30C\uC77C\s*\uC774\uB984/;
   const EMINWON_CHILD_INTERCEPT_MARK = '__archReportEminwonChildInterceptInstalled';
-  const PDF_FILENAME_PATTERN = /\.pdf\b/i;
   const DEBUG_PREFIX = '[archreport]';
   let eminwonDownloadQueueRunning = false;
   let eminwonQueueClickInProgress = false;
@@ -38,6 +46,14 @@ export function startReportContent() {
   if (!constants || !extractors || !filename) {
     return;
   }
+
+  // e-minwon 순차 다운로드의 DOM 조작(core/sites/modules/eminwon-queue)
+  const { getClosestText, isFileCheckbox, getEminwonFileCheckboxes, getEminwonRegularDownloadButton } =
+    createEminwonQueueDom({
+      normalizeSpaces: (value) => extractors.normalizeSpaces(value),
+      controlSearchText: (control) => extractors.controlSearchText(control),
+      classifyEminwonDownloadControl: (control) => extractors.classifyEminwonDownloadControl(control),
+    });
 
   function debugWarn(message, detail) {
     if (typeof console === 'undefined' || !console.warn) {
@@ -335,196 +351,6 @@ export function startReportContent() {
     });
   }
 
-  function getClosestText(element) {
-    const row = element && element.closest ? element.closest('tr, li') : null;
-    if (row) {
-      return extractors.normalizeSpaces(row.textContent);
-    }
-
-    const ownerDoc = (element && element.ownerDocument) || document;
-    const rootBody = ownerDoc && ownerDoc.body;
-    let current = element && element.parentElement;
-    let fallback = extractors.normalizeSpaces(
-      (element && element.getAttribute && element.getAttribute('title')) || (element && element.textContent),
-    );
-    for (let depth = 0; current && current !== rootBody && depth < 4; depth += 1) {
-      const text = extractors.normalizeSpaces(current.textContent);
-      fallback = fallback || text;
-      if (PDF_FILENAME_PATTERN.test(text) || EMINWON_FILE_CHECKBOX_HEADER_PATTERN.test(text)) {
-        return text;
-      }
-      current = current.parentElement;
-    }
-    return fallback;
-  }
-
-  function isFileCheckbox(checkbox) {
-    const attrs = [checkbox.id || '', checkbox.name || '', checkbox.className || ''].join(' ').toLowerCase();
-    if (/checkall|allcheck|selectall|\ball\b/.test(attrs)) {
-      return false;
-    }
-    const rowText = getClosestText(checkbox);
-    if (EMINWON_FILE_CHECKBOX_HEADER_PATTERN.test(rowText) && !PDF_FILENAME_PATTERN.test(rowText)) {
-      return false;
-    }
-    return true;
-  }
-
-  function getEminwonFileCheckboxes(contexts, rootDoc) {
-    const expectedCount = contexts.length;
-    if (expectedCount === 0) {
-      return [];
-    }
-    const doc = rootDoc || document;
-    const checkboxes = Array.from(doc.querySelectorAll("input[type='checkbox']")).filter(isFileCheckbox);
-    const rowsWithPdf = checkboxes.filter((checkbox) => PDF_FILENAME_PATTERN.test(getClosestText(checkbox)));
-
-    if (rowsWithPdf.length === expectedCount + 1) {
-      return rowsWithPdf.slice(-expectedCount);
-    }
-    if (rowsWithPdf.length >= expectedCount) {
-      return rowsWithPdf.slice(0, expectedCount);
-    }
-    if (checkboxes.length >= expectedCount) {
-      return checkboxes.slice(-expectedCount);
-    }
-    return checkboxes;
-  }
-
-  function checkedFileIndexes(checkboxes) {
-    return checkboxes.map((checkbox, index) => (checkbox.checked ? index : -1)).filter((index) => index >= 0);
-  }
-
-  function dispatchMouseEvent(element, type) {
-    if (!element || typeof element.dispatchEvent !== 'function') {
-      return true;
-    }
-    const view = (element.ownerDocument && element.ownerDocument.defaultView) || window;
-    return element.dispatchEvent(
-      new view.MouseEvent(type, {
-        bubbles: true,
-        cancelable: true,
-        view,
-      }),
-    );
-  }
-
-  function dispatchSimpleEvent(element, type) {
-    if (!element || typeof element.dispatchEvent !== 'function') {
-      return true;
-    }
-    const view = (element.ownerDocument && element.ownerDocument.defaultView) || window;
-    return element.dispatchEvent(new view.Event(type, { bubbles: true }));
-  }
-
-  function activateElement(element) {
-    if (!element) {
-      return;
-    }
-    if (typeof element.focus === 'function') {
-      element.focus({ preventScroll: true });
-    }
-    dispatchMouseEvent(element, 'mousedown');
-    dispatchMouseEvent(element, 'mouseup');
-    if (typeof element.click === 'function') {
-      element.click();
-    } else {
-      dispatchMouseEvent(element, 'click');
-    }
-  }
-
-  function setCheckboxChecked(checkbox, checked) {
-    if (!checkbox) {
-      return;
-    }
-    if (checkbox.checked !== checked && typeof checkbox.click === 'function' && !checkbox.disabled) {
-      activateElement(checkbox);
-    }
-    if (checkbox.checked === checked) {
-      return;
-    }
-    checkbox.checked = checked;
-    dispatchSimpleEvent(checkbox, 'input');
-    dispatchSimpleEvent(checkbox, 'change');
-  }
-
-  function isEnabledControl(control) {
-    return (
-      Boolean(control) &&
-      !control.disabled &&
-      control.getAttribute('aria-disabled') !== 'true' &&
-      control.getAttribute('disabled') === null
-    );
-  }
-
-  function isVisibleControl(control) {
-    if (!control) {
-      return false;
-    }
-    if (control.offsetParent !== null) {
-      return true;
-    }
-    const rects = control.getClientRects ? control.getClientRects() : [];
-    return rects && rects.length > 0;
-  }
-
-  function controlPriority(control) {
-    let score = 0;
-    if (isVisibleControl(control)) {
-      score += 4;
-    }
-    if (isEnabledControl(control)) {
-      score += 4;
-    }
-    const text = extractors.controlSearchText(control);
-    if (/^\s*\uB2E4\uC6B4\uB85C\uB4DC\s*$/.test(text)) {
-      score += 3;
-    }
-    if (/\uC804\uCCB4|\uBAA8\uB450|zip/i.test(text)) {
-      score -= 5;
-    }
-    return score;
-  }
-
-  function getEminwonRegularDownloadButton(triggerControl, rootDoc) {
-    if (extractors.classifyEminwonDownloadControl(triggerControl) === 'download') {
-      return triggerControl;
-    }
-
-    const doc = rootDoc || document;
-    const controls = Array.from(doc.querySelectorAll(EMINWON_CONTROL_SELECTOR))
-      .filter(
-        (control) =>
-          control !== triggerControl &&
-          isEnabledControl(control) &&
-          extractors.classifyEminwonDownloadControl(control) === 'download',
-      )
-      .sort((left, right) => controlPriority(right) - controlPriority(left));
-    return controls[0] || null;
-  }
-
-  function createPlanFailure(reason, detail) {
-    return {
-      ok: false,
-      reason,
-      detail: detail || {},
-    };
-  }
-
-  function createPlanSuccess(plan) {
-    return Object.assign({ ok: true }, plan);
-  }
-
-  function uniqueDocuments(docs) {
-    const seen = [];
-    (docs || []).forEach((doc) => {
-      if (doc && !seen.includes(doc)) {
-        seen.push(doc);
-      }
-    });
-    return seen;
-  }
-
   function eminwonControlDocuments(control) {
     const docs = [];
     if (control && control.ownerDocument) {
@@ -651,12 +477,6 @@ export function startReportContent() {
       isTableExtract: true,
       url: location.href,
     };
-  }
-
-  function restoreCheckboxes(checkboxes, originalStates) {
-    checkboxes.forEach((checkbox, index) => {
-      setCheckboxChecked(checkbox, Boolean(originalStates[index]));
-    });
   }
 
   function contextForQueueDownload(plan, targetIndex, position) {

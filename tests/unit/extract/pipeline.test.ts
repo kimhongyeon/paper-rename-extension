@@ -141,6 +141,14 @@ describe('콘텐츠 스크립트에서 돌 수 있다', () => {
         .filter((name) => name.endsWith('.ts'))
         .map((name) => path.join(dir, name)),
     );
+    // 4.5: 사이트 어댑터(형식·로더·내장 어댑터·찾기)도 콘텐츠 스크립트에서 돈다.
+    const sitesDir = path.resolve('src/core/sites');
+    files.push(
+      ...fs
+        .readdirSync(sitesDir)
+        .filter((name) => /^adapter.*\.ts$/.test(name))
+        .map((name) => path.join(sitesDir, name)),
+    );
     expect(files.length).toBeGreaterThan(15);
     for (const file of files) {
       const text = fs.readFileSync(file, 'utf8');

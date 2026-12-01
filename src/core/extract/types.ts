@@ -4,17 +4,9 @@
 // 콘텐츠 스크립트에서 돈다: 템플릿 엔진·zod를 가져오지 않는다.
 import type { FieldSource, SourcedBibItem } from '../model/bib-item';
 
-/**
- * 사이트 어댑터(10.3). 4.1에서는 추출기가 볼 수 있는 자리만 정한다. 나머지 칸(페이지 규칙, 필드 선택자, 다운로드 규칙,
- * 목록 행, 코드 모듈)은 4.5에서 정의한다. 어댑터는 데이터일 뿐 코드를 담지 않는다.
- */
-export interface SiteAdapter {
-  id: string;
-  kind: 'paper' | 'report';
-  domains: string[];
-  /** 사이트 글의 언어(BCP 47). 로케일 규칙(4.4)을 고를 때 쓴다 */
-  language?: string;
-}
+// 사이트 어댑터의 형식은 core/sites/adapter(4.5).
+export type { SiteAdapter } from '../sites/adapter';
+import type { SiteAdapter } from '../sites/adapter';
 
 export interface ExtractInput {
   document: Document;

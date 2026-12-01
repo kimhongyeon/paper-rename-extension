@@ -140,6 +140,8 @@ const DETAILS: ReadonlyArray<readonly [string, AdapterDetails]> = [
         paths: [cs('(?:^|/)srch/srchDetail/\\d{6,}$')],
         titles: ['\\bdCollection\\b'],
       },
+      pages: { list: [{ path: '^/search(?:/|$)' }] },
+      modules: ['dcollection-dom'],
     },
   ],
   [

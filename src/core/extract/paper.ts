@@ -66,7 +66,7 @@ export function siteDomExtractor(siteSource: string): Extractor {
           modules.includes('kci-dom') ? parseKciDom(document) : {},
           modules.includes('kci-citation') ? parseKciCitationText(textOf(textRoot(document as BodyDocument))) : {},
         );
-      } else if (siteSource === 'dCollection') {
+      } else if (modules.includes('dcollection-dom')) {
         fields = parseDcollectionDom(document);
       }
       delete fields.source;

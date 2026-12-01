@@ -347,7 +347,6 @@ function isAcademicListPage(url, knownSource) {
     // 불투명 프록시는 호스트로 사이트를 알 수 없으니 문서 지문으로 알아낸 출처를 쓴다.
     const is = (hostPattern, sourceKey) =>
       hostPattern.test(host) || (knownSource && knownSource === SOURCES[sourceKey]);
-    if (is(/dcollection/i, 'DCOLLECTION') && /^\/search(?:\/|$)/i.test(path)) return true;
     if (/scholar\.google/i.test(host) && /^\/scholar$/i.test(path)) return true;
   } catch (_e) {
     // 주소를 해석할 수 없으면 목록 화면이 아닌 것으로 본다.

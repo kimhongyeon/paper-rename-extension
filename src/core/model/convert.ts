@@ -87,11 +87,14 @@ export function looksLikeThesis(meta: PaperMetadataLike): boolean {
   return Boolean(text(meta.thesisInstitution) || text(meta.thesisDegree) || /학위\s*논문/.test(text(meta.publisher)));
 }
 
-function thesisGenre(degree: string, publisher: string): string {
-  const source = `${degree} ${publisher}`;
-  if (/박사/.test(source)) return '박사학위논문';
-  if (/석사/.test(source)) return '석사학위논문';
-  return /학위\s*논문/.test(publisher) ? '학위논문' : '';
+// legacy citation.formatThesisDegree와 같다: "학위논문"이 들어 있으면 그대로, 박사·석사면 "OO학위논문", 그 밖에는 원문.
+// 발행기관 문구("OO대학교 석사학위논문")에서 학위를 다시 뽑지 않는다(파일명에 학위가 두 번 나온다).
+export function thesisGenre(degree: string): string {
+  if (!degree) return '';
+  if (/학위\s*논문/.test(degree)) return degree;
+  if (/박사/.test(degree)) return '박사학위논문';
+  if (/석사/.test(degree)) return '석사학위논문';
+  return degree;
 }
 
 export function paperTypeOf(meta: PaperMetadataLike): ItemType {
@@ -121,7 +124,7 @@ export function fromPaperMetadata(meta: PaperMetadataLike | null | undefined): B
     // 학위논문은 수여 기관이 발행기관이다. 수여 기관이 따로 없으면 발행기관 문구를 그대로 둔다.
     setIf(item, 'publisher', text(source.thesisInstitution) || text(source.publisher));
     setIf(item, 'department', text(source.thesisDept));
-    setIf(item, 'genre', thesisGenre(text(source.thesisDegree), text(source.publisher)));
+    setIf(item, 'genre', thesisGenre(text(source.thesisDegree)));
   } else {
     setIf(item, 'publisher', text(source.publisher));
   }

@@ -318,38 +318,24 @@ function blankMetadata(source, pageUrl) {
   };
 }
 
-// 4.6(PLAN.md 10.3): 사이트별 첫 화면 경로는 사이트 어댑터의 pages.main이다. 아래에는 아직 옮기지 않은 사이트와 공통 폴백만 남는다.
+// 4.6(PLAN.md 10.3): 사이트별 첫 화면 경로는 사이트 어댑터의 pages.main이다. 여기에는 어느 사이트에나 쓰는 공통 첫 화면 경로만 남는다.
+const COMMON_MAIN_PATHS = ['/', '/index.html', '/index.do', '/main.do'];
 function isAcademicMainPage(url) {
   if (!url) return false;
   if (isAdapterPage('main', url)) return true;
   try {
-    const parsed = new URL(constants.sitePolicy.academicSourceUrl(url));
-    const host = parsed.hostname;
-    const path = parsed.pathname.toLowerCase();
-    if (path === '/' || path === '/index.html' || path === '/index.do' || path === '/main.do') {
-      return true;
-    }
+    const path = new URL(constants.sitePolicy.academicSourceUrl(url)).pathname.toLowerCase();
+    return COMMON_MAIN_PATHS.includes(path);
   } catch (_e) {
     // 주소를 해석할 수 없으면 첫 화면이 아닌 것으로 본다.
+    return false;
   }
-  return false;
 }
 
-// 4.6: 사이트별 목록 화면은 사이트 어댑터의 pages.list다(주소로 찾은 사이트와 문서로 알아낸 출처의 사이트를 본다).
+// 4.6: 목록 화면은 사이트 어댑터의 pages.list다(주소로 찾은 사이트와, 불투명 프록시에서 문서로 알아낸 출처의 사이트를 본다).
 function isAcademicListPage(url, knownSource) {
   if (!url) return false;
-  if (isAdapterPage('list', url, knownSource)) return true;
-  try {
-    const parsed = new URL(constants.sitePolicy.academicSourceUrl(url));
-    const host = parsed.hostname;
-    const path = parsed.pathname.toLowerCase();
-    // 불투명 프록시는 호스트로 사이트를 알 수 없으니 문서 지문으로 알아낸 출처를 쓴다.
-    const is = (hostPattern, sourceKey) =>
-      hostPattern.test(host) || (knownSource && knownSource === SOURCES[sourceKey]);
-  } catch (_e) {
-    // 주소를 해석할 수 없으면 목록 화면이 아닌 것으로 본다.
-  }
-  return false;
+  return isAdapterPage('list', url, knownSource);
 }
 
 // 4.6(PLAN.md 10.3): 출처 판정은 사이트 어댑터 찾기(core/sites/adapter-match)로 한다. 호스트 규칙·경로 지문·제목 지문은 각 어댑터의

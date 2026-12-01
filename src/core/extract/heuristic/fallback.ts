@@ -1,7 +1,7 @@
 // 제목·저자·연도 폴백 (PLAN.md 10.1, 4.3): 표준 출처·표 라벨·사이트 DOM이 비운 칸을 페이지의 일반 요소로 채운다.
 // legacy metadata의 extractTitle·extractAuthorsBySelector와 본문 연도 폴백을 그대로 옮겼다(동작은 같다).
 // 출처 순위가 가장 낮은 축(heuristic)이라 다른 출처가 값을 내면 쓰이지 않는다.
-// extractTitle의 사이트별 선택자는 사이트 어댑터의 필드 선택자로 옮겨 갈 것이다(4.6). 본문의 첫 19xx/20xx를 연도로 쓰는 규칙은 4.4에서 한국어 규칙으로만 남겼다.
+// extractTitle의 사이트별 선택자는 4.6에서 사이트 어댑터의 titleHints로 옮겼다. 본문의 첫 19xx/20xx를 연도로 쓰는 규칙은 4.4에서 한국어 규칙으로만 남겼다.
 import {
   cleanValue,
   firstText,
@@ -21,14 +21,9 @@ export function extractTitle(
   source: string,
   rules: TextRules = koTextRules,
 ): { titleMain: string; titleSub: string } {
-  const sourceTitleSelectors: Record<string, string[]> = {};
-  // 4.6: 사이트별 선택자는 사이트 어댑터의 titleHints다. 아래 표에는 아직 옮기지 않은 사이트만 남는다.
-  const hints = adapterByLegacySource(source)?.spec.titleHints;
-  const selectors = (hints || sourceTitleSelectors[source] || []).concat([
-    "meta[property='og:title']",
-    "meta[name='title']",
-    'title',
-  ]);
+  // 4.6: 사이트별 선택자는 사이트 어댑터의 titleHints다(source는 legacy 출처 이름).
+  const hints = adapterByLegacySource(source)?.spec.titleHints || [];
+  const selectors = hints.concat(["meta[property='og:title']", "meta[name='title']", 'title']);
   const metaTitle = metaContent(doc, ["meta[property='og:title']", "meta[name='title']"]);
   // 일반 헤딩(h1~h3)은 사이트 UI 문구일 수 있으므로, 소스 전용 선택자와 메타 태그보다
   // 우선하지 않게 뒤로 미룬다.

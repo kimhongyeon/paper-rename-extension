@@ -81,6 +81,33 @@ async function main() {
       );
       fs.writeFileSync(path.join(process.env.E2E_SCREENSHOT_DIR, `${name}.png`), Buffer.from(shot.data, 'base64'));
     };
+    // 3.13(V23): 화면 하나를 밝게·어둡게 둘 다 찍는다(찍을 때만). 끝나면 찍기 전 테마로 돌린다.
+    const themeOf = (page) =>
+      b.evalPage(page, "chrome.storage.sync.get('settings').then((r) => (r.settings && r.settings.theme) || 'system')");
+    const applyTheme = (page, theme) =>
+      b.evalPage(
+        page,
+        `chrome.storage.sync.get('settings').then((r) => chrome.storage.sync.set({ settings: { ...r.settings, theme: '${theme}' } })).then(() => true)`,
+      );
+    const shootBoth = async (page, name) => {
+      if (!process.env.E2E_SCREENSHOT_DIR) return;
+      const before = await themeOf(page);
+      for (const theme of ['light', 'dark']) {
+        await applyTheme(page, theme);
+        await sleep(300);
+        const shot = await b.cdp.send(
+          'Page.captureScreenshot',
+          { format: 'png', captureBeyondViewport: true },
+          page.sessionId,
+        );
+        fs.writeFileSync(
+          path.join(process.env.E2E_SCREENSHOT_DIR, `${name}-${theme}.png`),
+          Buffer.from(shot.data, 'base64'),
+        );
+      }
+      await applyTheme(page, before);
+      await sleep(300);
+    };
     let s = await state();
     check(s.tabs.join() === '논문,보고서,사이트', `팝업에 세 탭이 있다 (${s.tabs})`);
     check(s.selected.join() === '논문', `팝업 기본 탭이 논문이다 (${s.selected})`);
@@ -127,7 +154,7 @@ async function main() {
     check(s.selected.join() === '보고서', `보고서 탭으로 바뀐다 (${s.selected})`);
     check(s.width === 400, `보고서 탭도 폭 400px (${s.width})`);
     check(s.text.includes('보고서 상세 페이지가 아닙니다'), '보고서 화면: 보고서 페이지가 아니라는 안내');
-    await shoot('popup-report-dark');
+    await shootBoth(popup, 'popup-report');
 
     // 2.10(PLAN.md S8.3): 사이트 탭. 현재 탭이 확장 페이지라 "쓸 수 없음" 상태다.
     await clickTab('사이트');
@@ -140,7 +167,7 @@ async function main() {
       "chrome.storage.sync.get('settings').then((r) => chrome.storage.sync.set({ settings: { ...r.settings, theme: 'light' } })).then(() => true)",
     );
     await sleep(300);
-    await shoot('popup-site-light');
+    await shootBoth(popup, 'popup-site');
     if (process.env.E2E_SCREENSHOT) {
       const shot = await b.cdp.send('Page.captureScreenshot', { format: 'png' }, popup.sessionId);
       fs.writeFileSync(process.env.E2E_SCREENSHOT, Buffer.from(shot.data, 'base64'));
@@ -208,7 +235,7 @@ async function main() {
     await clickOption('일반');
     await sleep(300);
     check((await optionText()).includes('파일 이름 최대 길이'), '일반 탭');
-    await shootOptions('options-general-dark');
+    await shootBoth(options, 'options-general');
     await clickOption('사이트');
     await sleep(300);
     check(
@@ -217,7 +244,7 @@ async function main() {
     );
     await setTheme('light');
     await sleep(300);
-    await shootOptions('options-sites-light');
+    await shootBoth(options, 'options-sites');
     check(optionErrors.length === 0, `옵션 페이지에 콘솔 오류가 없다 ${JSON.stringify(optionErrors)}`);
   } catch (error) {
     check(false, error.message);

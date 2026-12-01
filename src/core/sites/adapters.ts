@@ -156,7 +156,13 @@ const DETAILS: ReadonlyArray<readonly [string, AdapterDetails]> = [
   ['nanet', { language: 'ko' }],
   ['nl', { language: 'ko' }],
   // 구글 스칼라는 결과가 여러 언어라 언어를 정하지 않는다(문서로 판정, 4.8).
-  ['google-scholar', {}],
+  [
+    'google-scholar',
+    {
+      match: { urls: [{ host: 'scholar\\.google' }] },
+      pages: { main: [{ pathIs: ['/', '/schhp'] }], list: [{ path: '^/scholar$' }] },
+    },
+  ],
   ['heritage', { language: 'ko' }],
   ['nrich', { language: 'ko' }],
   ['nihc', { language: 'ko' }],

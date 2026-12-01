@@ -41,7 +41,14 @@ import {
 import { findDoi, normalizeDoi } from '../../core/extract/standard/doi';
 import { parseCrossrefWork } from '../../core/extract/standard/crossref';
 import { textRulesFor } from '../../core/extract/text-rules';
-import { adapterByLegacySource, findAdapter, isAdapterPage } from '../../core/sites/adapter-match';
+import {
+  adapterByLegacySource,
+  adapterFromDocument,
+  findAdapter,
+  isAdapterPage,
+  legacySourceOf,
+  matchAdapter,
+} from '../../core/sites/adapter-match';
 import { builtinAdapters } from '../../core/sites/adapters';
 import { extractPaper } from '../../core/extract/paper';
 import { isScholarlyPage } from '../../core/extract/scholarly';
@@ -366,36 +373,15 @@ function isAcademicListPage(url, knownSource) {
   return false;
 }
 
-// 학교 프록시 중에는 원래 호스트 이름을 전혀 남기지 않는 곳(불투명 프록시)이 있다.
-// 그럴 때는 문서 자체의 흔적(정규 URL, 사이트 이름, 원 사이트로 남은 링크, 고유한 경로)으로
-// 어느 학술 DB의 화면인지 알아낸다. URL로 알 수 있으면 이 함수는 쓰이지 않는다.
-const PATH_SIGNATURES = [
-  // 다른 사이트의 흔한 주소와 겹치지 않도록 대소문자와 시작 위치까지 맞춘다.
-  // (경로 감싸기 프록시는 /_Lib_Proxy_Url/https://원래주소/... 형태라 시작 위치 대신 경계로 본다.)
-  [/(?:^|\/)kciportal\/(?:ci|po|landing)\//, 'KCI'],
-  [/(?:^|\/)search\/detail\/DetailView\.do$/, 'RISS'],
-  [/(?:^|\/)journal\/articleDetail$/, 'DBPIA'],
-  [/(?:^|\/)Detail\/Ar$/, 'KISS'],
-  [/(?:^|\/)thesis\/thesis-view\.asp$/, 'KISS'],
-  [/(?:^|\/)Article\/A\d{3,}$/, 'EARTICLE'],
-  [/(?:^|\/)srch\/selectPORSrchArticle\.do$/, 'SCIENCEON'],
-  [/(?:^|\/)article\/JAKO\d{6,}\.page$/, 'KOREASCIENCE'],
-  [/(?:^|\/)srch\/srchDetail\/\d{6,}$/, 'DCOLLECTION'],
-];
-const TITLE_SIGNATURES = [
-  [/\bRISS\b|학술연구정보서비스/i, 'RISS'],
-  [/\bKCI\b|한국학술지\s*인용색인/i, 'KCI'],
-  [/\bDBpia\b|누리미디어/i, 'DBPIA'],
-  [/\bKISS\b|한국학술정보/i, 'KISS'],
-  [/\beArticle\b/i, 'EARTICLE'],
-  [/\bScienceON\b/i, 'SCIENCEON'],
-  [/\bKoreaScience\b/i, 'KOREASCIENCE'],
-  [/\bdCollection\b/i, 'DCOLLECTION'],
-  [/교보\s*(?:문고\s*)?스콜라|\bScholar\s*Kyobo/i, 'SCHOLAR'],
-  [/\bKRM\b|기초학문자료센터/i, 'KRM'],
-];
+// 4.6(PLAN.md 10.3): 출처 판정은 사이트 어댑터 찾기(core/sites/adapter-match)로 한다. 호스트 규칙·경로 지문·제목 지문은 각 어댑터의
+// match에 있다. legacy 출처 이름이 있는 어댑터만 본다(구글 스칼라 등 이름 없는 어댑터가 남은 링크 훑기를 가로막지 않게).
+// 학교 프록시 중에는 원래 호스트 이름을 전혀 남기지 않는 곳(불투명 프록시)이 있다. 그럴 때는 문서 자체의 흔적
+// (정규 URL, 사이트 이름, 원 사이트로 남은 링크, 고유한 경로)으로 어느 학술 DB의 화면인지 알아낸다.
+function legacySourceAdapters() {
+  return builtinAdapters().filter((adapter) => adapter.spec.legacySource);
+}
 
-// 경로만으로 학술 DB 화면임을 알 수 있는 고유한 주소 모양. 불투명 프록시에서 쓴다.
+// 경로만으로 학술 DB 화면임을 알 수 있는 고유한 주소 모양(어댑터의 match.paths). 불투명 프록시에서 쓴다.
 function pathSignatureSource(url) {
   let pathname = '';
   try {
@@ -403,103 +389,21 @@ function pathSignatureSource(url) {
   } catch (_error) {
     return '';
   }
-  for (const [pattern, key] of PATH_SIGNATURES) {
-    if (pattern.test(pathname) && SOURCES[key]) return SOURCES[key];
-  }
-  return '';
+  const adapter = legacySourceAdapters().find((candidate) => candidate.paths.some((re) => re.test(pathname)));
+  return (adapter && adapter.spec.legacySource) || '';
 }
 
 function detectSourceFromDocument(doc, url) {
   const unknown = SOURCES.UNKNOWN || 'unknown';
   if (!doc || typeof doc.querySelector !== 'function') return unknown;
-  const fromUrl = (value) => {
-    if (!value) return '';
-    const source = detectSource(value);
-    return source && source !== unknown ? source : '';
-  };
-  const attr = (selector, name) => {
-    try {
-      const element = doc.querySelector(selector);
-      return element ? String(element.getAttribute(name) || '') : '';
-    } catch (_error) {
-      return '';
-    }
-  };
-  const direct =
-    fromUrl(attr('link[rel="canonical" i]', 'href')) ||
-    fromUrl(attr('meta[property="og:url" i]', 'content')) ||
-    fromUrl(attr('meta[name="citation_abstract_html_url" i]', 'content')) ||
-    fromUrl(attr('meta[name="citation_pdf_url" i]', 'content'));
-  if (direct) return direct;
-  const byPath = pathSignatureSource(url || (globalThis.location && globalThis.location.href) || '');
-  if (byPath) return byPath;
-  const names = [
-    doc.title,
-    attr('meta[property="og:site_name" i]', 'content'),
-    attr('meta[name="application-name" i]', 'content'),
-  ].join(' ');
-  for (const [pattern, key] of TITLE_SIGNATURES) {
-    if (pattern.test(names) && SOURCES[key]) return SOURCES[key];
-  }
-  // 프록시가 미처 바꾸지 못한 원 사이트 링크(로고, 저작권 안내 등)가 남는 경우가 많다.
-  try {
-    const nodes = Array.from(
-      doc.querySelectorAll("a[href^='http'], link[href^='http'], script[src^='http'], form[action^='http']"),
-    ).slice(0, 400);
-    for (const node of nodes) {
-      const found = fromUrl(node.getAttribute('href') || node.getAttribute('src') || node.getAttribute('action'));
-      if (found) return found;
-    }
-  } catch (_error) {
-    // 문서를 훑지 못하면 출처를 모르는 것으로 둔다.
-  }
-  return unknown;
+  const pageUrl = url || (globalThis.location && globalThis.location.href) || '';
+  const adapter = adapterFromDocument(doc, pageUrl, legacySourceAdapters());
+  return (adapter && adapter.spec.legacySource) || unknown;
 }
 
 function detectSource(url) {
-  let parsed;
-  try {
-    parsed = new URL(
-      constants.sitePolicy.academicSourceUrl(url || (globalThis.location && globalThis.location.href) || ''),
-    );
-  } catch (_error) {
-    return SOURCES.UNKNOWN || 'unknown';
-  }
-  const host = parsed.hostname;
-  if (/riss/i.test(host)) {
-    return SOURCES.RISS;
-  }
-  if (/kci\.go\.kr/i.test(host) && /\/kciportal\//i.test(parsed.pathname)) {
-    return SOURCES.KCI;
-  }
-  if (/kiss.*kstudy/i.test(host)) {
-    return SOURCES.KISS;
-  }
-  if (/dbpia/i.test(host)) {
-    return SOURCES.DBPIA;
-  }
-  if (/earticle/i.test(host)) {
-    return SOURCES.EARTICLE;
-  }
-  if (/scholar.*kyobobook/i.test(host)) {
-    return SOURCES.SCHOLAR;
-  }
-  if (/koreascience/i.test(host)) {
-    return SOURCES.KOREASCIENCE;
-  }
-  if (/scienceon/i.test(host)) {
-    return SOURCES.SCIENCEON;
-  }
-  if (/krm\.or\.kr/i.test(host)) {
-    return SOURCES.KRM;
-  }
-  if (/dcollection/i.test(host) || /dcollection/i.test(parsed.pathname)) {
-    return SOURCES.DCOLLECTION;
-  }
-  if (/history\.seoul\.go\.kr/i.test(host)) {
-    return SOURCES.SEOUL_HISTORY;
-  }
-  return SOURCES.UNKNOWN || 'unknown';
+  const pageUrl = url || (globalThis.location && globalThis.location.href) || '';
+  return legacySourceOf(matchAdapter(pageUrl, null, legacySourceAdapters()));
 }
 
 function mergePreferExtra(base, extra) {

@@ -13,6 +13,7 @@ const MESSAGES = {
   SET_DOWNLOAD_DIAGNOSTICS_ENABLED: 'paper-rename-set-download-diagnostics-enabled',
   GET_PAGE_INFO: 'paper-rename-get-page-info',
   GET_TAB_PAGE_INFO: 'paper-rename-get-tab-page-info',
+  SET_USER_EDITS: 'paper-rename-set-user-edits',
 };
 
 const SOURCES = {

@@ -26,6 +26,7 @@ type Sender = 'content' | 'extension-page';
 const ACCEPTED: Record<string, Sender> = {
   [PAPER_MESSAGES.DOWNLOAD_CONTEXT]: 'content',
   [PAPER_MESSAGES.GET_TAB_PAGE_INFO]: 'extension-page',
+  [PAPER_MESSAGES.SET_USER_EDITS]: 'extension-page',
   [PAPER_MESSAGES.GET_DOWNLOAD_DIAGNOSTICS]: 'extension-page',
   [PAPER_MESSAGES.CLEAR_DOWNLOAD_DIAGNOSTICS]: 'extension-page',
   [PAPER_MESSAGES.SET_DOWNLOAD_DIAGNOSTICS_ENABLED]: 'extension-page',
@@ -126,6 +127,14 @@ export function guardMessage(message: unknown, sender: SenderLike, runtimeId: st
     case REPORT_MESSAGES.EMINWON_CONTEXT_REQUEST:
       // 요청에는 실을 것이 없다. 어느 탭·프레임인지는 sender로만 정한다.
       return { ok: true, message: { type: message.type } };
+    case PAPER_MESSAGES.SET_USER_EDITS: {
+      // 필드 값의 모양은 백그라운드가 스키마로 본다(core/match/user-edits). 여기서는 크기만 막는다.
+      const target = message.target;
+      if (!isPlainObject(target) || !hasSaneFields(target, ['pageUrl']) || !isPlainObject(message.edits))
+        return { ok: false, reason: 'bad-payload' };
+      if (!hasSaneFields(message.edits, [])) return { ok: false, reason: 'bad-payload' };
+      return { ok: true, message: { type: message.type, target, edits: message.edits } };
+    }
     case PAPER_MESSAGES.GET_TAB_PAGE_INFO:
       if (!Number.isInteger(message.tabId)) return { ok: false, reason: 'bad-payload' };
       return { ok: true, message };

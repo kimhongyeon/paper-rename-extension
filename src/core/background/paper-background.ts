@@ -6,6 +6,17 @@ import { readBoundedText } from '../net/bounded-text';
 import { typeAllowsRename } from '../download/document-type';
 import { capContexts } from '../match/context-cap';
 import { isRuntimeSettingsKey, loadRuntimeConfig, type RuntimeConfig } from '../config/runtime-settings';
+import {
+  applyUserEdits,
+  fieldSources,
+  paperKeyOf,
+  parseUserEdits,
+  parseUserEditsMap,
+  putUserEdits,
+  USER_EDITS_STORAGE_KEY,
+  type UserEdits,
+  type UserEditsMap,
+} from '../match/user-edits';
 import { downloadValues, isDocumentDownload, isLikelyViewerDownload } from '../match/paper-match';
 import * as contextStore from '../match/context-store';
 import { createPaperMatcher } from '../match/paper-matcher';
@@ -125,8 +136,67 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
 
   const filenameByteLimit = detectFilenameByteLimit();
 
+  // B11(3.10): 팝업에서 고친 서지. 논문 열쇠별로 session에 둔다(core/match/user-edits). null이면 아직 안 읽었다.
+  let userEdits: UserEditsMap | null = null;
+  const userEditsWaiters: Array<() => void> = [];
+
+  function loadUserEdits(callback: () => void) {
+    if (userEdits) {
+      callback();
+      return;
+    }
+    userEditsWaiters.push(callback);
+    if (userEditsWaiters.length > 1) return;
+    const finish = (value: unknown) => {
+      userEdits = parseUserEditsMap(value);
+      userEditsWaiters.splice(0).forEach((fn) => fn());
+    };
+    const area = contextArea();
+    if (!area || typeof area.get !== 'function') {
+      finish(undefined);
+      return;
+    }
+    try {
+      area.get([USER_EDITS_STORAGE_KEY], (result) => {
+        consumeLastError();
+        finish(result && (result as Record<string, unknown>)[USER_EDITS_STORAGE_KEY]);
+      });
+    } catch (_error) {
+      finish(undefined);
+    }
+  }
+
+  function editsFor(context: StoredContext | null | undefined): UserEdits | undefined {
+    const key = paperKeyOf(context as Parameters<typeof paperKeyOf>[0], extractPaperId);
+    return key && userEdits ? userEdits[key]?.fields : undefined;
+  }
+
+  function saveUserEdits(
+    target: { pageUrl?: unknown; doi?: unknown },
+    edits: UserEdits,
+    callback: (result: { success: boolean; paperKey?: string }) => void,
+  ) {
+    const key = paperKeyOf({ pageUrl: target.pageUrl, metadata: { doi: target.doi } }, extractPaperId);
+    if (!key) {
+      callback({ success: false });
+      return;
+    }
+    loadUserEdits(() => {
+      userEdits = putUserEdits(userEdits || {}, key, edits, Date.now());
+      const area = contextArea();
+      if (!area) {
+        callback({ success: true, paperKey: key });
+        return;
+      }
+      area.set({ [USER_EDITS_STORAGE_KEY]: userEdits }, () => {
+        const error = consumeLastError();
+        callback({ success: !error, paperKey: key });
+      });
+    });
+  }
+
   function renderDownloadFilename(entry: ContextEntry, downloadItem: DownloadLike) {
-    const contextMetadata = entry.context.metadata as StoredMetadata;
+    const contextMetadata = applyUserEdits(entry.context.metadata as StoredMetadata, editsFor(entry.context));
     const metadata = Object.assign({}, contextMetadata, {
       originalFilename: contextMetadata.originalFilename || entry.context.originalFilename,
     });
@@ -757,20 +827,28 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
     let changed = false;
     // 원본처럼 metadata가 있다고 보고 쓴다(contextNeedsCrossref를 통과한 정보만 들어온다).
     const target = metadata as StoredMetadata;
+    // 3.10: Crossref가 채운 필드를 적어 팝업이 출처를 보이게 한다.
+    const filled: string[] = [];
     Object.entries(extra || {}).forEach(([key, value]) => {
       if (key === 'authors') {
         const hasAuthors = Array.isArray(target.authors) && target.authors.length;
         if (!hasAuthors && Array.isArray(value) && value.length) {
           target.authors = value;
+          filled.push(key);
           changed = true;
         }
         return;
       }
       if (value && !target[key]) {
         target[key] = value;
+        filled.push(key);
         changed = true;
       }
     });
+    if (filled.length) {
+      const previous = Array.isArray(target.crossrefFields) ? (target.crossrefFields as string[]) : [];
+      target.crossrefFields = Array.from(new Set([...previous, ...filled]));
+    }
     return changed;
   }
 
@@ -952,12 +1030,37 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
           (entry) => entry.tabId === message.tabId && isTrustedPaperContext(entry.context),
         );
         entries.sort((a, b) => b.context.capturedAt - a.context.capturedAt);
-        sendResponse(
-          entries.length
-            ? { success: true, academic: true, metadata: (entries[0] as ContextEntry).context.metadata }
-            : { success: false },
-        );
+        if (!entries.length) {
+          sendResponse({ success: false });
+          return;
+        }
+        // 3.10: 고친 값을 얹은 서지와 함께 원래 값·고친 값·필드별 출처·논문 열쇠를 준다(팝업이 출처를 보이고 되돌린다).
+        loadUserEdits(() => {
+          const context = (entries[0] as ContextEntry).context;
+          const original = (context.metadata || {}) as StoredMetadata;
+          const edits = editsFor(context) || {};
+          sendResponse({
+            success: true,
+            academic: true,
+            metadata: applyUserEdits(original, edits),
+            original,
+            edits,
+            sources: fieldSources(original, edits),
+            pageUrl: context.pageUrl,
+            paperKey: paperKeyOf(context as Parameters<typeof paperKeyOf>[0], extractPaperId),
+          });
+        });
       });
+      return true;
+    }
+    if (message && message.type === constants.MESSAGES.SET_USER_EDITS) {
+      const edits = parseUserEdits(message.edits);
+      const target = (message.target || {}) as { pageUrl?: unknown; doi?: unknown };
+      if (!edits) {
+        sendResponse({ success: false });
+        return false;
+      }
+      saveUserEdits(target, edits, sendResponse);
       return true;
     }
     if (message && message.type === constants.MESSAGES.GET_DOWNLOAD_DIAGNOSTICS) {
@@ -1006,6 +1109,8 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
           done();
           return;
         }
+        // B11(3.10): 고친 서지를 저장된 논문 정보와 함께(나란히) 읽어 둔다. 이름을 지을 때 기다리지 않게 한다.
+        loadUserEdits(() => undefined);
         restoreContexts(() => {
           if (finished) return;
           downloadItem = withResolvedTab(rawDownloadItem);
@@ -1029,19 +1134,23 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
                   done();
                   return;
                 }
-                try {
-                  const filename = renderDownloadFilename(entry, downloadItem);
-                  recordDownloadDiagnostic({
-                    status: 'renamed',
-                    reason: (entry.diagnosticMatch && entry.diagnosticMatch.reason) || 'matched-context',
-                    downloadItem,
-                    entry,
-                    suggestedFilename: filename,
-                  });
-                  done(filename ? { filename, conflictAction: 'uniquify' } : undefined);
-                } catch (_error) {
-                  done();
-                }
+                // B11(3.10): 팝업에서 고친 서지를 읽은 뒤 짓는다(session, 깨어난 직후에도 남아 있다).
+                loadUserEdits(() => {
+                  if (finished) return;
+                  try {
+                    const filename = renderDownloadFilename(entry, downloadItem);
+                    recordDownloadDiagnostic({
+                      status: 'renamed',
+                      reason: (entry.diagnosticMatch && entry.diagnosticMatch.reason) || 'matched-context',
+                      downloadItem,
+                      entry,
+                      suggestedFilename: filename,
+                    });
+                    done(filename ? { filename, conflictAction: 'uniquify' } : undefined);
+                  } catch (_error) {
+                    done();
+                  }
+                });
               },
               focusInfo,
             );
@@ -1075,6 +1184,7 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
         contextStore.resetContextStore(store);
         recentDiagnostics = [];
         diagnosticsEnabled = false;
+        userEdits = null;
         settingsCache = filenameModule.safeSettings();
       },
       setDiagnosticsEnabled(enabled: unknown) {

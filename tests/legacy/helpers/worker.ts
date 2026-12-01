@@ -25,6 +25,7 @@ const SESSION_KEYS = new Set([
   'paperRenamePageContexts',
   'paperRenameTabGraph',
   'archReportDownloadState',
+  'paperRenameUserEdits',
 ]);
 function areaFor(key) {
   if (SYNC_KEYS.has(key) || String(key).startsWith('preset:')) return 'sync';
@@ -173,6 +174,7 @@ export function createWorker(options = {}) {
   // 테스트가 sender를 직접 주면 빠진 필드만 채운다(공격 시나리오는 url을 직접 준다).
   const EXTENSION_PAGE_TYPES = new Set([
     'paper-rename-get-tab-page-info',
+    'paper-rename-set-user-edits',
     'paper-rename-get-download-diagnostics',
     'paper-rename-clear-download-diagnostics',
     'paper-rename-set-download-diagnostics-enabled',

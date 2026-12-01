@@ -37,6 +37,7 @@ const TOP_KEYS = [
   'legacySource',
   'match',
   'pages',
+  'titleHints',
   'fields',
   'labels',
   'defaults',
@@ -267,6 +268,7 @@ export function compileAdapter(raw: unknown): CompileResult {
       }
   }
 
+  if (raw.titleHints !== undefined && !isStringArray(raw.titleHints)) errors.add('titleHints', '선택자 목록');
   compileFields(raw.fields, errors);
   checkStringMap(raw.labels, 'labels', errors, true);
   checkStringMap(raw.defaults, 'defaults', errors, false);

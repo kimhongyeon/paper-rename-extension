@@ -41,7 +41,7 @@ import {
 import { findDoi, normalizeDoi } from '../../core/extract/standard/doi';
 import { parseCrossrefWork } from '../../core/extract/standard/crossref';
 import { textRulesFor } from '../../core/extract/text-rules';
-import { findAdapter } from '../../core/sites/adapter-match';
+import { adapterByLegacySource, findAdapter, isAdapterPage } from '../../core/sites/adapter-match';
 import { builtinAdapters } from '../../core/sites/adapters';
 import { extractPaper } from '../../core/extract/paper';
 import { isScholarlyPage } from '../../core/extract/scholarly';
@@ -311,8 +311,10 @@ function blankMetadata(source, pageUrl) {
   };
 }
 
+// 4.6(PLAN.md 10.3): 사이트별 첫 화면 경로는 사이트 어댑터의 pages.main이다. 아래에는 아직 옮기지 않은 사이트와 공통 폴백만 남는다.
 function isAcademicMainPage(url) {
   if (!url) return false;
+  if (isAdapterPage('main', url)) return true;
   try {
     const parsed = new URL(constants.sitePolicy.academicSourceUrl(url));
     const host = parsed.hostname;
@@ -335,8 +337,10 @@ function isAcademicMainPage(url) {
   return false;
 }
 
+// 4.6: 사이트별 목록 화면은 사이트 어댑터의 pages.list다(주소로 찾은 사이트와 문서로 알아낸 출처의 사이트를 본다).
 function isAcademicListPage(url, knownSource) {
   if (!url) return false;
+  if (isAdapterPage('list', url, knownSource)) return true;
   try {
     const parsed = new URL(constants.sitePolicy.academicSourceUrl(url));
     const host = parsed.hostname;
@@ -929,7 +933,19 @@ function normalizeMetadata(meta) {
   if (next.source === SOURCES.SEOUL_HISTORY && !next.publisher) {
     next.publisher = '서울역사편찬원';
   }
+  applyAdapterDefaults(next);
   return next;
+}
+
+// 4.6: 사이트 어댑터의 defaults(사이트 고정값)는 정리를 마친 뒤 비어 있는 칸만 채운다(출처 순위로 겨루지 않는다).
+const DEFAULT_FIELD_KEYS = { publisher: 'publisher', containerTitle: 'journalName', year: 'year' };
+function applyAdapterDefaults(next) {
+  const adapter = adapterByLegacySource(next.source);
+  const defaults = (adapter && adapter.spec.defaults) || {};
+  Object.entries(defaults).forEach(([field, value]) => {
+    const key = DEFAULT_FIELD_KEYS[field];
+    if (key && !next[key]) next[key] = value;
+  });
 }
 
 function stripTags(html) {

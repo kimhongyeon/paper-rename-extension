@@ -103,6 +103,12 @@ export interface SiteAdapter {
   match?: { urls?: UrlRule[]; paths?: PatternSpec[]; titles?: PatternSpec[] };
   /** 화면 종류. main은 첫 화면(서지를 읽지 않는다), list는 목록 화면(행 단위로만 읽는다) */
   pages?: { main?: UrlRule[]; list?: UrlRule[]; detail?: UrlRule[]; viewer?: UrlRule[]; ignore?: UrlRule[] };
+  /**
+   * 휴리스틱 제목 후보의 선택자(heuristic 출처, 순위 30). 4.6에서 더했다: fields(site-adapter, 순위 80)에 두면 화면의
+   * h3·.title이 출판사의 citation_title(70)을 이긴다. 순서는 legacy extractTitle과 같다(이 선택자 → og:title·meta title →
+   * 이 중 h1~h3 → 문서 제목). 'meta…'로 시작하는 선택자는 legacy처럼 쓰지 않는다.
+   */
+  titleHints?: string[];
   /** 칸별 읽기 규칙(site-adapter 출처) */
   fields?: Partial<Record<AdapterField, FieldRule[]>>;
   /** 상세 화면 표의 라벨 → 칸 */

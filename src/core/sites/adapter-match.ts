@@ -6,7 +6,7 @@
 //    원 사이트로 남은 링크(앞 400개). 흔적으로 찾은 어댑터가 2의 것보다 앞선다(legacy와 같다).
 // 콘텐츠 스크립트에서 돈다: 템플릿 엔진·zod를 가져오지 않는다.
 import { q, qAll, type ParentNodeLike } from '../extract/text';
-import { urlRuleMatches, type CompiledAdapter } from './adapter-compile';
+import { urlRuleMatches, type CompiledAdapter, type PageKind } from './adapter-compile';
 import { builtinAdapters } from './adapters';
 import { siteForUrl } from './registry';
 import { academicSourceUrl } from './site-policy';
@@ -111,4 +111,40 @@ export function findAdapter(
 export function legacySourceOf(match: AdapterMatch | undefined): string {
   if (!match || match.by === 'registry') return 'unknown';
   return match.adapter.spec.legacySource || 'unknown';
+}
+
+/** legacy 출처 이름의 내장 어댑터(4.14까지: 콘텐츠 스크립트·백그라운드가 이 이름을 주고받는다) */
+export function adapterByLegacySource(
+  source: string | undefined,
+  adapters: readonly CompiledAdapter[] = builtinAdapters(),
+): CompiledAdapter | undefined {
+  return source && source !== 'unknown' ? adapters.find((adapter) => adapter.spec.legacySource === source) : undefined;
+}
+
+/**
+ * 화면 종류(pages.*) 판정에 쓸 어댑터: 주소 규칙 → 경로 지문(불투명 프록시의 KCI 목록 등) → 등록 도메인.
+ * 문서는 보지 않는다(legacy 첫 화면·목록 판정은 주소만 봤다).
+ */
+function adapterForPage(pageUrl: unknown, adapters: readonly CompiledAdapter[]): CompiledAdapter | undefined {
+  const byUrl = adapterByUrlRules(pageUrl, adapters);
+  if (byUrl) return byUrl;
+  const pathname = parse(pageUrl)?.pathname ?? '';
+  const byPath = pathname ? adapters.find((adapter) => adapter.paths.some((re) => re.test(pathname))) : undefined;
+  return byPath || adapterByRegistry(pageUrl, adapters);
+}
+
+/**
+ * 주소가 이 종류의 화면인가(어댑터의 pages 규칙). knownSource는 문서로 알아낸 legacy 출처 이름(불투명 프록시):
+ * legacy 목록 판정처럼 주소로 찾은 사이트와 알려진 출처의 사이트 둘 다 본다. 경로는 프록시를 푼 주소의 경로다.
+ */
+export function isAdapterPage(
+  kind: PageKind,
+  pageUrl: unknown,
+  knownSource?: string,
+  adapters: readonly CompiledAdapter[] = builtinAdapters(),
+): boolean {
+  const url = parse(academicSourceUrl(pageUrl));
+  if (!url) return false;
+  const candidates = [adapterForPage(pageUrl, adapters), adapterByLegacySource(knownSource, adapters)];
+  return candidates.some((adapter) => (adapter?.pages[kind] || []).some((rule) => urlRuleMatches(rule, url)));
 }

@@ -13,6 +13,7 @@ import {
   type ParentNodeLike,
 } from '../text';
 import { koTextRules } from '../../locale/ko/rules';
+import { adapterByLegacySource } from '../../sites/adapter-match';
 import type { TextRules } from '../text-rules';
 
 export function extractTitle(
@@ -32,7 +33,9 @@ export function extractTitle(
     ScienceON: ['.title', '.tit', '.paper-title', 'h1', 'h2'],
     KRM: ['.title', '.tit', '.subject', 'h1', 'h2'],
   };
-  const selectors = (sourceTitleSelectors[source] || []).concat([
+  // 4.6: 사이트별 선택자는 사이트 어댑터의 titleHints다. 아래 표에는 아직 옮기지 않은 사이트만 남는다.
+  const hints = adapterByLegacySource(source)?.spec.titleHints;
+  const selectors = (hints || sourceTitleSelectors[source] || []).concat([
     "meta[property='og:title']",
     "meta[name='title']",
     'title',

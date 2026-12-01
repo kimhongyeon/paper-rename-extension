@@ -5,7 +5,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { compileAdapter } from '../../../src/core/sites/adapter-validate';
-import { adapterFromDocument, findAdapter, legacySourceOf, matchAdapter } from '../../../src/core/sites/adapter-match';
+import { buildAdapter } from '../../../src/core/sites/adapter-compile';
+import {
+  adapterFromDocument,
+  findAdapter,
+  isAdapterPage,
+  legacySourceOf,
+  matchAdapter,
+} from '../../../src/core/sites/adapter-match';
 import { BUILTIN_ADAPTERS, builtinAdapters, UNKNOWN_DETAIL_IDS } from '../../../src/core/sites/adapters';
 import { SITES } from '../../../src/core/sites/registry';
 import { frozen as legacy } from '../../helpers/legacy-site-rules';
@@ -120,5 +127,44 @@ describe('어댑터 찾기 = legacy 출처 판정', () => {
     expect(adapterFromDocument(doc('<title>x</title>'), 'https://lib.ac.kr/Detail/Ar')?.id).toBe('kiss');
     expect(adapterFromDocument(doc('<title>x</title>'), 'https://lib.ac.kr/detail/ar')).toBeUndefined();
     expect(adapterFromDocument(doc('<title>논문 - 한국학술지인용색인</title>'), 'https://lib.ac.kr/')?.id).toBe('kci');
+  });
+});
+
+describe('isAdapterPage(4.6)', () => {
+  const adapters = [
+    buildAdapter({
+      id: 'kci',
+      kind: 'paper',
+      domains: ['kci.go.kr'],
+      legacySource: 'KCI',
+      match: {
+        urls: [{ host: 'kci\\.go\\.kr', path: '/kciportal/' }],
+        paths: [{ re: '(?:^|/)kciportal/(?:ci|po)/', flags: '' }],
+      },
+      pages: { main: [{ pathIs: ['/kciportal/main.kci'] }], list: [{ path: 'SearList\\.kci$' }] },
+    }),
+    buildAdapter({
+      id: 'riss',
+      kind: 'paper',
+      domains: ['riss.kr'],
+      legacySource: 'RISS',
+      pages: { list: [{ path: '^/search/search' }] },
+    }),
+  ];
+  it('주소 규칙·경로 지문·등록 도메인으로 찾은 어댑터의 규칙', () => {
+    expect(isAdapterPage('main', 'https://www.kci.go.kr/kciportal/MAIN.kci', undefined, adapters)).toBe(true);
+    expect(
+      isAdapterPage('list', 'https://lib.opaque.ac.kr/kciportal/po/x/poArtiSearList.kci', undefined, adapters),
+    ).toBe(true);
+    expect(isAdapterPage('list', 'https://www.riss.kr/search/Search.do', undefined, adapters)).toBe(true);
+    expect(isAdapterPage('list', 'https://www.riss.kr/search/detail/DetailView.do', undefined, adapters)).toBe(false);
+  });
+  it('알려진 출처의 어댑터 규칙도 본다(불투명 프록시)', () => {
+    expect(isAdapterPage('list', 'https://lib.opaque.ac.kr/search/Search.do', undefined, adapters)).toBe(false);
+    expect(isAdapterPage('list', 'https://lib.opaque.ac.kr/search/Search.do', 'RISS', adapters)).toBe(true);
+  });
+  it('titleHints는 선택자 목록이어야 한다', () => {
+    expect(compileAdapter({ id: 'x', kind: 'paper', domains: ['x.org'], titleHints: ['.title'] }).ok).toBe(true);
+    expect(compileAdapter({ id: 'x', kind: 'paper', domains: ['x.org'], titleHints: '.title' }).ok).toBe(false);
   });
 });

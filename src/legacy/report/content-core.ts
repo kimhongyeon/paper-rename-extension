@@ -185,7 +185,8 @@ export function startReportContent() {
     const reportTitle =
       tableFacts.reportTitle ||
       extractors.extractReportTitleFromDocument(document) ||
-      extractors.deriveAttachmentTitle('', controlData.fileTitle || controlData.originalFilename) ||
+      // B16: deriveAttachmentTitle은 page-extractors가 아니라 filename에 있다(원본은 TypeError로 멈췄다).
+      filename.deriveAttachmentTitle('', controlData.fileTitle || controlData.originalFilename) ||
       '';
     const year = tableFacts.year || extractors.extractYearFromText(visibleText);
     const agency = tableFacts.agency || extractors.extractAgencyFromText(visibleText) || controlData.agency || '';

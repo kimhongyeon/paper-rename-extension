@@ -887,8 +887,14 @@ export function startReportContent() {
     sendContext(context);
   }
 
+  // B2(PLAN.md 8절): 원래는 pointerdown·mousedown·click(그리고 Enter keydown) 모두에서 우회를 돌려, 한 번 누르면
+  // 각 행의 다운로드가 여러 번 눌렸다. click에서만 돌리고(키보드로 누르면 브라우저가 click을 만든다), 같은 버튼을
+  // 짧은 시간에 다시 누른 것은 무시한다.
+  const ZIP_INTERCEPT_DEBOUNCE_MS = 1000;
+  let lastZipIntercept = { control: null, at: 0 };
+
   function handleZipDownloadIntercept(event) {
-    if (!extensionEnabled) {
+    if (!extensionEnabled || !event || event.type !== 'click') {
       return;
     }
 
@@ -997,6 +1003,12 @@ export function startReportContent() {
 
     event.preventDefault();
     event.stopPropagation();
+
+    const now = Date.now();
+    if (lastZipIntercept.control === control && now - lastZipIntercept.at < ZIP_INTERCEPT_DEBOUNCE_MS) {
+      return;
+    }
+    lastZipIntercept = { control, at: now };
 
     let delay = 0;
     targetButtons.forEach((btn) => {

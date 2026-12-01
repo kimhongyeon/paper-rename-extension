@@ -1206,6 +1206,7 @@ export {
   hasScholarlyMetadata,
   fixTypography,
   isAcademicListPage,
+  isAcademicMainPage,
   isUsableTitle,
   normalizeMetadata,
   normalizeSpaces,

@@ -1,6 +1,6 @@
 // 4.5(PLAN.md 10.3): 내장 어댑터와 어댑터 찾기. legacy 출처 판정(detectSource → detectSourceFromDocument)과
 // 같은 legacy 출처 이름을 내는지 모든 논문 픽스처 × 주소 모양(바로·프록시 호스트·프록시 경로·불투명 프록시·모르는 주소)에서 견준다.
-// 4.6에서 legacy 출처 판정을 어댑터 찾기로 바꾸기 전의 안전망이다.
+// 4.6: 살아 있는 legacy 함수가 어댑터를 부르게 되므로 4.6 시작 전에 얼려 둔 사본(tests/helpers/legacy-site-rules)과 견준다.
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -8,12 +8,8 @@ import { compileAdapter } from '../../../src/core/sites/adapter-compile';
 import { adapterFromDocument, findAdapter, legacySourceOf, matchAdapter } from '../../../src/core/sites/adapter-match';
 import { BUILTIN_ADAPTERS, builtinAdapters, UNKNOWN_DETAIL_IDS } from '../../../src/core/sites/adapters';
 import { SITES } from '../../../src/core/sites/registry';
-import * as metadata from '../../../src/legacy/paper/metadata';
+import { frozen as legacy } from '../../helpers/legacy-site-rules';
 
-const legacy = metadata as unknown as {
-  detectSource(url: string): string;
-  detectSourceFromDocument(doc: Document, url: string): string;
-};
 function legacySource(url: string, doc?: Document): string {
   const source = legacy.detectSource(url);
   return source === 'unknown' && doc ? legacy.detectSourceFromDocument(doc, url) : source;

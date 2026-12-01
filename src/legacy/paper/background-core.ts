@@ -1626,15 +1626,16 @@ export function createPaperBackground(options = {}) {
       return;
     }
     try {
-      loadSettings(() =>
+      loadSettings(() => {
+        // 2.15(PLAN.md S15): 꺼져 있으면 설정 한 번만 읽고 답한다. 저장된 논문 정보(session)를 기다리지 않는다.
+        if (settingsCache.enabled === false) {
+          recordDownloadDiagnostic({ status: 'skipped', reason: 'disabled', downloadItem });
+          done();
+          return;
+        }
         restoreContexts(() => {
           if (finished) return;
           downloadItem = withResolvedTab(rawDownloadItem);
-          if (settingsCache.enabled === false) {
-            recordDownloadDiagnostic({ status: 'skipped', reason: skipReason(downloadItem), downloadItem });
-            done();
-            return;
-          }
           // 2.10b: 탭을 찾지 못한 문서 다운로드는 포커스 조회를 먼저 해 지금 보고 있는 탭을 다운로드의 탭으로 쓴다.
           // 포커스 조회는 원래도 결정 경로에 있던 대기(700ms 상한)라 새 대기가 아니다.
           const focusFirst = mayNeedFocusedTab(downloadItem);
@@ -1682,8 +1683,8 @@ export function createPaperBackground(options = {}) {
             return;
           }
           collectFocusInfo(afterFocus);
-        }),
-      );
+        });
+      });
     } catch (_error) {
       done();
     }

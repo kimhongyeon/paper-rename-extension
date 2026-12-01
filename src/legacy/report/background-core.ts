@@ -816,28 +816,29 @@ export function createReportBackground(options = {}) {
   }
 
   function ensureReady(callback) {
-    const settingsReady = (done) => {
-      if (settingsLoaded || !hasChromeApi(['storage', 'sync', 'get'])) {
+    whenSettingsReady(() => restoreState(callback));
+  }
+
+  function whenSettingsReady(done) {
+    if (settingsLoaded || !hasChromeApi(['storage', 'sync', 'get'])) {
+      done();
+      return;
+    }
+    let finished = false;
+    const finish = () => {
+      if (!finished) {
+        finished = true;
         done();
-        return;
       }
-      let finished = false;
-      const finish = () => {
-        if (!finished) {
-          finished = true;
-          done();
-        }
-      };
-      const timer = setTimeout(finish, 1500);
-      chrome.storage.sync.get(STORAGE_KEY, (result) => {
-        consumeLastError();
-        clearTimeout(timer);
-        settingsCache = filenameModule.mergeSettings(result && result[STORAGE_KEY]);
-        settingsLoaded = true;
-        finish();
-      });
     };
-    settingsReady(() => restoreState(callback));
+    const timer = setTimeout(finish, 1500);
+    chrome.storage.sync.get(STORAGE_KEY, (result) => {
+      consumeLastError();
+      clearTimeout(timer);
+      settingsCache = filenameModule.mergeSettings(result && result[STORAGE_KEY]);
+      settingsLoaded = true;
+      finish();
+    });
   }
 
   // 이 확장이 이 다운로드에 붙이고 싶은 이름을 정한다. callback({ filename, conflictAction } | undefined)
@@ -901,9 +902,17 @@ export function createReportBackground(options = {}) {
     }
     // 워커가 막 깨어났다: 설정과 저장된 보고서 정보를 읽은 뒤 판단한다.
     const watchdog = setTimeout(() => done(), 3300);
-    ensureReady(() => {
-      clearTimeout(watchdog);
-      if (!finished) decideDownloadFilename(withResolvedTab(downloadItem), done);
+    whenSettingsReady(() => {
+      // 2.15(PLAN.md S15): 꺼져 있으면 설정 한 번만 읽고 답한다. 저장된 보고서 정보(session)를 기다리지 않는다.
+      if (!settingsCache.enabled) {
+        clearTimeout(watchdog);
+        done();
+        return;
+      }
+      restoreState(() => {
+        clearTimeout(watchdog);
+        if (!finished) decideDownloadFilename(withResolvedTab(downloadItem), done);
+      });
     });
   }
 

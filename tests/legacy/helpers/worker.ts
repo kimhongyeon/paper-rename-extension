@@ -57,9 +57,11 @@ export function createWorker(options = {}) {
   // storage.set 호출마다 쓴 키 목록(2.12 디바운스 확인용)
   const setCalls = [];
 
-  const makeArea = (store) => ({
+  const makeArea = (store, name) => ({
     get(key, cb) {
       if (options.hangStorage) return;
+      // options.hangSession: session 읽기만 응답하지 않는다(2.15: OFF일 때 session을 기다리지 않는지 본다)
+      if (options.hangSession && name === 'session') return;
       const keys = key === null || key === undefined ? Object.keys(store) : [].concat(key);
       const snapshot = Object.fromEntries(keys.map((k) => [k, structuredClone(store[k])]));
       if (options.asyncStorage) setTimeout(() => cb(snapshot), 10);
@@ -101,7 +103,7 @@ export function createWorker(options = {}) {
       sync: makeArea(stores.sync),
       local: makeArea(stores.local),
       // options.noSession: storage.session이 없는 환경(2.12에서 local 폴백을 지웠는지 확인한다)
-      ...(options.noSession ? {} : { session: makeArea(stores.session) }),
+      ...(options.noSession ? {} : { session: makeArea(stores.session, 'session') }),
       onChanged: event(),
     },
     action: {

@@ -54,6 +54,13 @@ export default tseslint.config(
     },
   },
   {
+    // 2.19(2단계 완료 기준): 제품 코드에는 빈 catch를 두지 않는다. 비워 둘 때는 이유를 주석으로 적는다.
+    files: ['src/legacy/**'],
+    rules: {
+      'no-empty': ['error', { allowEmptyCatch: false }],
+    },
+  },
+  {
     // 실브라우저 e2e 하네스(CommonJS). 원본 tools/e2e에서 옮긴 코드라 원본 유래 문제는 경고로 둔다.
     files: ['e2e/**/*.cjs'],
     languageOptions: { sourceType: 'commonjs', globals: { ...globals.node } },

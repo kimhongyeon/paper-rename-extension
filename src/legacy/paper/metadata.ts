@@ -1308,7 +1308,9 @@ function isAcademicMainPage(url) {
     if (path === '/' || path === '/index.html' || path === '/index.do' || path === '/main.do') {
       return true;
     }
-  } catch (_e) {}
+  } catch (_e) {
+    // 주소를 해석할 수 없으면 첫 화면이 아닌 것으로 본다.
+  }
   return false;
 }
 
@@ -1333,7 +1335,9 @@ function isAcademicListPage(url, knownSource) {
       return true;
     if (is(/dbpia/i, 'DBPIA') && /^\/search\//i.test(path)) return true;
     if (/scholar\.google/i.test(host) && /^\/scholar$/i.test(path)) return true;
-  } catch (_e) {}
+  } catch (_e) {
+    // 주소를 해석할 수 없으면 목록 화면이 아닌 것으로 본다.
+  }
   return false;
 }
 
@@ -1421,7 +1425,9 @@ function detectSourceFromDocument(doc, url) {
       const found = fromUrl(node.getAttribute('href') || node.getAttribute('src') || node.getAttribute('action'));
       if (found) return found;
     }
-  } catch (_error) {}
+  } catch (_error) {
+    // 문서를 훑지 못하면 출처를 모르는 것으로 둔다.
+  }
   return unknown;
 }
 
@@ -2030,7 +2036,9 @@ function extractDcollectionId(urlText) {
   let host = '';
   try {
     host = new URL(raw).hostname;
-  } catch (_error) {}
+  } catch (_error) {
+    // 상대 주소 등 해석할 수 없는 값은 호스트 없이(dCollection일 수도 있는 것으로) 본다.
+  }
   const dcollectionHost = !host || /dcollection|dcoll/i.test(host);
   const inlineMatch =
     raw.match(/(?:streamdocsId|sItemId)[=;:'"]+([A-Za-z0-9_-]+)/i) ||

@@ -12,7 +12,14 @@ import { createReportBackground } from '../../../src/core/background/report-back
 const realSetTimeout = globalThis.setTimeout;
 const realClearTimeout = globalThis.clearTimeout;
 
-const SYNC_KEYS = new Set(['paperRenameSettings', 'paperRenameCustomPresets', 'archReportSettings', 'allowedSites']);
+const SYNC_KEYS = new Set([
+  'paperRenameSettings',
+  'paperRenameCustomPresets',
+  'archReportSettings',
+  'allowedSites',
+  'settings',
+  'presetIndex',
+]);
 const SESSION_KEYS = new Set([
   'paperRenameRecentContexts',
   'paperRenamePageContexts',
@@ -20,7 +27,7 @@ const SESSION_KEYS = new Set([
   'archReportDownloadState',
 ]);
 function areaFor(key) {
-  if (SYNC_KEYS.has(key)) return 'sync';
+  if (SYNC_KEYS.has(key) || String(key).startsWith('preset:')) return 'sync';
   if (SESSION_KEYS.has(key) || String(key).startsWith('reportMetadata_')) return 'session';
   return 'local';
 }

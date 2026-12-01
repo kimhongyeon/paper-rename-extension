@@ -31,6 +31,35 @@ export function renderPaperText(
   return rendered || renderPaperCitation(meta, settings);
 }
 
+/** 프리셋의 인용문 토큰. 프리셋에 citation이 없으면 legacy 전체 인용문과 같은 기본 템플릿 */
+function paperCitationOf(preset: Template): Template {
+  return preset.citation ? { ...preset, byType: preset.citation } : paperCitationTemplate({});
+}
+
+/** 3.10: 프리셋(새 템플릿)으로 논문 인용문을 만든다 */
+export function renderPaperPresetCitation(meta: PaperMetadataLike | null | undefined, preset: Template): string {
+  return renderTemplateText(paperCitationOf(preset), fromPaperMetadata(meta));
+}
+
+/** 3.10: 프리셋으로 논문 파일명의 본문을 만든다. 비면 인용문(renderPaperText와 같은 폴백). */
+export function renderPaperPresetText(
+  meta: (PaperMetadataLike & { originalFilename?: unknown }) | null | undefined,
+  preset: Template,
+): string {
+  const extras = { originalFilename: typeof meta?.originalFilename === 'string' ? meta.originalFilename : '' };
+  const item = fromPaperMetadata(meta);
+  return renderTemplateText(preset, item, extras) || renderTemplateText(paperCitationOf(preset), item);
+}
+
+/** 3.10: 프리셋으로 보고서 파일명의 본문을 만든다. 비면 빈 문자열. */
+export function renderReportPresetText(
+  context: (ReportContextLike & { originalFilename?: unknown }) | null | undefined,
+  preset: Template,
+): string {
+  const extras = { originalFilename: typeof context?.originalFilename === 'string' ? context.originalFilename : '' };
+  return renderTemplateText(preset, fromReportContext(context), extras);
+}
+
 /** 보고서 파일명의 본문(정리 전). 비면 빈 문자열(legacy renderFilename이 보고서 제목 등으로 대신한다). */
 export function renderReportText(
   context: (ReportContextLike & { originalFilename?: unknown }) | null | undefined,

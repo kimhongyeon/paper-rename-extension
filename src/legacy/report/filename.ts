@@ -2,6 +2,7 @@
 // 원본: legacy-archreport/src/filename.js. 1단계 이식: 본문 로직은 그대로 두고 모듈 형식만 바꿨다.
 import * as coreSanitize from '../../core/format/sanitize';
 import * as coreRender from '../../core/format/render';
+import { templateUsesField } from '../../core/format/template';
 
 const FIELD_LABELS = {
   reportTitle: '보고서제목',
@@ -222,10 +223,18 @@ function withDerivedContext(context) {
 
 // 3.4(PLAN.md 9.2): 본문은 새 템플릿 엔진(core/format/render)이 만든다. legacy 설정을 새 템플릿으로 바꿔 그린다
 // (괄호 칩은 짝으로 동작한다, B12). 정리·길이 제한은 그대로 여기서 한다.
+// 3.10: 설정에 프리셋(새 템플릿, settings.preset)이 있으면 그것으로 그린다(백그라운드가 통합 설정에서 넣는다).
+function presetOf(settings) {
+  return settings && settings.preset && typeof settings.preset === 'object' ? settings.preset : null;
+}
+
 function renderTemplate(context, settings, maxLength, maxBytes) {
+  const preset = presetOf(settings);
   const activeSettings = settings && Array.isArray(settings.template) ? settings : DEFAULT_SETTINGS;
   return sanitizeFilenameBase(
-    coreRender.renderReportText(withDerivedContext(context), activeSettings),
+    preset
+      ? coreRender.renderReportPresetText(withDerivedContext(context), preset)
+      : coreRender.renderReportText(withDerivedContext(context), activeSettings),
     maxLength,
     maxBytes,
   );
@@ -243,9 +252,10 @@ function fallbackBase(context, maxLength, maxBytes) {
 function renderFilename(context, settings, downloadItem, options) {
   const derivedContext = withDerivedContext(context);
   const activeSettings = settings && Array.isArray(settings.template) ? settings : DEFAULT_SETTINGS;
-  const templateHasSequence = activeSettings.template.some(
-    (token) => token && token.kind === 'field' && token.value === 'sequenceNumber',
-  );
+  const preset = presetOf(settings);
+  const templateHasSequence = preset
+    ? templateUsesField(preset, 'sequenceNumber')
+    : activeSettings.template.some((token) => token && token.kind === 'field' && token.value === 'sequenceNumber');
   const sequenceSuffix =
     derivedContext.sequenceNumber && !templateHasSequence ? ` ${derivedContext.sequenceNumber}` : '';
   const extension = chooseExtension(derivedContext.originalFilename, downloadItem);
@@ -257,7 +267,7 @@ function renderFilename(context, settings, downloadItem, options) {
       : 0;
 
   const base =
-    renderTemplate(derivedContext, activeSettings, maxBaseLength, maxBaseBytes) ||
+    renderTemplate(derivedContext, preset ? settings : activeSettings, maxBaseLength, maxBaseBytes) ||
     fallbackBase(derivedContext, maxBaseLength, maxBaseBytes) ||
     '보고서';
 

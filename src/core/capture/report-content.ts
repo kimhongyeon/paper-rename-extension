@@ -21,9 +21,9 @@ import * as constants from '../../legacy/report/constants';
 import * as legacyExtractors from '../../legacy/report/page-extractors';
 import {
   deriveAttachmentTitle as legacyDeriveAttachmentTitle,
-  mergeSettings as legacyMergeSettings,
   withDerivedContext as legacyWithDerivedContext,
 } from '../../legacy/report/filename';
+import { enabledFrom, gateKeys, touchesGate } from '../config/enabled-gate';
 import type { ChromeApi } from '../browser/chrome-api';
 
 // 전역 chrome(테스트에서는 가짜 객체)을 부를 때 읽는다. 타입만 붙인다(2.18).
@@ -87,7 +87,6 @@ interface ReportExtractorsApi {
 /** legacy/report/filename.ts(@ts-nocheck)에서 쓰는 함수의 모양 */
 interface ReportFilenameApi {
   deriveAttachmentTitle(reportTitle: unknown, fileTitle?: unknown, originalFilename?: unknown): string;
-  mergeSettings(stored?: unknown): { enabled?: boolean };
   withDerivedContext(context: unknown): ReportPageContext;
 }
 const extractors = legacyExtractors as unknown as ReportExtractorsApi;
@@ -112,7 +111,6 @@ interface QueueWaiter {
 // 이름으로 가져와 쓰는 함수만 번들에 남게 한다(모듈 객체를 통째로 넘기면 3.4의 새 엔진까지 콘텐츠 스크립트에 들어간다).
 const filename: ReportFilenameApi = {
   deriveAttachmentTitle: legacyDeriveAttachmentTitle as unknown as ReportFilenameApi['deriveAttachmentTitle'],
-  mergeSettings: legacyMergeSettings as unknown as ReportFilenameApi['mergeSettings'],
   withDerivedContext: legacyWithDerivedContext as unknown as ReportFilenameApi['withDerivedContext'],
 };
 
@@ -125,7 +123,6 @@ export function startReportContent() {
   const EMINWON_QUEUE_DOWNLOAD_STARTED_TYPE = constants && constants.MESSAGES.EMINWON_QUEUE_DOWNLOAD_STARTED;
   const REPORT_METADATA_EXTRACTED_TYPE = constants && constants.MESSAGES.REPORT_METADATA_EXTRACTED;
   const GET_REPORT_TITLE_TYPE = constants && constants.MESSAGES.GET_REPORT_TITLE;
-  const STORAGE_KEY = constants && constants.SETTINGS_STORAGE_KEY;
   const EMINWON_QUEUE_ACK_TIMEOUT_MS = constants && constants.TIMING.EMINWON_QUEUE_ACK_TIMEOUT_MS;
   const EMINWON_QUEUE_AFTER_ACK_DELAY_MS = constants && constants.TIMING.EMINWON_QUEUE_AFTER_ACK_DELAY_MS;
   const EMINWON_QUEUE_CLICK_DELAY_MS = constants && constants.TIMING.EMINWON_QUEUE_CLICK_DELAY_MS;
@@ -176,8 +173,9 @@ export function startReportContent() {
     return Boolean(current);
   }
 
-  function applyStoredSettings(stored: unknown) {
-    extensionEnabled = filename.mergeSettings(stored).enabled !== false;
+  // 3.10: 통합 설정의 enabled.report(없으면 옛 키)를 본다(core/config/enabled-gate).
+  function applyStoredSettings(items: Record<string, unknown> | undefined) {
+    extensionEnabled = enabledFrom(items, 'report');
   }
 
   function loadExtensionSettings(callback?: () => void) {
@@ -186,8 +184,8 @@ export function startReportContent() {
       done();
       return;
     }
-    chrome.storage.sync.get(STORAGE_KEY, (result) => {
-      applyStoredSettings(result && result[STORAGE_KEY]);
+    chrome.storage.sync.get(gateKeys('report'), (result) => {
+      applyStoredSettings(result as Record<string, unknown> | undefined);
       done();
     });
   }
@@ -197,14 +195,15 @@ export function startReportContent() {
       return;
     }
     chrome.storage.onChanged.addListener((changes, areaName) => {
-      if (areaName !== 'sync' || !changes[STORAGE_KEY]) {
+      if (areaName !== 'sync' || !touchesGate(changes, 'report')) {
         return;
       }
       const wasEnabled = extensionEnabled;
-      applyStoredSettings(changes[STORAGE_KEY].newValue);
-      if (!wasEnabled && extensionEnabled) {
-        window.setTimeout(runPageInitialization, 0);
-      }
+      loadExtensionSettings(() => {
+        if (!wasEnabled && extensionEnabled) {
+          window.setTimeout(runPageInitialization, 0);
+        }
+      });
     });
   }
 

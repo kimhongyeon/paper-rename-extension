@@ -26,7 +26,12 @@ function loadDocument(html: string, url: string) {
   document.body.replaceChildren(...[...parsed.body.childNodes].map((node) => document.importNode(node, true)));
 }
 
-function startWithSettings(html: string, url: string, settings: Record<string, unknown>) {
+function startWithSettings(
+  html: string,
+  url: string,
+  settings: Record<string, unknown>,
+  stored: Record<string, unknown> = { paperRenameSettings: settings },
+) {
   loadDocument(html, url);
   const messages: unknown[] = [];
   vi.stubGlobal('chrome', {
@@ -41,7 +46,7 @@ function startWithSettings(html: string, url: string, settings: Record<string, u
     storage: {
       sync: {
         get(_key: string, cb: (result: Record<string, unknown>) => void) {
-          setTimeout(() => cb({ paperRenameSettings: settings }), 0);
+          setTimeout(() => cb(stored), 0);
         },
       },
       onChanged: { addListener() {} },
@@ -74,6 +79,20 @@ it('when the paper side is off, page contexts are not sent', () => {
   const page = startWithSettings(SCHOLARLY_PAGE, 'https://opaque.proxy.any-school.edu/article/off1', {
     enabled: false,
   });
+  assert.equal(page.messages.length, 0);
+});
+
+// 3.10: 통합 설정(settings.enabled.paper)이 옛 키보다 우선한다.
+it('when the unified settings turn the paper side off, page contexts are not sent', () => {
+  const page = startWithSettings(
+    SCHOLARLY_PAGE,
+    'https://opaque.proxy.any-school.edu/article/off2',
+    {},
+    {
+      paperRenameSettings: { enabled: true },
+      settings: { enabled: { paper: false, report: true } },
+    },
+  );
   assert.equal(page.messages.length, 0);
 });
 

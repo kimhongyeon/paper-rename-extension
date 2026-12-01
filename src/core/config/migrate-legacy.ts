@@ -7,7 +7,12 @@
 // - allowedSites(2단계): 그대로.
 // 템플릿 변환에서 버린 필드(새 엔진에 없는 이름)는 결과의 dropped에 적는다.
 // 2.18 이후 원칙대로 legacy 모듈(filename)을 직접 쓴다. 3.12에서 legacy가 지워지기 전에 정리 규칙을 옮긴다.
-import { fromLegacyPaperSettings, fromLegacyReportSettings, type LegacyPaperSettings } from '../format/legacy-template';
+import {
+  fromLegacyPaperSettings,
+  fromLegacyReportSettings,
+  paperCitationTemplate,
+  type LegacyPaperSettings,
+} from '../format/legacy-template';
 import { BUILTIN_PAPER_PRESETS, BUILTIN_REPORT_PRESETS } from '../format/presets';
 import type { Template, TypedTokens } from '../format/template';
 import { normalizeAllowedSites } from '../sites/site-policy';
@@ -115,9 +120,11 @@ export function buildMigration(stored: LegacyStored): MigrationPlan {
   });
   paperConversion.dropped.forEach((name) => dropped.add(name));
   const paperActive = matchBuiltin(paperConversion.template.byType, BUILTIN_PAPER_PRESETS);
+  // 3.10: 괄호·학과 설정을 바꿔 두었으면 인용문(템플릿이 비었을 때의 파일명 폴백, 팝업의 인용문 복사)에도 그대로 쓴다.
+  const citation = Object.keys(flags).length ? { citation: paperCitationTemplate(flags).byType } : {};
   if (!paperActive) {
     presets.push({
-      template: { ...paperConversion.template, id: 'draft', name: IMPORTED_PAPER_PRESET_NAME },
+      template: { ...paperConversion.template, ...citation, id: 'draft', name: IMPORTED_PAPER_PRESET_NAME },
       activeFor: 'paper',
     });
   }
@@ -130,7 +137,7 @@ export function buildMigration(stored: LegacyStored): MigrationPlan {
       ...flags,
     });
     conversion.dropped.forEach((field) => dropped.add(field));
-    presets.push({ template: { ...conversion.template, id: 'draft', name } });
+    presets.push({ template: { ...conversion.template, ...citation, id: 'draft', name } });
   }
 
   const report = reportMergeSettings(stored.report);

@@ -12,10 +12,8 @@ import {
 } from './paper-capture';
 import type { ControlLike } from './paper-capture';
 import * as constants from '../../legacy/paper/constants';
-import {
-  filenameFromUrl as legacyFilenameFromUrl,
-  safeSettings as legacySafeSettings,
-} from '../../legacy/paper/filename';
+import { filenameFromUrl as legacyFilenameFromUrl } from '../../legacy/paper/filename';
+import { enabledFrom, gateKeys, touchesGate } from '../config/enabled-gate';
 import {
   blankMetadata as legacy_blankMetadata,
   detectSource as legacy_detectSource,
@@ -46,7 +44,6 @@ type PaperMetadata = StoredMetadata & {
 
 /** legacy/paper/filename.ts(@ts-nocheck)에서 쓰는 함수의 모양 */
 interface PaperFilenameApi {
-  safeSettings(settings?: unknown): { enabled?: boolean };
   filenameFromUrl(url: unknown): string;
 }
 /** legacy/paper/metadata.ts(@ts-nocheck)에서 쓰는 함수의 모양 */
@@ -65,7 +62,6 @@ interface PaperMetadataApi {
 }
 // 이름으로 가져와 쓰는 함수만 번들에 남게 한다(모듈 객체를 통째로 넘기면 3.4의 새 엔진까지 콘텐츠 스크립트에 들어간다).
 const filenameModule: PaperFilenameApi = {
-  safeSettings: legacySafeSettings as unknown as PaperFilenameApi['safeSettings'],
   filenameFromUrl: legacyFilenameFromUrl as unknown as PaperFilenameApi['filenameFromUrl'],
 };
 
@@ -99,8 +95,9 @@ export function startPaperContent() {
   // 설정을 읽기 전(null)에 생긴 전송은 읽은 뒤 켜져 있을 때만 보낸다. 저장소를 못 쓰는 환경이면 켜진 것으로 본다.
   let paperEnabled: boolean | null = null;
   const waitingForSettings: Array<() => void> = [];
-  function applyPaperSettings(stored: unknown) {
-    paperEnabled = filenameModule.safeSettings(stored).enabled !== false;
+  // 3.10: 통합 설정의 enabled.paper(없으면 옛 키)를 본다(core/config/enabled-gate).
+  function applyPaperSettings(items: Record<string, unknown> | undefined) {
+    paperEnabled = enabledFrom(items, 'paper');
     const queued = waitingForSettings.splice(0);
     if (paperEnabled) queued.forEach((fn) => fn());
   }
@@ -113,15 +110,15 @@ export function startPaperContent() {
   }
   try {
     if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.sync && chrome.storage.sync.get) {
-      chrome.storage.sync.get(constants.SETTINGS_STORAGE_KEY, (result) => {
-        void (chrome.runtime && chrome.runtime.lastError);
-        applyPaperSettings(result && result[constants.SETTINGS_STORAGE_KEY]);
-      });
+      const readGate = () =>
+        chrome.storage.sync.get(gateKeys('paper'), (result) => {
+          void (chrome.runtime && chrome.runtime.lastError);
+          applyPaperSettings(result as Record<string, unknown> | undefined);
+        });
+      readGate();
       if (chrome.storage.onChanged && chrome.storage.onChanged.addListener) {
         chrome.storage.onChanged.addListener((changes, areaName) => {
-          if (areaName === 'sync' && changes[constants.SETTINGS_STORAGE_KEY]) {
-            applyPaperSettings(changes[constants.SETTINGS_STORAGE_KEY].newValue);
-          }
+          if (areaName === 'sync' && touchesGate(changes, 'paper')) readGate();
         });
       }
     } else {

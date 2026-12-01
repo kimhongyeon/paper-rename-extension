@@ -8,6 +8,7 @@ import { createEminwonZip, isZipDownload } from '../sites/modules/eminwon-zip';
 import { typeAllowsRename } from '../download/document-type';
 import { isSaneReportContext } from '../messaging/guard';
 import { hostMatchesDomain } from '../sites/registry';
+import { isRuntimeSettingsKey, loadRuntimeConfig, type RuntimeConfig } from '../config/runtime-settings';
 import * as constants from '../../legacy/report/constants';
 import * as legacyFilename from '../../legacy/report/filename';
 import type { ChromeApi, ChromeMessageSender } from '../browser/chrome-api';
@@ -49,7 +50,6 @@ export function createReportBackground(options: CreateReportBackgroundOptions = 
   const EMINWON_CONTEXT_REQUEST_TYPE = constants.MESSAGES.EMINWON_CONTEXT_REQUEST;
   const EMINWON_GET_CONTEXTS_TYPE = constants.MESSAGES.EMINWON_GET_CONTEXTS;
   const EMINWON_RELAY_MAX_CONTEXTS = 50;
-  const STORAGE_KEY = constants.SETTINGS_STORAGE_KEY;
   const CONTEXT_TTL_MS = 30 * 60 * 1000;
   const DOWNLOAD_STATE_TTL_MS = 10 * 60 * 1000;
   const EMINWON_HOST = constants.HOSTS.EMINWON;
@@ -272,13 +272,30 @@ export function createReportBackground(options: CreateReportBackgroundOptions = 
     }
   }
 
+  // legacy filename 모듈이 받는 모양으로 바꾼다. 템플릿은 preset(새 템플릿)으로 넘긴다.
+  function reportSettingsFrom(config: RuntimeConfig): ReportSettings {
+    return filenameModule.mergeSettings({ enabled: config.settings.enabled.report, preset: config.presets.report });
+  }
+
+  function syncGet(keys: string[], callback: (items: Record<string, unknown> | undefined) => void) {
+    try {
+      chrome.storage.sync.get(keys, (items) => {
+        consumeLastError();
+        callback(items as Record<string, unknown> | undefined);
+      });
+    } catch (_error) {
+      callback(undefined);
+    }
+  }
+
   function loadSettings() {
     if (!hasChromeApi(['storage', 'sync', 'get'])) {
       updateActionState(settingsCache);
       return;
     }
-    chrome.storage.sync.get(STORAGE_KEY, (result) => {
-      settingsCache = filenameModule.mergeSettings(result && result[STORAGE_KEY]);
+    // 3.10: 통합 설정과 활성 프리셋을 읽는다(core/config/runtime-settings).
+    loadRuntimeConfig(syncGet, (config) => {
+      settingsCache = reportSettingsFrom(config);
       settingsLoaded = true;
       updateActionState(settingsCache);
     });
@@ -440,10 +457,9 @@ export function createReportBackground(options: CreateReportBackgroundOptions = 
       }
     };
     const timer = setTimeout(finish, 1500);
-    chrome.storage.sync.get(STORAGE_KEY, (result) => {
-      consumeLastError();
+    loadRuntimeConfig(syncGet, (config) => {
       clearTimeout(timer);
-      settingsCache = filenameModule.mergeSettings(result && result[STORAGE_KEY]);
+      settingsCache = reportSettingsFrom(config);
       settingsLoaded = true;
       finish();
     });
@@ -632,12 +648,10 @@ export function createReportBackground(options: CreateReportBackgroundOptions = 
     restoreState();
 
     chrome.storage.onChanged.addListener((changes, areaName) => {
-      if (areaName !== 'sync' || !changes[STORAGE_KEY]) {
+      if (areaName !== 'sync' || !Object.keys(changes || {}).some(isRuntimeSettingsKey)) {
         return;
       }
-      settingsCache = filenameModule.mergeSettings(changes[STORAGE_KEY].newValue);
-      settingsLoaded = true;
-      updateActionState(settingsCache);
+      loadSettings();
     });
 
     // onMessageExternal(공존 프로토콜)은 두 확장을 합치면서 없앴다.

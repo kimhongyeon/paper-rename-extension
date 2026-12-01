@@ -275,3 +275,12 @@ export function renderTemplate(
   if (original) return original;
   return defaultName(item, template.locale);
 }
+
+/** 템플릿에 이 필드가 있는가(그룹 안까지, 유형별 템플릿 모두) */
+export function templateUsesField(template: Template, field: FieldKey): boolean {
+  const walk = (tokens: readonly Token[]): boolean =>
+    tokens.some((token) =>
+      token.kind === 'field' ? token.field === field : token.kind === 'group' ? walk(token.tokens) : false,
+    );
+  return Object.values(template.byType).some((tokens) => Array.isArray(tokens) && walk(tokens));
+}

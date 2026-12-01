@@ -5,6 +5,7 @@
 import { readBoundedText } from '../net/bounded-text';
 import { typeAllowsRename } from '../download/document-type';
 import { capContexts } from '../match/context-cap';
+import { isRuntimeSettingsKey, loadRuntimeConfig, type RuntimeConfig } from '../config/runtime-settings';
 import { downloadValues, isDocumentDownload, isLikelyViewerDownload } from '../match/paper-match';
 import * as contextStore from '../match/context-store';
 import { createPaperMatcher } from '../match/paper-matcher';
@@ -168,6 +169,28 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
     }
   }
 
+  // legacy filename 모듈이 받는 모양으로 바꾼다. 템플릿은 preset(새 템플릿)으로 넘긴다.
+  function paperSettingsFrom(config: RuntimeConfig): PaperSettings {
+    return filenameModule.safeSettings({
+      enabled: config.settings.enabled.paper,
+      maxFilenameLength: config.settings.maxFilenameLength,
+      downloadFolder: config.settings.downloadFolder,
+      useCrossref: config.settings.useCrossref,
+      preset: config.presets.paper,
+    });
+  }
+
+  function syncGet(keys: string[], callback: (items: Record<string, unknown> | undefined) => void) {
+    try {
+      chrome.storage.sync.get(keys, (items) => {
+        consumeLastError();
+        callback(items as Record<string, unknown> | undefined);
+      });
+    } catch (_error) {
+      callback(undefined);
+    }
+  }
+
   function loadSettings(callback?: (settings: PaperSettings) => void) {
     const done = typeof callback === 'function' ? callback : () => {};
     if (!hasChromeApi(['storage', 'sync', 'get'])) {
@@ -176,8 +199,9 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
       done(settingsCache);
       return;
     }
-    chrome.storage.sync.get(constants.SETTINGS_STORAGE_KEY, (result) => {
-      settingsCache = filenameModule.safeSettings(result && result[constants.SETTINGS_STORAGE_KEY]);
+    // 3.10: 통합 설정과 활성 프리셋을 읽는다(core/config/runtime-settings).
+    loadRuntimeConfig(syncGet, (config) => {
+      settingsCache = paperSettingsFrom(config);
       updateActionState(settingsCache);
       done(settingsCache);
     });
@@ -901,11 +925,10 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
           }
           return;
         }
-        if (areaName !== 'sync' || !changes[constants.SETTINGS_STORAGE_KEY]) {
+        if (areaName !== 'sync' || !Object.keys(changes || {}).some(isRuntimeSettingsKey)) {
           return;
         }
-        settingsCache = filenameModule.safeSettings(changes[constants.SETTINGS_STORAGE_KEY].newValue);
-        updateActionState(settingsCache);
+        loadSettings();
       });
     }
 

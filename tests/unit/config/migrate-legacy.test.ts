@@ -108,6 +108,20 @@ describe('buildMigration', () => {
     ).toBe('2024_〈제목〉 3-9쪽');
   });
 
+  it('3.10: 괄호 모드를 바꿨으면 가져온 프리셋의 인용문에도 그대로 쓴다, 기본값이면 인용문을 따로 두지 않는다', () => {
+    const custom = {
+      ...PAPER_021_DEFAULT,
+      titleBracketMode: 'angle',
+      template: [fld('year'), sep('space'), fld('title')],
+    };
+    const imported = buildMigration({ paper: custom }).presets[0]!.template;
+    expect(
+      renderTemplate(imported, { type: 'article-journal', title: '제목', issued: { year: 2024 } }, {}, 'citation'),
+    ).toBe('2024, 〈제목〉');
+    const plain = { ...PAPER_021_DEFAULT, template: [fld('year'), sep('space'), fld('title')] };
+    expect(buildMigration({ paper: plain }).presets[0]!.template.citation).toBeUndefined();
+  });
+
   it('켜짐은 두 스위치로 따로 옮긴다(D5), 파일명 길이·폴더·Crossref도', () => {
     const plan = buildMigration({
       paper: {

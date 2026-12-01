@@ -201,7 +201,11 @@ function resolveSeparator(token) {
 
 // 3.4(PLAN.md 9.2): 본문은 새 템플릿 엔진(core/format/render)이 만든다. legacy 설정을 새 템플릿으로 바꿔 그린다
 // (B1의 괄호 처리는 짝 괄호를 group으로 바꾸는 것으로 대신한다). 템플릿 결과가 비면 전체 인용문(원래 동작).
+// 3.10: 설정에 프리셋(새 템플릿, settings.preset)이 있으면 그것으로 그린다(백그라운드가 통합 설정에서 넣는다).
 function renderTemplate(meta, settings) {
+  if (settings && settings.preset && typeof settings.preset === 'object') {
+    return coreRender.renderPaperPresetText(meta, settings.preset);
+  }
   return coreRender.renderPaperText(meta, safeSettings(settings));
 }
 

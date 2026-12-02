@@ -1353,7 +1353,7 @@
       ],
       "doi": "",
       "issue": "",
-      "journalName": "https://eprints.whiterose.ac.uk/id/eprint/210000/",
+      "journalName": "",
       "language": "en",
       "originalFilename": "",
       "pageFirst": "",
@@ -1370,16 +1370,16 @@
       "year": "2023"
     },
     "filename": {
-      "builtin:default": "E Lindqvist·TJ Barrow, 2023, 「Coastal Shell Middens of the North Sea: A Survey」, 『https://eprints.whiterose.ac.uk/id/eprint/210000/』, Oxbow Books",
-      "builtin:academic": "E Lindqvist·TJ Barrow, 「Coastal Shell Middens of the North Sea: A Survey」, 『https://eprints.whiterose.ac.uk/id/eprint/210000/』, Oxbow Books, 2023",
-      "builtin:apa": "E Lindqvist·TJ Barrow (2023), 「Coastal Shell Middens of the North Sea: A Survey」, 『https://eprints.whiterose.ac.uk/id/eprint/210000/』",
-      "builtin:chicago": "E Lindqvist·TJ Barrow, 2023, 「Coastal Shell Middens of the North Sea: A Survey」, 『https://eprints.whiterose.ac.uk/id/eprint/210000/』, Oxbow Books",
-      "builtin:ieee": "E Lindqvist·TJ Barrow, 「Coastal Shell Middens of the North Sea: A Survey」, 『https://eprints.whiterose.ac.uk/id/eprint/210000/』, 2023",
+      "builtin:default": "E Lindqvist·TJ Barrow, 2023, 「Coastal Shell Middens of the North Sea: A Survey」, Oxbow Books",
+      "builtin:academic": "E Lindqvist·TJ Barrow, 「Coastal Shell Middens of the North Sea: A Survey」, Oxbow Books, 2023",
+      "builtin:apa": "E Lindqvist·TJ Barrow (2023), 「Coastal Shell Middens of the North Sea: A Survey」",
+      "builtin:chicago": "E Lindqvist·TJ Barrow, 2023, 「Coastal Shell Middens of the North Sea: A Survey」, Oxbow Books",
+      "builtin:ieee": "E Lindqvist·TJ Barrow, 「Coastal Shell Middens of the North Sea: A Survey」, 2023",
       "builtin:year-first": "2023, E Lindqvist·TJ Barrow, 「Coastal Shell Middens of the North Sea: A Survey」"
     },
-    "citation": "E Lindqvist·TJ Barrow, 2023, 「Coastal Shell Middens of the North Sea: A Survey」, 『https://eprints.whiterose.ac.uk/id/eprint/210000/』, Oxbow Books",
-    "filenameEn": "E Lindqvist & TJ Barrow, 2023, “Coastal Shell Middens of the North Sea: A Survey”, https://eprints.whiterose.ac.uk/id/eprint/210000/, Oxbow Books",
-    "citationEn": "E Lindqvist & TJ Barrow, 2023, “Coastal Shell Middens of the North Sea: A Survey”, https://eprints.whiterose.ac.uk/id/eprint/210000/, Oxbow Books"
+    "citation": "E Lindqvist·TJ Barrow, 2023, 「Coastal Shell Middens of the North Sea: A Survey」, Oxbow Books",
+    "filenameEn": "E Lindqvist & TJ Barrow, 2023, “Coastal Shell Middens of the North Sea: A Survey”, Oxbow Books",
+    "citationEn": "E Lindqvist & TJ Barrow, 2023, “Coastal Shell Middens of the North Sea: A Survey”, Oxbow Books"
   },
   "tests/fixtures/standard/intl-repository-thesis.html @ unknown": {
     "metadata": {

@@ -80,3 +80,19 @@ describe('프리프린트 서버(arXiv 꼴)', () => {
     ));
   it('학술 페이지로 판정한다', () => expect(isScholarlyPage(doc)).toBe(true));
 });
+
+describe('기관 리포지터리(EPrints 꼴, DC.*만)', () => {
+  const { doc, meta } = load('repository-eprints');
+  it('DC.relation이 주소면 학술지로 읽지 않는다(파일명에 주소가 들어가지 않는다)', () => {
+    expect(meta).toMatchObject({
+      authors: ['E Lindqvist', 'TJ Barrow'],
+      titleMain: 'Coastal Shell Middens of the North Sea',
+      titleSub: 'A Survey',
+      journalName: '',
+      publisher: 'Oxbow Books',
+      year: '2023',
+    });
+    expect(renderPaperPresetText(meta, englishPreset)).not.toMatch(/https?:|\//);
+  });
+  it('학술 페이지로 판정한다', () => expect(isScholarlyPage(doc)).toBe(true));
+});

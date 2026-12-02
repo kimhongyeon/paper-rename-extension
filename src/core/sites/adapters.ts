@@ -233,7 +233,20 @@ const DETAILS: ReadonlyArray<readonly [string, AdapterDetails]> = [
     },
   ],
   ['e-minwon', { language: 'ko', legacySource: 'e-minwon' }],
-  ['cihc', { language: 'ko', legacySource: 'cihc' }],
+  [
+    'cihc',
+    {
+      language: 'ko',
+      legacySource: 'cihc',
+      // 기관 이름은 표·본문에서 못 찾았을 때만 쓴다(legacy는 컨트롤 값의 agency로 넘겨 마지막 후보로 썼다).
+      defaults: { publisher: '충남역사문화연구원' },
+      download: {
+        // "선택된 자료 다운로드" 같은 글자 버튼(legacy 글자 완화 판정)
+        relaxedText: true,
+        controls: [{ selector: 'a, button, input', text: '다운로드', notText: '마이' }],
+      },
+    },
+  ],
   ['iha', { language: 'ko', legacySource: 'iha' }],
   ['heritage-files', { legacySource: 'heritage' }],
 ];

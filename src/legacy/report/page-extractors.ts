@@ -502,9 +502,8 @@ function chooseEminwonDownloadTargetIndexes(
 // cihc.or.kr(충남역사문화연구원)와 digital.khs.go.kr(국가유산 디지털 서비스)는
 // 고유 함수명 기반 다운로드가 아니라 "선택된 자료 다운로드" 등 일반 텍스트 버튼을
 // 쓰므로, 해당 호스트에서만 텍스트 기반 감지를 완화한다.
-// 4.7: digital.khs.go.kr은 khs 어댑터의 컨트롤 규칙으로 옮겼다.
-const RELAXED_TEXT_DOWNLOAD_HOSTS = ['cihc.or.kr', 'iha.go.kr'];
-const CIHC_AGENCY = '충남역사문화연구원';
+// 4.7: digital.khs.go.kr·cihc.or.kr은 khs·cihc 어댑터의 컨트롤 규칙으로 옮겼다.
+const RELAXED_TEXT_DOWNLOAD_HOSTS = ['iha.go.kr'];
 
 function isRelaxedDownloadHost(hostname: string): boolean {
   const clean = String(hostname || '').toLowerCase();
@@ -552,20 +551,6 @@ function relaxedDownloadControlForHost(control: ControlElement, hostname: string
       downloadUrl: '',
       originalFilename: '',
       fileTitle: '',
-      sequenceNumber: '',
-    };
-  }
-  if (!text || !text.includes('다운로드') || text.includes('마이')) {
-    return null;
-  }
-  const clean = String(hostname).toLowerCase();
-  if (clean.includes('cihc')) {
-    return {
-      sourceKind: 'cihc',
-      downloadUrl: '',
-      originalFilename: '',
-      fileTitle: '',
-      agency: CIHC_AGENCY,
       sequenceNumber: '',
     };
   }

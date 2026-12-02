@@ -1,6 +1,5 @@
 // 원본: legacy-archreport/src/page-extractors.js. 1단계 이식: 본문 로직은 그대로 두고 모듈 형식만 바꿨다.
-import { capText, FIELD_TEXT_MAX_CHARS, PAGE_TEXT_MAX_CHARS } from '../../core/config/limits';
-import { findPdfName, isLineBreak } from '../../core/text/pdf-name';
+import { capText, PAGE_TEXT_MAX_CHARS } from '../../core/config/limits';
 import {
   reportFilenameFromUrl as legacyFilenameFromUrl,
   stripPdfExtension as legacyStripPdfExtension,
@@ -586,31 +585,6 @@ function parseDownloadControl(control: ControlElement | null | undefined, hostna
   const fromAdapter = controlFromAdapters(control, hostname === undefined ? hostForControl(control) : hostname);
   if (fromAdapter) {
     return fromAdapter as ControlData;
-  }
-
-  const source = getControlSource(control);
-
-  if (source.includes('fnOriFileDownload') || source.includes('fnFileDownload')) {
-    const args = parseJsCallArgs(source, source.includes('fnOriFileDownload') ? 'fnOriFileDownload' : 'fnFileDownload');
-    const url = args[0] || '';
-    const fileIdx = args[1] || '';
-    const menuIdx = args[2] || '';
-    const item = control.closest && control.closest('li');
-    const nearbyText = normalizeSpaces(item ? item.textContent : control.textContent);
-    const titleText = control.getAttribute && control.getAttribute('title');
-    const bracketTitle = capText(titleText || '', FIELD_TEXT_MAX_CHARS).match(/\[([^\]]+\.pdf)\]/i);
-    const pdfText = findPdfName(nearbyText, isLineBreak);
-    const fileTitle = normalizeSpaces((bracketTitle && bracketTitle[1]) || pdfText || '');
-
-    return {
-      sourceKind: 'nrich',
-      downloadUrl: url,
-      fileIdx,
-      menuIdx,
-      originalFilename: fileTitle,
-      fileTitle,
-      sequenceNumber: '',
-    };
   }
 
   const relaxed =

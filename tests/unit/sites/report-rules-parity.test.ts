@@ -45,6 +45,7 @@ const CONTROLS: Record<string, string> = {
   'nrich ori in li': `<ul><li>경주 월성 발굴조사 보고서 - C지구 가구역.pdf (50.59MB) <a href="#">바로보기</a> <a id="c" onclick="fnOriFileDownload('/kor/includeFileDownLoad.do', '714686', '1046', '');">다운로드</a></li></ul>`,
   'nrich preview in li': `<ul><li>경주 월성 발굴조사 보고서 - C지구 가구역.pdf (50.59MB) <a id="c" onclick="fnFileDownload('/kor/includeFileDownLoad.do', '714686', '1046', '');">바로보기</a> <a>다운로드</a></li></ul>`,
   'nrich bracket title': `<a id="c" title="[부여 왕릉원 보고서.pdf] 다운로드" onclick="fnOriFileDownload('/kor/includeFileDownLoad.do', '1', '2', '');">다운로드</a>`,
+  'nrich bracket title and li pdf': `<ul><li>논산 보고서-부록.pdf <a id="c" title="선택 시 [논산 보고서.pdf] 새창" onclick="fnOriFileDownload('/kor/includeFileDownLoad.do', '3', '4', '');">다운로드</a></li></ul>`,
   'nrich no li': `<div>익산 보고서.pdf <a id="c" onclick="fnOriFileDownload('/kor/includeFileDownLoad.do', '9', '8');">원문 다운로드 (익산 보고서.pdf)</a></div>`,
   'nrich no pdf': `<a id="c" onclick="fnFileDownload('/kor/includeFileDownLoad.do')">다운로드</a>`,
   'text selected download': `<a id="c" href="#">선택된 자료 다운로드</a>`,

@@ -184,7 +184,31 @@ const DETAILS: ReadonlyArray<readonly [string, AdapterDetails]> = [
       },
     },
   ],
-  ['nrich', { language: 'ko', legacySource: 'nrich' }],
+  [
+    'nrich',
+    {
+      language: 'ko',
+      legacySource: 'nrich',
+      download: {
+        // 원문 다운로드(fnOriFileDownload)가 바로보기(fnFileDownload)보다 앞선다(legacy와 같다). 파일 이름은 title 속성의
+        // "[이름.pdf]", 없으면 컨트롤을 담은 li의 글자에서 PDF 이름.
+        controls: [
+          {
+            call: 'fnOriFileDownload',
+            args: { url: 0, fileIdx: 1, menuIdx: 2 },
+            filenameFrom: ['title', 'row'],
+            anyHost: true,
+          },
+          {
+            call: 'fnFileDownload',
+            args: { url: 0, fileIdx: 1, menuIdx: 2 },
+            filenameFrom: ['title', 'row'],
+            anyHost: true,
+          },
+        ],
+      },
+    },
+  ],
   ['nihc', { language: 'ko' }],
   ['gogung', { language: 'ko' }],
   ['khs', { language: 'ko', legacySource: 'heritage' }],

@@ -165,7 +165,25 @@ const DETAILS: ReadonlyArray<readonly [string, AdapterDetails]> = [
   ],
   // 국가유산(보고서). legacySource는 report-content의 출처 이름(4.7 전 sourceName). nihc·gogung은 콘텐츠 스크립트가 없어
   // 이름이 없다. 문화유산 포털은 국가유산청(khs.go.kr)과 PDF 서버(heritage-files)까지 'heritage'다.
-  ['heritage', { language: 'ko', legacySource: 'heritage' }],
+  [
+    'heritage',
+    {
+      language: 'ko',
+      legacySource: 'heritage',
+      download: {
+        // legacy parseDownloadControl의 첫 판정. 문화유산 포털의 관리 시스템 함수라 호스트를 가리지 않는다(국가유산청도 쓴다).
+        controls: [
+          {
+            call: 'fn_getDownLode',
+            attrs: { url: 'data-url', filename: 'data-filename', sequence: 'data-info' },
+            args: { url: 0 },
+            filenameFrom: ['url'],
+            anyHost: true,
+          },
+        ],
+      },
+    },
+  ],
   ['nrich', { language: 'ko', legacySource: 'nrich' }],
   ['nihc', { language: 'ko' }],
   ['gogung', { language: 'ko' }],

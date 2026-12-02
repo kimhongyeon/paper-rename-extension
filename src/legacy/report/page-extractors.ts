@@ -588,23 +588,7 @@ function parseDownloadControl(control: ControlElement | null | undefined, hostna
     return fromAdapter as ControlData;
   }
 
-  const dataset = control.dataset || {};
   const source = getControlSource(control);
-  const directUrl = dataset.url || '';
-  const directFilename = dataset.filename || '';
-
-  if (directUrl || directFilename || source.includes('fn_getDownLode')) {
-    const args = parseJsCallArgs(source, 'fn_getDownLode');
-    const downloadUrl = directUrl || args[0] || '';
-    const originalFilename = directFilename || extractFilenameFromUrl(downloadUrl);
-    return {
-      sourceKind: 'heritage',
-      downloadUrl,
-      originalFilename,
-      fileTitle: originalFilename,
-      sequenceNumber: dataset.info || '',
-    };
-  }
 
   if (source.includes('fnOriFileDownload') || source.includes('fnFileDownload')) {
     const args = parseJsCallArgs(source, source.includes('fnOriFileDownload') ? 'fnOriFileDownload' : 'fnFileDownload');
@@ -715,6 +699,8 @@ function isDownloadControl(control: ControlElement | null | undefined, hostname?
     source.includes('fileDownload') ||
     (text.includes('다운로드') &&
       (source.includes('includeFileDownLoad') || source.includes('download') || source.includes('file'))) ||
+    // 4.7: 어댑터 규칙에 맞는 컨트롤(옮긴 사이트별 판정)
+    Boolean(controlFromAdapters(control, hostname === undefined ? hostForControl(control) : hostname)) ||
     Boolean(
       hostname === undefined ? isRelaxedTextDownloadControl(control) : relaxedDownloadControlForHost(control, hostname),
     ),

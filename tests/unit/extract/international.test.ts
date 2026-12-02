@@ -96,3 +96,23 @@ describe('기관 리포지터리(EPrints 꼴, DC.*만)', () => {
   });
   it('학술 페이지로 판정한다', () => expect(isScholarlyPage(doc)).toBe(true));
 });
+
+describe('기관 리포지터리 학위논문(DSpace 꼴)', () => {
+  const { doc, meta } = load('repository-thesis');
+  it('citation_dissertation_institution을 수여 기관으로 읽어 학위논문으로 본다', () => {
+    expect(meta).toMatchObject({
+      authors: ['Daniela M. Alvarez'],
+      titleMain: 'Ceramic Exchange Networks',
+      titleSub: 'a Petrographic Study of Late Classic Maya Polychromes',
+      thesisInstitution: 'Massachusetts Institute of Technology',
+      year: '2023',
+      journalName: '',
+    });
+  });
+  it('영어 파일명에 수여 기관이 들어가고 한국어 학위 문구("학위논문")는 들어가지 않는다', () => {
+    const name = renderPaperPresetText(meta, englishPreset);
+    expect(name).toContain('Massachusetts Institute of Technology');
+    expect(name).not.toMatch(/학위|논문/);
+  });
+  it('학술 페이지로 판정한다', () => expect(isScholarlyPage(doc)).toBe(true));
+});

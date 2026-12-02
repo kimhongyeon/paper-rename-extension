@@ -98,9 +98,9 @@ const EXPECTED: Record<string, { fields: string[]; verdict: string }> = {
       '4.11: 새 쪽이 맞다(영어 페이지라 한국어 규칙을 쓰지 않는다). legacy는 "성, 이름" 꼴 저자 칸을 쉼표로 나눠 한 사람을 둘로 셌다("Lindqvist, E" → "Lindqvist"·"E").',
   },
   'tests/fixtures/standard/intl-repository-thesis.html': {
-    fields: ['authors'],
+    fields: ['authors', 'publisher'],
     verdict:
-      '4.11: 새 쪽이 맞다(영어 페이지라 한국어 규칙을 쓰지 않는다). legacy는 "성, 이름" 꼴 저자 칸을 쉼표로 나눠 한 사람을 둘로 셌다("Alvarez, Daniela M." → "Alvarez"·"Daniela M.").',
+      '4.11: 새 쪽이 맞다(영어 페이지라 한국어 규칙을 쓰지 않는다). legacy는 "성, 이름" 꼴 저자 칸을 쉼표로 나눠 한 사람을 둘로 셌다("Alvarez, Daniela M." → "Alvarez"·"Daniela M."). 발행기관은 4.11에서 읽게 된 수여 기관(citation_dissertation_institution)을 파이프라인이 학위논문의 발행기관으로 채운다(legacy 덮어쓰기 흐름은 그 칸을 publisher로 옮기지 않는다).',
   },
 };
 

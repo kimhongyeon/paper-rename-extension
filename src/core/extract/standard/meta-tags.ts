@@ -75,6 +75,11 @@ export function parseHighwireMetaTags(doc: ParentNodeLike, rules: TextRules = ko
   if (publisher) {
     out.publisher = rules.cleanName(publisher);
   }
+  // 4.11: 학위논문의 수여 기관(Highwire 규격. DSpace 등 기관 리포지터리가 낸다). 있으면 학위논문으로 본다(convert.looksLikeThesis).
+  const institution = metaContentByName(doc, ['citation_dissertation_institution']);
+  if (institution) {
+    out.thesisInstitution = rules.cleanName(institution);
+  }
   const date = metaContentByName(doc, ['citation_publication_date', 'citation_date']);
   if (date) {
     const year = parseYear(date);

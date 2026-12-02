@@ -1394,27 +1394,27 @@
       "pageFirst": "",
       "pageLast": "",
       "pageUrl": "https://journal.example.org/article/view/1",
-      "publisher": "",
+      "publisher": "Massachusetts Institute of Technology",
       "source": "unknown",
       "thesisDegree": "",
       "thesisDept": "",
-      "thesisInstitution": "",
+      "thesisInstitution": "Massachusetts Institute of Technology",
       "titleMain": "Ceramic Exchange Networks",
       "titleSub": "a Petrographic Study of Late Classic Maya Polychromes",
       "volume": "",
       "year": "2023"
     },
     "filename": {
-      "builtin:default": "Daniela M. Alvarez, 2023, 「Ceramic Exchange Networks: a Petrographic Study of Late Classic Maya Polychromes」",
-      "builtin:academic": "Daniela M. Alvarez, 「Ceramic Exchange Networks: a Petrographic Study of Late Classic Maya Polychromes」, 2023",
-      "builtin:apa": "Daniela M. Alvarez (2023), 「Ceramic Exchange Networks: a Petrographic Study of Late Classic Maya Polychromes」",
-      "builtin:chicago": "Daniela M. Alvarez, 2023, 「Ceramic Exchange Networks: a Petrographic Study of Late Classic Maya Polychromes」",
-      "builtin:ieee": "Daniela M. Alvarez, 「Ceramic Exchange Networks: a Petrographic Study of Late Classic Maya Polychromes」, 2023",
-      "builtin:year-first": "2023, Daniela M. Alvarez, 「Ceramic Exchange Networks: a Petrographic Study of Late Classic Maya Polychromes」"
+      "builtin:default": "Daniela M. Alvarez, 2023, 『Ceramic Exchange Networks: a Petrographic Study of Late Classic Maya Polychromes』, Massachusetts Institute of Technology",
+      "builtin:academic": "Daniela M. Alvarez, 『Ceramic Exchange Networks: a Petrographic Study of Late Classic Maya Polychromes』, Massachusetts Institute of Technology, 2023",
+      "builtin:apa": "Daniela M. Alvarez (2023), 『Ceramic Exchange Networks: a Petrographic Study of Late Classic Maya Polychromes』",
+      "builtin:chicago": "Daniela M. Alvarez, 2023, 『Ceramic Exchange Networks: a Petrographic Study of Late Classic Maya Polychromes』, Massachusetts Institute of Technology",
+      "builtin:ieee": "Daniela M. Alvarez, 『Ceramic Exchange Networks: a Petrographic Study of Late Classic Maya Polychromes』, 2023",
+      "builtin:year-first": "2023, Daniela M. Alvarez, 『Ceramic Exchange Networks: a Petrographic Study of Late Classic Maya Polychromes』"
     },
-    "citation": "Daniela M. Alvarez, 2023, 「Ceramic Exchange Networks: a Petrographic Study of Late Classic Maya Polychromes」",
-    "filenameEn": "Daniela M. Alvarez, 2023, “Ceramic Exchange Networks: a Petrographic Study of Late Classic Maya Polychromes”",
-    "citationEn": "Daniela M. Alvarez, 2023, “Ceramic Exchange Networks: a Petrographic Study of Late Classic Maya Polychromes”"
+    "citation": "Daniela M. Alvarez, 2023, 『Ceramic Exchange Networks: a Petrographic Study of Late Classic Maya Polychromes』, Massachusetts Institute of Technology",
+    "filenameEn": "Daniela M. Alvarez, 2023, “Ceramic Exchange Networks: a Petrographic Study of Late Classic Maya Polychromes”, Massachusetts Institute of Technology",
+    "citationEn": "Daniela M. Alvarez, 2023, “Ceramic Exchange Networks: a Petrographic Study of Late Classic Maya Polychromes”, Massachusetts Institute of Technology"
   },
   "tests/fixtures/standard/jsonld-article-only.html @ unknown": {
     "metadata": {

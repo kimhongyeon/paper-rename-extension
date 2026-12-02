@@ -46,6 +46,10 @@ export function adapterFromDocument(
   pageUrl: unknown,
   adapters: readonly CompiledAdapter[] = builtinAdapters(),
 ): CompiledAdapter | undefined {
+  // 4.10c: 등록 사이트의 화면은 불투명 프록시가 아니다. 그 화면의 다른 사이트 링크(헤리포 논문 화면의 "KCI에서 논문 보기")로
+  // 출처를 정하면 그 사이트의 화면 규칙이 엉뚱한 화면에 돈다. 등록 여부는 레지스트리 전체(보고서 사이트 포함)로 본다.
+  const page = parse(pageUrl);
+  if (page && siteForUrl(page)) return undefined;
   const linked = [
     attr(doc, 'link[rel="canonical" i]', 'href'),
     attr(doc, 'meta[property="og:url" i]', 'content'),

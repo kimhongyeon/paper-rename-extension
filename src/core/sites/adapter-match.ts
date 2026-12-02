@@ -164,3 +164,24 @@ export function isOutsideDetailPages(
   const detail = adapterForPage(pageUrl, adapters)?.pages.detail;
   return Boolean(detail && detail.length && !detail.some((rule) => urlRuleMatches(rule, url)));
 }
+
+/**
+ * 4.10: 다운로드가 상세 화면 규칙(pages.detail) 밖의 화면에서 시작됐는가(다운로드의 referrer로 본다). 그런 화면은 일부러
+ * 정보를 담지 않으므로(isOutsideDetailPages), 그 화면에서 받은 파일에 남아 있는 것은 앞서 본 다른 논문의 정보뿐이다.
+ * 크롬이 출처만 남긴 referrer(다른 출처로 보낼 때, 예: https://independent.academia.edu/)는 그 호스트가 어떤 상세 규칙에도
+ * 맞을 수 없을 때만 밖으로 본다(https://www.researchgate.net/은 상세 화면일 수 있어 모른다).
+ */
+export function isOutsideDetailReferrer(
+  referrer: unknown,
+  adapters: readonly CompiledAdapter[] = builtinAdapters(),
+): boolean {
+  const url = parse(referrer);
+  if (!url) return false;
+  if (url.pathname === '/' && !url.search) {
+    const detail = adapterForPage(referrer, adapters)?.pages.detail;
+    return Boolean(
+      detail && detail.length && detail.every((rule) => rule.host !== undefined && !rule.host.test(url.hostname)),
+    );
+  }
+  return isOutsideDetailPages(referrer, adapters);
+}

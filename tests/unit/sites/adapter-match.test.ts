@@ -8,6 +8,7 @@ import { compileAdapter } from '../../../src/core/sites/adapter-validate';
 import { buildAdapter } from '../../../src/core/sites/adapter-compile';
 import {
   isOutsideDetailPages,
+  isOutsideDetailReferrer,
   adapterFromDocument,
   findAdapter,
   isAdapterPage,
@@ -201,5 +202,25 @@ describe('isOutsideDetailPages(4.9)', () => {
         .filter((adapter) => adapter.pages.detail?.length)
         .map((adapter) => adapter.id),
     ).toEqual(DETAIL_ADAPTERS);
+  });
+});
+
+describe('isOutsideDetailReferrer(4.10)', () => {
+  it('상세 아닌 화면의 전체 주소는 밖이다', () => {
+    expect(isOutsideDetailReferrer('https://independent.academia.edu/MiraHalden')).toBe(true);
+    expect(isOutsideDetailReferrer('https://www.researchgate.net/profile/Some-Person')).toBe(true);
+    expect(isOutsideDetailReferrer('https://www.academia.edu/150000001/x')).toBe(false);
+  });
+
+  it('출처만 남은 referrer는 그 호스트가 어떤 상세 규칙에도 맞을 수 없을 때만 밖이다', () => {
+    expect(isOutsideDetailReferrer('https://independent.academia.edu/')).toBe(true);
+    expect(isOutsideDetailReferrer('https://www.academia.edu/')).toBe(false);
+    expect(isOutsideDetailReferrer('https://www.researchgate.net/')).toBe(false);
+  });
+
+  it('상세 규칙이 없는 사이트·모르는 사이트·빈 값은 해당 없다', () => {
+    expect(isOutsideDetailReferrer('https://www.krm.or.kr/krmts/viewer/view.html')).toBe(false);
+    expect(isOutsideDetailReferrer('https://journal.example.org/')).toBe(false);
+    expect(isOutsideDetailReferrer('')).toBe(false);
   });
 });

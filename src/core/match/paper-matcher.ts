@@ -2,6 +2,7 @@
 // src/legacy/paper/background-core.ts에서 옮겼다. 본문은 그대로이고 타입만 붙였다.
 // 상태(store)는 팩토리 인스턴스가 넘기고, legacy 모듈의 값·함수는 deps로 받는다(core는 legacy를 import하지 않는다).
 // paper-match.ts(상태 없는 판정)와 나눈 것은 tab-graph가 paper-match를 쓰기 때문에 순환 import를 피하려는 것이다.
+import { isOutsideDetailReferrer } from '../sites/adapter-match';
 import {
   academicSourceUrl,
   isAcademicSite,
@@ -448,8 +449,25 @@ export function createPaperMatcher(store: ContextStore, deps: PaperMatchDeps) {
     // Preserve legacy viewer matching for callers already carrying academic evidence.
     // 다운로드 주소가 다른 논문 ID를 가리키는 정보는 어떤 폴백에서도 후보가 아니다.
     const downloadPaperId = extractPaperId((downloadItem && (downloadItem.finalUrl || downloadItem.url)) || '');
+    // 4.10: 상세 화면 규칙(pages.detail)을 적은 사이트의 상세 아닌 화면(프로필·검색 …)에서 시작된 다운로드면, 같은 논문이라는
+    // 강한 근거(논문 ID 일치, 다운로드 주소가 정확히 같음)가 있는 정보만 후보다. 그 화면은 일부러 정보를 담지 않아서, 남은
+    // 후보는 앞서 본 다른 논문뿐이다(아카데미아 논문 → 같은 탭 프로필 → 다른 첨부에 앞 논문의 이름이 붙었다).
+    // 리서치게이트·아카데미아만 해당한다. 다른 사이트의 짝짓기는 그대로다.
+    const fromOutsideDetail = isOutsideDetailReferrer(downloadItem && downloadItem.referrer);
+    const itemPaperId = itemIdForDownload(downloadItem);
+    const strongMatch = (entry: ContextEntry) => {
+      const contextId = contextIdForEntry(entry);
+      const urls = [downloadItem && downloadItem.url, downloadItem && downloadItem.finalUrl].filter(
+        (url): url is string => Boolean(url),
+      );
+      return (
+        Boolean(itemPaperId && contextId && itemPaperId === contextId) ||
+        urls.some((url) => entry.context.downloadUrl && downloadUrlMatches(entry.context.downloadUrl, url))
+      );
+    };
     const candidates = (!knownAcademicDownload && explicit.length ? explicit : store.pendingContexts).filter(
-      (entry) => !conflictingPaperIds(downloadPaperId, contextIdForEntry(entry)),
+      (entry) =>
+        !conflictingPaperIds(downloadPaperId, contextIdForEntry(entry)) && (!fromOutsideDetail || strongMatch(entry)),
     );
     for (const entry of candidates) {
       const score = contextScore(entry, downloadItem, now, focusInfo);

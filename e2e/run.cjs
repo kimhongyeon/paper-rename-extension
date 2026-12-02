@@ -28,6 +28,8 @@ const KCI = (id) =>
 const T1 = '백제 한성기 토기의 편년';
 const T2 = '고구려 산성의 축조 기법';
 const RG_TITLE = 'Graph neural networks for coastal sediment transport modelling';
+const ACADEMIA_WORK =
+  'https://www.academia.edu/150000001/Graph_neural_networks_for_coastal_sediment_transport_modelling';
 const RG_DETAIL =
   'https://www.researchgate.net/publication/390000001_Graph_neural_networks_for_coastal_sediment_transport_modelling';
 const has = (s) => (name) => name.includes(s);
@@ -436,6 +438,41 @@ const SCENARIOS = [
       return p;
     },
     expect: eq('Wave-driven-erosion-benchmarks.pdf'),
+  },
+  // 4.10: 아카데미아 첨부 링크(CDN으로 넘어감)는 화면의 서지로. 논문 화면에서 같은 탭으로 프로필에 옮겨 가 받은 다른 첨부는 원래 이름(몇 초 뒤, 곧바로).
+  {
+    name: 'academia-attachment-via-cdn',
+    run: async (b) => {
+      const p = await b.newPage(ACADEMIA_WORK);
+      await sleep(1500);
+      await b.click(p, '#academia-attachment');
+      return p;
+    },
+    expect: has(RG_TITLE),
+  },
+  {
+    name: 'academia-work-then-profile-other-attachment',
+    run: async (b) => {
+      const p = await b.newPage(ACADEMIA_WORK);
+      await sleep(1500);
+      await b.goto(p, 'https://independent.academia.edu/MiraHalden');
+      await sleep(6000);
+      await b.click(p, '#academia-profile-attachment');
+      return p;
+    },
+    expect: eq('other-libre.pdf'),
+  },
+  {
+    name: 'academia-work-then-profile-other-attachment-quick',
+    run: async (b) => {
+      const p = await b.newPage(ACADEMIA_WORK);
+      await sleep(1500);
+      await b.goto(p, 'https://independent.academia.edu/MiraHalden');
+      await sleep(700);
+      await b.click(p, '#academia-profile-attachment');
+      return p;
+    },
+    expect: eq('other-libre.pdf'),
   },
   {
     name: 'same-tab-wandered-to-blog',

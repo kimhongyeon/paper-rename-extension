@@ -95,6 +95,9 @@ const HOSTS = [
   'viewer.unlisted.example',
   'cdn.files.example',
   'www.researchgate.net',
+  'www.academia.edu',
+  'independent.academia.edu',
+  'cdn.academia-files.example',
 ];
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

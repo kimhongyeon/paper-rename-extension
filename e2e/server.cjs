@@ -217,6 +217,33 @@ const server = http.createServer(require('./harness.cjs').tlsOptions(), (req, re
     if (path.startsWith('/pdf/download.do')) return sendPdf(res, `${url.searchParams.get('nodeId')}.pdf`);
   }
   if (host === 'scholar.google.co.kr') return sendHtml(res, scholarList());
+  // 4.10: 아카데미아 논문 화면(손으로 만든 픽스처). 첨부 링크는 다른 호스트(CDN)로 넘긴다(실제 CDN 호스트는 확인하지 않아 가짜 이름).
+  if (host === 'www.academia.edu') {
+    const attachment = path.match(/^\/attachments\/(\d+)\/download_file$/);
+    if (attachment) {
+      const name = attachment[1] === '131000001' ? '3-libre.pdf' : 'other-libre.pdf';
+      res.writeHead(302, {
+        Location: `https://cdn.academia-files.example/${attachment[1]}/${name}?Expires=1&Signature=x`,
+      });
+      return res.end();
+    }
+    if (/^\/\d+(?:\/|$)/.test(path))
+      return sendHtml(
+        res,
+        fs.readFileSync(require('node:path').join(__dirname, '../tests/fixtures/paper/academia.html'), 'utf8'),
+      );
+  }
+  if (host === 'independent.academia.edu')
+    return sendHtml(
+      res,
+      page(
+        'Mira Halden | Independent Researcher',
+        '',
+        `<h1>Mira Halden</h1><div class="work"><a href="https://www.academia.edu/150000099/Another_paper">Another paper</a>
+         <a id="academia-profile-attachment" href="https://www.academia.edu/attachments/131000099/download_file">Download (PDF)</a></div>`,
+      ),
+    );
+  if (host === 'cdn.academia-files.example') return sendPdf(res, path.split('/').pop());
   // 4.9: 리서치게이트 상세 화면(손으로 만든 픽스처를 그대로 낸다). 상대 주소 Download 링크는 /publication/journal/…/x.pdf로 풀린다.
   if (host === 'www.researchgate.net') {
     if (path.endsWith('.pdf')) return sendPdf(res, path.split('/').pop());

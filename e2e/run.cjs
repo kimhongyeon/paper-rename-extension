@@ -27,6 +27,9 @@ const KCI = (id) =>
   `https://www.kci.go.kr/kciportal/ci/sereArticleSearch/ciSereArtiView.kci?sereArticleSearchBean.artiId=${id}`;
 const T1 = '백제 한성기 토기의 편년';
 const T2 = '고구려 산성의 축조 기법';
+const RG_TITLE = 'Graph neural networks for coastal sediment transport modelling';
+const RG_DETAIL =
+  'https://www.researchgate.net/publication/390000001_Graph_neural_networks_for_coastal_sediment_transport_modelling';
 const has = (s) => (name) => name.includes(s);
 const hasNot =
   (...ss) =>
@@ -412,6 +415,27 @@ const SCENARIOS = [
       return p;
     },
     expect: has(T2),
+  },
+  // 4.9: 리서치게이트 상세 화면의 본 논문 Download는 화면의 서지로, 같은 화면의 다른 논문 Download는 원래 이름 그대로.
+  {
+    name: 'researchgate-main-download',
+    run: async (b) => {
+      const p = await b.newPage(RG_DETAIL);
+      await sleep(1500);
+      await b.click(p, '#rg-main-download');
+      return p;
+    },
+    expect: has(RG_TITLE),
+  },
+  {
+    name: 'researchgate-other-paper-download',
+    run: async (b) => {
+      const p = await b.newPage(RG_DETAIL);
+      await sleep(1500);
+      await b.click(p, '#rg-other-download');
+      return p;
+    },
+    expect: eq('Wave-driven-erosion-benchmarks.pdf'),
   },
   {
     name: 'same-tab-wandered-to-blog',

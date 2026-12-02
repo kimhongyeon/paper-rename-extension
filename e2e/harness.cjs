@@ -94,6 +94,7 @@ const HOSTS = [
   'viewer.publisher.example',
   'viewer.unlisted.example',
   'cdn.files.example',
+  'www.researchgate.net',
 ];
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

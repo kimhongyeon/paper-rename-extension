@@ -217,6 +217,15 @@ const server = http.createServer(require('./harness.cjs').tlsOptions(), (req, re
     if (path.startsWith('/pdf/download.do')) return sendPdf(res, `${url.searchParams.get('nodeId')}.pdf`);
   }
   if (host === 'scholar.google.co.kr') return sendHtml(res, scholarList());
+  // 4.9: 리서치게이트 상세 화면(손으로 만든 픽스처를 그대로 낸다). 상대 주소 Download 링크는 /publication/journal/…/x.pdf로 풀린다.
+  if (host === 'www.researchgate.net') {
+    if (path.endsWith('.pdf')) return sendPdf(res, path.split('/').pop());
+    if (/^\/publication\/\d+/.test(path))
+      return sendHtml(
+        res,
+        fs.readFileSync(require('node:path').join(__dirname, '../tests/fixtures/paper/researchgate.html'), 'utf8'),
+      );
+  }
   if (host === 'viewer.publisher.example' || host === 'viewer.unlisted.example') {
     if (path === '/view')
       return sendHtml(

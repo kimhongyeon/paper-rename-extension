@@ -237,6 +237,38 @@ describe('논문 화면', () => {
   });
 });
 
+// D14(사용자 결정: 보고서 방식): 보고서로 표시된 자료(헤리포 보고서)는 미리보기도 백그라운드처럼 보고서 쪽 활성 프리셋으로,
+// 인용문은 보고서 인용문("기관, 연도, 『제목』")으로 보인다.
+describe('논문 화면: 보고서로 표시된 자료(D14)', () => {
+  const REPORT_PAPER: PaperInfo = {
+    original: {
+      authors: ['(재)백제문화재단'],
+      titleMain: '부여 화지산 백제과원 및 둘레길조성사업부지 내 유적',
+      publisher: '(재)백제문화재단',
+      year: '2025',
+      source: 'unknown',
+      documentType: 'report',
+    },
+    edits: {},
+    sources: {},
+    pageUrl: 'https://heripo.app/basecamp?reportId=4038a7c8-2073-4b8e-b268-54b27d141cfe',
+    paperKey: 'title:부여화지산백제과원및둘레길조성사업부지내유적',
+    academic: true,
+  };
+  it('다운로드 이름은 보고서 쪽 활성 프리셋으로, 인용문은 보고서 인용문으로', async () => {
+    renderPaper(fakeApi({ paperInfo: vi.fn(async () => structuredClone(REPORT_PAPER)) }), {
+      ...DEFAULT_SETTINGS,
+      activePreset: { paper: 'builtin:default', report: 'builtin:report-archive' },
+    });
+    const title = (await screen.findByLabelText('제목')) as HTMLInputElement;
+    await waitFor(() => expect(title.value).toBe('부여 화지산 백제과원 및 둘레길조성사업부지 내 유적'));
+    expect(output('다운로드 이름')).toBe(
+      '(재)백제문화재단 2025 부여 화지산 백제과원 및 둘레길조성사업부지 내 유적.pdf',
+    );
+    expect(output('인용문')).toBe('(재)백제문화재단, 2025, 『부여 화지산 백제과원 및 둘레길조성사업부지 내 유적』');
+  });
+});
+
 describe('보고서 화면', () => {
   const REPORT: ReportMeta = {
     reportTitle: '경주 월성 발굴조사 보고서',

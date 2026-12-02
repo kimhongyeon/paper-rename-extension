@@ -1,7 +1,7 @@
 // 팝업의 미리보기·표시 도우미 (PLAN.md 9.5, 3.10). React와 브라우저 API 없이 테스트할 수 있게 따로 둔다.
 // 확장자·길이·폴더 처리는 백그라운드와 같은 core/format/filename이 한다(3.12).
 import type { Settings } from '../../core/config/settings';
-import { renderPaperPresetCitation } from '../../core/format/render';
+import { renderPaperPresetCitation, renderReportCitation } from '../../core/format/render';
 import { renderPaperBibtex, renderPaperRis } from '../../core/format/paper-export';
 import { BUILTIN_PAPER_PRESETS, BUILTIN_REPORT_PRESETS } from '../../core/format/presets';
 import { templateUsesField, type FieldKey, type Template } from '../../core/format/template';
@@ -49,17 +49,32 @@ export function withEdits(original: PaperMeta, edits: UserEdits): PaperMeta {
   return { ...original, ...edits };
 }
 
-/** 다운로드 이름 미리보기(백그라운드와 같은 설정·프리셋으로) */
-export function paperFilenamePreview(meta: PaperMeta, preset: Template, settings: Settings, maxBytes: number): string {
+/** 다운로드 이름 미리보기(백그라운드와 같은 설정·프리셋으로). D14: 보고서로 표시된 자료는 보고서 쪽 활성 프리셋(reportPreset)으로. */
+export function paperFilenamePreview(
+  meta: PaperMeta,
+  preset: Template,
+  settings: Settings,
+  maxBytes: number,
+  reportPreset?: Template,
+): string {
   return renderPaperFilename(
     meta,
-    { preset, maxFilenameLength: settings.maxFilenameLength, downloadFolder: settings.downloadFolder },
+    { preset, maxFilenameLength: settings.maxFilenameLength, downloadFolder: settings.downloadFolder, reportPreset },
     { filename: 'article.pdf' },
     { maxBytes },
   );
 }
 
+/** D14: 보고서로 표시된 자료(citation_technical_report_*)는 보고서 인용문("기관, 연도, 『제목』")으로. */
 export function paperCitation(meta: PaperMeta, preset: Template): string {
+  if (meta.documentType === 'report') {
+    const reportTitle = [meta.titleMain, meta.titleSub]
+      .map((value) => String(value || '').trim())
+      .filter(Boolean)
+      .join(': ');
+    const citation = renderReportCitation({ reportTitle, agency: meta.publisher, year: meta.year });
+    if (citation) return citation;
+  }
   return renderPaperPresetCitation(meta, preset);
 }
 
@@ -73,10 +88,11 @@ export function exportFilename(
   preset: Template,
   settings: Settings,
   format: 'bibtex' | 'ris',
+  reportPreset?: Template,
 ): string {
   const rendered = renderPaperFilename(
     meta,
-    { preset, maxFilenameLength: settings.maxFilenameLength },
+    { preset, maxFilenameLength: settings.maxFilenameLength, reportPreset },
     { filename: 'citation.txt' },
     { maxBytes: filenameByteLimit() },
   );

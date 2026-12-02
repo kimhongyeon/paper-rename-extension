@@ -484,7 +484,8 @@ const SCENARIOS = [
       await b.click(p, '#heripo-report-pdf');
       return p;
     },
-    expect: has('부여 화지산 백제과원 및 둘레길조성사업부지 내 유적'),
+    // D14: 보고서 방식(보고서 쪽 활성 프리셋, 기본은 기관, 연도, 제목).
+    expect: eq('(재)백제문화재단, 2025, 부여 화지산 백제과원 및 둘레길조성사업부지 내 유적.pdf'),
   },
   {
     name: 'heripo-in-app-next-report-pdf',
@@ -496,7 +497,7 @@ const SCENARIOS = [
       await b.click(p, '#heripo-report-pdf');
       return p;
     },
-    expect: (name) => name.includes('태안 마도 해역 수중발굴조사 보고서') && !name.includes('부여 화지산'),
+    expect: eq('국립해양유산연구소, 2025, 태안 마도 해역 수중발굴조사 보고서.pdf'),
   },
   {
     name: 'same-tab-wandered-to-blog',

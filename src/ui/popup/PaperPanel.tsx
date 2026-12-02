@@ -107,11 +107,13 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
   });
 
   const preset = resolvePreset('paper', settings.activePreset.paper, userPresets);
+  // D14: 보고서로 표시된 자료의 다운로드 이름은 보고서 쪽 활성 프리셋으로 짓는다(백그라운드와 같다).
+  const reportPreset = resolvePreset('report', settings.activePreset.report, userPresets);
   const choices = presetChoices('paper', userPresets);
   const meta = useMemo(() => applyUserEdits(info?.original ?? {}, edits) as PaperMeta, [info, edits]);
   const preview = useMemo(
-    () => paperFilenamePreview(meta, preset, settings, filenameByteLimit()),
-    [meta, preset, settings],
+    () => paperFilenamePreview(meta, preset, settings, filenameByteLimit(), reportPreset),
+    [meta, preset, settings, reportPreset],
   );
   const citation = useMemo(() => paperCitation(meta, preset), [meta, preset]);
 
@@ -136,7 +138,10 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
   };
 
   const saveFile = async (format: 'bibtex' | 'ris') => {
-    const ok = await api.saveTextFile(exportFilename(meta, preset, settings, format), paperExport(meta, format));
+    const ok = await api.saveTextFile(
+      exportFilename(meta, preset, settings, format, reportPreset),
+      paperExport(meta, format),
+    );
     showStatus(ok ? `${format === 'ris' ? '.ris' : '.bib'} 저장함` : '저장하지 못했습니다');
   };
 

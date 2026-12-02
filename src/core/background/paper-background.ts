@@ -49,6 +49,8 @@ interface PaperSettings {
   maxFilenameLength: number;
   downloadFolder: string;
   preset: Template;
+  /** D14: 보고서로 표시된 자료(헤리포 보고서 등)에 쓰는 보고서 쪽 활성 프리셋 */
+  reportPreset: Template;
 }
 
 function paperSettingsFrom(config: RuntimeConfig): PaperSettings {
@@ -58,6 +60,7 @@ function paperSettingsFrom(config: RuntimeConfig): PaperSettings {
     maxFilenameLength: config.settings.maxFilenameLength,
     downloadFolder: config.settings.downloadFolder,
     preset: config.presets.paper,
+    reportPreset: config.presets.report,
   };
 }
 

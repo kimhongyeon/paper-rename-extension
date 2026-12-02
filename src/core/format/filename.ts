@@ -38,12 +38,39 @@ export interface PaperFilenameSettings {
   preset: Template;
   maxFilenameLength?: number;
   downloadFolder?: string;
+  /** D14: 보고서로 표시된 자료(documentType 'report')에 쓸 보고서 쪽 활성 프리셋. 없으면 논문 프리셋으로 짓는다. */
+  reportPreset?: Template;
 }
 
 type PaperMetaLike = Parameters<typeof renderPaperPresetText>[0] & {
   originalFilename?: unknown;
   year?: unknown;
+  documentType?: unknown;
 };
+
+/**
+ * D14(2026-12-02 사용자 결정): 논문 쪽이 받은 보고서(citation_technical_report_*)의 이름 본문을 보고서 프리셋으로 짓는다.
+ * 제목은 논문 프리셋처럼 "제목: 부제", 발간 기관은 발행기관 칸이다. 보고서 쪽 정리(금지 문자를 지운다)를 쓴다. 비면 빈 문자열.
+ */
+function reportStyleBase(
+  meta: PaperMetaLike,
+  preset: Template,
+  originalStem: string,
+  maxChars: number,
+  maxBytes: number,
+): string {
+  const title = [meta.titleMain, meta.titleSub]
+    .map((value) => String(value || '').trim())
+    .filter(Boolean)
+    .join(': ');
+  const context = {
+    reportTitle: title,
+    agency: String(meta.publisher || '').trim(),
+    year: String(meta.year || '').trim(),
+    originalFilename: originalStem,
+  };
+  return sanitizeReportFilenameBase(renderReportPresetText(context, preset), maxChars, maxBytes);
+}
 
 /** 폴더 이름 한 조각. 크롬은 절대 경로·..·예약 문자가 들어오면 제안을 통째로 무시한다. */
 export function sanitizeFolderSegment(value: unknown): string {
@@ -97,6 +124,11 @@ export function renderPaperFilename(
   const maxBaseBytes = byteBudget(options, extension);
   // B4: 확장자 떼기는 필드 값 전체가 아니라 원래 파일 이름에만 한다.
   const originalStem = stripPaperExtension(originalFilename);
+  // D14: 보고서로 표시된 자료는 보고서 프리셋으로. 논문 저장 폴더는 붙이지 않는다(보고서 쪽에는 폴더 설정이 없다). 비면 논문 쪽으로 짓는다.
+  if (source.documentType === 'report' && settings.reportPreset) {
+    const reportBase = reportStyleBase(source, settings.reportPreset, originalStem, maxBaseLength, maxBaseBytes);
+    if (reportBase) return `${reportBase}${extension}`;
+  }
   const rendered = renderPaperPresetText({ ...source, originalFilename: originalStem }, settings.preset);
   const base = sanitizePaperFilenameBase(rendered || originalStem || 'paper', maxBaseLength, maxBaseBytes);
   return `${renderFolderPrefix(source, settings.downloadFolder)}${base || 'paper'}${extension}`;

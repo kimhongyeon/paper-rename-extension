@@ -189,3 +189,18 @@ export function fieldSources(
   }
   return sources;
 }
+
+/**
+ * 사이트가 줄여 보여 일부만 읽은 필드(4.8, 구글 스칼라의 "…"). 팝업이 "일부만"으로 표시해 확인을 맡긴다.
+ * 고친 필드는 빼지 않는다(부르는 쪽이 출처가 '사용자'인 필드에는 표시하지 않는다).
+ */
+export function truncatedFields(metadata: MetadataLike): ReadonlySet<EditablePaperField> {
+  const listed = Array.isArray(metadata.truncatedFields) ? (metadata.truncatedFields as unknown[]) : [];
+  return new Set(
+    EDITABLE_PAPER_FIELDS.filter((field) => {
+      const value = metadata[field];
+      const empty = Array.isArray(value) ? value.length === 0 : !String(value ?? '').trim();
+      return listed.includes(field) && !empty;
+    }),
+  );
+}

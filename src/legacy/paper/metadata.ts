@@ -405,7 +405,13 @@ function parseScholarResultRow(container, pageUrl, rule = SCHOLAR_LIST_ROW) {
   if (row.authors.length) out.authors = row.authors;
   if (row.year) out.year = row.year;
   if (row.journal) out.journalName = row.journal;
-  return normalizeMetadata(out);
+  const next = normalizeMetadata(out);
+  // 4.8: 스칼라가 줄여 보인 칸. 팝업이 "일부만"으로 보이고 사용자에게 확인을 맡긴다(파일명에는 잘린 표시를 넣지 않는다).
+  const truncated = row.truncated.filter((field) =>
+    field === 'authors' ? next.authors.length > 0 : Boolean(next.journalName),
+  );
+  if (truncated.length) next.truncatedFields = truncated;
+  return next;
 }
 
 function parseResultText(text, source, pageUrl) {

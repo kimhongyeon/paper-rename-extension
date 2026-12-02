@@ -26,10 +26,12 @@ describe('구글 스칼라 결과 행이 4.8 전과 같다', () => {
   for (const element of rows) {
     if (CHANGED_IN_4_8.has(element.id)) continue;
     it(element.id, () => {
-      // 4.8에서 행마다 language를 더했다(정리 규칙을 고른다). 그 밖의 값은 같아야 한다.
-      expect({ ...parseScholarResultRow(element, PAGE_URL), language: undefined }).toEqual(
-        legacyParseScholarResultRow(element, PAGE_URL),
-      );
+      // 4.8에서 행마다 language(정리 규칙을 고른다)와 truncatedFields(줄여 보인 칸)를 더했다. 그 밖의 값은 같아야 한다.
+      expect({
+        ...parseScholarResultRow(element, PAGE_URL),
+        language: undefined,
+        truncatedFields: undefined,
+      }).toEqual(legacyParseScholarResultRow(element, PAGE_URL));
     });
   }
 });
@@ -79,6 +81,29 @@ describe('행마다 언어를 정한다(4.8)', () => {
 
   it('영어 저자는 이니셜+성 그대로 한 명씩(쉼표로만 나눈다)', () => {
     expect(parseScholarResultRow(row('en-basic'), PAGE_URL).authors).toEqual(['M Torrin', 'G Pollan', 'Q Lee']);
+  });
+});
+
+describe('줄여 보인 저자·학술지(4.8)', () => {
+  it('저자 목록 끝의 "…"와 학술지 끝의 " …"를 표시로 남기고, 값에는 "…"를 넣지 않는다', () => {
+    const authors = parseScholarResultRow(row('en-truncated-authors'), PAGE_URL);
+    expect(authors.authors).toEqual(['AW Senna', 'R Evers', 'J Jumpe', 'J Kirkman', 'L Sifra']);
+    expect(authors.journalName).toBe('Nature');
+    expect(authors.truncatedFields).toEqual(['authors']);
+
+    const journal = parseScholarResultRow(row('en-truncated-journal'), PAGE_URL);
+    expect(journal.journalName).toBe('International journal of');
+    expect(journal.truncatedFields).toEqual(['authors', 'journalName']);
+
+    const short = parseScholarResultRow(row('en-truncated-journal-short'), PAGE_URL);
+    expect(short.journalName).toBe('Nature');
+    expect(short.truncatedFields).toEqual(['journalName']);
+    expect(short.titleMain).toContain('(ESM)');
+  });
+
+  it('잘리지 않은 행에는 표시가 없다', () => {
+    for (const id of ['ko-basic', 'ko-no-journal', 'en-basic', 'en-parallel', 'en-pdf'])
+      expect(parseScholarResultRow(row(id), PAGE_URL).truncatedFields, id).toBeUndefined();
   });
 });
 

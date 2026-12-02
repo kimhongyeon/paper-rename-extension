@@ -8,6 +8,7 @@ import {
   applyUserEdits,
   EDITABLE_PAPER_FIELDS,
   fieldSources,
+  truncatedFields,
   type EditablePaperField,
   type UserEdits,
 } from '../../core/match/user-edits';
@@ -26,7 +27,7 @@ import {
   resolvePreset,
   type PaperMeta,
 } from './format';
-import { Notice, OutputField, PresetSelect, SourceBadge, Switch, useStatus } from './parts';
+import { Notice, OutputField, PresetSelect, SourceBadge, Switch, TruncatedBadge, useStatus } from './parts';
 
 export interface PaperPanelProps {
   api: PopupApi;
@@ -141,6 +142,8 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
 
   // 고친 필드는 '사용자'. 되돌린 필드는 원래 값의 출처(받은 출처가 '사용자'였으면 원래 값에서 다시 정한다).
   const baseSources = useMemo(() => fieldSources(info?.original ?? {}, {}), [info]);
+  // 4.8: 사이트가 줄여 보인 값(구글 스칼라). 사용자가 고치면 표시하지 않는다.
+  const truncated = useMemo(() => truncatedFields(info?.original ?? {}), [info]);
   const sourceOf = (field: EditablePaperField) => {
     if (edits[field] !== undefined) return 'user';
     const received = info?.sources[field];
@@ -160,6 +163,7 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
             source={source}
             siteName={typeof info?.original.source === 'string' ? info.original.source : undefined}
           />
+          {source !== 'user' && truncated.has(field) ? <TruncatedBadge /> : null}
           {source === 'user' && info?.academic ? (
             <button
               type="button"

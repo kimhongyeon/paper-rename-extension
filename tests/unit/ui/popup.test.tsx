@@ -103,6 +103,37 @@ describe('논문 화면', () => {
     expect(within(title.parentElement as HTMLElement).getByText('직접 고침')).toBeTruthy();
   });
 
+  it('사이트가 줄여 보인 값(4.8, 구글 스칼라 "…")은 "일부만"으로 보이고, 파일명에는 잘린 표시가 없으며, 고치면 사라진다', async () => {
+    const scholar: PaperInfo = {
+      original: {
+        authors: ['AW Senna', 'R Evers'],
+        titleMain: 'Improved protein structure prediction',
+        journalName: 'International journal of',
+        year: '2020',
+        source: 'unknown',
+        language: 'und',
+        truncatedFields: ['authors', 'journalName'],
+      },
+      edits: {},
+      sources: { authors: 'page', titleMain: 'page', journalName: 'page', year: 'page' },
+      pageUrl: 'https://scholar.google.com/scholar?q=x',
+      academic: true,
+    };
+    const api = fakeApi({ paperInfo: vi.fn(async () => structuredClone(scholar)) });
+    renderPaper(api);
+    const authors = (await screen.findByLabelText('저자')) as HTMLInputElement;
+    await waitFor(() => expect(authors.value).toBe('AW Senna, R Evers'));
+    const row = (label: string) => screen.getByLabelText(label).parentElement as HTMLElement;
+    expect(within(row('저자')).getByText('일부만')).toBeTruthy();
+    expect(within(row('학술지')).getByText('일부만')).toBeTruthy();
+    expect(within(row('제목')).queryByText('일부만')).toBeNull();
+    expect(output('다운로드 이름')).not.toMatch(/…|\.\.\./);
+    await userEvent.type(authors, ', J Jumpe');
+    await waitFor(() => expect(within(row('저자')).getByText('직접 고침')).toBeTruthy());
+    expect(within(row('저자')).queryByText('일부만')).toBeNull();
+    expect(within(row('학술지')).getByText('일부만')).toBeTruthy();
+  });
+
   it('저자는 쉼표로 나눠 보낸다', async () => {
     const api = fakeApi();
     renderPaper(api);

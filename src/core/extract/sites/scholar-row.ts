@@ -16,6 +16,11 @@ export interface ScholarRowText {
   authors: string[];
   journal: string;
   year: string;
+  /**
+   * 스칼라가 줄여 보인 칸(4.8). 저자는 마지막으로 보인 이름에 붙은 "…"(이름은 온전하고 뒤 저자가 빠졌다), 학술지는 띄운 뒤 "…"
+   * (`International journal of …`). 값에는 "…"를 넣지 않는다(파일명에 잘린 표시가 들어가지 않게).
+   */
+  truncated: Array<'authors' | 'journalName'>;
 }
 
 /** 이 페이지가 결과 행 모듈(scholar-row)을 쓰는 사이트면 그 listRow. 주소로만 찾는다(프록시를 풀어 본다) */
@@ -36,9 +41,11 @@ export function readScholarRow(container: Element, rule: ListRowRule): ScholarRo
     authors: [],
     journal: '',
     year: '',
+    truncated: [],
   };
   const parts = cleanValue(textOf(byline)).split(/\s+[-–]\s+/);
   if (parts[0]) {
+    if (/…|\.\.\.$/.test(parts[0])) out.truncated.push('authors');
     out.authors = parts[0]
       .split(/\s*,\s*/)
       .map((name) => cleanValue(name.replace(/…|\.\.\.$/g, '')))
@@ -49,7 +56,10 @@ export function readScholarRow(container: Element, rule: ListRowRule): ScholarRo
     const yearMatch = venue.match(/(?:^|[,\s])((?:19|20)\d{2})(?:$|[,\s])/);
     if (yearMatch) out.year = yearMatch[1] as string;
     const journal = cleanValue(venue.replace(/,?\s*(?:19|20)\d{2}\s*$/, '').replace(/…$/, ''));
-    if (journal && !/^(?:19|20)\d{2}$/.test(journal)) out.journal = journal;
+    if (journal && !/^(?:19|20)\d{2}$/.test(journal)) {
+      out.journal = journal;
+      if (/…$/.test(venue.replace(/,?\s*(?:19|20)\d{2}\s*$/, ''))) out.truncated.push('journalName');
+    }
   } else if (parts.length === 2) {
     const yearMatch = (parts[1] as string).match(/((?:19|20)\d{2})/);
     if (yearMatch) out.year = yearMatch[1] as string;

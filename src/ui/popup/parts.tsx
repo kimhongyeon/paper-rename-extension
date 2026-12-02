@@ -131,6 +131,18 @@ const SOURCE_TONE: Record<DisplaySource, string> = {
   user: 'text-primary',
 };
 
+/** 사이트가 줄여 보여 일부만 읽은 값(4.8, 구글 스칼라의 "…"): 확인을 맡긴다 */
+export function TruncatedBadge() {
+  return (
+    <span
+      className="text-[11px] text-danger"
+      title="검색 결과에 줄여 보인 값이라 뒤가 빠졌을 수 있습니다. 확인해 주세요."
+    >
+      일부만
+    </span>
+  );
+}
+
 export function SourceBadge({ source, siteName }: { source?: DisplaySource; siteName?: string }) {
   if (!source) return null;
   const text = source === 'user' ? '직접 고침' : source === 'crossref' ? 'Crossref' : siteName || '페이지';

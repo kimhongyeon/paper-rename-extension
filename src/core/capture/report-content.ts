@@ -16,6 +16,7 @@ import {
   uniqueDocuments,
 } from '../sites/modules/eminwon-queue';
 import { capText, PAGE_TEXT_MAX_CHARS } from '../config/limits';
+import { reportAdapterForHost } from '../sites/report-controls';
 import { findPdfName, isFilenameForbidden } from '../text/pdf-name';
 import * as constants from '../../legacy/report/constants';
 import * as legacyExtractors from '../../legacy/report/page-extractors';
@@ -209,6 +210,12 @@ export function startReportContent() {
     return extractors.reportSourceForHost(location.hostname);
   }
 
+  // 4.7: e-minwon 순차 다운로드는 출처 이름 대신 페이지 사이트 어댑터의 코드 모듈(eminwon-queue)로 고른다.
+  function usesEminwonQueue() {
+    const adapter = reportAdapterForHost(location.hostname);
+    return Boolean(adapter && adapter.spec.modules && adapter.spec.modules.includes('eminwon-queue'));
+  }
+
   function hasRaonUploadControls(doc?: Document | null): boolean {
     const root = doc || document;
     return Boolean(
@@ -220,9 +227,7 @@ export function startReportContent() {
   }
 
   function isEminwonContextFrame() {
-    return (
-      sourceName() === constants.SOURCES.EMINWON || bridgedEminwonContexts.length > 0 || hasRaonUploadControls(document)
-    );
+    return usesEminwonQueue() || bridgedEminwonContexts.length > 0 || hasRaonUploadControls(document);
   }
 
   function clonePlain<T>(value: T): T | null {
@@ -416,7 +421,7 @@ export function startReportContent() {
   // 2.6(PLAN.md S4): 프레임 간 postMessage를 없앴다. 자식 프레임은 백그라운드에 요청하고, 백그라운드가 같은 탭의
   // e-minwon 프레임에 물어 컨텍스트를 돌려준다. 부모가 자식에게 밀어 주던 방송은 이 요청(초기화 재시도마다)으로 대신한다.
   function requestEminwonContextsFromParent() {
-    if (!extensionEnabled || sourceName() === constants.SOURCES.EMINWON || !window.parent || window.parent === window) {
+    if (!extensionEnabled || usesEminwonQueue() || !window.parent || window.parent === window) {
       return;
     }
     if (!chrome.runtime || !chrome.runtime.sendMessage) {
@@ -870,7 +875,7 @@ export function startReportContent() {
   }
 
   function installEminwonChildFrameInterceptors() {
-    if (!extensionEnabled || sourceName() !== constants.SOURCES.EMINWON) {
+    if (!extensionEnabled || !usesEminwonQueue()) {
       return 0;
     }
 

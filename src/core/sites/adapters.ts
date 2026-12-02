@@ -232,7 +232,8 @@ const DETAILS: ReadonlyArray<readonly [string, AdapterDetails]> = [
       },
     },
   ],
-  ['e-minwon', { language: 'ko', legacySource: 'e-minwon' }],
+  // 첨부 파일 목록은 RAON 업로더 스크립트에서 읽고(raon-uploader), 여러 파일 다운로드는 하나씩 차례로 받는다(eminwon-queue).
+  ['e-minwon', { language: 'ko', legacySource: 'e-minwon', modules: ['raon-uploader', 'eminwon-queue'] }],
   [
     'cihc',
     {

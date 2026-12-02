@@ -14,6 +14,7 @@ import {
   reportSourceForHost,
   siteControlForHost,
 } from '../../core/sites/report-controls';
+import { parseRaonUploadedFiles, type UploadedFile } from '../../core/sites/modules/raon-uploader';
 
 // 2.19: @ts-nocheck를 떼며 타입을 붙였다(본문은 그대로). 파일 이름 도우미는 3.12부터 core/format/file-name-parts에서 가져온다.
 interface FilenameHelperApi {
@@ -39,11 +40,6 @@ export interface TableFacts {
   district?: string;
   submittedDate?: string;
   [key: string]: string | undefined;
-}
-
-export interface UploadedFile {
-  fileTitle: string;
-  [key: string]: unknown;
 }
 
 export interface ControlData {
@@ -285,31 +281,6 @@ function extractTableFactsFromDocument(doc: Document | null | undefined): TableF
   }
 
   return facts;
-}
-
-function parseRaonUploadedFiles(source: unknown): UploadedFile[] {
-  const files = [];
-  const text = String(source || '');
-  const addFilePattern = /RAONKUPLOAD\.AddUploadedFile\(\s*'([^']*)'\s*,\s*"([^"]+)"\s*,\s*"([^"]*)"\s*,\s*"([^"]*)"/g;
-  let match;
-  while ((match = addFilePattern.exec(text))) {
-    files.push({
-      rowIndex: match[1],
-      fileTitle: decodeHtmlEntities(match[2]),
-      encodedId: match[3],
-      fileSize: match[4],
-    });
-  }
-
-  const fileNamePattern = /"fileExtnNm"\s*:\s*"([^"]+\.pdf)"/g;
-  while ((match = fileNamePattern.exec(text))) {
-    const fileTitle = decodeHtmlEntities(match[1]);
-    if (!files.some((file) => file.fileTitle === fileTitle)) {
-      files.push({ fileTitle });
-    }
-  }
-
-  return files;
 }
 
 function stripPdfExtension(value: unknown): string {
@@ -611,6 +582,7 @@ function isDownloadControl(control: ControlElement | null | undefined, hostname?
   );
 }
 
+export type { UploadedFile };
 export {
   chooseEminwonDownloadTargetIndexes,
   classifyEminwonDownloadControl,

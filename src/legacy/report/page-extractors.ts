@@ -12,6 +12,7 @@ import {
   getControlSource,
   normalizeSpaces,
   parseJsCallArgs,
+  reportSourceForHost,
 } from '../../core/sites/report-controls';
 
 // 2.19: @ts-nocheck를 떼며 타입을 붙였다(본문은 그대로). 파일 이름 도우미는 3.12부터 core/format/file-name-parts에서 가져온다.
@@ -718,36 +719,6 @@ function isDownloadControl(control: ControlElement | null | undefined, hostname?
       hostname === undefined ? isRelaxedTextDownloadControl(control) : relaxedDownloadControlForHost(control, hostname),
     ),
   );
-}
-
-// 보고서 출처 이름(4.7에서 report-content의 sourceName을 꺼냈다. 본문은 그대로).
-const SOURCE_HOSTS = {
-  HERITAGE: 'heritage.go.kr',
-  HERITAGE_IP: '116.67.83.213',
-  KHS: 'khs.go.kr',
-  EMINWON: 'e-minwon.go.kr',
-  NRICH: 'nrich.go.kr',
-  CIHC: 'cihc.or.kr',
-  IHA: 'iha.go.kr',
-};
-
-function reportSourceForHost(host: string): string {
-  if (host.includes(SOURCE_HOSTS.NRICH)) {
-    return 'nrich';
-  }
-  if (host.includes(SOURCE_HOSTS.EMINWON)) {
-    return 'e-minwon';
-  }
-  if (host.includes(SOURCE_HOSTS.CIHC)) {
-    return 'cihc';
-  }
-  if (host.includes(SOURCE_HOSTS.IHA)) {
-    return 'iha';
-  }
-  if (host === SOURCE_HOSTS.HERITAGE_IP || host.includes(SOURCE_HOSTS.HERITAGE) || host.includes(SOURCE_HOSTS.KHS)) {
-    return 'heritage';
-  }
-  return 'unknown';
 }
 
 export {

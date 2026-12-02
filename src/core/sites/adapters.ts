@@ -163,15 +163,17 @@ const DETAILS: ReadonlyArray<readonly [string, AdapterDetails]> = [
       pages: { main: [{ pathIs: ['/', '/schhp'] }], list: [{ path: '^/scholar$' }] },
     },
   ],
-  ['heritage', { language: 'ko' }],
-  ['nrich', { language: 'ko' }],
+  // 국가유산(보고서). legacySource는 report-content의 출처 이름(4.7 전 sourceName). nihc·gogung은 콘텐츠 스크립트가 없어
+  // 이름이 없다. 문화유산 포털은 국가유산청(khs.go.kr)과 PDF 서버(heritage-files)까지 'heritage'다.
+  ['heritage', { language: 'ko', legacySource: 'heritage' }],
+  ['nrich', { language: 'ko', legacySource: 'nrich' }],
   ['nihc', { language: 'ko' }],
   ['gogung', { language: 'ko' }],
-  ['khs', { language: 'ko' }],
-  ['e-minwon', { language: 'ko' }],
-  ['cihc', { language: 'ko' }],
-  ['iha', { language: 'ko' }],
-  ['heritage-files', {}],
+  ['khs', { language: 'ko', legacySource: 'heritage' }],
+  ['e-minwon', { language: 'ko', legacySource: 'e-minwon' }],
+  ['cihc', { language: 'ko', legacySource: 'cihc' }],
+  ['iha', { language: 'ko', legacySource: 'iha' }],
+  ['heritage-files', { legacySource: 'heritage' }],
 ];
 
 /** 레지스트리 항목 + 사이트별 규칙. DETAILS의 순서대로, DETAILS에 없는 레지스트리 항목은 뒤에 붙인다. */

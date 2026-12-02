@@ -11,7 +11,7 @@ import { reportFilenameFromUrl } from '../format/file-name-parts';
 import { findPdfName, isLineBreak } from '../text/pdf-name';
 import type { CompiledAdapter, CompiledControlRule } from './adapter-compile';
 import { builtinAdapters } from './adapters';
-import { hostMatchesDomain } from './registry';
+import { hostMatchesDomain, siteForHost, siteForHttpHost } from './registry';
 
 /** 컨트롤에서 읽은 값(legacy page-extractors의 ControlData와 같은 모양) */
 export interface ReportControlData {
@@ -211,6 +211,17 @@ function readControl(
   const agency = adapter.spec.defaults?.publisher;
   if (agency) data.agency = agency;
   return data;
+}
+
+/**
+ * 보고서 출처 이름(4.14까지 legacy 이름: 'heritage'·'nrich'·'e-minwon'·'cihc'·'iha'·'unknown'). 등록 도메인(HTTP 예외 호스트
+ * 포함)의 보고서 어댑터의 legacySource. legacy sourceName은 호스트에 도메인 글자가 들어 있는지(includes) 봤지만 콘텐츠 스크립트는
+ * 등록 사이트에서만 돌므로 같다.
+ */
+export function reportSourceForHost(host: string, adapters: readonly CompiledAdapter[] = builtinAdapters()): string {
+  const site = siteForHost(host) ?? siteForHttpHost(host);
+  const adapter = site?.kind === 'report' ? adapters.find((candidate) => candidate.id === site.id) : undefined;
+  return adapter?.spec.legacySource || 'unknown';
 }
 
 /** 호스트가 속한 보고서 어댑터(등록 도메인) */

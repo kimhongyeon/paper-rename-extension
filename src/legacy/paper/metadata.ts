@@ -343,7 +343,8 @@ function isAcademicListPage(url, knownSource) {
 // 학교 프록시 중에는 원래 호스트 이름을 전혀 남기지 않는 곳(불투명 프록시)이 있다. 그럴 때는 문서 자체의 흔적
 // (정규 URL, 사이트 이름, 원 사이트로 남은 링크, 고유한 경로)으로 어느 학술 DB의 화면인지 알아낸다.
 function legacySourceAdapters() {
-  return builtinAdapters().filter((adapter) => adapter.spec.legacySource);
+  // 4.7: 보고서 어댑터에도 legacy 출처 이름이 생겼다. 논문 출처 판정은 논문 어댑터만 본다.
+  return builtinAdapters().filter((adapter) => adapter.spec.kind === 'paper' && adapter.spec.legacySource);
 }
 
 // 경로만으로 학술 DB 화면임을 알 수 있는 고유한 주소 모양(어댑터의 match.paths). 불투명 프록시에서 쓴다.

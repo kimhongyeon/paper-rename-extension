@@ -118,6 +118,9 @@ describe('compileAdapter', () => {
     expect(control({ attrs: { url: 'data-url' }, args: { url: 0 } })).toEqual([
       'download.controls[0].args: call이 있어야 한다',
     ]);
+    expect(control({ attrs: { sequence: 'data-info' } })).toEqual([
+      'download.controls[0].attrs: call이 없으면 url·filename 속성이 있어야 한다(sequence만으로는 맞지 않는다)',
+    ]);
     expect(control({ call: 'f', filenameFrom: ['page'] })).toEqual([
       "download.controls[0].filenameFrom: 'url'·'title'·'row' 목록",
     ]);

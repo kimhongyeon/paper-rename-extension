@@ -163,7 +163,8 @@ function ruleMatches(rule: CompiledControlRule, control: ControlElement, source:
   if (rule.call || rule.attrs) {
     const called = Boolean(rule.call && source.includes(rule.call));
     const attrs = rule.attrs || {};
-    const hasAttr = [attrs.url, attrs.filename, attrs.sequence].some((name) => attribute(control, name));
+    // 순번(sequence)은 맞은 뒤에만 읽는다. 순번 속성만으로는 맞지 않는다(legacy: data-info만 있는 요소는 다운로드 컨트롤이 아니다).
+    const hasAttr = [attrs.url, attrs.filename].some((name) => attribute(control, name));
     if (!called && !hasAttr) return false;
   }
   if (rule.text && !rule.text.test(text())) return false;

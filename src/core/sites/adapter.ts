@@ -68,7 +68,7 @@ export interface ControlRule {
   selector?: string;
   /** onclick·href에 이 함수 이름이 들어 있다(fn_getDownLode 등). 인수는 args의 위치로 읽는다 */
   call?: string;
-  /** 값이 든 속성 이름. 이 중 하나라도 값이 있으면 call이 없어도 맞는다(data-url 등) */
+  /** 값이 든 속성 이름. url·filename 속성 중 하나라도 값이 있으면 call이 없어도 맞는다(data-url 등). sequence는 맞은 뒤에만 읽는다 */
   attrs?: { url?: string; filename?: string; sequence?: string };
   /** call의 인수 위치(0부터) */
   args?: Partial<Record<ControlArg, number>>;

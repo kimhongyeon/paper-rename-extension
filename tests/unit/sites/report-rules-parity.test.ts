@@ -41,6 +41,8 @@ const CONTROLS: Record<string, string> = {
   'heritage fn only': `<a id="c" href="javascript:fn_getDownLode('http://116.67.83.213/NEW_PDF/서울 유적 보고서.pdf')">다운로드</a>`,
   'heritage data-url only': `<a id="c" data-url="http://116.67.83.213/NEW_PDF/부여 유적.pdf">받기</a>`,
   'heritage data-filename only': `<button id="c" data-filename="공주 유적.pdf" data-info="2">파일</button>`,
+  'data-info only': `<a id="c" href="#" data-info="3">자료</a>`,
+  'data-info only download button': `<button id="c" data-info="1">다운로드</button>`,
   'heritage fn in onclick': `<a id="c" href="#" onclick="fn_getDownLode(&quot;/files/a b.pdf&quot;); return false;">보기</a>`,
   'nrich ori in li': `<ul><li>경주 월성 발굴조사 보고서 - C지구 가구역.pdf (50.59MB) <a href="#">바로보기</a> <a id="c" onclick="fnOriFileDownload('/kor/includeFileDownLoad.do', '714686', '1046', '');">다운로드</a></li></ul>`,
   'nrich preview in li': `<ul><li>경주 월성 발굴조사 보고서 - C지구 가구역.pdf (50.59MB) <a id="c" onclick="fnFileDownload('/kor/includeFileDownLoad.do', '714686', '1046', '');">바로보기</a> <a>다운로드</a></li></ul>`,

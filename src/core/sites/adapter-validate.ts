@@ -267,6 +267,13 @@ function checkDownload(value: unknown, domains: readonly string[], errors: Error
       return Number.isInteger(item) && (item as number) >= 0 && (item as number) < 20 ? '' : '0~19 위치';
     });
     if (control.args !== undefined && !control.call) errors.add(`${at}.args`, 'call이 있어야 한다');
+    if (
+      !control.call &&
+      isObject(control.attrs) &&
+      control.attrs.url === undefined &&
+      control.attrs.filename === undefined
+    )
+      errors.add(`${at}.attrs`, 'call이 없으면 url·filename 속성이 있어야 한다(sequence만으로는 맞지 않는다)');
     if (control.filenameFrom !== undefined) {
       const from = control.filenameFrom;
       if (!isStringArray(from) || from.some((item) => !['url', 'title', 'row'].includes(item)))

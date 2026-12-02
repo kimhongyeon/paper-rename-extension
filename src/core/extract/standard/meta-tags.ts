@@ -80,6 +80,11 @@ export function parseHighwireMetaTags(doc: ParentNodeLike, rules: TextRules = ko
   if (institution) {
     out.thesisInstitution = rules.cleanName(institution);
   }
+  // D14(사용자 결정, 4.10c 뒤): 기술 보고서의 발간 기관(Highwire 규격. 헤리포 보고서가 낸다). 있으면 자료 유형을 보고서로 본다(extractors).
+  const reportInstitution = metaContentByName(doc, ['citation_technical_report_institution']);
+  if (reportInstitution) {
+    out.reportInstitution = rules.cleanName(reportInstitution);
+  }
   const date = metaContentByName(doc, ['citation_publication_date', 'citation_date']);
   if (date) {
     const year = parseYear(date);

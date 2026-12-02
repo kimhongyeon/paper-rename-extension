@@ -39,8 +39,12 @@ export function sourcedFromFields(
   confidence = STANDARD_CONFIDENCE,
 ): SourcedBibItem | null {
   if (!fields || !Object.keys(fields).length) return null;
-  const item = fromPaperMetadata(withoutComposedThesisPublisher(fields) as PaperMetadataLike);
-  item.type = fields[COINS_THESIS] === true || looksLikeThesis(fields as PaperMetadataLike) ? 'thesis' : 'unknown';
+  const reportInstitution = String(fields.reportInstitution || '').trim();
+  const withPublisher = reportInstitution && !fields.publisher ? { ...fields, publisher: reportInstitution } : fields;
+  const item = fromPaperMetadata(withoutComposedThesisPublisher(withPublisher) as PaperMetadataLike);
+  const thesis = fields[COINS_THESIS] === true || looksLikeThesis(fields as PaperMetadataLike);
+  // D14: 기술 보고서 표시(citation_technical_report_institution). 학위논문 표시가 함께 있으면 학위논문이다.
+  item.type = thesis ? 'thesis' : reportInstitution ? 'report' : 'unknown';
   return toSourced(item, source, confidence);
 }
 

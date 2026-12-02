@@ -170,6 +170,8 @@ export interface PaperMetadataFields {
   thesisDept?: string;
   thesisDegree?: string;
   language?: string;
+  /** D14: 기술 보고서(citation_technical_report_*)로 표시된 자료. 다운로드 이름만 이것을 보고 보고서 프리셋을 쓴다(fromPaperMetadata의 유형은 바꾸지 않는다). */
+  documentType?: 'report';
 }
 
 function nameText(name: Name): string {
@@ -179,7 +181,7 @@ function nameText(name: Name): string {
 /**
  * BibItem → legacy 논문 메타데이터 (4.3). 추출 파이프라인의 결과를 콘텐츠 스크립트·백그라운드·팝업이 주고받는 모양으로 되돌린다.
  * 학위논문은 publisher·department·genre를 thesisInstitution·thesisDept·thesisDegree로 두고, publisher는 legacy 표 라벨처럼
- * "기관 학과 학위"로 이어 붙인다. fromPaperMetadata로 다시 바꾸면 같은 BibItem이 된다(파일명·인용이 달라지지 않는다).
+ * "기관 학과 학위"로 이어 붙인다. fromPaperMetadata로 다시 바꾸면 같은 BibItem이 된다(파일명·인용이 달라지지 않는다). 보고서(type 'report')만 예외로 documentType 표시로 남고 되돌리면 'unknown'이다(D14: 다운로드 이름만 보고서 프리셋을 쓴다).
  */
 export function toPaperMetadata(item: BibItem): PaperMetadataFields {
   const out: PaperMetadataFields = {};
@@ -203,6 +205,7 @@ export function toPaperMetadata(item: BibItem): PaperMetadataFields {
   }
   set('doi', text(item.DOI));
   set('language', text(item.language));
+  if (item.type === 'report') out.documentType = 'report';
   if (item.type === 'thesis') {
     const institution = text(item.publisher);
     const department = text(item.department);

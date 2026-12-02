@@ -16,6 +16,7 @@ import type { ActiveTab, PopupApi } from './api';
 import { PaperPanel } from './PaperPanel';
 import { ReportPanel } from './ReportPanel';
 import { readSiteState, SitePanel, siteNeedsAttention } from './SitePanel';
+import { t } from '../i18n';
 
 type PanelId = 'paper' | 'report' | 'site';
 
@@ -55,15 +56,15 @@ function Ready({ api, tab }: { api: PopupApi; tab: ActiveTab }) {
   const props = { api, tab, settings, onSettingsChange: change, userPresets };
   return (
     <Tabs
-      label="화면"
+      label={t('popup.screens')}
       value={panel}
       onChange={(id) => setPanel(id as PanelId)}
       items={[
-        { id: 'paper', label: '논문', panel: <PaperPanel {...props} /> },
-        { id: 'report', label: '보고서', panel: <ReportPanel {...props} /> },
+        { id: 'paper', label: t('popup.tabPaper'), panel: <PaperPanel {...props} /> },
+        { id: 'report', label: t('popup.tabReport'), panel: <ReportPanel {...props} /> },
         {
           id: 'site',
-          label: siteNeedsAttention(siteAccess) ? '사이트 •' : '사이트',
+          label: siteNeedsAttention(siteAccess) ? t('popup.tabSiteAttention') : t('popup.tabSite'),
           panel: <SitePanel tab={tab} onAccess={setSiteAccess} />,
         },
       ]}
@@ -89,16 +90,16 @@ export function App({ api }: { api: PopupApi }) {
     // 팝업 크기는 가로 400px, 세로 550px까지(9.5). 넘치면 안에서 스크롤한다.
     <div className="flex max-h-[550px] flex-col gap-2 overflow-y-auto p-3">
       <header className="flex items-center justify-between">
-        <h1 className="text-sm font-semibold text-text">논문·보고서 PDF 인용식 파일명</h1>
+        <h1 className="text-sm font-semibold text-text">{t('extName')}</h1>
         <button
           type="button"
           onClick={() => api.openOptions()}
           className="text-xs text-primary underline hover:text-primary-hover focus-visible:outline-2 focus-visible:outline-focus"
         >
-          설정
+          {t('common.settings')}
         </button>
       </header>
-      {tab ? <Ready api={api} tab={tab} /> : <p className="text-sm text-text-muted">불러오는 중…</p>}
+      {tab ? <Ready api={api} tab={tab} /> : <p className="text-sm text-text-muted">{t('common.loading')}</p>}
     </div>
   );
 }

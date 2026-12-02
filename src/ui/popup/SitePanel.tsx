@@ -11,10 +11,12 @@ import {
   type AllowedSiteKind,
 } from '../../core/sites/site-policy';
 import { Button } from '../components/Button';
+import { t } from '../i18n';
 import type { ActiveTab } from './api';
 import { proxyOriginFor, siteAccessFor, siteOriginFor, type SiteAccess } from '../../core/ui/site-access';
 
-const KIND_LABEL: Record<AllowedSiteKind, string> = { site: '사이트', proxy: '학교 프록시' };
+const kindLabel = (kind: AllowedSiteKind): string =>
+  t(kind === 'proxy' ? 'popup.site.kindProxy' : 'popup.site.kindSite');
 
 interface SiteState {
   sites: AllowedSite[];
@@ -100,7 +102,7 @@ export function SitePanel({
     refresh();
   };
 
-  if (!state) return <p className="text-sm text-text-muted">확인하는 중…</p>;
+  if (!state) return <p className="text-sm text-text-muted">{t('popup.site.checking')}</p>;
   const { access, sites, granted } = state;
   const host = hostOf(tab.url);
 
@@ -110,58 +112,49 @@ export function SitePanel({
         <AddSiteForm onAllow={requestAllow} />
       ) : (
         <section className="flex flex-col gap-2">
-          <h2 className="font-medium text-text">{access.state === 'unsupported' || !host ? '현재 탭' : host}</h2>
-          {access.state === 'unsupported' ? (
-            <p className="text-text-muted">웹 페이지가 아니라 이 탭에서는 쓸 수 없습니다.</p>
-          ) : null}
-          {access.state === 'registered' ? (
-            <p className="text-text-muted">
-              기본으로 지원하는 사이트입니다. 따로 허용하지 않아도 자동으로 이름을 바꿉니다.
-            </p>
-          ) : null}
+          <h2 className="font-medium text-text">
+            {access.state === 'unsupported' || !host ? t('popup.site.currentTab') : host}
+          </h2>
+          {access.state === 'unsupported' ? <p className="text-text-muted">{t('popup.site.unsupported')}</p> : null}
+          {access.state === 'registered' ? <p className="text-text-muted">{t('popup.site.registered')}</p> : null}
           {access.state === 'allowed' && access.entry ? (
             <>
               <p className="text-text-muted">
-                허용한 {KIND_LABEL[access.entry.kind]}입니다({access.entry.origin}). 자동으로 이름을 바꿉니다.
+                {t('popup.site.allowedHere', { kind: kindLabel(access.entry.kind), origin: access.entry.origin })}
               </p>
               <div>
                 <Button size="sm" onClick={() => void removeSite(access.entry as AllowedSite)}>
-                  허용 해제
+                  {t('popup.site.removeAllow')}
                 </Button>
               </div>
             </>
           ) : null}
           {access.state === 'needs-device-permission' && access.entry ? (
             <>
-              <p className="text-text-muted">
-                다른 기기에서 허용한 {KIND_LABEL[access.entry.kind]}입니다. 이 기기에서도 허용해야 동작합니다.
-              </p>
+              <p className="text-text-muted">{t('popup.site.otherDevice', { kind: kindLabel(access.entry.kind) })}</p>
               <div>
                 <Button
                   size="sm"
                   variant="primary"
                   onClick={() => requestAllow((access.entry as AllowedSite).origin, (access.entry as AllowedSite).kind)}
                 >
-                  이 기기에서 허용
+                  {t('popup.site.allowOnDevice')}
                 </Button>
               </div>
             </>
           ) : null}
           {access.state === 'not-allowed' ? (
             <>
-              <p className="text-text-muted">
-                지원 목록에 없는 사이트입니다. 허용하면 이 사이트에서 받은 논문도 자동으로 이름을 바꿉니다. 허용하지
-                않아도 논문 탭에서 서지 확인·복사는 됩니다.
-              </p>
+              <p className="text-text-muted">{t('popup.site.notAllowed')}</p>
               <div className="flex flex-col items-start gap-1.5">
                 {access.siteOrigin ? (
                   <Button size="sm" variant="primary" onClick={() => requestAllow(access.siteOrigin as string, 'site')}>
-                    이 사이트에서 자동으로 이름 바꾸기
+                    {t('popup.site.allowSite')}
                   </Button>
                 ) : null}
                 {access.proxyOrigin ? (
                   <Button size="sm" onClick={() => requestAllow(access.proxyOrigin as string, 'proxy')}>
-                    학교 프록시로 허용 ({access.proxyOrigin.replace(/^https?:\/\//, '')} 전체)
+                    {t('popup.site.allowProxy', { domain: access.proxyOrigin.replace(/^https?:\/\//, '') })}
                   </Button>
                 ) : null}
               </div>
@@ -171,7 +164,7 @@ export function SitePanel({
       )}
 
       <section className="flex flex-col gap-2">
-        <h3 className="font-medium text-text">허용한 사이트</h3>
+        <h3 className="font-medium text-text">{t('popup.site.allowedList')}</h3>
         {sites.length ? (
           <ul className="flex flex-col gap-1.5">
             {sites.map((site) => {
@@ -180,23 +173,23 @@ export function SitePanel({
                 <li key={site.origin} className="flex items-center gap-2">
                   <span className="min-w-0 flex-1 truncate text-text">{site.origin.replace(/^https:\/\//, '')}</span>
                   <span className={`text-xs ${ok ? 'text-text-muted' : 'text-danger'}`}>
-                    {KIND_LABEL[site.kind]}
-                    {ok ? '' : ' · 이 기기에서 허용 필요'}
+                    {kindLabel(site.kind)}
+                    {ok ? '' : t('popup.site.needsDevice')}
                   </span>
                   {ok ? null : (
                     <Button size="sm" onClick={() => requestAllow(site.origin, site.kind)}>
-                      허용
+                      {t('popup.site.allow')}
                     </Button>
                   )}
                   <Button size="sm" variant="ghost" onClick={() => void removeSite(site)}>
-                    해제
+                    {t('popup.site.remove')}
                   </Button>
                 </li>
               );
             })}
           </ul>
         ) : (
-          <p className="text-text-muted">아직 없습니다.</p>
+          <p className="text-text-muted">{t('popup.site.none')}</p>
         )}
       </section>
     </div>
@@ -212,11 +205,7 @@ function AddSiteForm({ onAllow }: { onAllow: (origin: string, kind: AllowedSiteK
   const allow = (kind: AllowedSiteKind) => {
     const origin = kind === 'site' ? siteOriginFor(normalized) : proxyOriginFor(normalized);
     if (!address.trim() || !origin) {
-      setError(
-        kind === 'site'
-          ? '웹 주소(https://…)를 적어 주세요. 포트가 붙은 주소는 허용할 수 없습니다.'
-          : '학교 프록시 주소(예: www-riss-kr.openlib.example.ac.kr)를 적어 주세요. 너무 넓은 도메인은 허용할 수 없습니다.',
-      );
+      setError(kind === 'site' ? t('popup.site.badSiteAddress') : t('popup.site.badProxyAddress'));
       return;
     }
     setError('');
@@ -224,13 +213,10 @@ function AddSiteForm({ onAllow }: { onAllow: (origin: string, kind: AllowedSiteK
   };
   return (
     <section className="flex flex-col gap-2">
-      <h2 className="font-medium text-text">사이트 허용하기</h2>
-      <p className="text-text-muted">
-        지원 목록에 없는 학술 사이트나 학교 프록시에서도 받은 논문의 이름을 바꾸려면 주소를 적고 허용합니다. 브라우저가
-        권한을 묻습니다.
-      </p>
+      <h2 className="font-medium text-text">{t('popup.site.addTitle')}</h2>
+      <p className="text-text-muted">{t('popup.site.addHelp')}</p>
       <label htmlFor={id} className="text-xs font-medium text-text">
-        주소
+        {t('popup.site.address')}
       </label>
       <input
         id={id}
@@ -247,10 +233,10 @@ function AddSiteForm({ onAllow }: { onAllow: (origin: string, kind: AllowedSiteK
       ) : null}
       <div className="flex flex-wrap gap-1.5">
         <Button size="sm" variant="primary" onClick={() => allow('site')}>
-          이 사이트만 허용
+          {t('popup.site.allowOnlySite')}
         </Button>
         <Button size="sm" onClick={() => allow('proxy')}>
-          학교 프록시로 허용(하위 주소 전체)
+          {t('popup.site.allowAsProxy')}
         </Button>
       </div>
     </section>

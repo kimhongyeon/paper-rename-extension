@@ -15,14 +15,16 @@ import {
 } from '../../core/format/token-edit';
 import { Button } from '../components/Button';
 import { Chip, type ChipTone } from '../components/Chip';
+import { t } from '../i18n';
 import {
-  FIELD_LABELS,
+  fieldLabel,
   PAPER_PALETTE,
   REPORT_PALETTE,
   TEXT_CHOICES,
   tokenLabel,
   visibleText,
-  WRAP_LABELS,
+  wrapLabel,
+  WRAPS,
 } from './labels';
 
 type Drag = { kind: 'move'; from: TokenPath } | { kind: 'new'; token: Token };
@@ -155,7 +157,7 @@ export function TokenEditor({ tokens, onChange, side }: TokenEditorProps) {
     >
       {list.length === 0 ? (
         <span className="px-1 text-xs text-text-muted">
-          {container.length ? '묶음이 비었습니다' : '항목을 넣어 주세요'}
+          {container.length ? t('options.tokens.groupEmpty') : t('options.tokens.listEmpty')}
         </span>
       ) : null}
       {list.map((token, index) => {
@@ -177,7 +179,10 @@ export function TokenEditor({ tokens, onChange, side }: TokenEditorProps) {
                 type="button"
                 aria-pressed={isSelected}
                 data-path={path.join('.')}
-                aria-label={`${tokenLabel(token)} (${container.length ? '묶음 안 ' : ''}${index + 1}번째)`}
+                aria-label={t(container.length ? 'options.tokens.chipPositionInGroup' : 'options.tokens.chipPosition', {
+                  label: tokenLabel(token),
+                  n: index + 1,
+                })}
                 onClick={() => setSelected(isSelected ? null : path)}
                 onKeyDown={onChipKey(path)}
                 className="cursor-grab rounded-full focus-visible:outline-2 focus-visible:outline-focus"
@@ -196,10 +201,7 @@ export function TokenEditor({ tokens, onChange, side }: TokenEditorProps) {
   return (
     <div ref={root} className="flex flex-col gap-3">
       {renderList(tokens, [])}
-      <p className="text-xs text-text-muted">
-        칩을 끌어 순서를 바꾸거나, 칩을 고른 뒤 Alt+←/→로 옮기고 Delete로 지웁니다. 아래 항목을 누르면 고른 칩 뒤에
-        들어갑니다.
-      </p>
+      <p className="text-xs text-text-muted">{t('options.tokens.help')}</p>
       <Palette side={side} onAdd={add} onDragStart={(token) => startDrag({ kind: 'new', token })} onDragEnd={endDrag} />
       {selected && selectedToken ? (
         <TokenOptionsPanel
@@ -237,7 +239,7 @@ function Palette({
       onDragEnd={onDragEnd}
       onClick={() => onAdd(token)}
       className="rounded-full focus-visible:outline-2 focus-visible:outline-focus"
-      aria-label={`${label} 넣기`}
+      aria-label={t('options.tokens.add', { label })}
     >
       <Chip tone={toneOf(token)}>{label}</Chip>
     </button>
@@ -245,22 +247,22 @@ function Palette({
   return (
     <div className="flex flex-col gap-2 rounded-md border border-border p-2">
       <div className="flex flex-wrap gap-1">
-        {fields.map((field: FieldKey) => item({ kind: 'field', field }, FIELD_LABELS[field], field))}
+        {fields.map((field: FieldKey) => item({ kind: 'field', field }, fieldLabel(field), field))}
       </div>
       <div className="flex flex-wrap items-center gap-1">
         {TEXT_CHOICES.map((text) => item({ kind: 'text', text }, visibleText(text), `text-${text}`))}
-        {item({ kind: 'group', prefix: '(', suffix: ')', tokens: [] }, '( 묶음 )', 'group')}
+        {item({ kind: 'group', prefix: '(', suffix: ')', tokens: [] }, t('options.tokens.group'), 'group')}
       </div>
       <div className="flex items-center gap-1">
         <label htmlFor={literalId} className="text-xs text-text-muted">
-          직접 쓴 글자
+          {t('options.tokens.literal')}
         </label>
         <input
           id={literalId}
           value={literal}
           maxLength={60}
           onChange={(event) => setLiteral(event.target.value)}
-          placeholder="예: 학술총서"
+          placeholder={t('options.tokens.literalPlaceholder')}
           className="min-w-0 flex-1 rounded-md border border-border bg-surface-raised px-2 py-1 text-sm text-text"
         />
         <Button
@@ -271,7 +273,7 @@ function Palette({
             setLiteral('');
           }}
         >
-          넣기
+          {t('options.tokens.insert')}
         </Button>
       </div>
     </div>
@@ -303,7 +305,7 @@ function NumberOption({
         min={min}
         max={max}
         value={value ?? ''}
-        placeholder="제한 없음"
+        placeholder={t('options.tokens.noLimit')}
         onChange={(event) => {
           const n = Number(event.target.value);
           onChange(event.target.value === '' || !Number.isInteger(n) ? undefined : Math.min(max, Math.max(min, n)));
@@ -368,20 +370,22 @@ function TokenOptionsPanel({
   const formId = useId();
   return (
     <section
-      aria-label="고른 칩"
+      aria-label={t('options.tokens.selected')}
       className="flex flex-col gap-2 rounded-md border border-border-strong bg-surface-raised p-3"
     >
       <div className="flex items-center gap-2">
-        <h3 className="text-sm font-medium text-text">고른 칩: {tokenLabel(token)}</h3>
+        <h3 className="text-sm font-medium text-text">
+          {t('options.tokens.selectedTitle', { label: tokenLabel(token) })}
+        </h3>
         <div className="ml-auto flex gap-1">
-          <Button size="sm" onClick={() => onNudge(-1)} aria-label="앞으로 옮기기">
+          <Button size="sm" onClick={() => onNudge(-1)} aria-label={t('options.tokens.moveBack')}>
             ←
           </Button>
-          <Button size="sm" onClick={() => onNudge(1)} aria-label="뒤로 옮기기">
+          <Button size="sm" onClick={() => onNudge(1)} aria-label={t('options.tokens.moveForward')}>
             →
           </Button>
           <Button size="sm" variant="danger" onClick={onRemove}>
-            지우기
+            {t('options.tokens.remove')}
           </Button>
         </div>
       </div>
@@ -389,7 +393,7 @@ function TokenOptionsPanel({
         <div className="flex flex-wrap gap-x-4 gap-y-2">
           <div className="flex items-center gap-2">
             <label htmlFor={wrapId} className="text-xs text-text">
-              괄호
+              {t('options.tokens.wrap')}
             </label>
             <select
               id={wrapId}
@@ -405,9 +409,9 @@ function TokenOptionsPanel({
               }
               className="rounded-md border border-border bg-surface-raised px-2 py-1 text-sm text-text"
             >
-              {Object.entries(WRAP_LABELS).map(([value, label]) => (
+              {WRAPS.map((value) => (
                 <option key={value} value={value}>
-                  {label}
+                  {wrapLabel(value)}
                 </option>
               ))}
             </select>
@@ -415,7 +419,7 @@ function TokenOptionsPanel({
           {token.field === 'authors' ? (
             <>
               <NumberOption
-                label="저자 수 상한"
+                label={t('options.tokens.maxAuthors')}
                 min={1}
                 max={50}
                 value={token.options?.maxAuthors}
@@ -423,7 +427,7 @@ function TokenOptionsPanel({
               />
               <div className="flex items-center gap-2">
                 <label htmlFor={formId} className="text-xs text-text">
-                  이름
+                  {t('options.tokens.authorForm')}
                 </label>
                 <select
                   id={formId}
@@ -435,12 +439,12 @@ function TokenOptionsPanel({
                   }
                   className="rounded-md border border-border bg-surface-raised px-2 py-1 text-sm text-text"
                 >
-                  <option value="full">전체 이름</option>
-                  <option value="family">성만(로마자 이름)</option>
+                  <option value="full">{t('options.tokens.formFull')}</option>
+                  <option value="family">{t('options.tokens.formFamily')}</option>
                 </select>
               </div>
               <TextOption
-                label="저자 사이"
+                label={t('options.tokens.joiner')}
                 maxLength={10}
                 value={token.options?.joiner ?? ''}
                 onChange={(value) => onChange(withOption(token, 'joiner', value || undefined))}
@@ -448,7 +452,7 @@ function TokenOptionsPanel({
             </>
           ) : null}
           <NumberOption
-            label="글자 수 상한"
+            label={t('options.tokens.truncate')}
             min={1}
             max={500}
             value={token.options?.truncate}
@@ -458,7 +462,7 @@ function TokenOptionsPanel({
       ) : null}
       {token.kind === 'text' ? (
         <TextOption
-          label="글자"
+          label={t('options.tokens.text')}
           maxLength={20}
           value={token.text}
           onChange={(text) => onChange({ kind: 'text', text })}
@@ -466,7 +470,7 @@ function TokenOptionsPanel({
       ) : null}
       {token.kind === 'literal' ? (
         <TextOption
-          label="글자"
+          label={t('options.tokens.text')}
           maxLength={60}
           value={token.text}
           onChange={(text) => onChange({ kind: 'literal', text })}
@@ -475,23 +479,21 @@ function TokenOptionsPanel({
       {token.kind === 'group' ? (
         <div className="flex flex-wrap gap-x-4 gap-y-2">
           <TextOption
-            label="앞"
+            label={t('options.tokens.prefix')}
             maxLength={10}
             value={token.prefix ?? ''}
             onChange={(prefix) => onChange({ ...token, prefix })}
           />
           <TextOption
-            label="뒤"
+            label={t('options.tokens.suffix')}
             maxLength={10}
             value={token.suffix ?? ''}
             onChange={(suffix) => onChange({ ...token, suffix })}
           />
-          <p className="w-full text-xs text-text-muted">묶음 안이 모두 비면 앞뒤 글자까지 통째로 빠집니다.</p>
+          <p className="w-full text-xs text-text-muted">{t('options.tokens.groupHint')}</p>
         </div>
       ) : null}
-      {token.kind === 'text' ? (
-        <p className="text-xs text-text-muted">구분 글자는 앞뒤에 값이 있을 때만 나옵니다.</p>
-      ) : null}
+      {token.kind === 'text' ? <p className="text-xs text-text-muted">{t('options.tokens.textHint')}</p> : null}
     </section>
   );
 }

@@ -3,6 +3,8 @@ import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 
 import type { Template } from '../../core/format/template';
 import type { DisplaySource } from '../../core/match/user-edits';
 import { Button } from '../components/Button';
+import { t } from '../i18n';
+import { presetDisplayName } from '../preset-names';
 
 export function Switch({
   checked,
@@ -67,15 +69,15 @@ export function PresetSelect({
         onChange={(event) => onChange(event.target.value)}
         className="min-w-0 flex-1 rounded-md border border-border bg-surface-raised px-2 py-1 text-sm text-text focus-visible:outline-2 focus-visible:outline-focus"
       >
-        <optgroup label="기본 양식">
+        <optgroup label={t('common.builtinPresets')}>
           {builtin.map((preset) => (
             <option key={preset.id} value={preset.id}>
-              {preset.name}
+              {presetDisplayName(preset)}
             </option>
           ))}
         </optgroup>
         {user.length ? (
-          <optgroup label="내 양식">
+          <optgroup label={t('common.myPresets')}>
             {user.map((preset) => (
               <option key={preset.id} value={preset.id}>
                 {preset.name}
@@ -110,7 +112,7 @@ export function OutputField({
           {label}
         </label>
         <Button size="sm" variant="ghost" onClick={onCopy} disabled={!value}>
-          복사
+          {t('common.copy')}
         </Button>
       </div>
       <textarea
@@ -134,20 +136,18 @@ const SOURCE_TONE: Record<DisplaySource, string> = {
 /** 사이트가 줄여 보여 일부만 읽은 값(4.8, 구글 스칼라의 "…"): 확인을 맡긴다 */
 export function TruncatedBadge() {
   return (
-    <span
-      className="text-[11px] text-danger"
-      title="검색 결과에 줄여 보인 값이라 뒤가 빠졌을 수 있습니다. 확인해 주세요."
-    >
-      일부만
+    <span className="text-[11px] text-danger" title={t('popup.truncatedTitle')}>
+      {t('popup.truncated')}
     </span>
   );
 }
 
 export function SourceBadge({ source, siteName }: { source?: DisplaySource; siteName?: string }) {
   if (!source) return null;
-  const text = source === 'user' ? '직접 고침' : source === 'crossref' ? 'Crossref' : siteName || '페이지';
+  const text =
+    source === 'user' ? t('popup.sourceUser') : source === 'crossref' ? 'Crossref' : siteName || t('popup.sourcePage');
   return (
-    <span className={`text-[11px] ${SOURCE_TONE[source]}`} title="이 값을 어디서 가져왔는지">
+    <span className={`text-[11px] ${SOURCE_TONE[source]}`} title={t('popup.sourceTitle')}>
       {text}
     </span>
   );

@@ -7,3 +7,247 @@ optionsTitle: 논문·보고서 PDF 인용식 파일명 설정
 uiLanguage: ko
 # 툴바 제목: 논문·보고서 기능이 둘 다 꺼졌을 때 이름 뒤에 붙는다("이름 - 꺼짐")
 actionOff: 꺼짐
+
+# 팝업·옵션이 함께 쓰는 문구
+common:
+  settings: 설정
+  loading: 불러오는 중…
+  copy: 복사
+  remove: 지우기
+  copied: '{what} 복사함'
+  copyFailed: 복사하지 못했습니다
+  saved: '{what} 저장함'
+  saveFailed: 저장하지 못했습니다
+  presetLabel: 양식
+  builtinPresets: 기본 양식
+  myPresets: 내 양식
+  downloadName: 다운로드 이름
+  citation: 인용문
+  nameWord: 이름
+
+# 팝업
+popup:
+  screens: 화면
+  tabPaper: 논문
+  tabReport: 보고서
+  tabSite: 사이트
+  tabSiteAttention: 사이트 •
+  truncatedTitle: 검색 결과에 줄여 보인 값이라 뒤가 빠졌을 수 있습니다. 확인해 주세요.
+  truncated: 일부만
+  sourceUser: 직접 고침
+  sourcePage: 페이지
+  sourceTitle: 이 값을 어디서 가져왔는지
+  paper:
+    saveEditsFailed: 고친 값을 저장하지 못했습니다
+    revertLabel: '{field} 원래 값으로'
+    revert: 되돌리기
+    authorsPlaceholder: 쉼표로 나눠 적습니다
+    switchLabel: 논문 PDF 이름 자동으로 바꾸기
+    switchOff: 꺼져 있습니다. 서지 확인·복사는 그대로 됩니다.
+    reading: 서지를 읽는 중…
+    notFound: 이 페이지에서 논문 서지를 찾지 못했습니다. 직접 적으면 인용문과 BibTeX·RIS를 만들 수 있습니다(이 페이지의 다운로드 이름에는 쓰이지 않습니다).
+    fieldsLabel: 서지
+    copyBibtex: BibTeX 복사
+    copyRis: RIS 복사
+    saveBib: '.bib 저장'
+    saveRis: '.ris 저장'
+  report:
+    switchLabel: 보고서 PDF 이름 자동으로 바꾸기
+    switchOff: 꺼져 있습니다. 페이지와 다운로드를 건드리지 않습니다.
+    reading: 보고서 정보를 읽는 중…
+    notReport: 보고서 상세 페이지가 아닙니다. 국가유산 보고서 페이지에서 열면 정보와 인용문을 보여 줍니다.
+  site:
+    kindSite: 사이트
+    kindProxy: 학교 프록시
+    checking: 확인하는 중…
+    currentTab: 현재 탭
+    unsupported: 웹 페이지가 아니라 이 탭에서는 쓸 수 없습니다.
+    registered: 기본으로 지원하는 사이트입니다. 따로 허용하지 않아도 자동으로 이름을 바꿉니다.
+    allowedHere: '허용한 {kind}입니다({origin}). 자동으로 이름을 바꿉니다.'
+    removeAllow: 허용 해제
+    otherDevice: '다른 기기에서 허용한 {kind}입니다. 이 기기에서도 허용해야 동작합니다.'
+    allowOnDevice: 이 기기에서 허용
+    notAllowed: 지원 목록에 없는 사이트입니다. 허용하면 이 사이트에서 받은 논문도 자동으로 이름을 바꿉니다. 허용하지 않아도 논문 탭에서 서지 확인·복사는 됩니다.
+    allowSite: 이 사이트에서 자동으로 이름 바꾸기
+    allowProxy: '학교 프록시로 허용 ({domain} 전체)'
+    allowedList: 허용한 사이트
+    needsDevice: ' · 이 기기에서 허용 필요'
+    allow: 허용
+    remove: 해제
+    none: 아직 없습니다.
+    badSiteAddress: 웹 주소(https://…)를 적어 주세요. 포트가 붙은 주소는 허용할 수 없습니다.
+    badProxyAddress: '학교 프록시 주소(예: www-riss-kr.openlib.example.ac.kr)를 적어 주세요. 너무 넓은 도메인은 허용할 수 없습니다.'
+    addTitle: 사이트 허용하기
+    addHelp: 지원 목록에 없는 학술 사이트나 학교 프록시에서도 받은 논문의 이름을 바꾸려면 주소를 적고 허용합니다. 브라우저가 권한을 묻습니다.
+    address: 주소
+    allowOnlySite: 이 사이트만 허용
+    allowAsProxy: 학교 프록시로 허용(하위 주소 전체)
+
+# 서지 칸 이름(팝업의 논문·보고서 화면)
+fields:
+  paper:
+    authors: 저자
+    titleMain: 제목
+    titleSub: 부제
+    journalName: 학술지
+    volume: 권
+    issue: 호
+    publisher: 발행기관
+    year: 연도
+    pageFirst: 시작 쪽
+    pageLast: 끝 쪽
+  report:
+    reportTitle: 보고서 제목
+    agency: 발행기관
+    year: 연도
+    siteName: 유적명
+    permitNumber: 허가번호
+    submittedDate: 제출일
+    province: 시도
+    district: 시군구
+
+# 내장 프리셋의 화면 이름(src/ui/preset-names). 저장된 이름이 아니라 화면에만 쓴다.
+presets:
+  default: 기본 확장 양식
+  academic: 표준 학술지 양식
+  apa: APA 인용 양식
+  chicago: Chicago 인용 양식
+  ieee: IEEE 인용 양식
+  yearFirst: 연도 우선 정렬
+  reportCitation: 참고문헌식
+  reportTitle: 제목 중심
+  reportArchive: 기관별 정리
+  reportPermit: 허가번호 포함
+
+# 옵션 페이지
+options:
+  tabs: 설정
+  tabPresets: 양식
+  tabGeneral: 일반
+  tabSites: 사이트
+  intro: 다운로드 이름의 양식을 고르거나 만들고, 자동 이름 바꾸기와 허용 사이트를 정합니다.
+  general:
+    onOff: 켜기·끄기
+    filename: 파일 이름
+    maxLength: 파일 이름 최대 길이(글자)
+    lengthError: '{min}~{max} 사이의 정수로 적어 주세요.'
+    lengthHint: 논문과 보고서에 함께 씁니다. macOS·리눅스에서는 한글이 길면 이보다 먼저 잘릴 수 있습니다(255바이트).
+    folder: 논문 저장 폴더(다운로드 폴더 안)
+    folderPlaceholder: '예: 논문/{year}'
+    folderHint: 비우면 다운로드 폴더에 바로 저장합니다. {year}는 발행 연도로 바뀝니다(모르면 그 조각은 빠집니다).
+    enrich: 서지 보강
+    crossref: DOI가 있는 논문은 Crossref에서 빠진 서지를 채우기
+    crossrefHint: 켜면 논문의 DOI가 api.crossref.org로 전송됩니다(쿠키 없이). 페이지에서 읽은 값은 바꾸지 않고 빈 칸만 채웁니다.
+    theme: 화면 테마
+    themeSystem: 시스템 설정 따르기
+    themeLight: 밝게
+    themeDark: 어둡게
+  presets:
+    saved: 저장했습니다.
+    deleted: 지웠습니다.
+    importTooLarge: 파일이 너무 큽니다(1MB까지).
+    importNotJson: JSON 파일이 아닙니다.
+    importNotOurs: 이 확장에서 내보낸 양식 파일이 아닙니다.
+    importFailed: '가져오지 못했습니다. {reason}'
+    imported: '{count}개를 가져왔습니다.'
+    importSkipped: '맞지 않는 {count}개는 건너뛰었습니다({positions}).'
+    position: '{n}번째'
+    usedPaper: 논문에 씀
+    usedReport: 보고서에 씀
+    list: 양식 목록
+    paperBuiltin: 논문 기본 양식
+    reportBuiltin: 보고서 기본 양식
+    mine: '내 양식 ({count}/{max})'
+    none: 아직 없습니다.
+    newPreset: 새 양식
+    import: 가져오기
+    export: 내보내기
+    importFile: 양식 파일 가져오기
+    unsaved: 저장하지 않은 변경이 있습니다.
+    discard: 버리고 이동
+    keepEditing: 계속 고치기
+    name: 이름
+    builtinReadonly: 기본 양식(고칠 수 없음)
+    itemType: 자료 유형
+    typeDefault: 기본
+    typeThesis: 학위논문
+    thesisDerived: 학위논문은 기본 배열을 따르고, 발행기관 자리에 “기관 학위”가 들어갑니다.
+    editThesisOnly: 학위논문만 따로 고치기
+    thesisUsesDefault: 학위논문도 기본 배열을 씁니다.
+    makeThesis: 학위논문용 따로 만들기
+    removeThesis: 학위논문용 지우기(기본 배열을 씀)
+    arrangement: 배열
+    preview: 미리보기
+    save: 저장
+    revert: 되돌리기
+    copyName: '{name} 사본'
+    duplicate: 복제해서 고치기
+    inUsePaper: 논문에 쓰는 중
+    inUseReport: 보고서에 쓰는 중
+    usePaper: 논문에 쓰기
+    useReport: 보고서에 쓰기
+    confirmDelete: 정말 지울까요?
+    delete: 지우기
+    cancel: 취소
+    invalid: 양식이 올바르지 않습니다. 이름(1~40자)과 칸마다 항목이 하나 이상 있는지 확인해 주세요.
+    limit: '내 양식은 {max}개까지 저장할 수 있습니다. 쓰지 않는 양식을 지워 주세요.'
+    tooLarge: 양식이 너무 커서 저장할 수 없습니다. 항목을 줄여 주세요.
+    quota: 브라우저 동기화 저장 공간이 부족합니다. 쓰지 않는 양식을 지워 주세요.
+    storageFailed: 저장하지 못했습니다.
+    storageFailedDetail: '저장하지 못했습니다: {message}.'
+    sampleArticle: 일반 논문
+    sampleManyAuthors: 여러 저자
+    sampleThesis: 학위논문
+    sampleReport: 보고서
+  tokens:
+    groupEmpty: 묶음이 비었습니다
+    listEmpty: 항목을 넣어 주세요
+    chipPosition: '{label} ({n}번째)'
+    chipPositionInGroup: '{label} (묶음 안 {n}번째)'
+    help: 칩을 끌어 순서를 바꾸거나, 칩을 고른 뒤 Alt+←/→로 옮기고 Delete로 지웁니다. 아래 항목을 누르면 고른 칩 뒤에 들어갑니다.
+    add: '{label} 넣기'
+    group: '( 묶음 )'
+    literal: 직접 쓴 글자
+    literalPlaceholder: '예: 학술총서'
+    insert: 넣기
+    noLimit: 제한 없음
+    selected: 고른 칩
+    selectedTitle: '고른 칩: {label}'
+    moveBack: 앞으로 옮기기
+    moveForward: 뒤로 옮기기
+    remove: 지우기
+    wrap: 괄호
+    maxAuthors: 저자 수 상한
+    authorForm: 이름
+    formFull: 전체 이름
+    formFamily: 성만(로마자 이름)
+    joiner: 저자 사이
+    truncate: 글자 수 상한
+    text: 글자
+    prefix: 앞
+    suffix: 뒤
+    groupHint: 묶음 안이 모두 비면 앞뒤 글자까지 통째로 빠집니다.
+    textHint: 구분 글자는 앞뒤에 값이 있을 때만 나옵니다.
+    wrapDefault: 기본
+    wrapNone: 없음
+    emptyText: '(빈 글자)'
+  # 양식 편집기의 항목 이름
+  fields:
+    authors: 저자
+    year: 연도
+    title: 제목
+    journal: 학술지
+    volumeIssue: 권호
+    publisher: 발행기관
+    pages: 쪽
+    originalFilename: 원래 파일명
+    department: 학과
+    genre: 학위
+    doi: DOI
+    permitNumber: 허가번호
+    siteName: 유적명
+    province: 시도
+    district: 시군구
+    submittedDate: 제출일
+    sequenceNumber: 순번
+    attachmentTitle: 첨부 제목

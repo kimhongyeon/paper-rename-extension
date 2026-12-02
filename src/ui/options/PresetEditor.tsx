@@ -23,6 +23,8 @@ import { Button } from '../components/Button';
 import { Chip } from '../components/Chip';
 import { Tabs } from '../components/Tabs';
 import { presetSide } from '../popup/format';
+import { t } from '../i18n';
+import { presetDisplayName } from '../preset-names';
 import { SAMPLES, saveFailureMessage, tokenLabel } from './labels';
 import { TokenEditor } from './TokenEditor';
 
@@ -148,7 +150,7 @@ export function PresetEditor({ settings, onSettingsChange, downloadFile = downlo
     setDraft(structuredClone(result.preset));
     setSaved(structuredClone(result.preset));
     setSelectedId(result.preset.id);
-    setMessage({ tone: 'ok', text: '저장했습니다.' });
+    setMessage({ tone: 'ok', text: t('options.presets.saved') });
   };
 
   const remove = async () => {
@@ -170,7 +172,7 @@ export function PresetEditor({ settings, onSettingsChange, downloadFile = downlo
     setSaved(null);
     setConfirmDelete(false);
     setSelectedId(DEFAULT_PRESET_IDS.paper);
-    setMessage({ tone: 'ok', text: '지웠습니다.' });
+    setMessage({ tone: 'ok', text: t('options.presets.deleted') });
   };
 
   const use = (side: 'paper' | 'report', id: string) =>
@@ -185,17 +187,20 @@ export function PresetEditor({ settings, onSettingsChange, downloadFile = downlo
     if (result.error) {
       const reason =
         result.error === 'too-large'
-          ? '파일이 너무 큽니다(1MB까지).'
+          ? t('options.presets.importTooLarge')
           : result.error === 'not-json'
-            ? 'JSON 파일이 아닙니다.'
-            : '이 확장에서 내보낸 양식 파일이 아닙니다.';
-      setMessage({ tone: 'error', text: `가져오지 못했습니다. ${reason}` });
+            ? t('options.presets.importNotJson')
+            : t('options.presets.importNotOurs');
+      setMessage({ tone: 'error', text: t('options.presets.importFailed', { reason }) });
       return;
     }
-    const parts = [`${result.saved.length}개를 가져왔습니다.`];
+    const parts = [t('options.presets.imported', { count: result.saved.length })];
     if (result.skipped.length)
       parts.push(
-        `맞지 않는 ${result.skipped.length}개는 건너뛰었습니다(${result.skipped.map((s) => `${s.index}번째`).join(', ')}).`,
+        t('options.presets.importSkipped', {
+          count: result.skipped.length,
+          positions: result.skipped.map((s) => t('options.presets.position', { n: s.index })).join(', '),
+        }),
       );
     if (result.failure && !result.failure.ok) parts.push(saveFailureMessage(result.failure));
     setMessage({ tone: result.failure ? 'error' : 'ok', text: parts.join(' ') });
@@ -237,10 +242,10 @@ export function PresetEditor({ settings, onSettingsChange, downloadFile = downlo
           onClick={() => open(template)}
           className={`flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-sm focus-visible:outline-2 focus-visible:outline-focus ${current ? 'bg-primary-soft text-primary' : 'text-text hover:bg-surface-sunken'}`}
         >
-          <span className="min-w-0 flex-1 truncate">{template.name}</span>
+          <span className="min-w-0 flex-1 truncate">{presetDisplayName(template)}</span>
           {usedFor.map((s) => (
             <span key={s} className="text-[11px] text-text-muted">
-              {s === 'paper' ? '논문에 씀' : '보고서에 씀'}
+              {s === 'paper' ? t('options.presets.usedPaper') : t('options.presets.usedReport')}
             </span>
           ))}
         </button>
@@ -250,30 +255,33 @@ export function PresetEditor({ settings, onSettingsChange, downloadFile = downlo
 
   return (
     <div className="grid gap-4 md:grid-cols-[15rem_1fr]">
-      <nav aria-label="양식 목록" className="flex flex-col gap-3">
+      <nav aria-label={t('options.presets.list')} className="flex flex-col gap-3">
         <section>
-          <h2 className="mb-1 text-xs font-semibold text-text-muted">논문 기본 양식</h2>
+          <h2 className="mb-1 text-xs font-semibold text-text-muted">{t('options.presets.paperBuiltin')}</h2>
           <ul>{BUILTIN_PAPER_PRESETS.map(listItem)}</ul>
         </section>
         <section>
-          <h2 className="mb-1 text-xs font-semibold text-text-muted">보고서 기본 양식</h2>
+          <h2 className="mb-1 text-xs font-semibold text-text-muted">{t('options.presets.reportBuiltin')}</h2>
           <ul>{BUILTIN_REPORT_PRESETS.map(listItem)}</ul>
         </section>
         <section>
           <h2 className="mb-1 text-xs font-semibold text-text-muted">
-            내 양식 ({userPresets.length}/{USER_PRESETS_MAX})
+            {t('options.presets.mine', { count: userPresets.length, max: USER_PRESETS_MAX })}
           </h2>
           {userPresets.length ? (
             <ul>{userPresets.map(listItem)}</ul>
           ) : (
-            <p className="px-2 text-xs text-text-muted">아직 없습니다.</p>
+            <p className="px-2 text-xs text-text-muted">{t('options.presets.none')}</p>
           )}
           <div className="mt-2 flex flex-wrap gap-1">
-            <Button size="sm" onClick={() => startDraft(BUILTIN_PAPER_PRESETS[0] as Template, '새 양식')}>
-              새 양식
+            <Button
+              size="sm"
+              onClick={() => startDraft(BUILTIN_PAPER_PRESETS[0] as Template, t('options.presets.newPreset'))}
+            >
+              {t('options.presets.newPreset')}
             </Button>
             <Button size="sm" variant="ghost" onClick={() => fileInput.current?.click()}>
-              가져오기
+              {t('options.presets.import')}
             </Button>
             <Button
               size="sm"
@@ -281,14 +289,14 @@ export function PresetEditor({ settings, onSettingsChange, downloadFile = downlo
               disabled={!userPresets.length}
               onClick={() => downloadFile('paper-rename-presets.json', exportPresetsJson(userPresets))}
             >
-              내보내기
+              {t('options.presets.export')}
             </Button>
             <input
               ref={fileInput}
               type="file"
               accept="application/json,.json"
               className="hidden"
-              aria-label="양식 파일 가져오기"
+              aria-label={t('options.presets.importFile')}
               onChange={(event) => void onImport(event)}
             />
           </div>
@@ -301,7 +309,7 @@ export function PresetEditor({ settings, onSettingsChange, downloadFile = downlo
             role="alert"
             className="flex flex-wrap items-center gap-2 rounded-md border border-accent bg-accent-soft px-3 py-2 text-sm text-text"
           >
-            저장하지 않은 변경이 있습니다.
+            {t('options.presets.unsaved')}
             <Button
               size="sm"
               variant="danger"
@@ -313,10 +321,10 @@ export function PresetEditor({ settings, onSettingsChange, downloadFile = downlo
                 action();
               }}
             >
-              버리고 이동
+              {t('options.presets.discard')}
             </Button>
             <Button size="sm" onClick={() => setPending(null)}>
-              계속 고치기
+              {t('options.presets.keepEditing')}
             </Button>
           </div>
         ) : null}
@@ -334,7 +342,7 @@ export function PresetEditor({ settings, onSettingsChange, downloadFile = downlo
             {draft ? (
               <div className="flex flex-col gap-1">
                 <label htmlFor={nameId} className="text-sm font-medium text-text">
-                  이름
+                  {t('options.presets.name')}
                 </label>
                 <input
                   id={nameId}
@@ -346,35 +354,35 @@ export function PresetEditor({ settings, onSettingsChange, downloadFile = downlo
               </div>
             ) : (
               <div className="flex items-center gap-2">
-                <h2 className="text-base font-semibold text-text">{selected.name}</h2>
-                <span className="text-xs text-text-muted">기본 양식(고칠 수 없음)</span>
+                <h2 className="text-base font-semibold text-text">{presetDisplayName(selected)}</h2>
+                <span className="text-xs text-text-muted">{t('options.presets.builtinReadonly')}</span>
               </div>
             )}
 
             {side !== 'report' ? (
               <Tabs
-                label="자료 유형"
+                label={t('options.presets.itemType')}
                 value={variant}
                 onChange={(id) => setVariant(id as 'default' | 'thesis')}
                 items={[
-                  { id: 'default', label: '기본', panel: null },
-                  { id: 'thesis', label: '학위논문', panel: null },
+                  { id: 'default', label: t('options.presets.typeDefault'), panel: null },
+                  { id: 'thesis', label: t('options.presets.typeThesis'), panel: null },
                 ]}
               />
             ) : null}
 
             {variant === 'thesis' && tokens && thesisDerived && !editThesis ? (
               <div className="flex flex-wrap items-center gap-2 text-sm text-text-muted">
-                학위논문은 기본 배열을 따르고, 발행기관 자리에 “기관 학위”가 들어갑니다.
+                {t('options.presets.thesisDerived')}
                 {draft ? (
                   <Button size="sm" onClick={() => setEditThesis(true)}>
-                    학위논문만 따로 고치기
+                    {t('options.presets.editThesisOnly')}
                   </Button>
                 ) : null}
               </div>
             ) : variant === 'thesis' && !tokens ? (
               <div className="flex items-center gap-2 text-sm text-text-muted">
-                학위논문도 기본 배열을 씁니다.
+                {t('options.presets.thesisUsesDefault')}
                 {draft ? (
                   <Button
                     size="sm"
@@ -383,7 +391,7 @@ export function PresetEditor({ settings, onSettingsChange, downloadFile = downlo
                       setEditThesis(true);
                     }}
                   >
-                    학위논문용 따로 만들기
+                    {t('options.presets.makeThesis')}
                   </Button>
                 ) : null}
               </div>
@@ -401,7 +409,7 @@ export function PresetEditor({ settings, onSettingsChange, downloadFile = downlo
                         setDraft({ ...draft, byType });
                       }}
                     >
-                      학위논문용 지우기(기본 배열을 씀)
+                      {t('options.presets.removeThesis')}
                     </Button>
                   </div>
                 ) : null}
@@ -409,7 +417,7 @@ export function PresetEditor({ settings, onSettingsChange, downloadFile = downlo
             ) : tokens ? (
               <div
                 className="flex flex-wrap gap-1 rounded-md border border-border bg-surface-sunken p-1.5"
-                aria-label="배열"
+                aria-label={t('options.presets.arrangement')}
               >
                 {tokens.map((token, index) => (
                   <Chip key={index} tone={token.kind === 'field' ? 'field' : token.kind === 'group' ? 'group' : 'text'}>
@@ -421,12 +429,12 @@ export function PresetEditor({ settings, onSettingsChange, downloadFile = downlo
               </div>
             ) : null}
 
-            <section aria-label="미리보기" className="flex flex-col gap-1">
-              <h3 className="text-sm font-medium text-text">미리보기</h3>
+            <section aria-label={t('options.presets.preview')} className="flex flex-col gap-1">
+              <h3 className="text-sm font-medium text-text">{t('options.presets.preview')}</h3>
               <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
                 {previewSamples.map((sample) => (
                   <div key={sample.id} className="contents">
-                    <dt className="text-xs text-text-muted">{sample.label}</dt>
+                    <dt className="text-xs text-text-muted">{t(sample.labelKey as never)}</dt>
                     <dd className="break-all text-text">{sample.text}.pdf</dd>
                   </div>
                 ))}
@@ -437,26 +445,32 @@ export function PresetEditor({ settings, onSettingsChange, downloadFile = downlo
               {draft ? (
                 <>
                   <Button variant="primary" disabled={!dirty} onClick={() => void save()}>
-                    저장
+                    {t('options.presets.save')}
                   </Button>
                   {saved ? (
                     <Button disabled={!dirty} onClick={() => setDraft(structuredClone(saved))}>
-                      되돌리기
+                      {t('options.presets.revert')}
                     </Button>
                   ) : null}
                 </>
               ) : (
-                <Button onClick={() => startDraft(selected, `${selected.name} 사본`)}>복제해서 고치기</Button>
+                <Button
+                  onClick={() =>
+                    startDraft(selected, t('options.presets.copyName', { name: presetDisplayName(selected) }))
+                  }
+                >
+                  {t('options.presets.duplicate')}
+                </Button>
               )}
               {(draft && draft.id !== 'draft' && !dirty) || !draft
                 ? sidesOf(selected).map((s) =>
                     settings.activePreset[s] === selected.id ? (
                       <span key={s} className="text-xs text-text-muted">
-                        {s === 'paper' ? '논문에 쓰는 중' : '보고서에 쓰는 중'}
+                        {s === 'paper' ? t('options.presets.inUsePaper') : t('options.presets.inUseReport')}
                       </span>
                     ) : (
                       <Button key={s} size="sm" variant="ghost" onClick={() => use(s, selected.id)}>
-                        {s === 'paper' ? '논문에 쓰기' : '보고서에 쓰기'}
+                        {s === 'paper' ? t('options.presets.usePaper') : t('options.presets.useReport')}
                       </Button>
                     ),
                   )
@@ -464,17 +478,17 @@ export function PresetEditor({ settings, onSettingsChange, downloadFile = downlo
               {draft && draft.id !== 'draft' ? (
                 confirmDelete ? (
                   <span className="ml-auto flex items-center gap-1 text-sm text-text">
-                    정말 지울까요?
+                    {t('options.presets.confirmDelete')}
                     <Button size="sm" variant="danger" onClick={() => void remove()}>
-                      지우기
+                      {t('options.presets.delete')}
                     </Button>
                     <Button size="sm" onClick={() => setConfirmDelete(false)}>
-                      취소
+                      {t('options.presets.cancel')}
                     </Button>
                   </span>
                 ) : (
                   <Button size="sm" variant="ghost" className="ml-auto" onClick={() => setConfirmDelete(true)}>
-                    지우기
+                    {t('options.presets.delete')}
                   </Button>
                 )
               ) : null}

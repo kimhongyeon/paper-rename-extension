@@ -11,11 +11,13 @@ import {
   filenameByteLimit,
   presetChoices,
   REPORT_FIELDS,
+  reportFieldLabel,
   reportFilenamePreview,
   resolvePreset,
   type ReportMeta,
 } from './format';
 import { Notice, OutputField, PresetSelect, Switch, useStatus } from './parts';
+import { t } from '../i18n';
 
 export interface ReportPanelProps {
   api: PopupApi;
@@ -58,19 +60,19 @@ export function ReportPanel({ api, tab, settings, onSettingsChange, userPresets 
   );
 
   const copy = async (text: string, what: string) => {
-    showStatus((await api.copyText(text)) ? `${what} 복사함` : '복사하지 못했습니다');
+    showStatus((await api.copyText(text)) ? t('common.copied', { what }) : t('common.copyFailed'));
   };
 
   return (
     <div className="flex flex-col gap-3">
       <Switch
-        label="보고서 PDF 이름 자동으로 바꾸기"
+        label={t('popup.report.switchLabel')}
         checked={settings.enabled.report}
         onChange={(next) => onSettingsChange({ ...settings, enabled: { ...settings.enabled, report: next } })}
-        description={settings.enabled.report ? undefined : '꺼져 있습니다. 페이지와 다운로드를 건드리지 않습니다.'}
+        description={settings.enabled.report ? undefined : t('popup.report.switchOff')}
       />
       <PresetSelect
-        label="양식"
+        label={t('common.presetLabel')}
         value={settings.activePreset.report}
         builtin={choices.builtin}
         user={choices.user}
@@ -78,16 +80,16 @@ export function ReportPanel({ api, tab, settings, onSettingsChange, userPresets 
       />
 
       {meta === undefined ? (
-        <p className="text-sm text-text-muted">보고서 정보를 읽는 중…</p>
+        <p className="text-sm text-text-muted">{t('popup.report.reading')}</p>
       ) : meta === null ? (
-        <Notice>보고서 상세 페이지가 아닙니다. 국가유산 보고서 페이지에서 열면 정보와 인용문을 보여 줍니다.</Notice>
+        <Notice>{t('popup.report.notReport')}</Notice>
       ) : (
         <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
-          {REPORT_FIELDS.map(([key, label]) => {
+          {REPORT_FIELDS.map((key) => {
             const value = cleanReportValue(meta[key]);
             return value ? (
               <div key={key} className="contents">
-                <dt className="text-xs font-medium text-text-muted">{label}</dt>
+                <dt className="text-xs font-medium text-text-muted">{reportFieldLabel(key)}</dt>
                 <dd className="break-all text-text">{value}</dd>
               </div>
             ) : null;
@@ -95,8 +97,18 @@ export function ReportPanel({ api, tab, settings, onSettingsChange, userPresets 
         </dl>
       )}
 
-      <OutputField label="다운로드 이름" value={preview} onCopy={() => void copy(preview, '이름')} rows={2} />
-      <OutputField label="인용문" value={citation} onCopy={() => void copy(citation, '인용문')} rows={2} />
+      <OutputField
+        label={t('common.downloadName')}
+        value={preview}
+        onCopy={() => void copy(preview, t('common.nameWord'))}
+        rows={2}
+      />
+      <OutputField
+        label={t('common.citation')}
+        value={citation}
+        onCopy={() => void copy(citation, t('common.citation'))}
+        rows={2}
+      />
       {status}
     </div>
   );

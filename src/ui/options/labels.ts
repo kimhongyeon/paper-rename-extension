@@ -3,27 +3,12 @@ import type { SaveResult } from '../../core/storage/user-presets';
 import { USER_PRESETS_MAX } from '../../core/storage/user-presets';
 import type { BibItem } from '../../core/model/bib-item';
 import type { FieldKey, Token, Wrap } from '../../core/format/template';
+import { t } from '../i18n';
 
-export const FIELD_LABELS: Record<FieldKey, string> = {
-  authors: '저자',
-  year: '연도',
-  title: '제목',
-  journal: '학술지',
-  volumeIssue: '권호',
-  publisher: '발행기관',
-  pages: '쪽',
-  originalFilename: '원래 파일명',
-  department: '학과',
-  genre: '학위',
-  doi: 'DOI',
-  permitNumber: '허가번호',
-  siteName: '유적명',
-  province: '시도',
-  district: '시군구',
-  submittedDate: '제출일',
-  sequenceNumber: '순번',
-  attachmentTitle: '첨부 제목',
-};
+/** 양식 편집기의 항목 이름(화면 언어로) */
+export function fieldLabel(field: FieldKey): string {
+  return t(`options.fields.${field}`);
+}
 
 /** 팔레트에 보이는 순서: 논문에 흔한 것 → 보고서용 */
 export const PAPER_PALETTE: FieldKey[] = [
@@ -51,9 +36,18 @@ export const REPORT_PALETTE: FieldKey[] = [
 
 export const TEXT_CHOICES = [', ', ' ', ' - ', '_', '. '] as const;
 
-export const WRAP_LABELS: Record<Wrap | 'default', string> = {
-  default: '기본',
-  none: '없음',
+/** 괄호 고르기에 보이는 순서와 글자. 기본·없음만 화면 언어로 보인다. */
+export const WRAPS: ReadonlyArray<Wrap | 'default'> = [
+  'default',
+  'none',
+  'single-corner',
+  'double-corner',
+  'angle',
+  'double-angle',
+  'quotes',
+  'parens',
+];
+const WRAP_MARKS: Record<Exclude<Wrap, 'none'>, string> = {
   'single-corner': '「 」',
   'double-corner': '『 』',
   angle: '〈 〉',
@@ -62,17 +56,23 @@ export const WRAP_LABELS: Record<Wrap | 'default', string> = {
   parens: '( )',
 };
 
+export function wrapLabel(wrap: Wrap | 'default'): string {
+  if (wrap === 'default') return t('options.tokens.wrapDefault');
+  if (wrap === 'none') return t('options.tokens.wrapNone');
+  return WRAP_MARKS[wrap];
+}
+
 /** 칩에 보일 글자. 공백은 보이게 바꾼다. */
 export function visibleText(text: string): string {
-  return text.replace(/ /g, '␣') || '(빈 글자)';
+  return text.replace(/ /g, '␣') || t('options.tokens.emptyText');
 }
 
 export function tokenLabel(token: Token): string {
   switch (token.kind) {
     case 'field': {
       const wrap = token.options?.wrap;
-      const label = FIELD_LABELS[token.field];
-      return wrap && wrap !== 'none' ? `${WRAP_LABELS[wrap].replace(' ', label)}` : label;
+      const label = fieldLabel(token.field);
+      return wrap && wrap !== 'none' ? WRAP_MARKS[wrap].replace(' ', label) : label;
     }
     case 'text':
       return visibleText(token.text);
@@ -86,40 +86,45 @@ export function tokenLabel(token: Token): string {
 export function saveFailureMessage(result: Extract<SaveResult, { ok: false }>): string {
   switch (result.reason) {
     case 'invalid':
-      return '양식이 올바르지 않습니다. 이름(1~40자)과 칸마다 항목이 하나 이상 있는지 확인해 주세요.';
+      return t('options.presets.invalid');
     case 'limit':
-      return `내 양식은 ${USER_PRESETS_MAX}개까지 저장할 수 있습니다. 쓰지 않는 양식을 지워 주세요.`;
+      return t('options.presets.limit', { max: USER_PRESETS_MAX });
     case 'too-large':
-      return '양식이 너무 커서 저장할 수 없습니다. 항목을 줄여 주세요.';
+      return t('options.presets.tooLarge');
     case 'quota':
-      return '브라우저 동기화 저장 공간이 부족합니다. 쓰지 않는 양식을 지워 주세요.';
+      return t('options.presets.quota');
     case 'storage':
-      return `저장하지 못했습니다${result.message ? `: ${result.message}` : ''}.`;
+      return result.message
+        ? t('options.presets.storageFailedDetail', { message: result.message })
+        : t('options.presets.storageFailed');
   }
 }
 
-/** 미리보기 견본(실제 논문이 아니다) */
-export const SAMPLES: Array<{ id: string; label: string; side: 'paper' | 'report'; item: BibItem }> = [
+/**
+ * 미리보기 견본(실제 논문이 아니다). 이름표(labelKey)는 화면 언어로 보이고, 견본 서지는 내장 양식이 한국어 양식이라
+ * 한국어 그대로 둔다(화면 문자열이 아니라 견본 데이터, i18n-exempt).
+ */
+export const SAMPLES: Array<{ id: string; labelKey: string; side: 'paper' | 'report'; item: BibItem }> = [
   {
     id: 'article',
-    label: '일반 논문',
+    labelKey: 'options.presets.sampleArticle',
     side: 'paper',
     item: {
       type: 'article-journal',
-      title: '근대 문학의 매체성과 독자',
-      subtitle: '잡지 문화를 중심으로',
-      author: [{ literal: '김영희' }, { literal: '박철수' }],
+      title: '근대 문학의 매체성과 독자', // i18n-exempt
+      subtitle: '잡지 문화를 중심으로', // i18n-exempt
+      author: [{ literal: '김영희' }, { literal: '박철수' }], // i18n-exempt
       issued: { year: 2025 },
-      containerTitle: '한국문학연구',
+      containerTitle: '한국문학연구', // i18n-exempt
       volume: '42',
       issue: '3',
-      publisher: '한국문학회',
+      publisher: '한국문학회', // i18n-exempt
       page: '15-42',
     },
   },
   {
     id: 'many-authors',
-    label: '여러 저자',
+    labelKey: 'options.presets.sampleManyAuthors',
     side: 'paper',
     item: {
       type: 'article-journal',
@@ -138,31 +143,31 @@ export const SAMPLES: Array<{ id: string; label: string; side: 'paper' | 'report
   },
   {
     id: 'thesis',
-    label: '학위논문',
+    labelKey: 'options.presets.sampleThesis',
     side: 'paper',
     item: {
       type: 'thesis',
-      title: '백제 한성기 토기의 편년',
-      author: [{ literal: '이수민' }],
+      title: '백제 한성기 토기의 편년', // i18n-exempt
+      author: [{ literal: '이수민' }], // i18n-exempt
       issued: { year: 2024 },
-      publisher: '서울대학교 대학원',
-      department: '고고미술사학과',
-      genre: '석사학위논문',
+      publisher: '서울대학교 대학원', // i18n-exempt
+      department: '고고미술사학과', // i18n-exempt
+      genre: '석사학위논문', // i18n-exempt
     },
   },
   {
     id: 'report',
-    label: '보고서',
+    labelKey: 'options.presets.sampleReport',
     side: 'report',
     item: {
       type: 'report',
-      title: '경주 월성 발굴조사 보고서',
-      publisher: '국립문화유산연구원',
+      title: '경주 월성 발굴조사 보고서', // i18n-exempt
+      publisher: '국립문화유산연구원', // i18n-exempt
       issued: { year: 2021 },
-      siteName: '경주 월성',
+      siteName: '경주 월성', // i18n-exempt
       permitNumber: '2019-0123',
-      province: '경상북도',
-      district: '경주시',
+      province: '경상북도', // i18n-exempt
+      district: '경주시', // i18n-exempt
     },
   },
 ];

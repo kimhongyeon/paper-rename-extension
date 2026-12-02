@@ -19,7 +19,7 @@ import {
   fieldText,
   fieldValueFromText,
   filenameByteLimit,
-  PAPER_FIELD_LABELS,
+  paperFieldLabel,
   paperCitation,
   paperExport,
   paperFilenamePreview,
@@ -28,6 +28,7 @@ import {
   type PaperMeta,
 } from './format';
 import { Notice, OutputField, PresetSelect, SourceBadge, Switch, TruncatedBadge, useStatus } from './parts';
+import { t } from '../i18n';
 
 export interface PaperPanelProps {
   api: PopupApi;
@@ -103,7 +104,7 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
         }
       : null;
   const send = useEditSender(api, target, (ok) => {
-    if (!ok) showStatus('고친 값을 저장하지 못했습니다');
+    if (!ok) showStatus(t('popup.paper.saveEditsFailed'));
   });
 
   const preset = resolvePreset('paper', settings.activePreset.paper, userPresets);
@@ -134,7 +135,7 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
   };
 
   const copy = async (text: string, what: string) => {
-    showStatus((await api.copyText(text)) ? `${what} 복사함` : '복사하지 못했습니다');
+    showStatus((await api.copyText(text)) ? t('common.copied', { what }) : t('common.copyFailed'));
   };
 
   const saveFile = async (format: 'bibtex' | 'ris') => {
@@ -142,7 +143,7 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
       exportFilename(meta, preset, settings, format, reportPreset),
       paperExport(meta, format),
     );
-    showStatus(ok ? `${format === 'ris' ? '.ris' : '.bib'} 저장함` : '저장하지 못했습니다');
+    showStatus(ok ? t('common.saved', { what: format === 'ris' ? '.ris' : '.bib' }) : t('common.saveFailed'));
   };
 
   // 고친 필드는 '사용자'. 되돌린 필드는 원래 값의 출처(받은 출처가 '사용자'였으면 원래 값에서 다시 정한다).
@@ -162,7 +163,7 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
       <div key={field} className="flex min-w-0 flex-1 flex-col gap-0.5">
         <div className="flex items-center gap-1.5">
           <label htmlFor={id} className="text-xs font-medium text-text">
-            {PAPER_FIELD_LABELS[field]}
+            {paperFieldLabel(field)}
           </label>
           <SourceBadge
             source={source}
@@ -174,9 +175,9 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
               type="button"
               onClick={() => revertField(field)}
               className="ml-auto text-[11px] text-text-muted underline hover:text-text"
-              aria-label={`${PAPER_FIELD_LABELS[field]} 원래 값으로`}
+              aria-label={t('popup.paper.revertLabel', { field: paperFieldLabel(field) })}
             >
-              되돌리기
+              {t('popup.paper.revert')}
             </button>
           ) : null}
         </div>
@@ -185,7 +186,7 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
           value={texts[field]}
           onChange={changeField(field)}
           title={texts[field]}
-          placeholder={field === 'authors' ? '쉼표로 나눠 적습니다' : undefined}
+          placeholder={field === 'authors' ? t('popup.paper.authorsPlaceholder') : undefined}
           className="rounded-md border border-border bg-surface-raised px-2 py-1 text-sm text-text focus-visible:outline-2 focus-visible:outline-focus"
         />
       </div>
@@ -195,13 +196,13 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
   return (
     <div className="flex flex-col gap-3">
       <Switch
-        label="논문 PDF 이름 자동으로 바꾸기"
+        label={t('popup.paper.switchLabel')}
         checked={settings.enabled.paper}
         onChange={(next) => onSettingsChange({ ...settings, enabled: { ...settings.enabled, paper: next } })}
-        description={settings.enabled.paper ? undefined : '꺼져 있습니다. 서지 확인·복사는 그대로 됩니다.'}
+        description={settings.enabled.paper ? undefined : t('popup.paper.switchOff')}
       />
       <PresetSelect
-        label="양식"
+        label={t('common.presetLabel')}
         value={settings.activePreset.paper}
         builtin={choices.builtin}
         user={choices.user}
@@ -209,15 +210,12 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
       />
 
       {info === null ? (
-        <p className="text-sm text-text-muted">서지를 읽는 중…</p>
+        <p className="text-sm text-text-muted">{t('popup.paper.reading')}</p>
       ) : info.academic ? null : (
-        <Notice tone="warn">
-          이 페이지에서 논문 서지를 찾지 못했습니다. 직접 적으면 인용문과 BibTeX·RIS를 만들 수 있습니다(이 페이지의
-          다운로드 이름에는 쓰이지 않습니다).
-        </Notice>
+        <Notice tone="warn">{t('popup.paper.notFound')}</Notice>
       )}
 
-      <section aria-label="서지" className="flex flex-col gap-2">
+      <section aria-label={t('popup.paper.fieldsLabel')} className="flex flex-col gap-2">
         {EDITABLE_PAPER_FIELDS.filter((field) => !SECOND.has(field)).map((field) => {
           const pair = PAIRS[field];
           return pair ? (
@@ -231,20 +229,30 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
         })}
       </section>
 
-      <OutputField label="다운로드 이름" value={preview} onCopy={() => void copy(preview, '이름')} rows={2} />
-      <OutputField label="인용문" value={citation} onCopy={() => void copy(citation, '인용문')} rows={2} />
+      <OutputField
+        label={t('common.downloadName')}
+        value={preview}
+        onCopy={() => void copy(preview, t('common.nameWord'))}
+        rows={2}
+      />
+      <OutputField
+        label={t('common.citation')}
+        value={citation}
+        onCopy={() => void copy(citation, t('common.citation'))}
+        rows={2}
+      />
       <div className="flex flex-wrap gap-1.5">
         <Button size="sm" onClick={() => void copy(paperExport(meta, 'bibtex'), 'BibTeX')}>
-          BibTeX 복사
+          {t('popup.paper.copyBibtex')}
         </Button>
         <Button size="sm" onClick={() => void copy(paperExport(meta, 'ris'), 'RIS')}>
-          RIS 복사
+          {t('popup.paper.copyRis')}
         </Button>
         <Button size="sm" onClick={() => void saveFile('bibtex')}>
-          .bib 저장
+          {t('popup.paper.saveBib')}
         </Button>
         <Button size="sm" onClick={() => void saveFile('ris')}>
-          .ris 저장
+          {t('popup.paper.saveRis')}
         </Button>
       </div>
       {status}

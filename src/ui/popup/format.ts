@@ -8,6 +8,7 @@ import { templateUsesField, type FieldKey, type Template } from '../../core/form
 import type { EditablePaperField, UserEdits } from '../../core/match/user-edits';
 import { renderPaperFilename, renderReportFilename } from '../../core/format/filename';
 import { normalizeSpaces, stripPaperExtension } from '../../core/format/file-name-parts';
+import { t } from '../i18n';
 
 /** legacy 논문 메타데이터(팝업이 보이고 고치는 모양) */
 export interface PaperMeta {
@@ -117,9 +118,10 @@ export interface ReportMeta {
 }
 
 // legacy 보고서 옵션(setupCitation)과 같은 규칙: 사이트 안내 문구가 잘못 잡힌 값은 쓰지 않는다.
+// 화면 문자열이 아니라 페이지 글자를 거르는 규칙이다(i18n-exempt).
 const UNUSABLE_REPORT_TEXT =
-  /직접입력|자동\s*연계\s*공개|궁금하신\s*사항|문의하시기\s*바랍니다|국가유산\s*협업포털|각\s*발간기관|조사시도\s*시도|서울\s+부산\s+대구/;
-const UNUSABLE_REPORT_TITLES = new Set(['발굴조사보고서', '행정정보']);
+  /직접입력|자동\s*연계\s*공개|궁금하신\s*사항|문의하시기\s*바랍니다|국가유산\s*협업포털|각\s*발간기관|조사시도\s*시도|서울\s+부산\s+대구/; // i18n-exempt
+const UNUSABLE_REPORT_TITLES = new Set(['발굴조사보고서', '행정정보']); // i18n-exempt
 
 export function cleanReportValue(value: unknown): string {
   const text = normalizeSpaces(value);
@@ -138,15 +140,20 @@ export function isUsableReportMeta(meta: ReportMeta | null | undefined): meta is
 }
 
 export const REPORT_FIELDS = [
-  ['reportTitle', '보고서 제목'],
-  ['agency', '발행기관'],
-  ['year', '연도'],
-  ['siteName', '유적명'],
-  ['permitNumber', '허가번호'],
-  ['submittedDate', '제출일'],
-  ['province', '시도'],
-  ['district', '시군구'],
+  'reportTitle',
+  'agency',
+  'year',
+  'siteName',
+  'permitNumber',
+  'submittedDate',
+  'province',
+  'district',
 ] as const;
+
+/** 보고서 칸 이름(화면 언어로) */
+export function reportFieldLabel(field: (typeof REPORT_FIELDS)[number]): string {
+  return t(`fields.report.${field}`);
+}
 
 /** 이름 짓기에 쓰는 보고서 컨텍스트(legacy options의 currentContext와 같다) */
 export function reportContext(meta: ReportMeta): Record<string, string> {
@@ -156,7 +163,7 @@ export function reportContext(meta: ReportMeta): Record<string, string> {
     fileTitle: `${title}.pdf`,
     originalFilename: `${title}.pdf`,
   };
-  for (const [key] of REPORT_FIELDS) if (key !== 'reportTitle') context[key] = cleanReportValue(meta[key]);
+  for (const key of REPORT_FIELDS) if (key !== 'reportTitle') context[key] = cleanReportValue(meta[key]);
   return context;
 }
 
@@ -217,18 +224,10 @@ export function resolvePreset(side: 'paper' | 'report', id: string, userPresets:
 
 // ── 서지 필드 ──
 
-export const PAPER_FIELD_LABELS: Record<EditablePaperField, string> = {
-  authors: '저자',
-  titleMain: '제목',
-  titleSub: '부제',
-  journalName: '학술지',
-  volume: '권',
-  issue: '호',
-  publisher: '발행기관',
-  year: '연도',
-  pageFirst: '시작 쪽',
-  pageLast: '끝 쪽',
-};
+/** 논문 칸 이름(화면 언어로) */
+export function paperFieldLabel(field: EditablePaperField): string {
+  return t(`fields.paper.${field}`);
+}
 
 /** 입력칸에 보일 글자(저자는 쉼표로 잇는다) */
 export function fieldText(meta: PaperMeta, field: EditablePaperField): string {

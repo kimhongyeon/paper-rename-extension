@@ -1,5 +1,6 @@
 // 템플릿 편집기의 칩(필드·구분자·그룹) (PLAN.md 9.5, 3.8). 끌어 옮길 수 있고, 지우기 버튼을 붙일 수 있다.
 import type { DragEvent, ReactNode } from 'react';
+import { t } from '../i18n';
 
 export type ChipTone = 'field' | 'text' | 'group';
 
@@ -18,14 +19,7 @@ export interface ChipProps {
   removeLabel?: string;
 }
 
-export function Chip({
-  children,
-  tone = 'field',
-  draggable,
-  onDragStart,
-  onRemove,
-  removeLabel = '지우기',
-}: ChipProps) {
+export function Chip({ children, tone = 'field', draggable, onDragStart, onRemove, removeLabel }: ChipProps) {
   return (
     <span
       draggable={draggable}
@@ -36,7 +30,7 @@ export function Chip({
       {onRemove ? (
         <button
           type="button"
-          aria-label={removeLabel}
+          aria-label={removeLabel ?? t('common.remove')}
           onClick={onRemove}
           className="rounded-full px-1 leading-none hover:bg-surface-sunken focus-visible:outline-2 focus-visible:outline-focus"
         >

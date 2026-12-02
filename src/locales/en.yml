@@ -4,3 +4,241 @@ extDescription: Saves academic paper and Korean heritage report PDFs under citat
 optionsTitle: Citation-Style PDF Names Settings
 uiLanguage: en
 actionOff: off
+
+common:
+  settings: Settings
+  loading: Loading…
+  copy: Copy
+  remove: Remove
+  copied: '{what} copied'
+  copyFailed: Could not copy
+  saved: '{what} saved'
+  saveFailed: Could not save
+  presetLabel: Format
+  builtinPresets: Built-in formats
+  myPresets: My formats
+  downloadName: Download name
+  citation: Citation
+  nameWord: Name
+
+popup:
+  screens: Screens
+  tabPaper: Paper
+  tabReport: Report
+  tabSite: Site
+  tabSiteAttention: Site •
+  truncatedTitle: The search results showed a shortened value, so the end may be missing. Please check it.
+  truncated: Partial
+  sourceUser: Edited
+  sourcePage: Page
+  sourceTitle: Where this value came from
+  paper:
+    saveEditsFailed: Could not save your edits
+    revertLabel: 'Restore original {field}'
+    revert: Restore
+    authorsPlaceholder: Separate names with commas
+    switchLabel: Rename paper PDFs automatically
+    switchOff: Off. You can still check and copy the citation.
+    reading: Reading the citation…
+    notFound: No paper citation was found on this page. If you fill it in yourself, you can make a citation and BibTeX/RIS (it is not used for download names on this page).
+    fieldsLabel: Citation
+    copyBibtex: Copy BibTeX
+    copyRis: Copy RIS
+    saveBib: Save .bib
+    saveRis: Save .ris
+  report:
+    switchLabel: Rename report PDFs automatically
+    switchOff: Off. Pages and downloads are left alone.
+    reading: Reading the report…
+    notReport: This is not a report detail page. Open it on a Korean heritage report page to see the details and citation.
+  site:
+    kindSite: site
+    kindProxy: school proxy
+    checking: Checking…
+    currentTab: Current tab
+    unsupported: This is not a web page, so it can't be used in this tab.
+    registered: This site is supported by default. Downloads are renamed automatically without allowing it.
+    allowedHere: 'You allowed this {kind} ({origin}). Downloads are renamed automatically.'
+    removeAllow: Remove permission
+    otherDevice: 'You allowed this {kind} on another device. Allow it on this device too for it to work.'
+    allowOnDevice: Allow on this device
+    notAllowed: This site is not on the supported list. Allow it to rename papers downloaded from it automatically. Even without allowing it, you can check and copy the citation in the Paper tab.
+    allowSite: Rename automatically on this site
+    allowProxy: 'Allow as a school proxy (all of {domain})'
+    allowedList: Allowed sites
+    needsDevice: ' · needs permission on this device'
+    allow: Allow
+    remove: Remove
+    none: None yet.
+    badSiteAddress: Enter a web address (https://…). Addresses with a port can't be allowed.
+    badProxyAddress: Enter a school proxy address (e.g. www-riss-kr.openlib.example.ac.kr). Domains that are too broad can't be allowed.
+    addTitle: Allow a site
+    addHelp: To rename papers downloaded from academic sites or school proxies that are not on the supported list, enter the address and allow it. The browser will ask for permission.
+    address: Address
+    allowOnlySite: Allow this site only
+    allowAsProxy: Allow as a school proxy (all subaddresses)
+
+fields:
+  paper:
+    authors: Authors
+    titleMain: Title
+    titleSub: Subtitle
+    journalName: Journal
+    volume: Volume
+    issue: Issue
+    publisher: Publisher
+    year: Year
+    pageFirst: First page
+    pageLast: Last page
+  report:
+    reportTitle: Report title
+    agency: Publisher
+    year: Year
+    siteName: Site name
+    permitNumber: Permit number
+    submittedDate: Submitted
+    province: Province
+    district: District
+
+presets:
+  default: Default format
+  academic: Standard journal format
+  apa: APA style
+  chicago: Chicago style
+  ieee: IEEE style
+  yearFirst: Year first
+  reportCitation: Reference style
+  reportTitle: Title only
+  reportArchive: By publisher
+  reportPermit: With permit number
+
+options:
+  tabs: Settings
+  tabPresets: Formats
+  tabGeneral: General
+  tabSites: Sites
+  intro: Choose or create formats for download names, and set automatic renaming and allowed sites.
+  general:
+    onOff: On/off
+    filename: File names
+    maxLength: Maximum file name length (characters)
+    lengthError: 'Enter a whole number from {min} to {max}.'
+    lengthHint: Used for both papers and reports. On macOS and Linux, long Korean names may be cut sooner (255 bytes).
+    folder: Folder for papers (inside the download folder)
+    folderPlaceholder: 'e.g. Papers/{year}'
+    folderHint: Leave empty to save directly in the download folder. {year} becomes the publication year (left out when unknown).
+    enrich: Citation details
+    crossref: Fill in missing details from Crossref for papers with a DOI
+    crossrefHint: When on, the paper's DOI is sent to api.crossref.org (without cookies). Values read from the page are kept; only empty fields are filled.
+    theme: Theme
+    themeSystem: Follow system setting
+    themeLight: Light
+    themeDark: Dark
+  presets:
+    saved: Saved.
+    deleted: Deleted.
+    importTooLarge: The file is too large (up to 1 MB).
+    importNotJson: This is not a JSON file.
+    importNotOurs: This is not a format file exported by this extension.
+    importFailed: 'Could not import. {reason}'
+    imported: 'Imported {count}.'
+    importSkipped: 'Skipped {count} that did not fit ({positions}).'
+    position: 'no. {n}'
+    usedPaper: Used for papers
+    usedReport: Used for reports
+    list: Format list
+    paperBuiltin: Built-in paper formats
+    reportBuiltin: Built-in report formats
+    mine: 'My formats ({count}/{max})'
+    none: None yet.
+    newPreset: New format
+    import: Import
+    export: Export
+    importFile: Import a format file
+    unsaved: You have unsaved changes.
+    discard: Discard and leave
+    keepEditing: Keep editing
+    name: Name
+    builtinReadonly: Built-in format (read-only)
+    itemType: Item type
+    typeDefault: Default
+    typeThesis: Thesis
+    thesisDerived: Theses follow the default arrangement, with “institution degree” in the publisher position.
+    editThesisOnly: Edit theses separately
+    thesisUsesDefault: Theses also use the default arrangement.
+    makeThesis: Make a separate thesis arrangement
+    removeThesis: Remove the thesis arrangement (use the default)
+    arrangement: Arrangement
+    preview: Preview
+    save: Save
+    revert: Revert
+    copyName: '{name} copy'
+    duplicate: Duplicate and edit
+    inUsePaper: In use for papers
+    inUseReport: In use for reports
+    usePaper: Use for papers
+    useReport: Use for reports
+    confirmDelete: Delete this format?
+    delete: Delete
+    cancel: Cancel
+    invalid: The format is not valid. Check that it has a name (1–40 characters) and at least one item in each arrangement.
+    limit: 'You can save up to {max} formats. Delete formats you no longer use.'
+    tooLarge: The format is too large to save. Remove some items.
+    quota: The browser's sync storage is full. Delete formats you no longer use.
+    storageFailed: Could not save.
+    storageFailedDetail: 'Could not save: {message}.'
+    sampleArticle: Journal article
+    sampleManyAuthors: Many authors
+    sampleThesis: Thesis
+    sampleReport: Report
+  tokens:
+    groupEmpty: The group is empty
+    listEmpty: Add items
+    chipPosition: '{label} (no. {n})'
+    chipPositionInGroup: '{label} (no. {n} in group)'
+    help: Drag chips to reorder them, or select a chip and move it with Alt+←/→ and delete it with Delete. Items below are added after the selected chip.
+    add: 'Add {label}'
+    group: '( group )'
+    literal: Custom text
+    literalPlaceholder: 'e.g. Monograph series'
+    insert: Add
+    noLimit: No limit
+    selected: Selected chip
+    selectedTitle: 'Selected chip: {label}'
+    moveBack: Move earlier
+    moveForward: Move later
+    remove: Delete
+    wrap: Brackets
+    maxAuthors: Maximum authors
+    authorForm: Name
+    formFull: Full name
+    formFamily: Family name only (romanized names)
+    joiner: Between authors
+    truncate: Maximum characters
+    text: Text
+    prefix: Before
+    suffix: After
+    groupHint: If everything in the group is empty, the text before and after is left out too.
+    textHint: Separators appear only when there are values on both sides.
+    wrapDefault: Default
+    wrapNone: None
+    emptyText: '(empty)'
+  fields:
+    authors: Authors
+    year: Year
+    title: Title
+    journal: Journal
+    volumeIssue: Volume/issue
+    publisher: Publisher
+    pages: Pages
+    originalFilename: Original file name
+    department: Department
+    genre: Degree
+    doi: DOI
+    permitNumber: Permit number
+    siteName: Site name
+    province: Province
+    district: District
+    submittedDate: Submitted
+    sequenceNumber: Sequence
+    attachmentTitle: Attachment title

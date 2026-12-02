@@ -7,6 +7,7 @@ import { useStorageItem } from '../hooks/use-storage-item';
 import { ensureSettings } from '../popup/App';
 import { SitePanel } from '../popup/SitePanel';
 import { useTheme } from '../theme';
+import { t } from '../i18n';
 import { GeneralPanel } from './GeneralPanel';
 import { PresetEditor } from './PresetEditor';
 
@@ -21,14 +22,18 @@ function Ready() {
   if (!ready) return null;
   return (
     <Tabs
-      label="설정"
+      label={t('options.tabs')}
       value={tab}
       onChange={(id) => setTab(id as TabId)}
       items={[
-        { id: 'presets', label: '양식', panel: <PresetEditor settings={settings} onSettingsChange={change} /> },
+        {
+          id: 'presets',
+          label: t('options.tabPresets'),
+          panel: <PresetEditor settings={settings} onSettingsChange={change} />,
+        },
         {
           id: 'general',
-          label: '일반',
+          label: t('options.tabGeneral'),
           // 다른 화면(팝업)에서 바뀐 값을 입력칸이 따라가게 값이 바뀌면 새로 그린다.
           panel: (
             <GeneralPanel
@@ -38,7 +43,7 @@ function Ready() {
             />
           ),
         },
-        { id: 'sites', label: '사이트', panel: <SitePanel tab={{}} mode="options" /> },
+        { id: 'sites', label: t('options.tabSites'), panel: <SitePanel tab={{}} mode="options" /> },
       ]}
     />
   );
@@ -59,12 +64,10 @@ export function OptionsApp() {
   return (
     <main className="mx-auto flex max-w-5xl flex-col gap-4 px-4 py-6">
       <header>
-        <h1 className="text-lg font-semibold text-text">논문·보고서 PDF 인용식 파일명 설정</h1>
-        <p className="text-sm text-text-muted">
-          다운로드 이름의 양식을 고르거나 만들고, 자동 이름 바꾸기와 허용 사이트를 정합니다.
-        </p>
+        <h1 className="text-lg font-semibold text-text">{t('optionsTitle')}</h1>
+        <p className="text-sm text-text-muted">{t('options.intro')}</p>
       </header>
-      {ready ? <Ready /> : <p className="text-sm text-text-muted">불러오는 중…</p>}
+      {ready ? <Ready /> : <p className="text-sm text-text-muted">{t('common.loading')}</p>}
     </main>
   );
 }

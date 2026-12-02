@@ -499,17 +499,6 @@ function chooseEminwonDownloadTargetIndexes(
   return [];
 }
 
-// cihc.or.kr(충남역사문화연구원)와 digital.khs.go.kr(국가유산 디지털 서비스)는
-// 고유 함수명 기반 다운로드가 아니라 "선택된 자료 다운로드" 등 일반 텍스트 버튼을
-// 쓰므로, 해당 호스트에서만 텍스트 기반 감지를 완화한다.
-// 4.7: digital.khs.go.kr·cihc.or.kr은 khs·cihc 어댑터의 컨트롤 규칙으로 옮겼다.
-const RELAXED_TEXT_DOWNLOAD_HOSTS = ['iha.go.kr'];
-
-function isRelaxedDownloadHost(hostname: string): boolean {
-  const clean = String(hostname || '').toLowerCase();
-  return RELAXED_TEXT_DOWNLOAD_HOSTS.some((host) => clean === host || clean.endsWith(`.${host}`));
-}
-
 function hostForControl(control: ControlElement): string {
   const ownerDoc = control && control.ownerDocument;
   const docLocation = ownerDoc && ownerDoc.location;
@@ -522,43 +511,9 @@ function hostForControl(control: ControlElement): string {
   return '';
 }
 
+// 4.7: 사이트별 글자 완화 판정(digital.khs.go.kr·cihc.or.kr·iha.go.kr)은 khs·cihc·iha 어댑터의 사이트 규칙으로 옮겼다.
 function relaxedDownloadControlForHost(control: ControlElement, hostname: string): ControlData | null {
-  // 4.7: 사이트 어댑터의 사이트 규칙(옮긴 사이트)을 먼저 본다.
-  const fromSite = siteControlForHost(control, hostname);
-  if (fromSite) {
-    return fromSite as ControlData;
-  }
-  if (!control || !isRelaxedDownloadHost(hostname)) {
-    return null;
-  }
-  const tag = String(control.tagName || '').toLowerCase();
-  if (!/^(a|button|input)$/.test(tag)) {
-    return null;
-  }
-  const text = controlSearchText(control);
-  const source = getControlSource(control);
-  const isIha = String(hostname).toLowerCase().includes('iha');
-  if (isIha) {
-    // iha.go.kr는 목차 파일 링크(getDownloadDataFile)에 "다운로드" 텍스트가 없다
-    if (!text.includes('다운로드') && !source.includes('getDownloadDataFile')) {
-      return null;
-    }
-    if (text.includes('마이')) {
-      return null;
-    }
-    return {
-      sourceKind: 'iha',
-      downloadUrl: '',
-      originalFilename: '',
-      fileTitle: '',
-      sequenceNumber: '',
-    };
-  }
-  return null;
-}
-
-function isRelaxedTextDownloadControl(control: ControlElement): ControlData | null {
-  return relaxedDownloadControlForHost(control, hostForControl(control));
+  return siteControlForHost(control, hostname) as ControlData | null;
 }
 
 // 4.7: 호스트를 인수로도 받는다(비교 테스트. 빠지면 legacy처럼 컨트롤의 문서에서 읽는다).
@@ -567,19 +522,11 @@ function parseDownloadControl(control: ControlElement | null | undefined, hostna
     return null;
   }
 
-  // 4.7: 사이트 어댑터의 컨트롤 규칙(core/sites/report-controls)을 먼저 본다. 옮기지 않은 판정만 아래에 남는다.
-  const fromAdapter = controlFromAdapters(control, hostname === undefined ? hostForControl(control) : hostname);
-  if (fromAdapter) {
-    return fromAdapter as ControlData;
-  }
-
-  const relaxed =
-    hostname === undefined ? isRelaxedTextDownloadControl(control) : relaxedDownloadControlForHost(control, hostname);
-  if (relaxed) {
-    return relaxed;
-  }
-
-  return null;
+  // 4.7: 사이트별 판정은 모두 사이트 어댑터의 컨트롤 규칙(core/sites/report-controls)으로 옮겼다.
+  return controlFromAdapters(
+    control,
+    hostname === undefined ? hostForControl(control) : hostname,
+  ) as ControlData | null;
 }
 
 function downloadIdentity(controlData: ControlData | null | undefined): string {
@@ -659,11 +606,8 @@ function isDownloadControl(control: ControlElement | null | undefined, hostname?
     source.includes('fileDownload') ||
     (text.includes('다운로드') &&
       (source.includes('includeFileDownLoad') || source.includes('download') || source.includes('file'))) ||
-    // 4.7: 어댑터 규칙에 맞는 컨트롤(옮긴 사이트별 판정)
-    Boolean(controlFromAdapters(control, hostname === undefined ? hostForControl(control) : hostname)) ||
-    Boolean(
-      hostname === undefined ? isRelaxedTextDownloadControl(control) : relaxedDownloadControlForHost(control, hostname),
-    ),
+    // 4.7: 사이트 어댑터의 컨트롤 규칙에 맞는 컨트롤(legacy의 사이트별 판정)
+    Boolean(controlFromAdapters(control, hostname === undefined ? hostForControl(control) : hostname)),
   );
 }
 
@@ -683,7 +627,6 @@ export {
   extractYearFromText,
   inferSequenceNumberForDownload,
   isDownloadControl,
-  isRelaxedDownloadHost,
   normalizeSpaces,
   parseDownloadControl,
   parseJsCallArgs,

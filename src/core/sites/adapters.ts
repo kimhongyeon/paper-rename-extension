@@ -247,7 +247,21 @@ const DETAILS: ReadonlyArray<readonly [string, AdapterDetails]> = [
       },
     },
   ],
-  ['iha', { language: 'ko', legacySource: 'iha' }],
+  [
+    'iha',
+    {
+      language: 'ko',
+      legacySource: 'iha',
+      download: {
+        // 무형유산지식새김: "다운로드" 글자 버튼, 그리고 글자 없는 목차 파일 링크(getDownloadDataFile). "마이" 메뉴는 뺀다.
+        relaxedText: true,
+        controls: [
+          { selector: 'a, button, input', text: '다운로드', notText: '마이' },
+          { selector: 'a, button, input', call: 'getDownloadDataFile', notText: '마이' },
+        ],
+      },
+    },
+  ],
   ['heritage-files', { legacySource: 'heritage' }],
 ];
 

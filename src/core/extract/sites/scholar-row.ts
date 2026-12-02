@@ -4,6 +4,7 @@
 // 콘텐츠 스크립트에서 돈다: 템플릿 엔진·zod를 가져오지 않는다.
 import type { SiteAdapter } from '../../sites/adapter';
 import { findAdapter } from '../../sites/adapter-match';
+import { UNDETERMINED_LANGUAGE } from '../page-language';
 import { cleanValue, textOf } from '../text';
 
 export type ListRowRule = NonNullable<SiteAdapter['listRow']>;
@@ -54,4 +55,12 @@ export function readScholarRow(container: Element, rule: ListRowRule): ScholarRo
     if (yearMatch) out.year = yearMatch[1] as string;
   }
   return out;
+}
+
+/**
+ * 결과 한 줄의 언어(4.8). 결과 화면에는 여러 언어의 논문이 섞이고, 문서의 lang은 스칼라 화면의 언어(hl=ko)라 논문의 언어가
+ * 아니다. 4.4 페이지 언어 규칙처럼 한글이 보이면(제목·저자·학술지) 'ko', 아니면 정하지 않는다(범용 규칙).
+ */
+export function scholarRowLanguage(row: ScholarRowText): string {
+  return /[가-힣]/.test([row.title, row.journal, ...row.authors].join(' ')) ? 'ko' : UNDETERMINED_LANGUAGE;
 }

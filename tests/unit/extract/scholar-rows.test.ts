@@ -17,7 +17,7 @@ const rows = Array.from(doc.querySelectorAll('.gs_r'));
 const row = (id: string) => doc.getElementById(id) as Element;
 
 /** 4.8에서 행 읽기가 일부러 달라지는 행(영어 규칙·잘림). 나머지는 4.8 전과 같아야 한다. */
-const CHANGED_IN_4_8 = new Set<string>();
+const CHANGED_IN_4_8 = new Set<string>(['en-parallel']);
 
 describe('구글 스칼라 결과 행이 4.8 전과 같다', () => {
   it('픽스처에 행이 10개 있다', () => {
@@ -26,7 +26,10 @@ describe('구글 스칼라 결과 행이 4.8 전과 같다', () => {
   for (const element of rows) {
     if (CHANGED_IN_4_8.has(element.id)) continue;
     it(element.id, () => {
-      expect(parseScholarResultRow(element, PAGE_URL)).toEqual(legacyParseScholarResultRow(element, PAGE_URL));
+      // 4.8에서 행마다 language를 더했다(정리 규칙을 고른다). 그 밖의 값은 같아야 한다.
+      expect({ ...parseScholarResultRow(element, PAGE_URL), language: undefined }).toEqual(
+        legacyParseScholarResultRow(element, PAGE_URL),
+      );
     });
   }
 });
@@ -51,6 +54,31 @@ describe('구글 스칼라 결과 행', () => {
       journalName: '중부고고학회 학술발표회',
       year: '2011',
     });
+  });
+});
+
+describe('행마다 언어를 정한다(4.8)', () => {
+  it('한글이 보이면 ko, 아니면 정하지 않는다(문서의 lang="ko"는 스칼라 화면의 언어라 보지 않는다)', () => {
+    expect(doc.documentElement.lang).toBe('ko');
+    for (const id of ['ko-basic', 'ko-no-journal', 'ko-pdf', 'ko-citation'])
+      expect(parseScholarResultRow(row(id), PAGE_URL).language, id).toBe('ko');
+    for (const id of ['en-basic', 'en-truncated-authors', 'en-parallel', 'en-pdf'])
+      expect(parseScholarResultRow(row(id), PAGE_URL).language, id).toBe('und');
+  });
+
+  it('영어 행은 범용 규칙: 학술지의 괄호·제목의 등호와 괄호를 남긴다(4.8 전에는 한국어 규칙이 학술지 괄호를 뗐다)', () => {
+    expect(parseScholarResultRow(row('en-parallel'), PAGE_URL)).toMatchObject({
+      titleMain: 'Energy = mass',
+      titleSub: 'revisiting a classic result (with corrections)',
+      authors: ['J Smyth', 'P Brown'],
+      journalName: 'Physics Letters (B)',
+      year: '2019',
+    });
+    expect(legacyParseScholarResultRow(row('en-parallel'), PAGE_URL).journalName).toBe('Physics Letters');
+  });
+
+  it('영어 저자는 이니셜+성 그대로 한 명씩(쉼표로만 나눈다)', () => {
+    expect(parseScholarResultRow(row('en-basic'), PAGE_URL).authors).toEqual(['M Torrin', 'G Pollan', 'Q Lee']);
   });
 });
 

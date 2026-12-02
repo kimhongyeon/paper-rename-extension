@@ -51,7 +51,7 @@ import {
 } from '../../core/sites/adapter-match';
 import { builtinAdapters } from '../../core/sites/adapters';
 import { extractPaper } from '../../core/extract/paper';
-import { readScholarRow } from '../../core/extract/sites/scholar-row';
+import { readScholarRow, scholarRowLanguage } from '../../core/extract/sites/scholar-row';
 import { isScholarlyPage } from '../../core/extract/scholarly';
 import { toPaperMetadata } from '../../core/model/convert';
 import {
@@ -390,7 +390,7 @@ function mergePreferExtra(base, extra) {
   return next;
 }
 
-// 4.8: 행 읽기는 사이트 어댑터의 코드 모듈(core/extract/sites/scholar-row)로 옮겼다. 여기서는 제목을 나누고 정리만 한다.
+// 4.8: 행 읽기는 사이트 어댑터의 코드 모듈(core/extract/sites/scholar-row)로 옮겼다. 여기서는 언어를 정하고 제목을 나누고 정리만 한다.
 // rule이 없으면 구글 스칼라 어댑터의 listRow를 쓴다.
 const SCHOLAR_LIST_ROW = builtinAdapters().find((adapter) => adapter.id === 'google-scholar')?.spec.listRow;
 function parseScholarResultRow(container, pageUrl, rule = SCHOLAR_LIST_ROW) {
@@ -398,7 +398,10 @@ function parseScholarResultRow(container, pageUrl, rule = SCHOLAR_LIST_ROW) {
   if (!container || typeof container.querySelector !== 'function' || !rule) return out;
   const row = readScholarRow(container, rule);
   if (!row) return out;
-  if (isUsableTitle(row.title)) Object.assign(out, splitTitle(row.title));
+  // 4.8: 행마다 언어를 정해 그 언어의 글자 규칙으로 나누고 정리한다(영어 논문의 괄호·등호를 한국어 규칙으로 떼지 않는다).
+  out.language = scholarRowLanguage(row);
+  const rules = textRulesFor(out.language);
+  if (isUsableTitle(row.title)) Object.assign(out, rules.splitTitle(row.title));
   if (row.authors.length) out.authors = row.authors;
   if (row.year) out.year = row.year;
   if (row.journal) out.journalName = row.journal;

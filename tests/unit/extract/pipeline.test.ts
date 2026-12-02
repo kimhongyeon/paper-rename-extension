@@ -146,14 +146,16 @@ describe('콘텐츠 스크립트에서 돌 수 있다', () => {
     files.push(
       ...fs
         .readdirSync(sitesDir)
-        .filter((name) => /^adapter.*\.ts$/.test(name))
+        // 4.7: 보고서 다운로드 컨트롤 규칙 엔진도.
+        .filter((name) => /^adapter.*\.ts$|^report-controls\.ts$/.test(name))
         .map((name) => path.join(sitesDir, name)),
     );
     expect(files.length).toBeGreaterThan(15);
     for (const file of files) {
       const text = fs.readFileSync(file, 'utf8');
       const imports = [...text.matchAll(/from '([^']+)'/g)].map((match) => match[1]);
-      for (const spec of imports) {
+      // file-name-parts는 주소의 파일 이름 도우미뿐이다(템플릿 엔진을 가져오지 않는다. legacy 보고서 추출도 쓴다).
+      for (const spec of imports.filter((name) => !name?.endsWith('/format/file-name-parts'))) {
         expect(spec, `${file}: ${spec}`).not.toMatch(/^zod$|^react|\/format\/|wxt\/utils\/storage/);
       }
     }

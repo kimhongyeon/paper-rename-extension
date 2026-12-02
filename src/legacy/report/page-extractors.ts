@@ -5,6 +5,14 @@ import {
   reportFilenameFromUrl as legacyFilenameFromUrl,
   stripPdfExtension as legacyStripPdfExtension,
 } from '../../core/format/file-name-parts';
+import {
+  controlFromAdapters,
+  controlSearchText,
+  decodeHtmlEntities,
+  getControlSource,
+  normalizeSpaces,
+  parseJsCallArgs,
+} from '../../core/sites/report-controls';
 
 // 2.19: @ts-nocheck를 떼며 타입을 붙였다(본문은 그대로). 파일 이름 도우미는 3.12부터 core/format/file-name-parts에서 가져온다.
 interface FilenameHelperApi {
@@ -49,12 +57,6 @@ export interface ControlData {
   [key: string]: unknown;
 }
 
-function normalizeSpaces(value: unknown): string {
-  return String(value || '')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
 function normalizeComparable(value: unknown): string {
   return normalizeSpaces(value)
     .replace(/[ㆍ·]/g, '')
@@ -69,24 +71,6 @@ function stripTags(html: unknown): string {
       .replace(/<style[\s\S]*?<\/style>/gi, ' ')
       .replace(/<[^>]*>/g, ' '),
   );
-}
-
-function decodeHtmlEntities(value: unknown): string {
-  return String(value || '')
-    .replace(/&nbsp;/gi, ' ')
-    .replace(/&amp;/gi, '&')
-    .replace(/&lt;/gi, '<')
-    .replace(/&gt;/gi, '>')
-    .replace(/&quot;/gi, '"')
-    .replace(/&#39;|&apos;/gi, "'")
-    .replace(/&#x([0-9a-f]+);/gi, (_, hex) => {
-      const code = parseInt(hex, 16);
-      return Number.isFinite(code) && code > 0 ? String.fromCodePoint(code) : _;
-    })
-    .replace(/&#(\d+);/g, (_, dec) => {
-      const code = parseInt(dec, 10);
-      return Number.isFinite(code) && code > 0 ? String.fromCodePoint(code) : _;
-    });
 }
 
 const REPORT_TITLE_SELECTOR_CANDIDATES = [
@@ -153,69 +137,6 @@ const EMINWON_DOWNLOAD_PATTERNS = {
     /\uC120\uD0DD\s*(\uB2E4\uC6B4\uB85C\uB4DC|\uB2E4\uC6B4|\uB0B4\uB824\uBC1B\uAE30)|(?:^|\s)(\uB2E4\uC6B4\uB85C\uB4DC|\uB0B4\uB824\uBC1B\uAE30)(?:\s|$)/i,
   downloadSource: /\b(downloadFile|fileDownload|fn_file_download)\b/i,
 };
-
-function parseJsCallArgs(source: unknown, functionName: string): string[] {
-  const text = String(source || '');
-  const start = text.indexOf(`${functionName}(`);
-  if (start < 0) {
-    return [];
-  }
-
-  const args = [];
-  let current = '';
-  let quote = '';
-  let escaped = false;
-  let depth = 0;
-
-  for (let index = start + functionName.length + 1; index < text.length; index += 1) {
-    const char = text[index];
-
-    if (quote) {
-      if (escaped) {
-        current += char;
-        escaped = false;
-      } else if (char === '\\') {
-        escaped = true;
-      } else if (char === quote) {
-        quote = '';
-      } else {
-        current += char;
-      }
-      continue;
-    }
-
-    if (char === "'" || char === '"') {
-      quote = char;
-      continue;
-    }
-
-    if (char === '(') {
-      depth += 1;
-      current += char;
-      continue;
-    }
-
-    if (char === ')') {
-      if (depth === 0) {
-        args.push(normalizeSpaces(current));
-        break;
-      }
-      depth -= 1;
-      current += char;
-      continue;
-    }
-
-    if (char === ',' && depth === 0) {
-      args.push(normalizeSpaces(current));
-      current = '';
-      continue;
-    }
-
-    current += char;
-  }
-
-  return args.map((arg) => decodeHtmlEntities(arg));
-}
 
 // 원본은 전역 ArchReportFilename이 없을 때 쓰는 복제 구현을 가지고 있었다. 확장과 원본 테스트 모두
 // 전역이 있는 상태로 실행됐으므로 그 경로만 남긴다.
@@ -533,34 +454,6 @@ function extractReportTitleFromDocument(doc: Document | null | undefined): strin
   return isUsableReportTitle(cleaned) ? cleaned : '';
 }
 
-function getControlSource(control: ControlElement | null | undefined): string {
-  if (!control) {
-    return '';
-  }
-  const href = control.getAttribute && control.getAttribute('href');
-  const onclick = control.getAttribute && control.getAttribute('onclick');
-  return `${href || ''} ${onclick || ''}`;
-}
-
-function controlSearchText(control: ControlElement | null | undefined): string {
-  if (!control) {
-    return '';
-  }
-  let text = [
-    control.textContent || '',
-    control.value || '',
-    control.getAttribute && control.getAttribute('title'),
-    control.getAttribute && control.getAttribute('alt'),
-    control.getAttribute && control.getAttribute('class'),
-    control.getAttribute && control.getAttribute('id'),
-  ].join(' ');
-  const images = control.querySelectorAll ? control.querySelectorAll('img') : [];
-  for (const img of images) {
-    text += ' ' + [img.getAttribute('alt'), img.getAttribute('title'), img.getAttribute('src')].join(' ');
-  }
-  return normalizeSpaces(text);
-}
-
 function classifyEminwonDownloadControl(control: ControlElement | null | undefined): string {
   const text = controlSearchText(control);
   const source = getControlSource(control);
@@ -686,6 +579,12 @@ function isRelaxedTextDownloadControl(control: ControlElement): ControlData | nu
 function parseDownloadControl(control: ControlElement | null | undefined, hostname?: string): ControlData | null {
   if (!control) {
     return null;
+  }
+
+  // 4.7: 사이트 어댑터의 컨트롤 규칙(core/sites/report-controls)을 먼저 본다. 옮기지 않은 판정만 아래에 남는다.
+  const fromAdapter = controlFromAdapters(control, hostname === undefined ? hostForControl(control) : hostname);
+  if (fromAdapter) {
+    return fromAdapter as ControlData;
   }
 
   const dataset = control.dataset || {};

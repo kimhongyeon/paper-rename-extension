@@ -211,7 +211,27 @@ const DETAILS: ReadonlyArray<readonly [string, AdapterDetails]> = [
   ],
   ['nihc', { language: 'ko' }],
   ['gogung', { language: 'ko' }],
-  ['khs', { language: 'ko', legacySource: 'heritage' }],
+  [
+    'khs',
+    {
+      language: 'ko',
+      legacySource: 'heritage',
+      download: {
+        // 국가유산 디지털 서비스는 함수 이름이 아니라 "선택된 자료 다운로드" 같은 글자 버튼을 쓴다(legacy 글자 완화 판정).
+        // 국가유산청 전체가 아니라 digital 호스트에서만, "마이 Box 담기" 같은 개인 메뉴는 뺀다.
+        relaxedText: true,
+        controls: [
+          {
+            selector: 'a, button, input',
+            text: '다운로드',
+            notText: '마이',
+            kind: 'digital-heritage',
+            hosts: ['digital.khs.go.kr'],
+          },
+        ],
+      },
+    },
+  ],
   ['e-minwon', { language: 'ko', legacySource: 'e-minwon' }],
   ['cihc', { language: 'ko', legacySource: 'cihc' }],
   ['iha', { language: 'ko', legacySource: 'iha' }],

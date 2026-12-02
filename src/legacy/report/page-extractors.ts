@@ -12,6 +12,7 @@ import {
   normalizeSpaces,
   parseJsCallArgs,
   reportSourceForHost,
+  siteControlForHost,
 } from '../../core/sites/report-controls';
 
 // 2.19: @ts-nocheck를 떼며 타입을 붙였다(본문은 그대로). 파일 이름 도우미는 3.12부터 core/format/file-name-parts에서 가져온다.
@@ -501,7 +502,8 @@ function chooseEminwonDownloadTargetIndexes(
 // cihc.or.kr(충남역사문화연구원)와 digital.khs.go.kr(국가유산 디지털 서비스)는
 // 고유 함수명 기반 다운로드가 아니라 "선택된 자료 다운로드" 등 일반 텍스트 버튼을
 // 쓰므로, 해당 호스트에서만 텍스트 기반 감지를 완화한다.
-const RELAXED_TEXT_DOWNLOAD_HOSTS = ['digital.khs.go.kr', 'cihc.or.kr', 'iha.go.kr'];
+// 4.7: digital.khs.go.kr은 khs 어댑터의 컨트롤 규칙으로 옮겼다.
+const RELAXED_TEXT_DOWNLOAD_HOSTS = ['cihc.or.kr', 'iha.go.kr'];
 const CIHC_AGENCY = '충남역사문화연구원';
 
 function isRelaxedDownloadHost(hostname: string): boolean {
@@ -522,6 +524,11 @@ function hostForControl(control: ControlElement): string {
 }
 
 function relaxedDownloadControlForHost(control: ControlElement, hostname: string): ControlData | null {
+  // 4.7: 사이트 어댑터의 사이트 규칙(옮긴 사이트)을 먼저 본다.
+  const fromSite = siteControlForHost(control, hostname);
+  if (fromSite) {
+    return fromSite as ControlData;
+  }
   if (!control || !isRelaxedDownloadHost(hostname)) {
     return null;
   }
@@ -562,13 +569,7 @@ function relaxedDownloadControlForHost(control: ControlElement, hostname: string
       sequenceNumber: '',
     };
   }
-  return {
-    sourceKind: 'digital-heritage',
-    downloadUrl: '',
-    originalFilename: '',
-    fileTitle: '',
-    sequenceNumber: '',
-  };
+  return null;
 }
 
 function isRelaxedTextDownloadControl(control: ControlElement): ControlData | null {

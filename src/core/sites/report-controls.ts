@@ -234,23 +234,22 @@ export function reportAdapterForHost(
   );
 }
 
-/** 어댑터 규칙으로 읽은 컨트롤 값. 어느 규칙에도 맞지 않으면 null */
-export function controlFromAdapters(
+function textOf(control: ControlElement): () => string {
+  let searchText: string | undefined;
+  return () => (searchText ??= controlSearchText(control));
+}
+
+/** 페이지 사이트 어댑터의 규칙(anyHost가 아닌 것)만으로 읽은 컨트롤 값. legacy 글자 완화 판정(relaxedDownloadControlForHost)의 자리 */
+export function siteControlForHost(
   control: ControlElement | null | undefined,
   host: string,
   adapters: readonly CompiledAdapter[] = builtinAdapters(),
 ): ReportControlData | null {
   if (!control) return null;
-  const source = getControlSource(control);
-  let searchText: string | undefined;
-  const text = () => (searchText ??= controlSearchText(control));
-  for (const adapter of adapters) {
-    if (adapter.spec.kind !== 'report') continue;
-    for (const rule of adapter.controls)
-      if (rule.anyHost && ruleMatches(rule, control, source, text)) return readControl(rule, adapter, control, source);
-  }
   const own = reportAdapterForHost(host, adapters);
   if (!own) return null;
+  const source = getControlSource(control);
+  const text = textOf(control);
   const cleanHost = host.toLowerCase();
   for (const rule of own.controls) {
     if (rule.anyHost) continue;
@@ -258,4 +257,21 @@ export function controlFromAdapters(
     if (ruleMatches(rule, control, source, text)) return readControl(rule, own, control, source);
   }
   return null;
+}
+
+/** 어댑터 규칙으로 읽은 컨트롤 값: 모든 보고서 어댑터의 anyHost 규칙 → 페이지 사이트의 규칙. 어느 규칙에도 맞지 않으면 null */
+export function controlFromAdapters(
+  control: ControlElement | null | undefined,
+  host: string,
+  adapters: readonly CompiledAdapter[] = builtinAdapters(),
+): ReportControlData | null {
+  if (!control) return null;
+  const source = getControlSource(control);
+  const text = textOf(control);
+  for (const adapter of adapters) {
+    if (adapter.spec.kind !== 'report') continue;
+    for (const rule of adapter.controls)
+      if (rule.anyHost && ruleMatches(rule, control, source, text)) return readControl(rule, adapter, control, source);
+  }
+  return siteControlForHost(control, host, adapters);
 }

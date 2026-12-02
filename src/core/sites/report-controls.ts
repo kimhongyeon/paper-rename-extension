@@ -275,3 +275,32 @@ export function controlFromAdapters(
   }
   return siteControlForHost(control, host, adapters);
 }
+
+/** 어댑터 서지 칸 → 보고서 표 사실의 이름(legacy TableFacts). 보고서에 없는 칸(저자 등)은 읽지 않는다 */
+const REPORT_FACT_OF_FIELD: Readonly<Record<string, string>> = {
+  title: 'reportTitle',
+  publisher: 'agency',
+  year: 'year',
+  permitNumber: 'permitNumber',
+  siteName: 'siteName',
+  province: 'province',
+  district: 'district',
+  submittedDate: 'submittedDate',
+};
+
+/**
+ * 호스트 사이트 어댑터의 labels(표 라벨 → 서지 칸)를 보고서 표 사실 이름으로 바꾼다. 라벨은 띄어쓰기를 지운다(legacy 표 읽기와
+ * 같다). 공용 라벨 사전 위에 얹는다(같은 라벨이면 사이트 것이 이긴다).
+ */
+export function reportLabelMap(
+  host: string,
+  adapters: readonly CompiledAdapter[] = builtinAdapters(),
+): Record<string, string> {
+  const labels = reportAdapterForHost(host, adapters)?.spec.labels || {};
+  const out: Record<string, string> = {};
+  for (const [label, field] of Object.entries(labels)) {
+    const fact = REPORT_FACT_OF_FIELD[field];
+    if (fact) out[label.replace(/\s+/g, '')] = fact;
+  }
+  return out;
+}

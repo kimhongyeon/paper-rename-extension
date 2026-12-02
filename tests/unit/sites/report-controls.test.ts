@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { SiteAdapter } from '../../../src/core/sites/adapter';
 import { compileAdapter } from '../../../src/core/sites/adapter-validate';
-import { controlFromAdapters, reportAdapterForHost } from '../../../src/core/sites/report-controls';
+import { controlFromAdapters, reportAdapterForHost, reportLabelMap } from '../../../src/core/sites/report-controls';
 
 function compiled(raw: SiteAdapter) {
   const result = compileAdapter(raw);
@@ -127,5 +127,22 @@ describe('controlFromAdapters', () => {
     expect(reportAdapterForHost('www.archive.go.kr', ADAPTERS)?.id).toBe('archive');
     expect(reportAdapterForHost('paper.kr', ADAPTERS)).toBeUndefined();
     expect(reportAdapterForHost('', ADAPTERS)).toBeUndefined();
+  });
+});
+
+describe('reportLabelMap', () => {
+  it('사이트 labels를 보고서 표 사실 이름으로(띄어쓰기를 지운다, 보고서에 없는 칸은 버린다)', () => {
+    const site = compiled({
+      id: 'site',
+      kind: 'report',
+      domains: ['site.go.kr'],
+      labels: { '조사 기관명': 'publisher', 보고서제목: 'title', 저자: 'author', 허가: 'permitNumber' },
+    });
+    expect(reportLabelMap('www.site.go.kr', [site])).toEqual({
+      조사기관명: 'agency',
+      보고서제목: 'reportTitle',
+      허가: 'permitNumber',
+    });
+    expect(reportLabelMap('other.go.kr', [site])).toEqual({});
   });
 });

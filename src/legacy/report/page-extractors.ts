@@ -11,6 +11,7 @@ import {
   getControlSource,
   normalizeSpaces,
   parseJsCallArgs,
+  reportLabelMap,
   reportSourceForHost,
   siteControlForHost,
 } from '../../core/sites/report-controls';
@@ -207,7 +208,8 @@ function valueAfterHeader(header: Element): string {
   return '';
 }
 
-function extractTableFactsFromDocument(doc: Document | null | undefined): TableFacts {
+// 4.7: 페이지 사이트 어댑터의 labels를 공용 라벨 사전 위에 얹는다. 호스트는 인수로도 받는다(빠지면 문서의 호스트).
+function extractTableFactsFromDocument(doc: Document | null | undefined, hostname?: string): TableFacts {
   const facts: TableFacts = {};
   if (!doc) {
     return facts;
@@ -239,9 +241,10 @@ function extractTableFactsFromDocument(doc: Document | null | undefined): TableF
     '조사 시도': 'province',
     '조사 시군구': 'district',
   };
-  const compactLabelMap: Record<string, string> = Object.fromEntries(
-    Object.entries(rawLabelMap).map(([label, key]) => [label.replace(/\s+/g, ''), key]),
-  );
+  const compactLabelMap: Record<string, string> = {
+    ...Object.fromEntries(Object.entries(rawLabelMap).map(([label, key]) => [label.replace(/\s+/g, ''), key])),
+    ...reportLabelMap(hostname === undefined ? (doc.location && doc.location.hostname) || '' : hostname),
+  };
 
   for (const header of Array.from(doc.querySelectorAll('th, dt'))) {
     const label = normalizeSpaces(header.textContent);

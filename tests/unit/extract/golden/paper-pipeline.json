@@ -1233,6 +1233,189 @@
     "filenameEn": "“New light on Bronze Age trade routes”",
     "citationEn": "“New light on Bronze Age trade routes”"
   },
+  "tests/fixtures/standard/intl-big-publisher.html @ unknown": {
+    "metadata": {
+      "authors": [
+        "Inês Ferreira",
+        "Tomas Žídek",
+        "Ciara M. O'Brien"
+      ],
+      "doi": "10.1038/s41586-024-07501-x",
+      "issue": "8020",
+      "journalName": "Nature",
+      "language": "en",
+      "originalFilename": "",
+      "pageFirst": "412",
+      "pageLast": "419",
+      "pageUrl": "https://journal.example.org/article/view/1",
+      "publisher": "Nature Publishing Group",
+      "source": "unknown",
+      "thesisDegree": "",
+      "thesisDept": "",
+      "thesisInstitution": "",
+      "titleMain": "Isotopic tracing of Bronze Age tin trade routes across the Iberian Atlantic",
+      "titleSub": "",
+      "volume": "631",
+      "year": "2024"
+    },
+    "filename": {
+      "builtin:default": "Inês Ferreira·Tomas Žídek·Ciara M. O'Brien, 2024, 「Isotopic tracing of Bronze Age tin trade routes across the Iberian Atlantic」, 『Nature』 631(8020), Nature Publishing Group",
+      "builtin:academic": "Inês Ferreira·Tomas Žídek·Ciara M. O'Brien, 「Isotopic tracing of Bronze Age tin trade routes across the Iberian Atlantic」, 『Nature』 631(8020), Nature Publishing Group, 2024",
+      "builtin:apa": "Inês Ferreira·Tomas Žídek·Ciara M. O'Brien (2024), 「Isotopic tracing of Bronze Age tin trade routes across the Iberian Atlantic」, 『Nature』, 631(8020)",
+      "builtin:chicago": "Inês Ferreira·Tomas Žídek·Ciara M. O'Brien, 2024, 「Isotopic tracing of Bronze Age tin trade routes across the Iberian Atlantic」, 『Nature』, 631(8020), Nature Publishing Group",
+      "builtin:ieee": "Inês Ferreira·Tomas Žídek·Ciara M. O'Brien, 「Isotopic tracing of Bronze Age tin trade routes across the Iberian Atlantic」, 『Nature』, 631(8020), 2024",
+      "builtin:year-first": "2024, Inês Ferreira·Tomas Žídek·Ciara M. O'Brien, 「Isotopic tracing of Bronze Age tin trade routes across the Iberian Atlantic」"
+    },
+    "citation": "Inês Ferreira·Tomas Žídek·Ciara M. O'Brien, 2024, 「Isotopic tracing of Bronze Age tin trade routes across the Iberian Atlantic」, 『Nature』 631(8020), Nature Publishing Group, 412-419쪽",
+    "filenameEn": "Inês Ferreira & Tomas Žídek & Ciara M. O'Brien, 2024, “Isotopic tracing of Bronze Age tin trade routes across the Iberian Atlantic”, Nature 631(8020), Nature Publishing Group",
+    "citationEn": "Inês Ferreira & Tomas Žídek & Ciara M. O'Brien, 2024, “Isotopic tracing of Bronze Age tin trade routes across the Iberian Atlantic”, Nature 631(8020), Nature Publishing Group, pp. 412-419"
+  },
+  "tests/fixtures/standard/intl-oa-journal.html @ unknown": {
+    "metadata": {
+      "authors": [
+        "Linh T. Nguyen",
+        "Samuel R. Okafor",
+        "Hannah Vogt"
+      ],
+      "doi": "10.1371/journal.pone.0301234",
+      "issue": "3",
+      "journalName": "PLOS ONE",
+      "language": "und",
+      "originalFilename": "",
+      "pageFirst": "e0301234",
+      "pageLast": "",
+      "pageUrl": "https://journal.example.org/article/view/1",
+      "publisher": "Public Library of Science",
+      "source": "unknown",
+      "thesisDegree": "",
+      "thesisDept": "",
+      "thesisInstitution": "",
+      "titleMain": "“The river remembers”",
+      "titleSub": "Oral histories of flood management in the Mekong delta",
+      "volume": "19",
+      "year": "2024"
+    },
+    "filename": {
+      "builtin:default": "Linh T. Nguyen·Samuel R. Okafor·Hannah Vogt, 2024, 「“The river remembers”: Oral histories of flood management in the Mekong delta」, 『PLOS ONE』 19(3), Public Library of Science",
+      "builtin:academic": "Linh T. Nguyen·Samuel R. Okafor·Hannah Vogt, 「“The river remembers”: Oral histories of flood management in the Mekong delta」, 『PLOS ONE』 19(3), Public Library of Science, 2024",
+      "builtin:apa": "Linh T. Nguyen·Samuel R. Okafor·Hannah Vogt (2024), 「“The river remembers”: Oral histories of flood management in the Mekong delta」, 『PLOS ONE』, 19(3)",
+      "builtin:chicago": "Linh T. Nguyen·Samuel R. Okafor·Hannah Vogt, 2024, 「“The river remembers”: Oral histories of flood management in the Mekong delta」, 『PLOS ONE』, 19(3), Public Library of Science",
+      "builtin:ieee": "Linh T. Nguyen·Samuel R. Okafor·Hannah Vogt, 「“The river remembers”: Oral histories of flood management in the Mekong delta」, 『PLOS ONE』, 19(3), 2024",
+      "builtin:year-first": "2024, Linh T. Nguyen·Samuel R. Okafor·Hannah Vogt, 「“The river remembers”: Oral histories of flood management in the Mekong delta」"
+    },
+    "citation": "Linh T. Nguyen·Samuel R. Okafor·Hannah Vogt, 2024, 「“The river remembers”: Oral histories of flood management in the Mekong delta」, 『PLOS ONE』 19(3), Public Library of Science, e0301234쪽",
+    "filenameEn": "Linh T. Nguyen & Samuel R. Okafor & Hannah Vogt, 2024, ““The river remembers”: Oral histories of flood management in the Mekong delta”, PLOS ONE 19(3), Public Library of Science",
+    "citationEn": "Linh T. Nguyen & Samuel R. Okafor & Hannah Vogt, 2024, ““The river remembers”: Oral histories of flood management in the Mekong delta”, PLOS ONE 19(3), Public Library of Science, p. e0301234"
+  },
+  "tests/fixtures/standard/intl-preprint.html @ unknown": {
+    "metadata": {
+      "authors": [
+        "Open Heritage Lab",
+        "Marta Rossi",
+        "Piotr J. Kowalczyk",
+        "Yara Haddad"
+      ],
+      "doi": "10.48550/arXiv.2405.01234",
+      "issue": "",
+      "journalName": "",
+      "language": "en",
+      "originalFilename": "",
+      "pageFirst": "",
+      "pageLast": "",
+      "pageUrl": "https://journal.example.org/article/view/1",
+      "publisher": "",
+      "source": "unknown",
+      "thesisDegree": "",
+      "thesisDept": "",
+      "thesisInstitution": "",
+      "titleMain": "Learning to date pottery sherds from photographs",
+      "titleSub": "",
+      "volume": "",
+      "year": "2024"
+    },
+    "filename": {
+      "builtin:default": "Open Heritage Lab·Marta Rossi·Piotr J. Kowalczyk·Yara Haddad, 2024, 「Learning to date pottery sherds from photographs」",
+      "builtin:academic": "Open Heritage Lab·Marta Rossi·Piotr J. Kowalczyk·Yara Haddad, 「Learning to date pottery sherds from photographs」, 2024",
+      "builtin:apa": "Open Heritage Lab·Marta Rossi·Piotr J. Kowalczyk·Yara Haddad (2024), 「Learning to date pottery sherds from photographs」",
+      "builtin:chicago": "Open Heritage Lab·Marta Rossi·Piotr J. Kowalczyk·Yara Haddad, 2024, 「Learning to date pottery sherds from photographs」",
+      "builtin:ieee": "Open Heritage Lab·Marta Rossi·Piotr J. Kowalczyk·Yara Haddad, 「Learning to date pottery sherds from photographs」, 2024",
+      "builtin:year-first": "2024, Open Heritage Lab·Marta Rossi·Piotr J. Kowalczyk·Yara Haddad, 「Learning to date pottery sherds from photographs」"
+    },
+    "citation": "Open Heritage Lab·Marta Rossi·Piotr J. Kowalczyk·Yara Haddad, 2024, 「Learning to date pottery sherds from photographs」",
+    "filenameEn": "Open Heritage Lab & Marta Rossi & Piotr J. Kowalczyk & Yara Haddad, 2024, “Learning to date pottery sherds from photographs”",
+    "citationEn": "Open Heritage Lab & Marta Rossi & Piotr J. Kowalczyk & Yara Haddad, 2024, “Learning to date pottery sherds from photographs”"
+  },
+  "tests/fixtures/standard/intl-repository-eprints.html @ unknown": {
+    "metadata": {
+      "authors": [
+        "E Lindqvist",
+        "TJ Barrow"
+      ],
+      "doi": "",
+      "issue": "",
+      "journalName": "https://eprints.whiterose.ac.uk/id/eprint/210000/",
+      "language": "en",
+      "originalFilename": "",
+      "pageFirst": "",
+      "pageLast": "",
+      "pageUrl": "https://journal.example.org/article/view/1",
+      "publisher": "Oxbow Books",
+      "source": "unknown",
+      "thesisDegree": "",
+      "thesisDept": "",
+      "thesisInstitution": "",
+      "titleMain": "Coastal Shell Middens of the North Sea",
+      "titleSub": "A Survey",
+      "volume": "",
+      "year": "2023"
+    },
+    "filename": {
+      "builtin:default": "E Lindqvist·TJ Barrow, 2023, 「Coastal Shell Middens of the North Sea: A Survey」, 『https://eprints.whiterose.ac.uk/id/eprint/210000/』, Oxbow Books",
+      "builtin:academic": "E Lindqvist·TJ Barrow, 「Coastal Shell Middens of the North Sea: A Survey」, 『https://eprints.whiterose.ac.uk/id/eprint/210000/』, Oxbow Books, 2023",
+      "builtin:apa": "E Lindqvist·TJ Barrow (2023), 「Coastal Shell Middens of the North Sea: A Survey」, 『https://eprints.whiterose.ac.uk/id/eprint/210000/』",
+      "builtin:chicago": "E Lindqvist·TJ Barrow, 2023, 「Coastal Shell Middens of the North Sea: A Survey」, 『https://eprints.whiterose.ac.uk/id/eprint/210000/』, Oxbow Books",
+      "builtin:ieee": "E Lindqvist·TJ Barrow, 「Coastal Shell Middens of the North Sea: A Survey」, 『https://eprints.whiterose.ac.uk/id/eprint/210000/』, 2023",
+      "builtin:year-first": "2023, E Lindqvist·TJ Barrow, 「Coastal Shell Middens of the North Sea: A Survey」"
+    },
+    "citation": "E Lindqvist·TJ Barrow, 2023, 「Coastal Shell Middens of the North Sea: A Survey」, 『https://eprints.whiterose.ac.uk/id/eprint/210000/』, Oxbow Books",
+    "filenameEn": "E Lindqvist & TJ Barrow, 2023, “Coastal Shell Middens of the North Sea: A Survey”, https://eprints.whiterose.ac.uk/id/eprint/210000/, Oxbow Books",
+    "citationEn": "E Lindqvist & TJ Barrow, 2023, “Coastal Shell Middens of the North Sea: A Survey”, https://eprints.whiterose.ac.uk/id/eprint/210000/, Oxbow Books"
+  },
+  "tests/fixtures/standard/intl-repository-thesis.html @ unknown": {
+    "metadata": {
+      "authors": [
+        "Daniela M. Alvarez"
+      ],
+      "doi": "",
+      "issue": "",
+      "journalName": "",
+      "language": "en",
+      "originalFilename": "",
+      "pageFirst": "",
+      "pageLast": "",
+      "pageUrl": "https://journal.example.org/article/view/1",
+      "publisher": "",
+      "source": "unknown",
+      "thesisDegree": "",
+      "thesisDept": "",
+      "thesisInstitution": "",
+      "titleMain": "Ceramic Exchange Networks",
+      "titleSub": "a Petrographic Study of Late Classic Maya Polychromes",
+      "volume": "",
+      "year": "2023"
+    },
+    "filename": {
+      "builtin:default": "Daniela M. Alvarez, 2023, 「Ceramic Exchange Networks: a Petrographic Study of Late Classic Maya Polychromes」",
+      "builtin:academic": "Daniela M. Alvarez, 「Ceramic Exchange Networks: a Petrographic Study of Late Classic Maya Polychromes」, 2023",
+      "builtin:apa": "Daniela M. Alvarez (2023), 「Ceramic Exchange Networks: a Petrographic Study of Late Classic Maya Polychromes」",
+      "builtin:chicago": "Daniela M. Alvarez, 2023, 「Ceramic Exchange Networks: a Petrographic Study of Late Classic Maya Polychromes」",
+      "builtin:ieee": "Daniela M. Alvarez, 「Ceramic Exchange Networks: a Petrographic Study of Late Classic Maya Polychromes」, 2023",
+      "builtin:year-first": "2023, Daniela M. Alvarez, 「Ceramic Exchange Networks: a Petrographic Study of Late Classic Maya Polychromes」"
+    },
+    "citation": "Daniela M. Alvarez, 2023, 「Ceramic Exchange Networks: a Petrographic Study of Late Classic Maya Polychromes」",
+    "filenameEn": "Daniela M. Alvarez, 2023, “Ceramic Exchange Networks: a Petrographic Study of Late Classic Maya Polychromes”",
+    "citationEn": "Daniela M. Alvarez, 2023, “Ceramic Exchange Networks: a Petrographic Study of Late Classic Maya Polychromes”"
+  },
   "tests/fixtures/standard/jsonld-article-only.html @ unknown": {
     "metadata": {
       "authors": [

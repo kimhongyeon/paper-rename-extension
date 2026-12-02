@@ -110,13 +110,40 @@ const EXPECTED: Record<string, { fields: string[]; verdict: string }> = {
     verdict:
       '4.4: 새 쪽이 맞다. 영어 페이지에서는 og:site_name(사이트 이름)을 학술지로, meta[name=author](편집부)를 저자로 읽지 않는다.',
   },
+  'tests/fixtures/standard/intl-big-publisher.html': {
+    fields: ['author'],
+    verdict:
+      '4.11: 새 쪽이 맞다(영어 페이지라 한국어 규칙을 쓰지 않는다). legacy는 "성, 이름" 꼴 저자 칸을 쉼표로 나눠 한 사람을 둘로 셌다("Ferreira, Inês" → "Ferreira"·"Inês").',
+  },
+  'tests/fixtures/standard/intl-preprint.html': {
+    fields: ['author', 'containerTitle', 'DOI'],
+    verdict:
+      '4.11: 새 쪽이 맞다(영어 페이지라 한국어 규칙을 쓰지 않는다). legacy는 "성, 이름" 꼴 저자 칸을 쉼표로 나눠 한 사람을 둘로 셌다. 학술지는 legacy가 og:site_name("arXiv.org", 사이트 이름)을 썼고 새 쪽은 비운다(프리프린트라 학술지가 없다). doi.org 링크의 DOI는 휴리스틱 추출기가 맡아 표준 출처만으로는 없다(파이프라인 전체에서는 찾는다).',
+  },
+  'tests/fixtures/standard/intl-repository-eprints.html': {
+    fields: ['author'],
+    verdict:
+      '4.11: 새 쪽이 맞다(영어 페이지라 한국어 규칙을 쓰지 않는다). legacy는 "성, 이름" 꼴 저자 칸을 쉼표로 나눠 한 사람을 둘로 셌다("Lindqvist, E" → "Lindqvist"·"E").',
+  },
+  'tests/fixtures/standard/intl-repository-thesis.html': {
+    fields: ['author'],
+    verdict:
+      '4.11: 새 쪽이 맞다(영어 페이지라 한국어 규칙을 쓰지 않는다). legacy는 "성, 이름" 꼴 저자 칸을 쉼표로 나눠 한 사람을 둘로 셌다("Alvarez, Daniela M." → "Alvarez"·"Daniela M.").',
+  },
 };
 
 /**
  * 논문 페이지 판정이 달라지는 픽스처와 판정. 4.3에서 판정을 isScholarlyPage(citation_*·DC 추출기 + JSON-LD ScholarlyArticle)로 바꾸며
  * 4.2에 적었던 두 곳(jsonld-article-only: JSON-LD 경로가 없었다, coins-only: COinS로 참)이 legacy와 같아졌다.
  */
-const SCHOLARLY_EXPECTED: Record<string, { legacy: boolean; next: boolean; verdict: string }> = {};
+const SCHOLARLY_EXPECTED: Record<string, { legacy: boolean; next: boolean; verdict: string }> = {
+  'tests/fixtures/standard/intl-repository-eprints.html': {
+    legacy: false,
+    next: true,
+    verdict:
+      '4.11: 새 쪽이 맞고 크롬의 legacy와도 같다. 태그 이름이 대문자(DC.title·DC.creator·DC.date)인데 legacy는 CSS의 i 플래그로 대소문자를 가렸고, 테스트용 DOM(happy-dom)이 그 플래그를 무시해 여기서만 거짓이다(meta-tags.ts의 4.3 주석).',
+  },
+};
 
 describe('표준 출처: legacy 흐름과 새 파이프라인', () => {
   it.each(files)('%s', (file) => {

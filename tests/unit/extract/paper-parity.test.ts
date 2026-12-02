@@ -82,6 +82,26 @@ const EXPECTED: Record<string, { fields: string[]; verdict: string }> = {
     verdict:
       '4.4: 새 쪽이 맞다. 영어 페이지에서는 og:site_name(사이트 이름)을 학술지로, meta[name=author](편집부)를 저자로, 본문의 첫 연도(저작권 표시 1998)를 연도로 읽지 않는다.',
   },
+  'tests/fixtures/standard/intl-big-publisher.html': {
+    fields: ['authors'],
+    verdict:
+      '4.11: 새 쪽이 맞다(영어 페이지라 한국어 규칙을 쓰지 않는다). legacy는 "성, 이름" 꼴 저자 칸을 쉼표로 나눠 한 사람을 둘로 셌다("Ferreira, Inês" → "Ferreira"·"Inês").',
+  },
+  'tests/fixtures/standard/intl-preprint.html': {
+    fields: ['authors', 'journalName'],
+    verdict:
+      '4.11: 새 쪽이 맞다(영어 페이지라 한국어 규칙을 쓰지 않는다). legacy는 "성, 이름" 꼴 저자 칸을 쉼표로 나눠 한 사람을 둘로 셌다. 학술지는 legacy가 og:site_name("arXiv.org", 사이트 이름)을 썼고 새 쪽은 비운다(프리프린트라 학술지가 없다).',
+  },
+  'tests/fixtures/standard/intl-repository-eprints.html': {
+    fields: ['authors'],
+    verdict:
+      '4.11: 새 쪽이 맞다(영어 페이지라 한국어 규칙을 쓰지 않는다). legacy는 "성, 이름" 꼴 저자 칸을 쉼표로 나눠 한 사람을 둘로 셌다("Lindqvist, E" → "Lindqvist"·"E").',
+  },
+  'tests/fixtures/standard/intl-repository-thesis.html': {
+    fields: ['authors'],
+    verdict:
+      '4.11: 새 쪽이 맞다(영어 페이지라 한국어 규칙을 쓰지 않는다). legacy는 "성, 이름" 꼴 저자 칸을 쉼표로 나눠 한 사람을 둘로 셌다("Alvarez, Daniela M." → "Alvarez"·"Daniela M.").',
+  },
 };
 
 describe('논문 추출: legacy extractFromDocument와 파이프라인', () => {

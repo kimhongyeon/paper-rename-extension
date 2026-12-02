@@ -1,4 +1,70 @@
 {
+  "tests/fixtures/paper/academia.html @ academia": {
+    "metadata": {
+      "authors": [],
+      "doi": "10.5555/CEL.2025.0417",
+      "issue": "",
+      "journalName": "Coastal Engineering Letters",
+      "language": "en",
+      "originalFilename": "",
+      "pageFirst": "",
+      "pageLast": "",
+      "pageUrl": "https://www.academia.edu/150000001/Graph_neural_networks_for_coastal_sediment_transport_modelling",
+      "publisher": "",
+      "source": "unknown",
+      "thesisDegree": "",
+      "thesisDept": "",
+      "thesisInstitution": "",
+      "titleMain": "Graph neural networks for coastal sediment transport modelling",
+      "titleSub": "",
+      "volume": "",
+      "year": "2025"
+    },
+    "filename": {
+      "builtin:default": "2025, 「Graph neural networks for coastal sediment transport modelling」, 『Coastal Engineering Letters』",
+      "builtin:academic": "「Graph neural networks for coastal sediment transport modelling」, 『Coastal Engineering Letters』, 2025",
+      "builtin:apa": "(2025), 「Graph neural networks for coastal sediment transport modelling」, 『Coastal Engineering Letters』",
+      "builtin:chicago": "2025, 「Graph neural networks for coastal sediment transport modelling」, 『Coastal Engineering Letters』",
+      "builtin:ieee": "「Graph neural networks for coastal sediment transport modelling」, 『Coastal Engineering Letters』, 2025",
+      "builtin:year-first": "2025, 「Graph neural networks for coastal sediment transport modelling」"
+    },
+    "citation": "2025, 「Graph neural networks for coastal sediment transport modelling」, 『Coastal Engineering Letters』",
+    "filenameEn": "2025, “Graph neural networks for coastal sediment transport modelling”, Coastal Engineering Letters",
+    "citationEn": "2025, “Graph neural networks for coastal sediment transport modelling”, Coastal Engineering Letters"
+  },
+  "tests/fixtures/paper/academia.html @ unknown": {
+    "metadata": {
+      "authors": [],
+      "doi": "",
+      "issue": "",
+      "journalName": "",
+      "language": "en",
+      "originalFilename": "",
+      "pageFirst": "",
+      "pageLast": "",
+      "pageUrl": "https://journal.example.org/article/view/1",
+      "publisher": "",
+      "source": "unknown",
+      "thesisDegree": "",
+      "thesisDept": "",
+      "thesisInstitution": "",
+      "titleMain": "Graph neural networks for coastal sediment transport modelling",
+      "titleSub": "",
+      "volume": "",
+      "year": ""
+    },
+    "filename": {
+      "builtin:default": "「Graph neural networks for coastal sediment transport modelling」",
+      "builtin:academic": "「Graph neural networks for coastal sediment transport modelling」",
+      "builtin:apa": "「Graph neural networks for coastal sediment transport modelling」",
+      "builtin:chicago": "「Graph neural networks for coastal sediment transport modelling」",
+      "builtin:ieee": "「Graph neural networks for coastal sediment transport modelling」",
+      "builtin:year-first": "「Graph neural networks for coastal sediment transport modelling」"
+    },
+    "citation": "「Graph neural networks for coastal sediment transport modelling」",
+    "filenameEn": "“Graph neural networks for coastal sediment transport modelling”",
+    "citationEn": "“Graph neural networks for coastal sediment transport modelling”"
+  },
   "tests/fixtures/paper/dbpia-real.html @ dbpia": {
     "metadata": {
       "authors": [

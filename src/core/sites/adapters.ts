@@ -190,6 +190,29 @@ const DETAILS: ReadonlyArray<readonly [string, AdapterDetails]> = [
       },
     },
   ],
+  // 아카데미아(4.10, 실제 화면 V13). 서지 메타 태그가 없어 화면에서 읽는다: 제목 h1, 머리의 "연도, 학술지" 줄,
+  // "Paper details"의 DOI 글자. 머리의 이름은 올린 사람이라(논문의 첫 저자가 아닐 수 있다) 저자로 읽지 않는다(DOI로 Crossref가 채운다).
+  // 논문 화면은 www.academia.edu/<번호>/<제목>뿐이다: 대학 하위 도메인(<학교>.academia.edu)은 사람 프로필이고 다른 논문들의
+  // 첨부 링크가 늘어선다. 클래스는 해시가 붙은 CSS 모듈 이름이라 앞부분(HeroCenteredHeader)으로만 고른다.
+  [
+    'academia',
+    {
+      match: { urls: [{ host: 'academia\\.edu' }] },
+      pages: { detail: [{ host: '^www\\.academia\\.edu$', path: '^/\\d+(?:/|$)' }] },
+      fields: {
+        title: [{ selector: '[class*="HeroCenteredHeader"] h1' }, { selector: 'h1' }],
+        year: [{ selector: '[class*="HeroCenteredHeader"] bdi', all: true, pattern: '(?:^|;)\\s*((?:19|20)\\d{2}),' }],
+        containerTitle: [
+          {
+            selector: '[class*="HeroCenteredHeader"] bdi',
+            all: true,
+            pattern: '(?:^|;)\\s*(?:19|20)\\d{2},\\s*([^;]+)',
+          },
+        ],
+        DOI: [{ selector: 'p', all: true, pattern: 'DOI:\\s*(10\\.\\d{4,9}/[^\\s;]+)' }],
+      },
+    },
+  ],
   // 국가유산(보고서). legacySource는 report-content의 출처 이름(4.7 전 sourceName). nihc·gogung은 콘텐츠 스크립트가 없어
   // 이름이 없다. 문화유산 포털은 국가유산청(khs.go.kr)과 PDF 서버(heritage-files)까지 'heritage'다.
   [

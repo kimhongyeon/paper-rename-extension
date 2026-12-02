@@ -67,8 +67,9 @@ export const SITES: readonly SiteEntry[] = [
   // 대학별 dCollection(dcollection.<대학>.ac.kr)은 기본 등록하지 않는다(사용자 허용, PLAN.md 2.2절).
   { id: 'dcollection', kind: 'paper', domains: ['dcollection.net'] },
   { id: 'google-scholar', kind: 'paper', domains: GOOGLE_SCHOLAR_DOMAINS },
-  // 해외 학술 사이트(PLAN.md 2.2·10.4). 4.9에서 등록했다.
+  // 해외 학술 사이트(PLAN.md 2.2·10.4). 리서치게이트는 4.9, 아카데미아는 4.10에서 등록했다.
   { id: 'researchgate', kind: 'paper', domains: ['researchgate.net'] },
+  { id: 'academia', kind: 'paper', domains: ['academia.edu'] },
   // 국가유산 (원본 REPORT 정규식에서 옮김. nihc·gogung·nch는 콘텐츠 스크립트가 없었지만 논문 쪽이 손을 떼는 대상이다)
   { id: 'heritage', kind: 'report', domains: ['heritage.go.kr'] },
   { id: 'nrich', kind: 'report', domains: ['nrich.go.kr'], httpHosts: ['portal.nrich.go.kr'] },

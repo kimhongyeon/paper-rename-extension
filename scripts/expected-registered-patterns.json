@@ -81,6 +81,8 @@
   "https://*.scholar.google.com.mx/*",
   "https://researchgate.net/*",
   "https://*.researchgate.net/*",
+  "https://academia.edu/*",
+  "https://*.academia.edu/*",
   "https://heritage.go.kr/*",
   "https://*.heritage.go.kr/*",
   "https://nrich.go.kr/*",

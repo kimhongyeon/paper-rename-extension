@@ -45,6 +45,11 @@ const cases = files.flatMap((file) => {
 
 /** 달라지는 픽스처(모르는 사이트 주소에서)와 판정 */
 const EXPECTED: Record<string, { fields: string[]; verdict: string }> = {
+  'tests/fixtures/paper/academia.html': {
+    fields: ['year'],
+    verdict:
+      '4.10(모르는 사이트 주소에서): 새 쪽이 맞다. 영어 페이지라 본문의 첫 연도를 연도로 읽지 않는다(en-og-only와 같은 판정). 아카데미아 주소에서는 어댑터가 머리의 "연도, 학술지" 줄에서 읽는다(골든).',
+  },
   'tests/fixtures/paper/researchgate.html': {
     fields: ['journalName', 'year'],
     verdict:

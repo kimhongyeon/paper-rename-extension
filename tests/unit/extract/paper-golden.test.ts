@@ -30,6 +30,7 @@ const SITE_URLS: Record<string, string> = {
   dcollection: 'https://scholar.dcollection.net/srch/srchDetail/200000611177',
   researchgate:
     'https://www.researchgate.net/publication/390000001_Graph_neural_networks_for_coastal_sediment_transport_modelling',
+  academia: 'https://www.academia.edu/150000001/Graph_neural_networks_for_coastal_sediment_transport_modelling',
 };
 const UNKNOWN_URL = 'https://journal.example.org/article/view/1';
 

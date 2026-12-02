@@ -51,6 +51,7 @@ import {
 } from '../../core/sites/adapter-match';
 import { builtinAdapters } from '../../core/sites/adapters';
 import { extractPaper } from '../../core/extract/paper';
+import { readScholarRow } from '../../core/extract/sites/scholar-row';
 import { isScholarlyPage } from '../../core/extract/scholarly';
 import { toPaperMetadata } from '../../core/model/convert';
 import {
@@ -389,33 +390,18 @@ function mergePreferExtra(base, extra) {
   return next;
 }
 
-function parseScholarResultRow(container, pageUrl) {
+// 4.8: 행 읽기는 사이트 어댑터의 코드 모듈(core/extract/sites/scholar-row)로 옮겼다. 여기서는 제목을 나누고 정리만 한다.
+// rule이 없으면 구글 스칼라 어댑터의 listRow를 쓴다.
+const SCHOLAR_LIST_ROW = builtinAdapters().find((adapter) => adapter.id === 'google-scholar')?.spec.listRow;
+function parseScholarResultRow(container, pageUrl, rule = SCHOLAR_LIST_ROW) {
   const out = blankMetadata(SOURCES.UNKNOWN || 'unknown', pageUrl || '');
-  if (!container || typeof container.querySelector !== 'function') return out;
-  const titleNode = container.querySelector('.gs_rt, h3');
-  const byline = container.querySelector('.gs_a');
-  if (!titleNode) return out;
-  const title = cleanValue(textOf(titleNode))
-    .replace(/^(?:\[[^\]]{1,12}\]\s*)+/, '')
-    .trim();
-  if (isUsableTitle(title)) Object.assign(out, splitTitle(title));
-  const parts = cleanValue(textOf(byline)).split(/\s+[-–]\s+/);
-  if (parts[0]) {
-    out.authors = parts[0]
-      .split(/\s*,\s*/)
-      .map((name) => cleanValue(name.replace(/…|\.\.\.$/g, '')))
-      .filter((name) => name && name.length <= 40);
-  }
-  if (parts.length >= 3) {
-    const venue = parts.slice(1, -1).join(' - ');
-    const yearMatch = venue.match(/(?:^|[,\s])((?:19|20)\d{2})(?:$|[,\s])/);
-    if (yearMatch) out.year = yearMatch[1];
-    const journal = cleanValue(venue.replace(/,?\s*(?:19|20)\d{2}\s*$/, '').replace(/…$/, ''));
-    if (journal && !/^(?:19|20)\d{2}$/.test(journal)) out.journalName = journal;
-  } else if (parts.length === 2) {
-    const yearMatch = parts[1].match(/((?:19|20)\d{2})/);
-    if (yearMatch) out.year = yearMatch[1];
-  }
+  if (!container || typeof container.querySelector !== 'function' || !rule) return out;
+  const row = readScholarRow(container, rule);
+  if (!row) return out;
+  if (isUsableTitle(row.title)) Object.assign(out, splitTitle(row.title));
+  if (row.authors.length) out.authors = row.authors;
+  if (row.year) out.year = row.year;
+  if (row.journal) out.journalName = row.journal;
   return normalizeMetadata(out);
 }
 

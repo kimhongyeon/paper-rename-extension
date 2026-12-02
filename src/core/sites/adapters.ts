@@ -161,6 +161,9 @@ const DETAILS: ReadonlyArray<readonly [string, AdapterDetails]> = [
     {
       match: { urls: [{ host: 'scholar\\.google' }] },
       pages: { main: [{ pathIs: ['/', '/schhp'] }], list: [{ path: '^/scholar$' }] },
+      // 결과 한 줄 단위로 읽는다(4.8). 선택자는 legacy 콘텐츠 스크립트·parseScholarResultRow와 같다.
+      listRow: { row: '.gs_r, .gs_scl, .gs_or', title: '.gs_rt, h3', byline: '.gs_a' },
+      modules: ['scholar-row'],
     },
   ],
   // 국가유산(보고서). legacySource는 report-content의 출처 이름(4.7 전 sourceName). nihc·gogung은 콘텐츠 스크립트가 없어

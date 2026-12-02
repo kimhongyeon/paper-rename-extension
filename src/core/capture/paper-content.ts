@@ -2,6 +2,7 @@
 // 원본: legacy-paper/src/content.js → src/legacy/paper/content-core.ts(1단계) → 여기(2.18, 타입을 붙여 옮김).
 // 상태 없는 컨트롤 판정과 상세 페이지 가져오기는 core/capture/paper-capture에 있다. 리스너 등록 순서는 그대로 둔다
 // (켜짐 확인이 클릭 리스너보다 먼저). @ts-nocheck인 legacy 모듈(metadata)은 쓰는 함수의 모양을 적어 쓴다(파일명 규칙은 3.12부터 core).
+import { scholarListRowFor } from '../extract/sites/scholar-row';
 import {
   createPaperControlReader,
   detailUrlFromContainer,
@@ -57,7 +58,7 @@ interface PaperMetadataApi {
   isUsableTitle(title: unknown): boolean;
   normalizeSpaces(value: unknown): string;
   parseResultText(text: unknown, source?: unknown, options?: unknown): PaperMetadata;
-  parseScholarResultRow(row: unknown, url?: unknown): PaperMetadata;
+  parseScholarResultRow(row: unknown, url?: unknown, rule?: unknown): PaperMetadata;
   pathSignatureSource(url?: unknown): string;
 }
 // 이름으로 가져와 쓰는 함수만 번들에 남게 한다(모듈 객체를 통째로 넘기면 3.4의 새 엔진까지 콘텐츠 스크립트에 들어간다).
@@ -317,10 +318,6 @@ export function startPaperContent() {
     );
   }
 
-  function isGoogleScholarPage() {
-    return /(?:^|\.)scholar\.google\.[a-z.]+$/i.test(location.hostname) || /scholar[-.]google/i.test(location.hostname);
-  }
-
   function isGenericPageMetadata(metadata: PaperMetadata | null | undefined): boolean {
     const title = normalizeSpaces(metadata && metadata.titleMain);
     const authors = (
@@ -401,9 +398,11 @@ export function startPaperContent() {
     knownContainer?: ControlLike | null,
   ): PaperMetadata {
     // Google 학술검색: 결과 한 줄 단위로 제목·저자·학술지를 읽는다.
-    if (isGoogleScholarPage()) {
-      const row = safeClosest(control, '.gs_r, .gs_scl, .gs_or');
-      const parsed = row ? metadataModule.parseScholarResultRow(row, location.href) : null;
+    // 4.8: 결과 행 모듈(scholar-row)을 쓰는 사이트인지는 호스트 정규식 대신 사이트 어댑터의 listRow로 정한다.
+    const listRow = scholarListRowFor(location.href);
+    if (listRow) {
+      const row = safeClosest(control, listRow.row);
+      const parsed = row ? metadataModule.parseScholarResultRow(row, location.href, listRow) : null;
       if (parsed && parsed.titleMain) return parsed;
     }
     const current = getCurrentMetadata();

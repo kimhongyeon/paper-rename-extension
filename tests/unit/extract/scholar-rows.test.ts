@@ -5,7 +5,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parseScholarResultRow } from '../../../src/legacy/paper/metadata';
-import { legacyParseScholarResultRow } from '../../helpers/legacy-scholar-rules';
+import { scholarListRowFor } from '../../../src/core/extract/sites/scholar-row';
+import { legacyIsGoogleScholarHost, legacyParseScholarResultRow } from '../../helpers/legacy-scholar-rules';
 
 const PAGE_URL = 'https://scholar.google.com/scholar?hl=ko&q=x';
 const doc = new DOMParser().parseFromString(
@@ -50,5 +51,28 @@ describe('구글 스칼라 결과 행', () => {
       journalName: '중부고고학회 학술발표회',
       year: '2011',
     });
+  });
+});
+
+describe('결과 행을 읽는 화면(4.8: 호스트 정규식 → 어댑터의 listRow)', () => {
+  const SAME = [
+    'https://scholar.google.com/scholar?q=x',
+    'https://scholar.google.co.kr/scholar?hl=ko&q=x',
+    'https://scholar.google.de/',
+    'https://scholar-google-com.libproxy.univ.ac.kr/scholar?q=x',
+    'https://scholar.google.com.libproxy.univ.ac.kr/scholar?q=x',
+    'https://scholar.googleusercontent.com/scholar?q=cache:x',
+    'https://www.google.com/search?q=x',
+    'https://www.riss.kr/search/Search.do',
+    'https://journal.example.org/article/1',
+  ];
+  it.each(SAME)('%s: 4.8 전과 같다', (url) => {
+    expect(Boolean(scholarListRowFor(url))).toBe(legacyIsGoogleScholarHost(new URL(url).hostname));
+  });
+
+  it('경로 프록시(/_Lib_Proxy_Url/…)의 스칼라 화면도 결과 행을 읽는다(4.8에서 달라짐, 결정)', () => {
+    const url = 'https://libproxy.univ.ac.kr/_Lib_Proxy_Url/https://scholar.google.com/scholar?q=x';
+    expect(legacyIsGoogleScholarHost(new URL(url).hostname)).toBe(false);
+    expect(scholarListRowFor(url)).toEqual({ row: '.gs_r, .gs_scl, .gs_or', title: '.gs_rt, h3', byline: '.gs_a' });
   });
 });

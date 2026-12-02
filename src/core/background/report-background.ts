@@ -10,6 +10,7 @@ import { isSaneReportContext } from '../messaging/guard';
 import { hostMatchesDomain } from '../sites/registry';
 import { isRuntimeSettingsKey, loadRuntimeConfig, type RuntimeConfig } from '../config/runtime-settings';
 import * as constants from '../../legacy/report/constants';
+import { actionTitle, APP_NAMES } from '../config/app';
 import { renderReportFilename } from '../format/filename';
 import { reportFilenameFromUrl } from '../format/file-name-parts';
 import { withDerivedContext } from '../format/report-context';
@@ -70,7 +71,6 @@ export function createReportBackground(options: CreateReportBackgroundOptions = 
   const EMINWON_HOST = constants.HOSTS.EMINWON;
   const EMINWON_SOURCE = constants.SOURCES.EMINWON;
   const DOWNLOAD_DEBUG_PREFIX = '[archreport]';
-  const OWN_EXTENSION_NAME = constants.COEXISTENCE.OWN_EXTENSION_NAME;
 
   let settingsCache = defaultReportSettings();
   // 수집한 보고서 정보, 탭 출처, ZIP 다운로드 상태. 상태는 이 인스턴스가 갖고 core 모듈에 넘긴다(2.18).
@@ -282,7 +282,7 @@ export function createReportBackground(options: CreateReportBackgroundOptions = 
     }
     if (chrome.action.setTitle) {
       chrome.action.setTitle({
-        title: enabled ? constants.ACTION.DEFAULT_TITLE : constants.ACTION.DISABLED_TITLE,
+        title: actionTitle(!enabled),
       });
     }
   }
@@ -334,7 +334,8 @@ export function createReportBackground(options: CreateReportBackgroundOptions = 
     // byExtensionId/Name identify the initiator, not a filename-changing extension.
     if (item && item.byExtensionId && hasChromeApi(['runtime', 'id'])) return item.byExtensionId !== chrome.runtime.id;
     const name = String((item && item.byExtensionName) || '').trim();
-    return Boolean(name) && !name.includes(OWN_EXTENSION_NAME);
+    // 4.12: 크롬은 확장 이름을 브라우저 언어로 준다. 우리 이름(ko·en) 어느 쪽이든 우리 다운로드다.
+    return Boolean(name) && !Object.values(APP_NAMES).some((own) => name.includes(own));
   }
 
   function isAcademicHostDownload(item: DownloadItemLike | null | undefined): boolean {

@@ -1,6 +1,5 @@
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'wxt';
-import { APP_DESCRIPTION, APP_NAME } from './src/core/config/app';
 import { registeredMatchPatterns } from './src/core/sites/registry';
 
 // 2.10(PLAN.md S8.1): 콘텐츠 스크립트와 필수 호스트 권한은 등록 사이트로 한정한다.
@@ -27,12 +26,14 @@ export default defineConfig({
   outDir: E2E ? '.output-e2e' : '.output',
   imports: false,
   // 3.8(PLAN.md 9.5): 팝업·옵션 화면은 React로 쓴다. 콘텐츠 스크립트·백그라운드에서는 React를 import하지 않는다.
-  modules: ['@wxt-dev/module-react'],
+  // 4.12: 화면 문자열은 src/locales/<언어>.yml(@wxt-dev/i18n). 언어는 브라우저 언어를 따른다(browser.i18n은 언어를 고를 수 없다).
+  modules: ['@wxt-dev/module-react', '@wxt-dev/i18n/module'],
   // Tailwind CSS v4: tailwindcss를 import하는 CSS(src/ui/styles/app.css)만 처리한다. 콘텐츠 스크립트에는 CSS를 넣지 않는다.
   vite: () => ({ plugins: [tailwindcss()] }),
   manifest: {
-    name: APP_NAME,
-    description: APP_DESCRIPTION,
+    default_locale: 'ko',
+    name: '__MSG_extName__',
+    description: '__MSG_extDescription__',
     permissions: ['downloads', 'storage', 'activeTab', 'scripting'],
     host_permissions: [...registeredMatchPatterns(), ...(E2E ? E2E_TEST_HOST_PATTERNS : [])],
     // HTTP는 HTTP 학교 프록시와 로컬 LLM 주소(11.8) 때문이다.
@@ -44,7 +45,7 @@ export default defineConfig({
       128: 'icons/icon-128.png',
     },
     action: {
-      default_title: APP_NAME,
+      default_title: '__MSG_extName__',
       default_icon: {
         16: 'icons/icon-16.png',
         32: 'icons/icon-32.png',

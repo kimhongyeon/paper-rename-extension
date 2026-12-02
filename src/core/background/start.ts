@@ -2,7 +2,7 @@
 // 두 확장이 따로 있던 시절 coop.js의 chooseFinal·handleDetermining이 하던 일을 한 확장 안에서 한다.
 import { runDecision, type LegacyDecide } from '../download/run-decision';
 import type { FilenameSuggestion } from '../download/suggestion';
-import { ACTION_STATE } from '../config/app';
+import { ACTION_STATE, actionTitle } from '../config/app';
 import { ALLOWED_SITES_WAIT_MS } from '../config/timing';
 import { guardMessage } from '../messaging/guard';
 import { messageSide } from '../messaging/messages';
@@ -112,7 +112,7 @@ export function createActionState(api: ExtensionApi) {
     const off = !enabled.paper && !enabled.report;
     api.action?.setBadgeText?.({ text: off ? ACTION_STATE.OFF_BADGE_TEXT : '' });
     api.action?.setBadgeBackgroundColor?.({ color: ACTION_STATE.OFF_BADGE_COLOR });
-    api.action?.setTitle?.({ title: off ? ACTION_STATE.DISABLED_TITLE : ACTION_STATE.DEFAULT_TITLE });
+    api.action?.setTitle?.({ title: actionTitle(off) });
   };
   return {
     report: (side: keyof Sides, value: boolean) => {

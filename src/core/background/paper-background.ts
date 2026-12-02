@@ -24,6 +24,7 @@ import { createPaperMatcher } from '../match/paper-matcher';
 import * as tabGraph from '../match/tab-graph';
 import { validTabId } from '../match/tab-graph';
 import * as constants from '../../legacy/paper/constants';
+import { actionTitle } from '../config/app';
 import { renderPaperFilename } from '../format/filename';
 import { paperFilenameFromUrl } from '../format/file-name-parts';
 import { defaultRuntimeConfig } from '../config/runtime-settings';
@@ -262,7 +263,7 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
     }
     if (chrome.action.setTitle) {
       chrome.action.setTitle({
-        title: enabled ? constants.ACTION.DEFAULT_TITLE : constants.ACTION.DISABLED_TITLE,
+        title: actionTitle(!enabled),
       });
     }
   }

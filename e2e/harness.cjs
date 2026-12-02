@@ -149,19 +149,22 @@ class CDP {
   }
 }
 
-async function launch({ extensions, downloadDir, hostRules }) {
+// 4.12: 확장 화면 언어는 브라우저 언어를 따른다. 기존 시나리오는 한국어 화면을 보므로 기본 ko로 띄운다(lang으로 바꾼다).
+async function launch({ extensions, downloadDir, hostRules, lang = 'ko' }) {
   const userDir = fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-profile-'));
   fs.mkdirSync(path.join(userDir, 'Default'), { recursive: true });
   fs.writeFileSync(
     path.join(userDir, 'Default', 'Preferences'),
     JSON.stringify({
       download: { default_directory: downloadDir, prompt_for_download: false, directory_upgrade: true },
+      intl: { accept_languages: lang, selected_languages: lang },
       savefile: { default_directory: downloadDir },
     }),
   );
   const port = 9300 + Math.floor(Math.random() * 600);
   const args = [
     '--headless=new',
+    `--lang=${lang}`,
     '--no-sandbox',
     '--ignore-certificate-errors',
     '--no-proxy-server',
@@ -174,12 +177,14 @@ async function launch({ extensions, downloadDir, hostRules }) {
       : []),
     `--host-resolver-rules=${hostRules || HOSTS.map((h) => `MAP ${h} 127.0.0.1:${PORT}`).join(', ')}`,
     '--disable-features=HttpsUpgrades,HttpsFirstModeV2ForEngagedSites,HttpsFirstBalancedMode',
-    'about:blank',
+    // macOS의 크롬은 --lang를 보지 않고 AppleLanguages(앱 기본값)를 본다. 명령줄 인자로 그 값을 준다. 헤드리스는 시작 대상을
+    // 하나만 받는데 "(ko)"가 대상으로 읽히므로 about:blank 대신 그것 하나만 둔다.
+    ...(process.platform === 'darwin' ? ['-AppleLanguages', `(${lang})`] : ['about:blank']),
   ];
   const proc = spawn(CHROME, args, {
     detached: true,
     stdio: ['ignore', 'ignore', 'pipe'],
-    env: Object.assign({}, process.env, { LANG: 'C.UTF-8', LC_ALL: 'C.UTF-8' }),
+    env: Object.assign({}, process.env, { LANG: 'C.UTF-8', LC_ALL: 'C.UTF-8', LANGUAGE: lang }),
   });
   const entry = { proc, userDir };
   live.add(entry);

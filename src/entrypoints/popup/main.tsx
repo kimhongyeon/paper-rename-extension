@@ -2,8 +2,11 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import '../../ui/styles/app.css';
+import { applyDocumentLocale, t } from '../../ui/i18n';
 import { browserPopupApi } from '../../ui/popup/api';
 import { App } from '../../ui/popup/App';
+
+applyDocumentLocale(t('extName'));
 
 createRoot(document.getElementById('root') as HTMLElement).render(
   <StrictMode>

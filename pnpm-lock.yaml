@@ -185,6 +185,9 @@ importers:
 
   .:
     dependencies:
+      '@wxt-dev/i18n':
+        specifier: ^0.2.9
+        version: 0.2.9(wxt@0.21.5(eslint@10.16.0(jiti@2.7.0))(rolldown@1.3.4)(typescript@6.0.3)(vite@8.4.0(@types/node@26.6.11)(jiti@2.7.0)))
       react:
         specifier: ^19.3.1
         version: 19.3.1
@@ -809,6 +812,14 @@ packages:
 
   '@wxt-dev/browser@0.3.9':
     resolution: {integrity: sha512-eo/1fT1ZjO555uULpMJRQn+y56eWd+vv5SHaMaBhHx7Jo/51lZP8cRDn1Bnpf4WR3svz/2GOMceJ9WTG1XwNPQ==}
+
+  '@wxt-dev/i18n@0.2.9':
+    resolution: {integrity: sha512-ik5ilk10s6IyQdIqkJY2D+TT5XLGrDsv5tNp92V+WxSwRMjo0czAKJXDSGW2JK8+Wc42R1ZAWi0/bsbkYw4paw==}
+    peerDependencies:
+      wxt: '>=0.19.7'
+    peerDependenciesMeta:
+      wxt:
+        optional: true
 
   '@wxt-dev/module-react@1.2.2':
     resolution: {integrity: sha512-+lRLi1r9dAXpLySWSIWHLJ1h/nFzR20iQnx3RNrKyA6oJg4+ClOluVXozHjfPg9Okfy/umtffiOopGayASrg6w==}
@@ -2446,6 +2457,15 @@ snapshots:
   '@wxt-dev/browser@0.3.9':
     dependencies:
       '@types/har-format': 1.2.16
+
+  '@wxt-dev/i18n@0.2.9(wxt@0.21.5(eslint@10.16.0(jiti@2.7.0))(rolldown@1.3.4)(typescript@6.0.3)(vite@8.4.0(@types/node@26.6.11)(jiti@2.7.0)))':
+    dependencies:
+      '@wxt-dev/browser': 0.3.9
+      chokidar: 5.0.0
+      confbox: 0.2.4
+      tinyglobby: 0.2.17
+    optionalDependencies:
+      wxt: 0.21.5(eslint@10.16.0(jiti@2.7.0))(rolldown@1.3.4)(typescript@6.0.3)(vite@8.4.0(@types/node@26.6.11)(jiti@2.7.0))
 
   '@wxt-dev/module-react@1.2.2(vite@8.4.0(@types/node@26.6.11)(jiti@2.7.0))(wxt@0.21.5(eslint@10.16.0(jiti@2.7.0))(rolldown@1.3.4)(typescript@6.0.3)(vite@8.4.0(@types/node@26.6.11)(jiti@2.7.0)))':
     dependencies:

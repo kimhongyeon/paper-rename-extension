@@ -51,8 +51,6 @@ const DEFAULT_SETTINGS = {
 const ACTION = {
   OFF_BADGE_TEXT: 'OFF',
   OFF_BADGE_COLOR: '#5f6368',
-  DEFAULT_TITLE: APP_TITLE,
-  DISABLED_TITLE: `${APP_TITLE} - 꺼짐`,
 };
 
 // 컨텍스트 보관 상한. 상세페이지를 한참 읽다가 내려받는 경우가 흔해 넉넉히 둔다.

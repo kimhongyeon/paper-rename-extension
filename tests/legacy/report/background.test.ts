@@ -640,6 +640,49 @@ it("background defers to another extension's renamed download", () => {
   }
 });
 
+// 4.12: 크롬은 byExtensionName을 브라우저 언어로 준다. 우리 이름이 영어(en)로 와도 다른 확장으로 보지 않는다.
+it.each(['논문·보고서 PDF 인용식 파일명', 'Citation-Style PDF Names for Papers and Reports'])(
+  'background does not defer to its own name in either UI language (%s)',
+  (ownName) => {
+    const filenameEvent = fakeChromeEvent();
+    global.chrome = { downloads: { onDeterminingFilename: filenameEvent } };
+    try {
+      background._state.reset();
+      background._state.pendingContexts.push({
+        tabId: 12,
+        frameId: 0,
+        context: {
+          source: 'heritage',
+          reportTitle: 'Report',
+          year: '2026',
+          agency: 'Agency',
+          originalFilename: 'source.pdf',
+          downloadUrl: 'https://example.test/source.pdf',
+          pageUrl: 'https://www.heritage.go.kr/example',
+          capturedAt: Date.now(),
+        },
+      });
+      let suggestion;
+      decide(
+        {
+          id: 202,
+          tabId: 12,
+          filename: 'source.pdf',
+          url: 'https://example.test/source.pdf',
+          byExtensionName: ownName,
+        },
+        (value) => {
+          suggestion = value;
+        },
+      );
+      assert.ok(suggestion && /Agency, 2026, Report/.test(suggestion.filename), JSON.stringify(suggestion));
+    } finally {
+      background._state.reset();
+      delete global.chrome;
+    }
+  },
+);
+
 it('background defers on academic hosts even for same-tab contexts', () => {
   const filenameEvent = fakeChromeEvent();
   global.chrome = {

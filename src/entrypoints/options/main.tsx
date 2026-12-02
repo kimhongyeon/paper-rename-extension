@@ -2,7 +2,10 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import '../../ui/styles/app.css';
+import { applyDocumentLocale, t } from '../../ui/i18n';
 import { OptionsApp } from '../../ui/options/OptionsApp';
+
+applyDocumentLocale(t('optionsTitle'));
 
 createRoot(document.getElementById('root') as HTMLElement).render(
   <StrictMode>

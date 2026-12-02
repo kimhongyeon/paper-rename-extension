@@ -1,0 +1,6 @@
+# UI strings (English). Keys must match ko.yml. The English name is provisional, like the Korean one (PLAN.md D2).
+extName: Citation-Style PDF Names for Papers and Reports
+extDescription: Saves academic paper and Korean heritage report PDFs under citation-style file names.
+optionsTitle: Citation-Style PDF Names Settings
+uiLanguage: en
+actionOff: off

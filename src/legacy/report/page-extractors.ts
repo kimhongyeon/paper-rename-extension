@@ -682,7 +682,8 @@ function isRelaxedTextDownloadControl(control: ControlElement): ControlData | nu
   return relaxedDownloadControlForHost(control, hostForControl(control));
 }
 
-function parseDownloadControl(control: ControlElement | null | undefined): ControlData | null {
+// 4.7: 호스트를 인수로도 받는다(비교 테스트. 빠지면 legacy처럼 컨트롤의 문서에서 읽는다).
+function parseDownloadControl(control: ControlElement | null | undefined, hostname?: string): ControlData | null {
   if (!control) {
     return null;
   }
@@ -728,7 +729,8 @@ function parseDownloadControl(control: ControlElement | null | undefined): Contr
     };
   }
 
-  const relaxed = isRelaxedTextDownloadControl(control);
+  const relaxed =
+    hostname === undefined ? isRelaxedTextDownloadControl(control) : relaxedDownloadControlForHost(control, hostname);
   if (relaxed) {
     return relaxed;
   }
@@ -796,7 +798,7 @@ function inferSequenceNumberForDownload(
   return index >= 0 ? String(index + 1) : '';
 }
 
-function isDownloadControl(control: ControlElement | null | undefined): boolean {
+function isDownloadControl(control: ControlElement | null | undefined, hostname?: string): boolean {
   if (!control) {
     return false;
   }
@@ -813,8 +815,40 @@ function isDownloadControl(control: ControlElement | null | undefined): boolean 
     source.includes('fileDownload') ||
     (text.includes('다운로드') &&
       (source.includes('includeFileDownLoad') || source.includes('download') || source.includes('file'))) ||
-    Boolean(isRelaxedTextDownloadControl(control)),
+    Boolean(
+      hostname === undefined ? isRelaxedTextDownloadControl(control) : relaxedDownloadControlForHost(control, hostname),
+    ),
   );
+}
+
+// 보고서 출처 이름(4.7에서 report-content의 sourceName을 꺼냈다. 본문은 그대로).
+const SOURCE_HOSTS = {
+  HERITAGE: 'heritage.go.kr',
+  HERITAGE_IP: '116.67.83.213',
+  KHS: 'khs.go.kr',
+  EMINWON: 'e-minwon.go.kr',
+  NRICH: 'nrich.go.kr',
+  CIHC: 'cihc.or.kr',
+  IHA: 'iha.go.kr',
+};
+
+function reportSourceForHost(host: string): string {
+  if (host.includes(SOURCE_HOSTS.NRICH)) {
+    return 'nrich';
+  }
+  if (host.includes(SOURCE_HOSTS.EMINWON)) {
+    return 'e-minwon';
+  }
+  if (host.includes(SOURCE_HOSTS.CIHC)) {
+    return 'cihc';
+  }
+  if (host.includes(SOURCE_HOSTS.IHA)) {
+    return 'iha';
+  }
+  if (host === SOURCE_HOSTS.HERITAGE_IP || host.includes(SOURCE_HOSTS.HERITAGE) || host.includes(SOURCE_HOSTS.KHS)) {
+    return 'heritage';
+  }
+  return 'unknown';
 }
 
 export {
@@ -839,5 +873,6 @@ export {
   parseJsCallArgs,
   parseRaonUploadedFiles,
   relaxedDownloadControlForHost,
+  reportSourceForHost,
   stripTags,
 };

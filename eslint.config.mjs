@@ -58,7 +58,12 @@ export default tseslint.config(
     // 1단계에서 그대로 옮긴 코드. 2~4단계에서 해소하며 줄여 간다.
     // 코드를 고치지 않고 옮기는 것이 원칙이라 원본에 있던 문제는 경고로만 남긴다.
     // tests/helpers/legacy-site-rules: 4.6 전 legacy 사이트 판정을 그대로 얼려 둔 사본.
-    files: ['src/legacy/**', 'tests/legacy/**', 'tests/helpers/legacy-site-rules.ts'],
+    files: [
+      'src/legacy/**',
+      'tests/legacy/**',
+      'tests/helpers/legacy-site-rules.ts',
+      'tests/helpers/legacy-report-rules.ts',
+    ],
     rules: {
       'no-empty': 'warn',
       '@typescript-eslint/no-explicit-any': 'warn',

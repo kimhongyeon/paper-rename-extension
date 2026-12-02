@@ -80,6 +80,7 @@ interface ReportExtractorsApi {
   isDownloadControl(control: unknown): boolean;
   normalizeSpaces(value: unknown): string;
   parseDownloadControl(control: unknown): ControlData | null;
+  reportSourceForHost(host: string): string;
 }
 /** 보고서 컨텍스트 정리 함수의 모양(core/format/report-context) */
 interface ReportFilenameApi {
@@ -205,27 +206,7 @@ export function startReportContent() {
   }
 
   function sourceName() {
-    const host = location.hostname;
-    if (host.includes(constants.HOSTS.NRICH)) {
-      return constants.SOURCES.NRICH;
-    }
-    if (host.includes(constants.HOSTS.EMINWON)) {
-      return constants.SOURCES.EMINWON;
-    }
-    if (host.includes(constants.HOSTS.CIHC)) {
-      return constants.SOURCES.CIHC;
-    }
-    if (host.includes(constants.HOSTS.IHA)) {
-      return constants.SOURCES.IHA;
-    }
-    if (
-      host === constants.HOSTS.HERITAGE_IP ||
-      host.includes(constants.HOSTS.HERITAGE) ||
-      host.includes(constants.HOSTS.KHS)
-    ) {
-      return constants.SOURCES.HERITAGE;
-    }
-    return constants.SOURCES.UNKNOWN;
+    return extractors.reportSourceForHost(location.hostname);
   }
 
   function hasRaonUploadControls(doc?: Document | null): boolean {

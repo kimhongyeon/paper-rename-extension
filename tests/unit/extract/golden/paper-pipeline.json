@@ -645,6 +645,72 @@
     "filenameEn": "문하린, 2022, “지역 문화 연구의 자료화 방안”, 인문사회연구 14(1), 한국인문사회학회",
     "citationEn": "문하린, 2022, “지역 문화 연구의 자료화 방안”, 인문사회연구 14(1), 한국인문사회학회, pp. 9-27"
   },
+  "tests/fixtures/paper/researchgate.html @ researchgate": {
+    "metadata": {
+      "authors": [],
+      "doi": "10.5555/cel.2025.0417",
+      "issue": "",
+      "journalName": "Coastal Engineering Letters",
+      "language": "en",
+      "originalFilename": "",
+      "pageFirst": "",
+      "pageLast": "",
+      "pageUrl": "https://www.researchgate.net/publication/390000001_Graph_neural_networks_for_coastal_sediment_transport_modelling",
+      "publisher": "",
+      "source": "unknown",
+      "thesisDegree": "",
+      "thesisDept": "",
+      "thesisInstitution": "",
+      "titleMain": "Graph neural networks for coastal sediment transport modelling",
+      "titleSub": "",
+      "volume": "",
+      "year": "2025"
+    },
+    "filename": {
+      "builtin:default": "2025, 「Graph neural networks for coastal sediment transport modelling」, 『Coastal Engineering Letters』",
+      "builtin:academic": "「Graph neural networks for coastal sediment transport modelling」, 『Coastal Engineering Letters』, 2025",
+      "builtin:apa": "(2025), 「Graph neural networks for coastal sediment transport modelling」, 『Coastal Engineering Letters』",
+      "builtin:chicago": "2025, 「Graph neural networks for coastal sediment transport modelling」, 『Coastal Engineering Letters』",
+      "builtin:ieee": "「Graph neural networks for coastal sediment transport modelling」, 『Coastal Engineering Letters』, 2025",
+      "builtin:year-first": "2025, 「Graph neural networks for coastal sediment transport modelling」"
+    },
+    "citation": "2025, 「Graph neural networks for coastal sediment transport modelling」, 『Coastal Engineering Letters』",
+    "filenameEn": "2025, “Graph neural networks for coastal sediment transport modelling”, Coastal Engineering Letters",
+    "citationEn": "2025, “Graph neural networks for coastal sediment transport modelling”, Coastal Engineering Letters"
+  },
+  "tests/fixtures/paper/researchgate.html @ unknown": {
+    "metadata": {
+      "authors": [],
+      "doi": "10.5555/cel.2025.0417?urlappend=%3Futm_source%3Dresearchgate.net%26utm_medium%3Darticle",
+      "issue": "",
+      "journalName": "",
+      "language": "en",
+      "originalFilename": "",
+      "pageFirst": "",
+      "pageLast": "",
+      "pageUrl": "https://journal.example.org/article/view/1",
+      "publisher": "",
+      "source": "unknown",
+      "thesisDegree": "",
+      "thesisDept": "",
+      "thesisInstitution": "",
+      "titleMain": "(PDF) Graph neural networks for coastal sediment transport modelling",
+      "titleSub": "",
+      "volume": "",
+      "year": ""
+    },
+    "filename": {
+      "builtin:default": "「(PDF) Graph neural networks for coastal sediment transport modelling」",
+      "builtin:academic": "「(PDF) Graph neural networks for coastal sediment transport modelling」",
+      "builtin:apa": "「(PDF) Graph neural networks for coastal sediment transport modelling」",
+      "builtin:chicago": "「(PDF) Graph neural networks for coastal sediment transport modelling」",
+      "builtin:ieee": "「(PDF) Graph neural networks for coastal sediment transport modelling」",
+      "builtin:year-first": "「(PDF) Graph neural networks for coastal sediment transport modelling」"
+    },
+    "citation": "「(PDF) Graph neural networks for coastal sediment transport modelling」",
+    "filenameEn": "“(PDF) Graph neural networks for coastal sediment transport modelling”",
+    "citationEn": "“(PDF) Graph neural networks for coastal sediment transport modelling”"
+  },
   "tests/fixtures/paper/riss.html @ riss": {
     "metadata": {
       "authors": [

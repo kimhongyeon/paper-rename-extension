@@ -45,6 +45,11 @@ const cases = files.flatMap((file) => {
 
 /** 달라지는 픽스처(모르는 사이트 주소에서)와 판정 */
 const EXPECTED: Record<string, { fields: string[]; verdict: string }> = {
+  'tests/fixtures/paper/researchgate.html': {
+    fields: ['journalName', 'year'],
+    verdict:
+      '4.9(모르는 사이트 주소에서): 새 쪽이 맞다. 영어 페이지라 og:site_name("ResearchGate")을 학술지로, 본문의 첫 연도를 연도로 읽지 않는다(en-og-only와 같은 판정). 리서치게이트 주소에서는 어댑터가 화면 머리에서 읽는다(골든).',
+  },
   'tests/fixtures/standard/jsonld-vs-meta.html': {
     fields: ['authors', 'titleMain', 'journalName'],
     verdict: '4.2 판정과 같다: 새 쪽이 맞다(JSON-LD > DC > OG. legacy는 og:site_name을 학술지로 썼다).',

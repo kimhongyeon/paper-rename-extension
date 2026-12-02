@@ -82,6 +82,11 @@ const files = FIXTURE_DIRS.flatMap((dir) =>
 
 /** 달라지는 필드와 판정 */
 const EXPECTED: Record<string, { fields: string[]; verdict: string }> = {
+  'tests/fixtures/paper/researchgate.html': {
+    fields: ['containerTitle', 'DOI'],
+    verdict:
+      '4.9: 새 쪽이 맞다. 영어 페이지라 og:site_name("ResearchGate")을 학술지로 읽지 않는다. doi.org 링크의 DOI는 4.3부터 휴리스틱 추출기가 맡아 표준 출처만으로는 없다(파이프라인 전체에서는 찾는다).',
+  },
   'tests/fixtures/standard/jsonld-vs-meta.html': {
     fields: ['title', 'author', 'containerTitle'],
     verdict:

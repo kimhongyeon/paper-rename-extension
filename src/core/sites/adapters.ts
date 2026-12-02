@@ -166,6 +166,30 @@ const DETAILS: ReadonlyArray<readonly [string, AdapterDetails]> = [
       modules: ['scholar-row'],
     },
   ],
+  // 리서치게이트(4.9, 실제 화면 V12). 메타 태그가 og:title "(PDF) 제목"과 citation_pdf_url뿐이라 화면 머리에서 읽는다.
+  // 언어는 정하지 않는다(문서의 lang으로). 저자는 읽지 않는다: 화면은 첫 저자와 끝 저자만 보이는데("Show all N authors"),
+  // 일부라도 채우면 DOI로 Crossref가 빈 칸을 채울 때 전체 저자를 받지 못한다. 권·호도 Crossref에 맡긴다.
+  // 상세 화면(/publication/<번호>)만 논문 화면이다: 프로필·검색·학술지 화면에는 다른 논문들의 다운로드 링크가 늘어선다.
+  // 머리의 클래스(content-page-header, nova-legacy-*)는 디자인 시스템 이름이라 바뀌기 쉽다.
+  [
+    'researchgate',
+    {
+      match: { urls: [{ host: 'researchgate\\.net' }] },
+      pages: { detail: [{ path: '^/publication/\\d+' }] },
+      fields: {
+        title: [{ selector: 'meta[property="og:title"]', attr: 'content', strip: ['^\\(PDF\\)\\s*'] }],
+        DOI: [
+          {
+            selector: '.content-page-header a[href*="doi.org/10."]',
+            attr: 'href',
+            pattern: 'doi\\.org/(10\\.\\d{4,9}/[^?#\\s]+)',
+          },
+        ],
+        containerTitle: [{ selector: '.content-page-header a[href*="journal/"]' }],
+        year: [{ selector: '.content-page-header li', pattern: '\\b((?:19|20)\\d{2})\\b' }],
+      },
+    },
+  ],
   // 국가유산(보고서). legacySource는 report-content의 출처 이름(4.7 전 sourceName). nihc·gogung은 콘텐츠 스크립트가 없어
   // 이름이 없다. 문화유산 포털은 국가유산청(khs.go.kr)과 PDF 서버(heritage-files)까지 'heritage'다.
   [

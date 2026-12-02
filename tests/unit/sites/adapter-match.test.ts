@@ -171,7 +171,7 @@ describe('isAdapterPage(4.6)', () => {
 });
 
 /** 상세 규칙(pages.detail)이 있는 내장 어댑터 */
-const DETAIL_ADAPTERS: string[] = [];
+const DETAIL_ADAPTERS: string[] = ['researchgate'];
 
 describe('isOutsideDetailPages(4.9)', () => {
   const site = buildAdapter({

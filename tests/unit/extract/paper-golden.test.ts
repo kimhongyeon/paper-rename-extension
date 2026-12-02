@@ -28,6 +28,8 @@ const SITE_URLS: Record<string, string> = {
   nl: 'https://www.nl.go.kr/NL/contents/search.do?resultType=detail&cn=KINX2021123',
   seoul: 'https://history.seoul.go.kr/archive/bbsctt/view.do?bbscttSn=2212200487',
   dcollection: 'https://scholar.dcollection.net/srch/srchDetail/200000611177',
+  researchgate:
+    'https://www.researchgate.net/publication/390000001_Graph_neural_networks_for_coastal_sediment_transport_modelling',
 };
 const UNKNOWN_URL = 'https://journal.example.org/article/view/1';
 

@@ -63,6 +63,7 @@ export default tseslint.config(
       'tests/legacy/**',
       'tests/helpers/legacy-site-rules.ts',
       'tests/helpers/legacy-report-rules.ts',
+      'tests/helpers/legacy-scholar-rules.ts',
     ],
     rules: {
       'no-empty': 'warn',

@@ -148,3 +148,19 @@ export function isAdapterPage(
   const candidates = [adapterForPage(pageUrl, adapters), adapterByLegacySource(knownSource, adapters)];
   return candidates.some((adapter) => (adapter?.pages[kind] || []).some((rule) => urlRuleMatches(rule, url)));
 }
+
+/**
+ * 4.9: 어댑터가 pages.detail(논문 상세 화면)을 적었는데 주소가 어느 규칙에도 맞지 않으면 논문 화면이 아니다.
+ * 등록하면 그 사이트의 모든 화면이 학술 사이트가 되는데, 리서치게이트처럼 프로필·검색·학술지 화면에 다른 논문들의
+ * 다운로드 링크가 늘어서는 사이트는 그 화면의 글자로 서지를 지으면 다른 논문의 이름이 붙는다. 그런 화면은 목록처럼
+ * 페이지 서지를 담지 않고, 클릭한 줄의 글자로도 짓지 않는다(파일 이름을 바꾸지 않는다). pages.detail이 없는 어댑터는 해당 없다.
+ */
+export function isOutsideDetailPages(
+  pageUrl: unknown,
+  adapters: readonly CompiledAdapter[] = builtinAdapters(),
+): boolean {
+  const url = parse(academicSourceUrl(pageUrl));
+  if (!url) return false;
+  const detail = adapterForPage(pageUrl, adapters)?.pages.detail;
+  return Boolean(detail && detail.length && !detail.some((rule) => urlRuleMatches(rule, url)));
+}

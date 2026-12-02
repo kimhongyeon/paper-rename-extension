@@ -46,6 +46,7 @@ import {
   adapterFromDocument,
   findAdapter,
   isAdapterPage,
+  isOutsideDetailPages,
   legacySourceOf,
   matchAdapter,
 } from '../../core/sites/adapter-match';
@@ -334,9 +335,10 @@ function isAcademicMainPage(url) {
 }
 
 // 4.6: 목록 화면은 사이트 어댑터의 pages.list다(주소로 찾은 사이트와, 불투명 프록시에서 문서로 알아낸 출처의 사이트를 본다).
+// 4.9: 상세 화면 규칙(pages.detail)을 적은 사이트의 상세 아닌 화면도 목록처럼 페이지 서지를 담지 않는다.
 function isAcademicListPage(url, knownSource) {
   if (!url) return false;
-  return isAdapterPage('list', url, knownSource);
+  return isAdapterPage('list', url, knownSource) || isOutsideDetailPages(url);
 }
 
 // 4.6(PLAN.md 10.3): 출처 판정은 사이트 어댑터 찾기(core/sites/adapter-match)로 한다. 호스트 규칙·경로 지문·제목 지문은 각 어댑터의

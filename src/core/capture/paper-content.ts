@@ -3,6 +3,7 @@
 // 상태 없는 컨트롤 판정과 상세 페이지 가져오기는 core/capture/paper-capture에 있다. 리스너 등록 순서는 그대로 둔다
 // (켜짐 확인이 클릭 리스너보다 먼저). @ts-nocheck인 legacy 모듈(metadata)은 쓰는 함수의 모양을 적어 쓴다(파일명 규칙은 3.12부터 core).
 import { scholarListRowFor } from '../extract/sites/scholar-row';
+import { isOutsideDetailPages } from '../sites/adapter-match';
 import {
   createPaperControlReader,
   detailUrlFromContainer,
@@ -406,6 +407,9 @@ export function startPaperContent() {
       if (parsed && parsed.titleMain) return parsed;
     }
     const current = getCurrentMetadata();
+    // 4.9: 상세 화면 규칙을 적은 사이트(리서치게이트)의 상세 아닌 화면은 클릭한 줄의 글자로 서지를 짓지 않는다
+    // (프로필·검색 화면의 다른 논문 다운로드에 엉뚱한 이름이 붙지 않게, 이름을 바꾸지 않는다).
+    if (isOutsideDetailPages(pageUrl())) return current;
     const container = knownContainer || nearbyContainer(control);
     const text = container
       ? (container as ControlLike & { innerText?: string }).innerText || container.textContent || ''

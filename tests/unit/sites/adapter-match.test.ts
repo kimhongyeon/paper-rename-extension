@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { compileAdapter } from '../../../src/core/sites/adapter-validate';
 import { buildAdapter } from '../../../src/core/sites/adapter-compile';
 import {
+  isOutsideDetailPages,
   adapterFromDocument,
   findAdapter,
   isAdapterPage,
@@ -166,5 +167,39 @@ describe('isAdapterPage(4.6)', () => {
   it('titleHints는 선택자 목록이어야 한다', () => {
     expect(compileAdapter({ id: 'x', kind: 'paper', domains: ['x.org'], titleHints: ['.title'] }).ok).toBe(true);
     expect(compileAdapter({ id: 'x', kind: 'paper', domains: ['x.org'], titleHints: '.title' }).ok).toBe(false);
+  });
+});
+
+/** 상세 규칙(pages.detail)이 있는 내장 어댑터 */
+const DETAIL_ADAPTERS: string[] = [];
+
+describe('isOutsideDetailPages(4.9)', () => {
+  const site = buildAdapter({
+    id: 'riss',
+    kind: 'paper',
+    domains: ['riss.kr'],
+    match: { urls: [{ host: 'riss' }] },
+    pages: { detail: [{ path: '^/publication/\\d+' }] },
+  });
+  const plain = buildAdapter({ id: 'riss', kind: 'paper', domains: ['riss.kr'], match: { urls: [{ host: 'riss' }] } });
+
+  it('상세 규칙을 적은 사이트에서 상세가 아닌 화면만 참', () => {
+    expect(isOutsideDetailPages('https://www.riss.kr/publication/123_x', [site])).toBe(false);
+    expect(isOutsideDetailPages('https://www.riss.kr/publication/123_x/citations', [site])).toBe(false);
+    expect(isOutsideDetailPages('https://www.riss.kr/profile/Some-Person', [site])).toBe(true);
+    expect(isOutsideDetailPages('https://www.riss.kr/search/publication?q=x', [site])).toBe(true);
+  });
+
+  it('상세 규칙이 없는 사이트·모르는 사이트는 해당 없다', () => {
+    expect(isOutsideDetailPages('https://www.riss.kr/profile/x', [plain])).toBe(false);
+    expect(isOutsideDetailPages('https://journal.example.org/profile/x', [site])).toBe(false);
+  });
+
+  it('상세 규칙이 있는 내장 어댑터는 이 목록뿐이다(다른 사이트의 판정은 그대로)', () => {
+    expect(
+      builtinAdapters()
+        .filter((adapter) => adapter.pages.detail?.length)
+        .map((adapter) => adapter.id),
+    ).toEqual(DETAIL_ADAPTERS);
   });
 });

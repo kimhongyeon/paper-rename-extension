@@ -244,6 +244,34 @@ const server = http.createServer(require('./harness.cjs').tlsOptions(), (req, re
       ),
     );
   if (host === 'cdn.academia-files.example') return sendPdf(res, path.split('/').pop());
+  // 4.10c: 헤리포 보고서 상세(실제 화면의 메타 태그를 담은 픽스처). 화면 안 이동(#heripo-next)은 실제 화면처럼 주소만 바꾸고
+  // citation_* 태그를 다음 보고서의 것으로 바꾸며 JSON-LD는 지운다(2026-12-02 사용자 크롬에서 본 동작). PDF는 /api/…/download.
+  if (host === 'heripo.app') {
+    if (/^\/api\/basecamp\/reports\/[^/]+\/files\/[^/]+\/download$/.test(path)) return sendPdf(res, 'download.pdf');
+    if (path === '/basecamp') {
+      const html = fs.readFileSync(
+        require('node:path').join(__dirname, '../tests/fixtures/paper/heripo-report.html'),
+        'utf8',
+      );
+      const next = `<button id="heripo-next" type="button">태안 마도 해역 수중발굴조사 보고서</button>
+<script>
+document.getElementById('heripo-next').addEventListener('click', () => {
+  history.pushState({}, '', '/basecamp?reportId=7c648ad1-fcaa-4aa4-8a88-4bb16ca116ca');
+  const set = (name, value) => { const m = document.querySelector('meta[name="' + name + '"]'); if (m) m.setAttribute('content', value); };
+  set('citation_title', '태안 마도 해역 수중발굴조사 보고서');
+  set('citation_author', '국립해양유산연구소');
+  set('citation_publisher', '국립해양유산연구소');
+  set('citation_technical_report_institution', '국립해양유산연구소');
+  set('citation_pdf_url', 'https://heripo.app/api/basecamp/reports/7c648ad1-fcaa-4aa4-8a88-4bb16ca116ca/files/b0000000-0000-4000-8000-000000000002/download');
+  set('citation_abstract_html_url', 'https://heripo.app/basecamp?reportId=7c648ad1-fcaa-4aa4-8a88-4bb16ca116ca');
+  document.querySelectorAll('script[type="application/ld+json"]').forEach((s) => s.remove());
+  document.querySelector('section h2').textContent = '태안 마도 해역 수중발굴조사 보고서';
+  document.getElementById('heripo-report-pdf').setAttribute('href', '/api/basecamp/reports/7c648ad1-fcaa-4aa4-8a88-4bb16ca116ca/files/b0000000-0000-4000-8000-000000000002/download');
+});
+</script>`;
+      return sendHtml(res, html.replace('</body>', next + '\n</body>'));
+    }
+  }
   // 4.9: 리서치게이트 상세 화면(손으로 만든 픽스처를 그대로 낸다). 상대 주소 Download 링크는 /publication/journal/…/x.pdf로 풀린다.
   if (host === 'www.researchgate.net') {
     if (path.endsWith('.pdf')) return sendPdf(res, path.split('/').pop());

@@ -98,6 +98,7 @@ const HOSTS = [
   'www.academia.edu',
   'independent.academia.edu',
   'cdn.academia-files.example',
+  'heripo.app',
 ];
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

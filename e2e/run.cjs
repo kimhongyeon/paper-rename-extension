@@ -28,6 +28,7 @@ const KCI = (id) =>
 const T1 = '백제 한성기 토기의 편년';
 const T2 = '고구려 산성의 축조 기법';
 const RG_TITLE = 'Graph neural networks for coastal sediment transport modelling';
+const HERIPO_REPORT = 'https://heripo.app/basecamp?reportId=4038a7c8-2073-4b8e-b268-54b27d141cfe';
 const ACADEMIA_WORK =
   'https://www.academia.edu/150000001/Graph_neural_networks_for_coastal_sediment_transport_modelling';
 const RG_DETAIL =
@@ -473,6 +474,29 @@ const SCENARIOS = [
       return p;
     },
     expect: eq('other-libre.pdf'),
+  },
+  // 4.10c: 헤리포 보고서 PDF는 그 보고서의 메타 태그로. 화면 안에서 다른 보고서로 옮겨 간 뒤 받은 PDF는 옮겨 간 보고서의 이름이다.
+  {
+    name: 'heripo-report-pdf',
+    run: async (b) => {
+      const p = await b.newPage(HERIPO_REPORT);
+      await sleep(1500);
+      await b.click(p, '#heripo-report-pdf');
+      return p;
+    },
+    expect: has('부여 화지산 백제과원 및 둘레길조성사업부지 내 유적'),
+  },
+  {
+    name: 'heripo-in-app-next-report-pdf',
+    run: async (b) => {
+      const p = await b.newPage(HERIPO_REPORT);
+      await sleep(1500);
+      await b.click(p, '#heripo-next');
+      await sleep(2500);
+      await b.click(p, '#heripo-report-pdf');
+      return p;
+    },
+    expect: (name) => name.includes('태안 마도 해역 수중발굴조사 보고서') && !name.includes('부여 화지산'),
   },
   {
     name: 'same-tab-wandered-to-blog',

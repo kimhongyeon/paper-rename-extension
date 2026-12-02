@@ -357,6 +357,146 @@
     "filenameEn": "한지우, 2021, “근대 독서 문화의 형성”, 독서문화연구 7(1), 독서문화학회",
     "citationEn": "한지우, 2021, “근대 독서 문화의 형성”, 독서문화연구 7(1), 독서문화학회, pp. 33-58"
   },
+  "tests/fixtures/paper/heripo-paper.html @ heripo": {
+    "metadata": {
+      "authors": [
+        "이정은"
+      ],
+      "doi": "",
+      "issue": "",
+      "journalName": "불교미술사학",
+      "language": "ko",
+      "originalFilename": "",
+      "pageFirst": "7",
+      "pageLast": "41",
+      "pageUrl": "https://heripo.app/basecamp?reportId=4038a7c8-2073-4b8e-b268-54b27d141cfe",
+      "publisher": "불교미술사학회",
+      "source": "unknown",
+      "thesisDegree": "",
+      "thesisDept": "",
+      "thesisInstitution": "",
+      "titleMain": "백제 사비시기 왕실 헌향의례(獻香儀禮)에 관한 시론적 고찰",
+      "titleSub": "부여 능산리사지 출토 백제금동대향로를 중심으로",
+      "volume": "41",
+      "year": "2026"
+    },
+    "filename": {
+      "builtin:default": "이정은, 2026, 「백제 사비시기 왕실 헌향의례(獻香儀禮)에 관한 시론적 고찰: 부여 능산리사지 출토 백제금동대향로를 중심으로」, 『불교미술사학』 제41호, 불교미술사학회",
+      "builtin:academic": "이정은, 「백제 사비시기 왕실 헌향의례(獻香儀禮)에 관한 시론적 고찰: 부여 능산리사지 출토 백제금동대향로를 중심으로」, 『불교미술사학』 제41호, 불교미술사학회, 2026",
+      "builtin:apa": "이정은 (2026), 「백제 사비시기 왕실 헌향의례(獻香儀禮)에 관한 시론적 고찰: 부여 능산리사지 출토 백제금동대향로를 중심으로」, 『불교미술사학』, 제41호",
+      "builtin:chicago": "이정은, 2026, 「백제 사비시기 왕실 헌향의례(獻香儀禮)에 관한 시론적 고찰: 부여 능산리사지 출토 백제금동대향로를 중심으로」, 『불교미술사학』, 제41호, 불교미술사학회",
+      "builtin:ieee": "이정은, 「백제 사비시기 왕실 헌향의례(獻香儀禮)에 관한 시론적 고찰: 부여 능산리사지 출토 백제금동대향로를 중심으로」, 『불교미술사학』, 제41호, 2026",
+      "builtin:year-first": "2026, 이정은, 「백제 사비시기 왕실 헌향의례(獻香儀禮)에 관한 시론적 고찰: 부여 능산리사지 출토 백제금동대향로를 중심으로」"
+    },
+    "citation": "이정은, 2026, 「백제 사비시기 왕실 헌향의례(獻香儀禮)에 관한 시론적 고찰: 부여 능산리사지 출토 백제금동대향로를 중심으로」, 『불교미술사학』 제41호, 불교미술사학회, 7-41쪽",
+    "filenameEn": "이정은, 2026, “백제 사비시기 왕실 헌향의례(獻香儀禮)에 관한 시론적 고찰: 부여 능산리사지 출토 백제금동대향로를 중심으로”, 불교미술사학 vol. 41, 불교미술사학회",
+    "citationEn": "이정은, 2026, “백제 사비시기 왕실 헌향의례(獻香儀禮)에 관한 시론적 고찰: 부여 능산리사지 출토 백제금동대향로를 중심으로”, 불교미술사학 vol. 41, 불교미술사학회, pp. 7-41"
+  },
+  "tests/fixtures/paper/heripo-paper.html @ unknown": {
+    "metadata": {
+      "authors": [
+        "이정은"
+      ],
+      "doi": "",
+      "issue": "",
+      "journalName": "불교미술사학",
+      "language": "ko",
+      "originalFilename": "",
+      "pageFirst": "7",
+      "pageLast": "41",
+      "pageUrl": "https://journal.example.org/article/view/1",
+      "publisher": "불교미술사학회",
+      "source": "KCI",
+      "thesisDegree": "",
+      "thesisDept": "",
+      "thesisInstitution": "",
+      "titleMain": "백제 사비시기 왕실 헌향의례(獻香儀禮)에 관한 시론적 고찰",
+      "titleSub": "부여 능산리사지 출토 백제금동대향로를 중심으로",
+      "volume": "41",
+      "year": "2026"
+    },
+    "filename": {
+      "builtin:default": "이정은, 2026, 「백제 사비시기 왕실 헌향의례(獻香儀禮)에 관한 시론적 고찰: 부여 능산리사지 출토 백제금동대향로를 중심으로」, 『불교미술사학』 제41호, 불교미술사학회",
+      "builtin:academic": "이정은, 「백제 사비시기 왕실 헌향의례(獻香儀禮)에 관한 시론적 고찰: 부여 능산리사지 출토 백제금동대향로를 중심으로」, 『불교미술사학』 제41호, 불교미술사학회, 2026",
+      "builtin:apa": "이정은 (2026), 「백제 사비시기 왕실 헌향의례(獻香儀禮)에 관한 시론적 고찰: 부여 능산리사지 출토 백제금동대향로를 중심으로」, 『불교미술사학』, 제41호",
+      "builtin:chicago": "이정은, 2026, 「백제 사비시기 왕실 헌향의례(獻香儀禮)에 관한 시론적 고찰: 부여 능산리사지 출토 백제금동대향로를 중심으로」, 『불교미술사학』, 제41호, 불교미술사학회",
+      "builtin:ieee": "이정은, 「백제 사비시기 왕실 헌향의례(獻香儀禮)에 관한 시론적 고찰: 부여 능산리사지 출토 백제금동대향로를 중심으로」, 『불교미술사학』, 제41호, 2026",
+      "builtin:year-first": "2026, 이정은, 「백제 사비시기 왕실 헌향의례(獻香儀禮)에 관한 시론적 고찰: 부여 능산리사지 출토 백제금동대향로를 중심으로」"
+    },
+    "citation": "이정은, 2026, 「백제 사비시기 왕실 헌향의례(獻香儀禮)에 관한 시론적 고찰: 부여 능산리사지 출토 백제금동대향로를 중심으로」, 『불교미술사학』 제41호, 불교미술사학회, 7-41쪽",
+    "filenameEn": "이정은, 2026, “백제 사비시기 왕실 헌향의례(獻香儀禮)에 관한 시론적 고찰: 부여 능산리사지 출토 백제금동대향로를 중심으로”, 불교미술사학 vol. 41, 불교미술사학회",
+    "citationEn": "이정은, 2026, “백제 사비시기 왕실 헌향의례(獻香儀禮)에 관한 시론적 고찰: 부여 능산리사지 출토 백제금동대향로를 중심으로”, 불교미술사학 vol. 41, 불교미술사학회, pp. 7-41"
+  },
+  "tests/fixtures/paper/heripo-report.html @ heripo": {
+    "metadata": {
+      "authors": [
+        "(재)백제문화재단"
+      ],
+      "doi": "",
+      "issue": "",
+      "journalName": "",
+      "language": "ko",
+      "originalFilename": "",
+      "pageFirst": "",
+      "pageLast": "",
+      "pageUrl": "https://heripo.app/basecamp?reportId=4038a7c8-2073-4b8e-b268-54b27d141cfe",
+      "publisher": "(재)백제문화재단",
+      "source": "unknown",
+      "thesisDegree": "",
+      "thesisDept": "",
+      "thesisInstitution": "",
+      "titleMain": "부여 화지산 백제과원 및 둘레길조성사업부지 내 유적",
+      "titleSub": "",
+      "volume": "",
+      "year": "2025"
+    },
+    "filename": {
+      "builtin:default": "(재)백제문화재단, 2025, 「부여 화지산 백제과원 및 둘레길조성사업부지 내 유적」, (재)백제문화재단",
+      "builtin:academic": "(재)백제문화재단, 「부여 화지산 백제과원 및 둘레길조성사업부지 내 유적」, (재)백제문화재단, 2025",
+      "builtin:apa": "(재)백제문화재단 (2025), 「부여 화지산 백제과원 및 둘레길조성사업부지 내 유적」",
+      "builtin:chicago": "(재)백제문화재단, 2025, 「부여 화지산 백제과원 및 둘레길조성사업부지 내 유적」, (재)백제문화재단",
+      "builtin:ieee": "(재)백제문화재단, 「부여 화지산 백제과원 및 둘레길조성사업부지 내 유적」, 2025",
+      "builtin:year-first": "2025, (재)백제문화재단, 「부여 화지산 백제과원 및 둘레길조성사업부지 내 유적」"
+    },
+    "citation": "(재)백제문화재단, 2025, 「부여 화지산 백제과원 및 둘레길조성사업부지 내 유적」, (재)백제문화재단",
+    "filenameEn": "(재)백제문화재단, 2025, “부여 화지산 백제과원 및 둘레길조성사업부지 내 유적”, (재)백제문화재단",
+    "citationEn": "(재)백제문화재단, 2025, “부여 화지산 백제과원 및 둘레길조성사업부지 내 유적”, (재)백제문화재단"
+  },
+  "tests/fixtures/paper/heripo-report.html @ unknown": {
+    "metadata": {
+      "authors": [
+        "(재)백제문화재단"
+      ],
+      "doi": "",
+      "issue": "",
+      "journalName": "",
+      "language": "ko",
+      "originalFilename": "",
+      "pageFirst": "",
+      "pageLast": "",
+      "pageUrl": "https://journal.example.org/article/view/1",
+      "publisher": "(재)백제문화재단",
+      "source": "unknown",
+      "thesisDegree": "",
+      "thesisDept": "",
+      "thesisInstitution": "",
+      "titleMain": "부여 화지산 백제과원 및 둘레길조성사업부지 내 유적",
+      "titleSub": "",
+      "volume": "",
+      "year": "2025"
+    },
+    "filename": {
+      "builtin:default": "(재)백제문화재단, 2025, 「부여 화지산 백제과원 및 둘레길조성사업부지 내 유적」, (재)백제문화재단",
+      "builtin:academic": "(재)백제문화재단, 「부여 화지산 백제과원 및 둘레길조성사업부지 내 유적」, (재)백제문화재단, 2025",
+      "builtin:apa": "(재)백제문화재단 (2025), 「부여 화지산 백제과원 및 둘레길조성사업부지 내 유적」",
+      "builtin:chicago": "(재)백제문화재단, 2025, 「부여 화지산 백제과원 및 둘레길조성사업부지 내 유적」, (재)백제문화재단",
+      "builtin:ieee": "(재)백제문화재단, 「부여 화지산 백제과원 및 둘레길조성사업부지 내 유적」, 2025",
+      "builtin:year-first": "2025, (재)백제문화재단, 「부여 화지산 백제과원 및 둘레길조성사업부지 내 유적」"
+    },
+    "citation": "(재)백제문화재단, 2025, 「부여 화지산 백제과원 및 둘레길조성사업부지 내 유적」, (재)백제문화재단",
+    "filenameEn": "(재)백제문화재단, 2025, “부여 화지산 백제과원 및 둘레길조성사업부지 내 유적”, (재)백제문화재단",
+    "citationEn": "(재)백제문화재단, 2025, “부여 화지산 백제과원 및 둘레길조성사업부지 내 유적”, (재)백제문화재단"
+  },
   "tests/fixtures/paper/kci-realistic.html @ kci": {
     "metadata": {
       "authors": [

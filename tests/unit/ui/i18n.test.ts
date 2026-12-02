@@ -60,3 +60,11 @@ describe('확장 이름(코드의 값과 화면 문자열 파일)', () => {
     }
   });
 });
+
+describe('옛 설정에서 가져온 양식의 이름', () => {
+  it('코드의 대신 값이 ko 문자열과 같다', async () => {
+    const m = await import('../../../src/core/config/migrate-legacy');
+    expect(m.IMPORTED_PAPER_PRESET_NAME).toBe(chromeMessages('ko').importedPaperPreset!.message);
+    expect(m.IMPORTED_REPORT_PRESET_NAME).toBe(chromeMessages('ko').importedReportPreset!.message);
+  });
+});

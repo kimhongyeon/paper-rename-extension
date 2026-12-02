@@ -242,3 +242,6 @@ options:
     submittedDate: Submitted
     sequenceNumber: Sequence
     attachmentTitle: Attachment title
+
+importedPaperPreset: Imported format
+importedReportPreset: Imported report format

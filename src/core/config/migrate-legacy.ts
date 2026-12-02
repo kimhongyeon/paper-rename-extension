@@ -27,6 +27,7 @@ import {
   type Settings,
 } from './settings';
 import { storage } from 'wxt/utils/storage';
+import { localMessage } from './app';
 
 export const LEGACY_KEYS = {
   paper: 'sync:paperRenameSettings',
@@ -34,6 +35,8 @@ export const LEGACY_KEYS = {
   report: 'sync:archReportSettings',
 } as const;
 
+// 옛 설정에서 만든 사용자 프리셋의 이름. 4.12: 만들 때의 화면 언어로 짓는다(저장된 뒤에는 사용자 이름이라 그대로 둔다).
+// 여기의 값은 화면 문자열을 못 읽을 때의 대신 값이고 src/locales/ko.yml과 같다(tests/unit/ui/i18n).
 export const IMPORTED_PAPER_PRESET_NAME = '가져온 프리셋';
 export const IMPORTED_REPORT_PRESET_NAME = '가져온 보고서 프리셋';
 
@@ -82,7 +85,11 @@ export function buildMigration(stored: LegacyStored): MigrationPlan {
   const paperActive = matchBuiltin(paperConversion.template.byType, BUILTIN_PAPER_PRESETS);
   if (!paperActive) {
     presets.push({
-      template: { ...paperConversion.template, id: 'draft', name: IMPORTED_PAPER_PRESET_NAME },
+      template: {
+        ...paperConversion.template,
+        id: 'draft',
+        name: localMessage('importedPaperPreset', IMPORTED_PAPER_PRESET_NAME),
+      },
       activeFor: 'paper',
     });
   }
@@ -100,7 +107,11 @@ export function buildMigration(stored: LegacyStored): MigrationPlan {
   const reportActive = matchBuiltin(reportConversion.template.byType, BUILTIN_REPORT_PRESETS);
   if (!reportActive) {
     presets.push({
-      template: { ...reportConversion.template, id: 'draft', name: IMPORTED_REPORT_PRESET_NAME },
+      template: {
+        ...reportConversion.template,
+        id: 'draft',
+        name: localMessage('importedReportPreset', IMPORTED_REPORT_PRESET_NAME),
+      },
       activeFor: 'report',
     });
   }

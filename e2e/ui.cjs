@@ -251,7 +251,65 @@ async function main() {
   }
   await b.close();
   fs.rmSync(dir, { recursive: true, force: true });
+  await checkEnglish(check);
   console.log(`\n${failures.length ? 'FAIL' : 'PASS'}: 화면 확인 ${failures.length}건 실패`);
   process.exit(failures.length ? 1 : 0);
 }
+// 4.12: 브라우저 언어가 영어면 팝업·설정 화면이 영어이고 한글이 없다(빌드한 _locales/en을 실제 크롬이 읽는지 본다).
+// 팝업은 웹 페이지가 아닌 탭에서 열려 서지가 없다. 설정의 양식 미리보기 견본 서지는 한국어 데이터라 뺀다.
+async function checkEnglish(check) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-ui-en-'));
+  const b = await launch({ extensions: [EXT], downloadDir: dir, lang: 'en' });
+  try {
+    let worker;
+    for (let i = 0; i < 30 && !worker; i++) {
+      worker = (await b.targets()).find((t) => t.type === 'service_worker' && t.url.endsWith('/background.js'));
+      if (!worker) await sleep(100);
+    }
+    if (!worker) throw new Error('확장 서비스 워커를 찾지 못했다(en)');
+    const extId = worker.url.split('/')[2];
+    const page = await b.newPage('about:blank');
+    const errors = collectErrors(b, page.sessionId);
+    const textOf = () =>
+      b.evalPage(
+        page,
+        `(() => { const c = document.body.cloneNode(true); c.querySelectorAll('section[aria-label=Preview] dd').forEach((d) => d.remove());
+          const attrs = [...c.querySelectorAll('[aria-label],[title],[placeholder]')].map((e) => [e.getAttribute('aria-label'), e.getAttribute('title'), e.getAttribute('placeholder')].join(' ')).join(' ');
+          return document.title + ' ' + document.documentElement.lang + ' ' + c.innerText + ' ' + attrs; })()`,
+      );
+    const clickTab = (name) =>
+      b.evalPage(
+        page,
+        `[...document.querySelectorAll('[role=tab]')].find((e) => e.textContent.startsWith(${JSON.stringify(name)})).click()`,
+      );
+    const texts = [];
+    await b.goto(page, `chrome-extension://${extId}/popup.html`);
+    await sleep(1500);
+    texts.push(await textOf());
+    for (const tab of ['Report', 'Site']) {
+      await clickTab(tab);
+      await sleep(400);
+      texts.push(await textOf());
+    }
+    check(/Paper/.test(texts[0]) && / en /.test(texts[0]), `영어 팝업 (${texts[0].slice(0, 60)})`);
+    await b.goto(page, `chrome-extension://${extId}/options.html`);
+    await sleep(1500);
+    const optionsTitle = await b.evalPage(page, 'document.title');
+    check(optionsTitle === 'Citation-Style PDF Names Settings', `영어 설정 화면 제목 (${optionsTitle})`);
+    texts.push(await textOf());
+    for (const tab of ['General', 'Sites']) {
+      await clickTab(tab);
+      await sleep(400);
+      texts.push(await textOf());
+    }
+    const hangul = texts.join('\n').match(/[^\n]{0,20}[\uac00-\ud7a3][^\n]{0,20}/g) || [];
+    check(hangul.length === 0, `영어 화면에 한글이 없다 ${JSON.stringify(hangul.slice(0, 5))}`);
+    check(errors.length === 0, `영어 화면에 콘솔 오류가 없다 ${JSON.stringify(errors)}`);
+  } catch (error) {
+    check(false, `영어 화면: ${error.message}`);
+  }
+  await b.close();
+  fs.rmSync(dir, { recursive: true, force: true });
+}
+
 main();

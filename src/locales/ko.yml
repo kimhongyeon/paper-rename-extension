@@ -251,3 +251,7 @@ options:
     submittedDate: 제출일
     sequenceNumber: 순번
     attachmentTitle: 첨부 제목
+
+# 옛 설정에서 가져와 만든 사용자 양식의 이름(만들 때 한 번 짓는다)
+importedPaperPreset: 가져온 프리셋
+importedReportPreset: 가져온 보고서 프리셋

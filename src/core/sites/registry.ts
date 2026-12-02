@@ -70,6 +70,9 @@ export const SITES: readonly SiteEntry[] = [
   // 해외 학술 사이트(PLAN.md 2.2·10.4). 리서치게이트는 4.9, 아카데미아는 4.10에서 등록했다.
   { id: 'researchgate', kind: 'paper', domains: ['researchgate.net'] },
   { id: 'academia', kind: 'paper', domains: ['academia.edu'] },
+  // 헤리포(4.10b). 도메인만 등록한다: 헤리포 쪽에 표준 메타 태그(citation_*·JSON-LD)가 생기면 범용 추출기가 읽는다(4.10c).
+  // 전용 규칙을 두지 않는다. 출시 뒤에 필수 호스트 권한을 늘리면 기존 사용자에게 재승인 창이 뜨므로 1.0.0에 미리 넣는다.
+  { id: 'heripo', kind: 'paper', domains: ['heripo.app'] },
   // 국가유산 (원본 REPORT 정규식에서 옮김. nihc·gogung·nch는 콘텐츠 스크립트가 없었지만 논문 쪽이 손을 떼는 대상이다)
   { id: 'heritage', kind: 'report', domains: ['heritage.go.kr'] },
   { id: 'nrich', kind: 'report', domains: ['nrich.go.kr'], httpHosts: ['portal.nrich.go.kr'] },

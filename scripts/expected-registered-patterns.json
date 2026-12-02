@@ -83,6 +83,8 @@
   "https://*.researchgate.net/*",
   "https://academia.edu/*",
   "https://*.academia.edu/*",
+  "https://heripo.app/*",
+  "https://*.heripo.app/*",
   "https://heritage.go.kr/*",
   "https://*.heritage.go.kr/*",
   "https://nrich.go.kr/*",

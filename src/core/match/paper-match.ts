@@ -114,6 +114,15 @@ export function extractPaperId(
     if (scholarMatch) {
       return `scholar:${scholarMatch[1]}`;
     }
+    // 4.9: 리서치게이트 논문 번호는 경로에 있다(…/publication/<번호>_<제목>/links/<해시>/파일.pdf, 상세 화면도 같은 번호).
+    // 상대 주소가 풀리면 /publication/journal/…/publication/<번호>_처럼 앞에 숫자가 아닌 /publication/이 붙기도 해서 숫자를 요구한다.
+    // 사이트별 ID 규칙이 코드에 있는 곳(eArticle·교보 스콜라와 같이): 4.14에서 어댑터로 옮길 것.
+    if (/(?:^|\.)researchgate\.net$/i.test(parsed.hostname)) {
+      const researchGateMatch = parsed.pathname.match(/\/publication\/(\d+)(?:_|\/|$)/);
+      if (researchGateMatch) {
+        return `researchgate:${researchGateMatch[1]}`;
+      }
+    }
   } catch (_error) {
     const match = urlText.match(/(?:control_no|cn|artiId|key|nodeId|sItemId|streamdocsId)[=;:'"]+([A-Za-z0-9_-]+)/i);
     if (match) {

@@ -191,7 +191,42 @@ function checkStringMap(value: unknown, path: string, errors: Errors, valuesAreF
   }
 }
 
-function checkDownload(value: unknown, errors: Errors): void {
+const CONTROL_KEYS = [
+  'selector',
+  'call',
+  'attrs',
+  'args',
+  'filenameFrom',
+  'text',
+  'notText',
+  'kind',
+  'anyHost',
+  'hosts',
+];
+
+/** 정해진 이름만 키로 갖는 객체. check는 값이 맞으면 ''를, 아니면 오류 문구를 돌려준다 */
+function checkNameMap(
+  value: unknown,
+  path: string,
+  names: readonly string[],
+  errors: Errors,
+  check: (item: unknown) => string,
+): void {
+  if (value === undefined) return;
+  if (!isObject(value)) {
+    errors.add(path, '객체여야 한다');
+    return;
+  }
+  for (const [key, item] of Object.entries(value)) {
+    if (!names.includes(key)) errors.add(`${path}.${key}`, '모르는 칸');
+    else {
+      const problem = check(item);
+      if (problem) errors.add(`${path}.${key}`, problem);
+    }
+  }
+}
+
+function checkDownload(value: unknown, domains: readonly string[], errors: Errors): void {
   if (value === undefined) return;
   if (!isObject(value)) {
     errors.add('download', '객체여야 한다');
@@ -207,6 +242,7 @@ function checkDownload(value: unknown, errors: Errors): void {
     errors.add('download.controls', '목록이어야 한다');
     return;
   }
+  const relaxed = value.relaxedText === true;
   value.controls.forEach((control: unknown, index) => {
     const at = `download.controls[${index}]`;
     if (!isObject(control)) {
@@ -214,13 +250,42 @@ function checkDownload(value: unknown, errors: Errors): void {
       return;
     }
     const keys = Object.keys(control);
-    const unknown = keys.filter((key) => !['selector', 'call', 'args', 'text', 'notText'].includes(key));
+    const unknown = keys.filter((key) => !CONTROL_KEYS.includes(key));
     if (unknown.length) errors.add(at, `모르는 칸 ${unknown.join(', ')}`);
-    if (!control.selector && !control.call && control.text === undefined) errors.add(at, '조건이 하나도 없다');
+    if (!control.selector && !control.call && control.attrs === undefined && control.text === undefined)
+      errors.add(at, '조건이 하나도 없다');
+    if (control.selector !== undefined && (typeof control.selector !== 'string' || !control.selector))
+      errors.add(`${at}.selector`, '선택자');
     if (control.text !== undefined) compilePattern(control.text, `${at}.text`, errors);
     if (control.notText !== undefined) compilePattern(control.notText, `${at}.notText`, errors);
     if (control.call !== undefined && (typeof control.call !== 'string' || !/^[A-Za-z_$][\w$]*$/.test(control.call)))
       errors.add(`${at}.call`, '함수 이름');
+    checkNameMap(control.attrs, `${at}.attrs`, ['url', 'filename', 'sequence'], errors, (item) => {
+      return typeof item === 'string' && /^[a-z][a-z0-9-]*$/.test(item) ? '' : '속성 이름';
+    });
+    checkNameMap(control.args, `${at}.args`, ['url', 'filename', 'fileIdx', 'menuIdx'], errors, (item) => {
+      return Number.isInteger(item) && (item as number) >= 0 && (item as number) < 20 ? '' : '0~19 위치';
+    });
+    if (control.args !== undefined && !control.call) errors.add(`${at}.args`, 'call이 있어야 한다');
+    if (control.filenameFrom !== undefined) {
+      const from = control.filenameFrom;
+      if (!isStringArray(from) || from.some((item) => !['url', 'title', 'row'].includes(item)))
+        errors.add(`${at}.filenameFrom`, "'url'·'title'·'row' 목록");
+    }
+    if (control.kind !== undefined && (typeof control.kind !== 'string' || !/^[a-z0-9][a-z0-9-]*$/.test(control.kind)))
+      errors.add(`${at}.kind`, '소문자·숫자·하이픈');
+    if (control.anyHost !== undefined && typeof control.anyHost !== 'boolean') errors.add(`${at}.anyHost`, '참/거짓');
+    if (control.hosts !== undefined) {
+      if (!isStringArray(control.hosts)) errors.add(`${at}.hosts`, '문자열 목록');
+      else
+        control.hosts.forEach((host, hostIndex) => {
+          if (!domains.some((domain) => host === domain || host.endsWith(`.${domain}`)))
+            errors.add(`${at}.hosts[${hostIndex}]`, '어댑터 도메인의 호스트여야 한다');
+        });
+      if (control.anyHost === true) errors.add(`${at}.hosts`, 'anyHost와 함께 쓸 수 없다');
+    }
+    if (!control.call && control.attrs === undefined && !relaxed)
+      errors.add(at, '글자·선택자만 보는 규칙은 download.relaxedText가 참이어야 한다');
   });
 }
 
@@ -272,7 +337,7 @@ export function compileAdapter(raw: unknown): CompileResult {
   compileFields(raw.fields, errors);
   checkStringMap(raw.labels, 'labels', errors, true);
   checkStringMap(raw.defaults, 'defaults', errors, false);
-  checkDownload(raw.download, errors);
+  checkDownload(raw.download, isStringArray(raw.domains) ? raw.domains : [], errors);
   if (raw.listRow !== undefined) {
     const row = raw.listRow;
     if (!isObject(row) || typeof row.row !== 'string' || typeof row.title !== 'string')

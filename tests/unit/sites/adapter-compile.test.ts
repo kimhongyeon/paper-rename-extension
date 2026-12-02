@@ -75,11 +75,62 @@ describe('compileAdapter', () => {
     expect(errorsOf({ ...base, modules: ['eval'] })).toEqual(['modules[0]: 모르는 모듈 eval']);
     expect(errorsOf({ ...base, pages: { home: [] } })).toEqual(['pages.home: 모르는 화면 종류']);
     expect(errorsOf({ ...base, match: { urls: [{}] } })).toEqual(['match.urls[0]: 조건이 하나도 없다']);
-    expect(errorsOf({ ...base, download: { controls: [{ text: 'x', notText: '(' }] } })).toEqual([
+    expect(errorsOf({ ...base, download: { relaxedText: true, controls: [{ text: 'x', notText: '(' }] } })).toEqual([
       'download.controls[0].notText: 정규식이 아니다',
     ]);
     expect(errorsOf({ ...base, download: { controls: [{ call: 'a(); b' }] } })).toEqual([
       'download.controls[0].call: 함수 이름',
+    ]);
+  });
+
+  it('다운로드 컨트롤 규칙(4.7): 속성·인수·파일 이름 찾을 곳·종류·호스트', () => {
+    const report = { id: 'archive', kind: 'report', domains: ['archive.go.kr'] };
+    const ok = compiled({
+      ...report,
+      download: {
+        relaxedText: true,
+        controls: [
+          {
+            call: 'fn_get',
+            attrs: { url: 'data-url', filename: 'data-filename', sequence: 'data-info' },
+            args: { url: 0, fileIdx: 1, menuIdx: 2 },
+            filenameFrom: ['url', 'title', 'row'],
+            kind: 'archive-file',
+            anyHost: true,
+          },
+          { selector: 'a, button', text: '다운로드', notText: '마이', hosts: ['digital.archive.go.kr'] },
+        ],
+      },
+    });
+    expect(ok.controls[0]?.args).toEqual({ url: 0, fileIdx: 1, menuIdx: 2 });
+    expect(ok.controls[1]?.text?.test('파일 다운로드')).toBe(true);
+    expect(ok.controls[1]?.notText?.test('마이 Box')).toBe(true);
+
+    const control = (rule: object, relaxedText = false) =>
+      errorsOf({ ...report, download: { relaxedText, controls: [rule] } });
+    // "다운로드" 글자는 어느 사이트에나 있다: 글자·선택자만 보는 규칙은 relaxedText가 있어야 한다.
+    expect(control({ selector: 'a', text: '다운로드' })).toEqual([
+      'download.controls[0]: 글자·선택자만 보는 규칙은 download.relaxedText가 참이어야 한다',
+    ]);
+    expect(control({ call: 'f', args: { path: 0 } })).toEqual(['download.controls[0].args.path: 모르는 칸']);
+    expect(control({ call: 'f', args: { url: -1 } })).toEqual(['download.controls[0].args.url: 0~19 위치']);
+    expect(control({ attrs: { url: 'data url' } })).toEqual(['download.controls[0].attrs.url: 속성 이름']);
+    expect(control({ attrs: { url: 'data-url' }, args: { url: 0 } })).toEqual([
+      'download.controls[0].args: call이 있어야 한다',
+    ]);
+    expect(control({ call: 'f', filenameFrom: ['page'] })).toEqual([
+      "download.controls[0].filenameFrom: 'url'·'title'·'row' 목록",
+    ]);
+    expect(control({ call: 'f', kind: 'Bad Kind' })).toEqual(['download.controls[0].kind: 소문자·숫자·하이픈']);
+    expect(control({ call: 'f', hosts: ['other.go.kr'] })).toEqual([
+      'download.controls[0].hosts[0]: 어댑터 도메인의 호스트여야 한다',
+    ]);
+    expect(control({ call: 'f', anyHost: true, hosts: ['archive.go.kr'] })).toEqual([
+      'download.controls[0].hosts: anyHost와 함께 쓸 수 없다',
+    ]);
+    expect(control({})).toEqual([
+      'download.controls[0]: 조건이 하나도 없다',
+      'download.controls[0]: 글자·선택자만 보는 규칙은 download.relaxedText가 참이어야 한다',
     ]);
   });
 

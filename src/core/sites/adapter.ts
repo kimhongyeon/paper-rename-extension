@@ -56,18 +56,40 @@ export interface FieldRule {
   all?: boolean;
 }
 
-/** 다운로드 컨트롤 판정 하나 */
+/** 컨트롤 규칙이 읽어 내는 값의 이름(legacy 보고서 컨트롤 값과 같다) */
+export type ControlArg = 'url' | 'filename' | 'fileIdx' | 'menuIdx';
+
+/**
+ * 다운로드 컨트롤 판정 하나. 적은 조건은 모두 맞아야 한다: selector, (call 또는 attrs 중 하나), text, notText 아님.
+ * 맞으면 컨트롤 값(주소·파일 이름·순번 …)을 읽는다. 앞의 규칙이 맞으면 뒤는 보지 않는다.
+ */
 export interface ControlRule {
-  /** 컨트롤 요소의 CSS 선택자 */
+  /** 컨트롤 요소가 이 CSS 선택자에 맞아야 한다 */
   selector?: string;
-  /** onclick·href에서 부르는 함수 이름(fn_getDownLode 등). 인수는 위치로 읽는다 */
+  /** onclick·href에 이 함수 이름이 들어 있다(fn_getDownLode 등). 인수는 args의 위치로 읽는다 */
   call?: string;
-  /** call의 인수 위치: 주소·파일명 */
-  args?: { url?: number; filename?: number };
-  /** 컨트롤의 글자에 맞을 패턴 */
+  /** 값이 든 속성 이름. 이 중 하나라도 값이 있으면 call이 없어도 맞는다(data-url 등) */
+  attrs?: { url?: string; filename?: string; sequence?: string };
+  /** call의 인수 위치(0부터) */
+  args?: Partial<Record<ControlArg, number>>;
+  /**
+   * 속성·인수에 파일 이름이 없을 때 차례로 볼 곳: url(다운로드 주소의 파일 이름), title(title 속성의 "[이름.pdf]"),
+   * row(컨트롤을 담은 li의 글자에서 PDF 이름)
+   */
+  filenameFrom?: Array<'url' | 'title' | 'row'>;
+  /** 컨트롤의 글자(글자·value·title·alt·class·id·안의 img)에 맞을 패턴 */
   text?: PatternSpec;
   /** 컨트롤의 글자에 맞으면 다운로드 컨트롤이 아니다("마이 페이지" 등, legacy iha·디지털 국가유산 판정) */
   notText?: PatternSpec;
+  /** legacy 컨트롤 종류(sourceKind). 없으면 어댑터의 legacySource, 그것도 없으면 id. 4.14까지 */
+  kind?: string;
+  /**
+   * 등록된 보고서 사이트 어디서나 이 규칙을 본다(같은 관리 시스템의 함수 이름). legacy는 함수 이름 판정에 호스트를
+   * 보지 않았다: 문화유산 포털이 국가유산청(khs.go.kr)으로 옮겨도 같은 함수를 쓴다. 없으면 이 어댑터의 사이트에서만 본다.
+   */
+  anyHost?: boolean;
+  /** 이 사이트 안에서도 이 호스트(와 하위 도메인)에서만 본다(digital.khs.go.kr 등) */
+  hosts?: string[];
 }
 
 /** 확장에 들어 있는 코드 모듈의 이름. 어댑터는 이 이름으로만 코드를 고른다 */
@@ -119,7 +141,10 @@ export interface SiteAdapter {
     controls?: ControlRule[];
     /** 논문 ID가 든 쿼리 이름(다운로드 주소와 상세 화면을 짝짓는다) */
     idParams?: string[];
-    /** 버튼 글자만으로 다운로드 컨트롤로 볼 수 있는가(legacy RELAXED_TEXT_DOWNLOAD_HOSTS) */
+    /**
+     * 버튼 글자만으로 다운로드 컨트롤로 볼 수 있는가(legacy RELAXED_TEXT_DOWNLOAD_HOSTS). call·attrs 없이 글자·선택자만
+     * 보는 규칙은 이것이 참이어야 쓸 수 있다(검사가 막는다): "다운로드" 글자는 어느 사이트에나 있다.
+     */
     relaxedText?: boolean;
   };
   /** 목록 화면의 한 줄 */

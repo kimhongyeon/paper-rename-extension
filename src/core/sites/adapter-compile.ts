@@ -2,7 +2,7 @@
 // 검사(오류 문구 포함)는 adapter-validate에 있다. 내장 어댑터는 테스트가 검사하므로 콘텐츠 스크립트는 여기만 가져온다(4.6, 크기).
 // 사용자·LLM이 만든 어댑터는 반드시 adapter-validate의 compileAdapter로 받는다.
 // 콘텐츠 스크립트에서 돈다: 템플릿 엔진·zod를 가져오지 않는다.
-import type { AdapterField, FieldRule, PatternSpec, SiteAdapter, UrlRule } from './adapter';
+import type { AdapterField, ControlRule, FieldRule, PatternSpec, SiteAdapter, UrlRule } from './adapter';
 
 export type PageKind = 'main' | 'list' | 'detail' | 'viewer' | 'ignore';
 
@@ -21,6 +21,12 @@ export interface CompiledFieldRule {
   all: boolean;
 }
 
+/** 컴파일한 다운로드 컨트롤 규칙(글자 패턴만 RegExp로) */
+export interface CompiledControlRule extends Omit<ControlRule, 'text' | 'notText'> {
+  text?: RegExp;
+  notText?: RegExp;
+}
+
 /** 컴파일한 어댑터. 원래 데이터(spec)와 정규식으로 바꾼 규칙을 함께 둔다. */
 export interface CompiledAdapter {
   spec: SiteAdapter;
@@ -30,6 +36,7 @@ export interface CompiledAdapter {
   titles: RegExp[];
   pages: Partial<Record<PageKind, CompiledUrlRule[]>>;
   fields: Partial<Record<AdapterField, CompiledFieldRule[]>>;
+  controls: CompiledControlRule[];
 }
 
 /** 패턴 하나(문자열이면 'i'). 검사를 통과한 값만 받는다 */
@@ -56,6 +63,15 @@ function fieldRule(rule: FieldRule): CompiledFieldRule {
   };
 }
 
+function controlRule(rule: ControlRule): CompiledControlRule {
+  const { text, notText, ...rest } = rule;
+  return {
+    ...rest,
+    ...(text !== undefined ? { text: toRegExp(text) } : {}),
+    ...(notText !== undefined ? { notText: toRegExp(notText) } : {}),
+  };
+}
+
 /** 검사를 통과한 어댑터를 컴파일한다(검사하지 않는다) */
 export function buildAdapter(spec: SiteAdapter): CompiledAdapter {
   const pages: CompiledAdapter['pages'] = {};
@@ -71,6 +87,7 @@ export function buildAdapter(spec: SiteAdapter): CompiledAdapter {
     titles: (spec.match?.titles || []).map(toRegExp),
     pages,
     fields,
+    controls: (spec.download?.controls || []).map(controlRule),
   };
 }
 

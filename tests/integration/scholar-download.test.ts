@@ -2,7 +2,7 @@
 // - 줄여 보인 칸의 표시(truncatedFields)가 콘텐츠 → 백그라운드 → 팝업 탭 정보까지 남는다(떨어지면 팝업의 "일부만"이 안 보인다).
 // - [PDF] 링크는 외부 호스트로 바로 간다(V29). S2: 클릭한 주소와 정확히 같은 다운로드만 그 행의 서지로 이름을 바꾼다.
 //   출판사가 다른 주소로 넘겨도(finalUrl) 처음 주소(url)가 같으면 같다. 다른 탭의 관계없는 외부 다운로드는 건드리지 않는다.
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { createWorker } from '../legacy/helpers/worker';
 
 const workers: ReturnType<typeof createWorker>[] = [];
@@ -89,4 +89,31 @@ it('다른 탭의 관계없는 외부 다운로드는 스칼라 행의 서지를
     tabId: 23,
   });
   expect(name ?? '').not.toContain('Improved protein structure prediction');
+});
+
+describe('같은 탭에서 PDF가 열린 뒤(뷰어 경로)', () => {
+  function navigate(w: ReturnType<typeof createWorker>, url: string) {
+    w.chrome.tabs.onUpdated.listeners.forEach((fn: (...args: unknown[]) => void) => fn(22, { url }, { id: 22, url }));
+  }
+
+  it.each([
+    ['PDF 주소', PDF_URL],
+    ['빈 referrer', ''],
+  ])('뷰어에서 받은 파일도 그 행의 서지로 이름을 바꾼다(referrer: %s)', async (_label, referrer) => {
+    const w = worker();
+    captureRow(w);
+    navigate(w, PDF_URL);
+    const name = await download(w, { url: PDF_URL, finalUrl: PDF_URL, referrer, tabId: 22 });
+    expect(name).toContain('Improved protein structure prediction using potentials from deep learning');
+  });
+
+  it('팝업의 "지금 페이지 정보"는 탭이 옮겨 가면 비운다(뷰어 탭의 팝업에는 행의 서지·"일부만"이 나오지 않는다)', () => {
+    const w = worker();
+    captureRow(w);
+    navigate(w, PDF_URL);
+    const info = w.message({ type: 'paper-rename-get-tab-page-info', tabId: 22 }, undefined) as unknown as {
+      success: boolean;
+    };
+    expect(info.success).toBe(false);
+  });
 });

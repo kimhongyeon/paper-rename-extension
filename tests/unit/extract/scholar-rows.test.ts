@@ -123,6 +123,12 @@ describe('결과 행을 읽는 화면(4.8: 호스트 정규식 → 어댑터의 
     expect(Boolean(scholarListRowFor(url))).toBe(legacyIsGoogleScholarHost(new URL(url).hostname));
   });
 
+  it('주소 쿼리에 스칼라 주소가 든 다른 사이트도 listRow를 받는다(4.8에서 달라짐: 행 선택자 .gs_r가 없어 실제로는 읽지 않는다)', () => {
+    const url = 'https://redirect.example.com/go?url=https://scholar.google.com/scholar?q=x';
+    expect(legacyIsGoogleScholarHost(new URL(url).hostname)).toBe(false);
+    expect(scholarListRowFor(url)).toBeDefined();
+  });
+
   it('경로 프록시(/_Lib_Proxy_Url/…)의 스칼라 화면도 결과 행을 읽는다(4.8에서 달라짐, 결정)', () => {
     const url = 'https://libproxy.univ.ac.kr/_Lib_Proxy_Url/https://scholar.google.com/scholar?q=x';
     expect(legacyIsGoogleScholarHost(new URL(url).hostname)).toBe(false);

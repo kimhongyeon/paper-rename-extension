@@ -229,7 +229,7 @@ test('detail pages on another origin are never fetched, and oversized responses 
   }));
   vi.stubGlobal('fetch', fetchMock);
   // RISS 목록에서 다른 출처의 상세 링크: 가져오지 않는다
-  let messages = startOn(
+  startOn(
     `<html><head><title>RISS 검색</title></head><body><div class="srchResultListW"><ul><li>
       <p class="title"><a href="https://other.example/search/detail/DetailView.do?p_mat_type=1&control_no=X">백제 토기 연구</a></p>
       <p class="etc"><span>홍길동</span><span>백제학회</span><span>2024</span></p>
@@ -242,7 +242,7 @@ test('detail pages on another origin are never fetched, and oversized responses 
   assert.ok(fetchMock.mock.calls.every(([url]) => !String(url).startsWith('https://other.example')));
   // dCollection 상세 응답이 너무 크면 쓰지 않는다
   fetchMock.mockClear();
-  messages = startOn(
+  const messages = startOn(
     '<html><head><title>dCollection 검색</title></head><body><a id="pdf" href="/public_resource/pdf/200000611179_1.pdf">원문보기</a></body></html>',
     'https://scholar.dcollection.net/srch/srchList?query=y',
   );

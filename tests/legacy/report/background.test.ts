@@ -7,7 +7,6 @@ import { afterEach, beforeEach, it, vi } from 'vitest';
 import { runDecisionWithCallback } from '../../../src/core/download/run-decision';
 import { createReportBackground } from '../../../src/core/background/report-background';
 import * as extractors from '../../../src/core/extract/report/page-extractors';
-import * as filename from '../../helpers/legacy-report-filename';
 import type { Loose } from '../../helpers/worker';
 
 void extractors;

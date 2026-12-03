@@ -55,23 +55,6 @@ export default tseslint.config(
     },
   },
   {
-    // 1단계에서 그대로 옮긴 테스트와 얼려 둔 legacy 판정 사본(tests/helpers/legacy-*-rules). 원본에 있던 문제는 경고로만 남긴다.
-    // 4.14: src/legacy를 지워 제품 코드에는 이 완화가 없다.
-    files: ['tests/legacy/**'],
-    rules: {
-      'no-empty': 'warn',
-      '@typescript-eslint/no-explicit-any': 'warn',
-      '@typescript-eslint/no-unused-vars': ['warn', unusedVarsOptions],
-      '@typescript-eslint/ban-ts-comment': ['error', { 'ts-nocheck': false }],
-      'no-useless-escape': 'warn',
-      'no-useless-assignment': 'warn',
-      'no-regex-spaces': 'warn',
-      'prefer-const': 'warn',
-      // 파일명에서 제어 문자를 지우는 정규식이 의도적으로 쓴다.
-      'no-control-regex': 'off',
-    },
-  },
-  {
     // 실브라우저 e2e 하네스(CommonJS). 원본 tools/e2e에서 옮긴 코드라 원본 유래 문제는 경고로 둔다.
     files: ['e2e/**/*.cjs'],
     languageOptions: { sourceType: 'commonjs', globals: { ...globals.node } },

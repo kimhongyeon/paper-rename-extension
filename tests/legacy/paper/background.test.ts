@@ -2,8 +2,6 @@
 // 원본은 모듈 하나를 공유하며 _state.reset()으로 초기화했다. 같은 방식으로 팩토리를 한 번 만들어 공유한다.
 // 원본 테스트는 chrome 전역이 없는 상태로 돌았다. Vitest에서는 chrome이 가짜 브라우저이므로 테스트마다 없앤다.
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import path from 'node:path';
 import { afterEach, beforeEach, it, vi } from 'vitest';
 import { createPaperBackground } from '../../../src/core/background/paper-background';
 import * as citation from '../../helpers/legacy-paper-citation';
@@ -25,15 +23,6 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllGlobals();
 });
-
-function fixture(name: string) {
-  return fs.readFileSync(path.resolve('tests/fixtures/paper', name), 'utf8');
-}
-
-function parseHTML(html: string) {
-  const document = new DOMParser().parseFromString(html, 'text/html');
-  return { document, window: document.defaultView };
-}
 
 const fullMeta = {
   authors: ['김영희', '박철수'],
@@ -248,91 +237,6 @@ it('background ignores blank viewer contexts', () => {
   assert.equal(background._state.pendingContexts.length, 1);
   assert.equal(background._state.pendingContexts[0]?.context.metadata?.titleMain, fullMeta.titleMain);
 });
-
-const fixtureCases = [
-  [
-    'riss.html',
-    'https://www.riss.kr/search/detail/DetailView.do?p_mat_type=1',
-    'RISS',
-    '근대 문학의 매체성과 독자',
-    '한국문학연구',
-    '2025',
-  ],
-  [
-    'kci.html',
-    'https://www.kci.go.kr/kciportal/ci/sereArticleSearch/ciSereArtiView.kci',
-    'KCI',
-    '한국 고전 서사의 공간 연구',
-    '고전문학과 해석',
-    '2024',
-  ],
-  [
-    'kci-realistic.html',
-    'https://www.kci.go.kr/kciportal/ci/sereArticleSearch/ciSereArtiView.kci?sereArticleSearchBean.artiId=ART003238959',
-    'KCI',
-    '백제 한성기 몽촌토성의 성격과 기능',
-    '백제학보',
-    '2025',
-  ],
-  ['kiss.html', 'https://kiss.kstudy.com/Detail/Ar?key=1', 'KISS', '일제강점기 잡지 번역의 양상', '현대문학사', '2023'],
-  [
-    'dbpia.html',
-    'https://www.dbpia.com/journal/articleDetail?nodeId=1',
-    'DBpia',
-    '문학장과 출판 네트워크',
-    '인문학연구',
-    '2022',
-  ],
-  [
-    'dbpia.html',
-    'https://www.dbpia.co.kr/journal/articleDetail?nodeId=1',
-    'DBpia',
-    '문학장과 출판 네트워크',
-    '인문학연구',
-    '2022',
-  ],
-  ['earticle.html', 'https://www.earticle.net/Article/A1', 'eArticle', '근대 독서 문화의 형성', '독서문화연구', '2021'],
-  [
-    'scholar.html',
-    'https://scholar.kyobobook.co.kr/article/detail/1',
-    '교보 스콜라',
-    '서사 구조와 기억의 정치',
-    '문화와 서사',
-    '2020',
-  ],
-  [
-    'scholar.html',
-    'https://scholar-kyobobook-co-kr-ssl.openlib.uos.ac.kr/article/detail/1',
-    '교보 스콜라',
-    '서사 구조와 기억의 정치',
-    '문화와 서사',
-    '2020',
-  ],
-  [
-    'koreascience.html',
-    'https://www.koreascience.or.kr/article/JAKO202400000000001.page',
-    'KoreaScience',
-    '과학기술 지식정보 활용 연구',
-    '정보관리학회지',
-    '2024',
-  ],
-  [
-    'scienceon.html',
-    'https://scienceon.kisti.re.kr/srch/selectPORSrchArticle.do?cn=ART002255251',
-    'ScienceON',
-    '데이터 기반 연구성과 분석',
-    '한국데이터정보과학회지',
-    '2023',
-  ],
-  [
-    'krm.html',
-    'https://www.krm.or.kr/krmts/search/detailView.html?category=ResearchPaper&dbGubun=SD&local_id=10061537',
-    'KRM',
-    '지역 문화 연구의 자료화 방안',
-    '인문사회연구',
-    '2022',
-  ],
-];
 
 const dcollectionDetailHtml = `
   <!doctype html>

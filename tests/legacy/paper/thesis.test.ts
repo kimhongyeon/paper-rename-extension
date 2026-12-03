@@ -91,7 +91,7 @@ test('thesis exports also exclude journal and issue from stale metadata', () => 
   assert.ok(renderPaperBibtex(contaminated).startsWith('@mastersthesis{'));
   assert.ok(!/\b(?:journal|volume|number)\s*=/.test(renderPaperBibtex(contaminated)));
   assert.ok(renderPaperRis(contaminated).includes('TY  - THES'));
-  assert.ok(!/^(?:T2|VL|IS)  -/m.test(renderPaperRis(contaminated)));
+  assert.ok(!/^(?:T2|VL|IS) {2}-/m.test(renderPaperRis(contaminated)));
 });
 
 test('ordinary journal articles retain journal brackets even with a university publisher', () => {

@@ -9,7 +9,6 @@
 // 콘텐츠 스크립트·백그라운드·화면 모두 쓴다: zod를 가져오지 않는다.
 import type { AdapterField, FieldRule, SiteAdapter } from './adapter';
 import { cleanLabel } from '../extract/text';
-import { compileAdapter } from './adapter-validate';
 
 /** 학습으로 읽을 수 있는 칸(논문 서지) */
 export const LEARNABLE_FIELDS = [
@@ -159,9 +158,8 @@ export function checkLearnedAdapter(raw: unknown): LearnedResult {
 
   if (!errors.length && !adapter.fields && !adapter.labels) errors.push('읽을 칸이 없다');
   if (errors.length) return { ok: false, errors };
-  // 공용 검사도 거친다(같은 형식임을 보장한다).
-  const compiled = compileAdapter(toSiteAdapter('example.com', adapter));
-  if (!compiled.ok) return { ok: false, errors: compiled.errors };
+  // 공용 검사(adapter-validate)는 여기서 부르지 않는다: 콘텐츠 스크립트에 검사기가 들어가 커진다(4.6에서 뺐다).
+  // 이 검사가 받는 모양은 공용 검사보다 좁다(통과한 것이 공용 검사도 통과함을 테스트가 본다).
   return { ok: true, adapter };
 }
 

@@ -9,6 +9,7 @@ import {
   userAdapterHostOf,
   USER_ADAPTERS_MAX,
 } from '../../../src/core/sites/user-adapter';
+import { compileAdapter } from '../../../src/core/sites/adapter-validate';
 
 describe('isStableSelector', () => {
   it.each(['h1.article-title', 'div.meta span.author', 'meta[name="dc.title"]', '#paper-title', 'td.value > a'])(
@@ -60,6 +61,19 @@ describe('checkLearnedAdapter', () => {
     expect(checkLearnedAdapter({}).ok).toBe(false);
     expect(checkLearnedAdapter({ fields: { title: [] } }).ok).toBe(false);
     expect(checkLearnedAdapter('x').ok).toBe(false);
+  });
+
+  it('통과한 것은 공용 검사(compileAdapter)도 통과한다', () => {
+    const result = checkLearnedAdapter({
+      fields: {
+        title: [{ selector: 'h1.title', attr: 'title' }],
+        author: [{ selector: 'span.author', all: true }],
+        DOI: [{ selector: 'meta[name="dc.identifier"]', attr: 'content' }],
+      },
+      labels: { 발행기관: 'publisher', 연도: 'year' },
+    });
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(compileAdapter(toSiteAdapter('journal.example.org', result.adapter)).ok).toBe(true);
   });
 
   it('SiteAdapter로 바꾸면 id·종류·도메인은 확장이 정한다', () => {

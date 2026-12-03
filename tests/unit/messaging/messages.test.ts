@@ -13,6 +13,7 @@ describe('messages', () => {
       SET_USER_EDITS: 'paper-rename-set-user-edits',
       SET_LLM_ESTIMATE: 'paper-rename-set-llm-estimate',
       GET_LLM_ESTIMATE: 'paper-rename-get-llm-estimate',
+      GET_PAGE_TEXT: 'paper-rename-get-page-text',
     });
     expect(REPORT_MESSAGES).toEqual({
       DOWNLOAD_CONTEXT: 'arch-report-download-context',

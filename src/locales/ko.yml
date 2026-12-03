@@ -39,6 +39,12 @@ popup:
   sourceLlm: AI 추정
   sourceTitle: 이 값을 어디서 가져왔는지
   paper:
+    aiEstimate: AI로 서지 추정
+    aiEstimating: 추정하는 중…
+    aiHint: 제목이나 저자를 페이지에서 읽지 못했습니다. AI가 페이지 글에서 추정해 빈 칸만 채웁니다(처음에는 30초쯤 걸릴 수 있습니다).
+    aiDone: AI가 추정한 값을 빈 칸에 채웠습니다. 맞는지 확인해 주세요.
+    aiNothing: AI가 채울 수 있는 빈 칸을 찾지 못했습니다.
+    aiNoText: 이 페이지의 글을 읽을 수 없습니다.
     saveEditsFailed: 고친 값을 저장하지 못했습니다
     revertLabel: '{field} 원래 값으로'
     revert: 되돌리기

@@ -1,0 +1,92 @@
+// 5.4(PLAN.md 11.6): 팝업의 "AI로 서지 추정". 제목이나 저자가 빌 때만 보이고, 모델을 쓸 수 없으면 숨기지 않고 이유를 보인다.
+// 결과는 빈 칸만 채우고 "AI 추정"으로 보이며, 페이지 정보가 있는 논문은 백그라운드에 저장한다.
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { DEFAULT_SETTINGS } from '../../../src/core/config/settings';
+import type { ActiveTab, PaperInfo, PopupApi } from '../../../src/ui/popup/api';
+import { PaperPanel } from '../../../src/ui/popup/PaperPanel';
+
+afterEach(cleanup);
+
+const TAB: ActiveTab = {
+  id: 22,
+  url: 'https://www.kci.go.kr/kciportal/ci/sereArticleSearch/ciSereArtiView.kci?sereArticleSearchBean.artiId=ART001',
+};
+const NO_TITLE: PaperInfo = {
+  original: { authors: ['홍길동'], titleMain: '', journalName: '한국고고학보', year: '2023', source: 'KCI' },
+  edits: {},
+  sources: { authors: 'page', journalName: 'page', year: 'page' },
+  pageUrl: TAB.url as string,
+  paperKey: 'id:www.kci.go.kr:artiId:ART001',
+  academic: true,
+};
+
+function fakeApi(overrides: Partial<PopupApi> = {}) {
+  return {
+    activeTab: vi.fn(async () => TAB),
+    paperInfo: vi.fn(async () => structuredClone(NO_TITLE)),
+    saveEdits: vi.fn(async () => true),
+    llmStatus: vi.fn(async () => ({ available: true })),
+    estimateBib: vi.fn(async () => ({ ok: true as const, fields: { titleMain: 'AI 제목', authors: ['다른 사람'] } })),
+    saveEstimate: vi.fn(async () => true),
+    reportInfo: vi.fn(async () => null),
+    copyText: vi.fn(async () => true),
+    saveTextFile: vi.fn(async () => true),
+    openOptions: vi.fn(),
+    ...overrides,
+  } as PopupApi & Record<string, ReturnType<typeof vi.fn>>;
+}
+
+const renderPaper = (api: PopupApi) =>
+  render(<PaperPanel api={api} tab={TAB} settings={DEFAULT_SETTINGS} onSettingsChange={vi.fn()} userPresets={[]} />);
+
+describe('AI로 서지 추정(5.4)', () => {
+  it('제목이 비면 단추가 보이고, 누르면 빈 칸만 채워 "AI 추정"으로 보이며 백그라운드에 저장한다', async () => {
+    const api = fakeApi();
+    renderPaper(api);
+    await userEvent.click(await screen.findByRole('button', { name: 'AI로 서지 추정' }));
+    await waitFor(() => expect((screen.getByLabelText('제목') as HTMLInputElement).value).toBe('AI 제목'));
+    expect((screen.getByLabelText('저자') as HTMLInputElement).value).toBe('홍길동');
+    const titleRow = screen.getByLabelText('제목').parentElement as HTMLElement;
+    expect(within(titleRow).getByText('AI 추정')).toBeTruthy();
+    expect(api.saveEstimate).toHaveBeenCalledWith(expect.objectContaining({ paperKey: NO_TITLE.paperKey }), {
+      titleMain: 'AI 제목',
+      authors: ['다른 사람'],
+    });
+    expect(screen.getByText('AI가 추정한 값을 빈 칸에 채웠습니다. 맞는지 확인해 주세요.')).toBeTruthy();
+    expect((screen.getByLabelText('다운로드 이름') as HTMLTextAreaElement).value).toContain('AI 제목');
+  });
+
+  it('제목·저자가 다 있으면 단추가 없다(모델 상태도 묻지 않는다)', async () => {
+    const api = fakeApi({
+      paperInfo: vi.fn(async () => ({
+        ...structuredClone(NO_TITLE),
+        original: { ...NO_TITLE.original, titleMain: '페이지 제목' },
+      })),
+    });
+    renderPaper(api);
+    await screen.findByDisplayValue('페이지 제목');
+    expect(screen.queryByRole('button', { name: 'AI로 서지 추정' })).toBeNull();
+    expect(api.llmStatus).not.toHaveBeenCalled();
+  });
+
+  it('모델을 쓸 수 없으면 단추는 비활성이고 이유를 보인다(숨기지 않는다)', async () => {
+    const api = fakeApi({ llmStatus: vi.fn(async () => ({ available: false, reason: 'needs-download' as const })) });
+    renderPaper(api);
+    const button = await screen.findByRole('button', { name: 'AI로 서지 추정' });
+    await waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(true));
+    expect(screen.getByText('내장 AI 모델을 먼저 내려받아야 합니다(설정의 일반 탭).')).toBeTruthy();
+  });
+
+  it('추정이 실패하면 이유를 보이고 아무것도 바꾸지 않는다', async () => {
+    const api = fakeApi({
+      estimateBib: vi.fn(async () => ({ ok: false as const, reason: 'unsupported-language' as const })),
+    });
+    renderPaper(api);
+    await userEvent.click(await screen.findByRole('button', { name: 'AI로 서지 추정' }));
+    expect(await screen.findByText(/내장 AI 모델이 아직 한국어를 지원하지 않습니다/)).toBeTruthy();
+    expect((screen.getByLabelText('제목') as HTMLInputElement).value).toBe('');
+    expect(api.saveEstimate).not.toHaveBeenCalled();
+  });
+});

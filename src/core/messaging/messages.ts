@@ -22,6 +22,8 @@ export const PAPER_MESSAGES = {
   SET_LLM_ESTIMATE: 'paper-rename-set-llm-estimate',
   /** 팝업 → 백그라운드: 저장된 AI 추정(5.4). `{ target }` → `{ success, fields }` */
   GET_LLM_ESTIMATE: 'paper-rename-get-llm-estimate',
+  /** 팝업 → 콘텐츠(맨 위 프레임): AI 추정에 넣을 페이지 글(5.4). 응답 `{ success, text }`(LLM_PAGE_TEXT_MAX_CHARS까지) */
+  GET_PAGE_TEXT: 'paper-rename-get-page-text',
   /** 개발용(콘솔) → 백그라운드: 다운로드 진단 기록 */
   GET_DOWNLOAD_DIAGNOSTICS: 'paper-rename-get-download-diagnostics',
   CLEAR_DOWNLOAD_DIAGNOSTICS: 'paper-rename-clear-download-diagnostics',

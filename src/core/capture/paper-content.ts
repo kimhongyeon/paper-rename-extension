@@ -563,6 +563,13 @@ export function startPaperContent() {
   try {
     if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.onMessage) {
       chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+        if (message && (message as { type?: unknown }).type === PAPER_MESSAGES.GET_PAGE_TEXT) {
+          // 5.4: 팝업의 "AI로 서지 추정"이 쓸 글. LLM은 팝업·백그라운드가 부른다.
+          const body = document.body as HTMLElement | null;
+          const text = String((body && (body.innerText || body.textContent)) || '').slice(0, LLM_PAGE_TEXT_MAX_CHARS);
+          sendResponse({ success: Boolean(text.trim()), text });
+          return true;
+        }
         if (!message || (message as { type?: unknown }).type !== PAPER_MESSAGES.GET_PAGE_INFO) {
           return false;
         }

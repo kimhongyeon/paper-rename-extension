@@ -1,7 +1,10 @@
 // 팝업이 쓰는 브라우저 기능 (PLAN.md 9.5, 3.10). 화면 컴포넌트는 이 인터페이스만 알고, 테스트는 가짜를 넘긴다.
 import { browser } from 'wxt/browser';
 import { fieldSources, type DisplaySource, type EditablePaperField, type UserEdits } from '../../core/match/user-edits';
-import { PAPER_MESSAGES, REPORT_MESSAGES } from '../../core/messaging/messages';
+import { LLM_MESSAGES, PAPER_MESSAGES, REPORT_MESSAGES } from '../../core/messaging/messages';
+import { applyLlmEstimates, parseLlmEstimates, type LlmEstimates } from '../../core/match/llm-estimates';
+import type { LlmRunReason } from '../../core/llm/run-task';
+import { estimateFieldsOf, type ExtractBibResult } from '../../core/llm/tasks/extract-bib';
 import { injectContentScript, ONE_SHOT_RETRIES, ONE_SHOT_RETRY_MS, type ScriptingApi } from '../../core/ui/one-shot';
 import { sameUrl } from '../../core/sites/site-policy';
 import { isUsableReportMeta, type PaperMeta, type ReportMeta } from './format';
@@ -32,10 +35,22 @@ export interface EditTarget {
   title?: string;
 }
 
+/** 내장·외부 모델을 쓸 수 있는가(5.4 단추의 비활성 이유) */
+export interface LlmAvailability {
+  available: boolean;
+  reason?: LlmRunReason;
+}
+
+/** "AI로 서지 추정" 결과: 저장할 칸(논문 메타데이터 이름) 또는 이유. no-text는 페이지 글을 읽지 못함 */
+export type EstimateResult = { ok: true; fields: LlmEstimates } | { ok: false; reason: LlmRunReason | 'no-text' };
+
 export interface PopupApi {
   activeTab(): Promise<ActiveTab>;
   paperInfo(tab: ActiveTab): Promise<PaperInfo>;
   saveEdits(target: EditTarget, edits: UserEdits): Promise<boolean>;
+  llmStatus(): Promise<LlmAvailability>;
+  estimateBib(tab: ActiveTab): Promise<EstimateResult>;
+  saveEstimate(target: EditTarget, fields: LlmEstimates): Promise<boolean>;
   reportInfo(tab: ActiveTab): Promise<ReportMeta | null>;
   copyText(text: string): Promise<boolean>;
   saveTextFile(filename: string, text: string): Promise<boolean>;
@@ -114,13 +129,87 @@ async function paperInfo(tab: ActiveTab): Promise<PaperInfo> {
   if (!page || page.academic !== true || !page.success || !page.metadata) {
     return manual;
   }
+  // 5.4: 백그라운드에 페이지 정보가 없는 논문(제목이 없는 페이지 등)도 저장된 AI 추정을 얹어 보인다.
+  const pageUrl = String(page.metadata.pageUrl || url);
+  const estimate = await storedEstimate({
+    pageUrl,
+    doi: typeof page.metadata.doi === 'string' ? page.metadata.doi : undefined,
+    title: typeof page.metadata.titleMain === 'string' ? page.metadata.titleMain : '',
+  });
+  const layered = applyLlmEstimates(page.metadata, estimate);
   return {
-    original: page.metadata,
+    original: layered.metadata,
     edits: {},
-    sources: fieldSources(page.metadata, {}),
-    pageUrl: String(page.metadata.pageUrl || url),
+    sources: fieldSources(layered.metadata, {}, layered.filled),
+    pageUrl,
     academic: true,
   };
+}
+
+async function storedEstimate(target: EditTarget): Promise<LlmEstimates | null> {
+  try {
+    const response = (await browser.runtime.sendMessage({ type: PAPER_MESSAGES.GET_LLM_ESTIMATE, target })) as {
+      success?: boolean;
+      fields?: unknown;
+    } | null;
+    return response?.success ? parseLlmEstimates(response.fields) : null;
+  } catch {
+    return null;
+  }
+}
+
+async function llmStatus(): Promise<LlmAvailability> {
+  try {
+    const status = (await browser.runtime.sendMessage({ type: LLM_MESSAGES.STATUS })) as LlmAvailability | null;
+    return status
+      ? { available: Boolean(status.available), ...(status.reason ? { reason: status.reason } : {}) }
+      : { available: false, reason: 'error' };
+  } catch {
+    return { available: false, reason: 'error' };
+  }
+}
+
+/** 페이지 글(맨 위 프레임) → llm-run(서지 추출) → 저장할 칸. 모델은 백그라운드가 부른다(사용자 실행) */
+async function estimateBib(tab: ActiveTab): Promise<EstimateResult> {
+  if (!Number.isInteger(tab.id)) return { ok: false, reason: 'no-text' };
+  let text: string;
+  try {
+    const response = (await browser.tabs.sendMessage(
+      tab.id as number,
+      { type: PAPER_MESSAGES.GET_PAGE_TEXT },
+      { frameId: 0 },
+    )) as {
+      success?: boolean;
+      text?: string;
+    } | null;
+    text = response?.success ? String(response.text || '') : '';
+  } catch {
+    text = '';
+  }
+  if (!text.trim()) return { ok: false, reason: 'no-text' };
+  try {
+    const result = (await browser.runtime.sendMessage({
+      type: LLM_MESSAGES.RUN,
+      task: 'extract-bib',
+      input: { text, ...(tab.url ? { url: tab.url } : {}) },
+    })) as { ok?: boolean; value?: unknown; reason?: LlmRunReason } | null;
+    if (!result?.ok) return { ok: false, reason: result?.reason ?? 'error' };
+    const fields = parseLlmEstimates(estimateFieldsOf(result.value as ExtractBibResult));
+    return fields && Object.keys(fields).length ? { ok: true, fields } : { ok: false, reason: 'invalid-output' };
+  } catch {
+    return { ok: false, reason: 'error' };
+  }
+}
+
+async function saveEstimate(target: EditTarget, fields: LlmEstimates): Promise<boolean> {
+  try {
+    const response = (await browser.runtime.sendMessage({ type: PAPER_MESSAGES.SET_LLM_ESTIMATE, target, fields })) as {
+      success?: boolean;
+    } | null;
+    return Boolean(response?.success);
+  } catch {
+    return false;
+  }
 }
 
 async function saveEdits(target: EditTarget, edits: UserEdits): Promise<boolean> {
@@ -221,6 +310,9 @@ export const browserPopupApi: PopupApi = {
   },
   paperInfo,
   saveEdits,
+  llmStatus,
+  estimateBib,
+  saveEstimate,
   reportInfo,
   copyText,
   saveTextFile,

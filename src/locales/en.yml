@@ -34,6 +34,12 @@ popup:
   sourceLlm: AI estimate
   sourceTitle: Where this value came from
   paper:
+    aiEstimate: Estimate with AI
+    aiEstimating: Estimating…
+    aiHint: The title or authors couldn't be read from the page. AI will estimate them from the page text and fill only the empty fields (the first run can take about 30 seconds).
+    aiDone: AI filled the empty fields. Please check that they are right.
+    aiNothing: AI found nothing to fill in the empty fields.
+    aiNoText: This page's text can't be read.
     saveEditsFailed: Could not save your edits
     revertLabel: 'Restore original {field}'
     revert: Restore

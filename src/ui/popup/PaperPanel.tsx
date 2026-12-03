@@ -12,8 +12,10 @@ import {
   type EditablePaperField,
   type UserEdits,
 } from '../../core/match/user-edits';
+import { applyLlmEstimates } from '../../core/match/llm-estimates';
 import { Button } from '../components/Button';
-import type { ActiveTab, EditTarget, PaperInfo, PopupApi } from './api';
+import { llmReasonMessage } from '../llm/reason';
+import type { ActiveTab, EditTarget, LlmAvailability, PaperInfo, PopupApi } from './api';
 import {
   exportFilename,
   fieldText,
@@ -75,11 +77,18 @@ function useEditSender(
   return send;
 }
 
+function editedMeta(info: PaperInfo, edits: UserEdits): PaperMeta {
+  return applyUserEdits(info.original, edits) as PaperMeta;
+}
+
 export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }: PaperPanelProps) {
   const [info, setInfo] = useState<PaperInfo | null>(null);
   const [edits, setEdits] = useState<UserEdits>({});
   const [texts, setTexts] = useState<Record<EditablePaperField, string>>(() => textsFrom({}));
   const [status, showStatus] = useStatus();
+  // 5.4: AI로 서지 추정(제목이나 저자가 빌 때). 모델을 쓸 수 없어도 단추를 숨기지 않고 이유를 보인다(11.6).
+  const [llm, setLlm] = useState<LlmAvailability | null>(null);
+  const [estimating, setEstimating] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -93,6 +102,21 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
       active = false;
     };
   }, [api, tab]);
+
+  const current = info ? editedMeta(info, edits) : null;
+  const missingIdentity =
+    current !== null &&
+    (!String(current.titleMain ?? '').trim() || !(Array.isArray(current.authors) && current.authors.length > 0));
+  useEffect(() => {
+    if (!missingIdentity || llm) return;
+    let active = true;
+    void api.llmStatus().then((status) => {
+      if (active) setLlm(status);
+    });
+    return () => {
+      active = false;
+    };
+  }, [api, missingIdentity, llm]);
 
   const target: EditTarget | null =
     info && info.academic && info.pageUrl
@@ -132,6 +156,35 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
     setEdits(next);
     setTexts((previous) => ({ ...previous, [field]: fieldText(info?.original ?? {}, field) }));
     send(next);
+  };
+
+  const estimate = async () => {
+    if (!info) return;
+    setEstimating(true);
+    const result = await api.estimateBib(tab);
+    setEstimating(false);
+    if (!result.ok) {
+      showStatus(result.reason === 'no-text' ? t('popup.paper.aiNoText') : llmReasonMessage(result.reason));
+      return;
+    }
+    // 빈 칸만 채운다(페이지 값을 덮지 않는다). 고친 칸은 고친 값이 그대로 보인다.
+    const layered = applyLlmEstimates(info.original, result.fields);
+    if (!layered.filled.length) {
+      showStatus(t('popup.paper.aiNothing'));
+      return;
+    }
+    const sources = { ...info.sources };
+    for (const field of layered.filled) sources[field] = 'llm';
+    setInfo({ ...info, original: layered.metadata, sources });
+    setTexts((previous) => {
+      const next = { ...previous };
+      for (const field of layered.filled)
+        if (edits[field] === undefined) next[field] = fieldText(layered.metadata, field);
+      return next;
+    });
+    // 백그라운드에 저장해 이 논문의 다운로드 이름에도 쓰이게 한다(페이지 정보가 있는 논문). 없으면 화면·복사·내보내기에만 쓴다.
+    if (target) await api.saveEstimate(target, result.fields);
+    showStatus(t('popup.paper.aiDone'));
   };
 
   const copy = async (text: string, what: string) => {
@@ -228,6 +281,21 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
           );
         })}
       </section>
+
+      {missingIdentity ? (
+        <div className="flex flex-col gap-1">
+          <div>
+            <Button size="sm" onClick={() => void estimate()} disabled={estimating || llm === null || !llm.available}>
+              {estimating ? t('popup.paper.aiEstimating') : t('popup.paper.aiEstimate')}
+            </Button>
+          </div>
+          {llm && !llm.available ? (
+            <p className="text-xs text-text-muted">{llmReasonMessage(llm.reason ?? 'not-configured')}</p>
+          ) : (
+            <p className="text-xs text-text-muted">{t('popup.paper.aiHint')}</p>
+          )}
+        </div>
+      ) : null}
 
       <OutputField
         label={t('common.downloadName')}

@@ -1,0 +1,93 @@
+// 5.5: 축약 개요와, 모델이 고른 번호에서 확장이 만드는 어댑터. 한 페이지(A)에서 배워 같은 사이트의 다른 페이지(B)에서 읽는다.
+import fs from 'node:fs';
+import { afterEach, describe, expect, it } from 'vitest';
+import { buildLearnedAdapter, buildOutline, selectorFor } from '../../../src/core/capture/learn-outline';
+import { extractPaperMetadata } from '../../../src/core/extract/paper-document';
+import { setPageUserAdapter } from '../../../src/core/sites/user-adapter-store';
+
+const HOST = 'journal.hanbit.example.org';
+const page = (name: string) =>
+  new DOMParser().parseFromString(fs.readFileSync(`tests/fixtures/learn/${name}.html`, 'utf8'), 'text/html');
+const doc = (html: string) => new DOMParser().parseFromString(`<html><body>${html}</body></html>`, 'text/html');
+
+afterEach(() => setPageUserAdapter('', null));
+
+/** 개요에서 글자로 번호를 찾는다(모델이 고르는 흉내) */
+function indexOf(outline: { elements: Element[] }, text: string): number {
+  return outline.elements.findIndex((el) => el.textContent?.trim() === text);
+}
+
+describe('축약 개요', () => {
+  it('번호·태그·클래스·글자, 표 값의 라벨을 적고 nav·footer·script는 뺀다', () => {
+    const outline = buildOutline(page('journal-a'));
+    expect(outline.text).toContain('h2.paper-heading "조선 후기 읍성 축조와 지방 재정"');
+    expect(outline.text).toMatch(/\[\d+\] td "한빛사학" \(label: 간행물\)/);
+    expect(outline.text).not.toContain('소개');
+    expect(outline.text).not.toContain('© 한빛학회');
+    expect(outline.text.split('\n')).toHaveLength(outline.elements.length);
+  });
+
+  it('글자 수 상한을 넘지 않는다', () => {
+    const many = Array.from({ length: 500 }, (_, i) => `<p class="x">문단 ${i} ${'가'.repeat(50)}</p>`).join('');
+    const outline = buildOutline(doc(many), 1000);
+    expect(outline.text.length).toBeLessThanOrEqual(1000);
+    expect(outline.elements.length).toBeGreaterThan(0);
+  });
+});
+
+describe('고른 번호 → 어댑터', () => {
+  it('A에서 배운 어댑터가 B에서 읽힌다(선택자·표 라벨)', () => {
+    const a = page('journal-a');
+    const outline = buildOutline(a);
+    const built = buildLearnedAdapter(a, outline, {
+      title: [indexOf(outline, '조선 후기 읍성 축조와 지방 재정')],
+      subtitle: [indexOf(outline, '경상도 사례를 중심으로')],
+      author: [indexOf(outline, '김민수'), indexOf(outline, '이서연')],
+      containerTitle: [indexOf(outline, '한빛사학')],
+      year: [indexOf(outline, '2021.09')],
+    });
+    expect(built).toEqual({
+      ok: true,
+      adapter: {
+        fields: {
+          title: [{ selector: 'h2.paper-heading' }],
+          subtitle: [{ selector: 'p.paper-subheading' }],
+          author: [{ selector: 'span.writer-name', all: true }],
+        },
+        labels: { 간행물: 'containerTitle', 발행년월: 'year' },
+      },
+      preview: {
+        title: '조선 후기 읍성 축조와 지방 재정',
+        subtitle: '경상도 사례를 중심으로',
+        author: '김민수;이서연',
+        containerTitle: '한빛사학',
+        year: '2021.09',
+      },
+    });
+    if (!built.ok) return;
+    setPageUserAdapter(HOST, built.adapter);
+    expect(extractPaperMetadata(page('journal-b'), `https://${HOST}/article/view?id=90551`)).toMatchObject({
+      titleMain: '고려 시대 사찰 기와의 편년 연구',
+      authors: ['박지훈'],
+      journalName: '한빛사학',
+      year: '2023',
+    });
+  });
+
+  it('이 페이지에만 맞는 모양(숫자 id)밖에 없으면 선택자를 만들지 않는다', () => {
+    const d = doc('<div><span>다른 글</span></div><div><span id="art-48213">제목 같은 글</span></div>');
+    const target = d.getElementById('art-48213') as Element;
+    expect(selectorFor(d, [target])).toBe('');
+  });
+
+  it('범위 밖 번호·쓸 만한 제목도 저자도 없으면 실패한다', () => {
+    const a = page('journal-a');
+    const outline = buildOutline(a);
+    expect(buildLearnedAdapter(a, outline, { title: [9999] })).toEqual({ ok: false, reason: 'nothing-found' });
+    // 권호만 읽히고 제목·저자가 없다
+    expect(buildLearnedAdapter(a, outline, { volume: [indexOf(outline, '제12권 제3호')] })).toEqual({
+      ok: false,
+      reason: 'nothing-found',
+    });
+  });
+});

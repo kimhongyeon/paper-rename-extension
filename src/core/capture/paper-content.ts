@@ -28,6 +28,7 @@ import type { ChromeApi } from '../browser/chrome-api';
 import { isScholarlyPage as isScholarlyDocument } from '../extract/scholarly';
 import { pageUserAdapter, setPageUserAdapter } from '../sites/user-adapter-store';
 import { readAdapterValue } from '../extract/sites/adapter-fields';
+import { buildLearnedAdapter, buildOutline, type LearnPicks, type PageOutline } from './learn-outline';
 
 // 2.1: 논문 쪽이 손을 떼는 판단이라 느슨한 판정을 쓴다(PLAN.md S1). 옛 constants.isBlacklistedSite(4.14).
 const isBlacklistedSite = looksLikeReportSite;
@@ -569,6 +570,8 @@ export function startPaperContent() {
     handlePossibleDownload(event);
   }
 
+  let learnOutline: PageOutline | null = null;
+  let learnOutlineId = 0;
   try {
     if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.onMessage) {
       chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
@@ -577,6 +580,31 @@ export function startPaperContent() {
           const body = document.body as HTMLElement | null;
           const text = String((body && (body.innerText || body.textContent)) || '').slice(0, LLM_PAGE_TEXT_MAX_CHARS);
           sendResponse({ success: Boolean(text.trim()), text });
+          return true;
+        }
+        if (message && (message as { type?: unknown }).type === PAPER_MESSAGES.GET_PAGE_OUTLINE) {
+          // 5.5: "이 사이트 학습". 개요의 번호 → 요소는 여기 둔다(모델은 번호만 고른다).
+          learnOutline = buildOutline(document);
+          learnOutlineId += 1;
+          sendResponse({
+            success: learnOutline.elements.length > 0,
+            outlineId: learnOutlineId,
+            outline: learnOutline.text,
+          });
+          return true;
+        }
+        if (message && (message as { type?: unknown }).type === PAPER_MESSAGES.BUILD_LEARNED_ADAPTER) {
+          const { outlineId, picks } = message as { outlineId?: unknown; picks?: unknown };
+          if (!learnOutline || outlineId !== learnOutlineId || !picks || typeof picks !== 'object') {
+            sendResponse({ success: false, reason: 'stale' });
+            return true;
+          }
+          const built = buildLearnedAdapter(document, learnOutline, picks as LearnPicks);
+          sendResponse(
+            built.ok
+              ? { success: true, adapter: built.adapter, preview: built.preview }
+              : { success: false, reason: built.reason },
+          );
           return true;
         }
         if (message && (message as { type?: unknown }).type === PAPER_MESSAGES.USER_ADAPTER_CHANGED) {

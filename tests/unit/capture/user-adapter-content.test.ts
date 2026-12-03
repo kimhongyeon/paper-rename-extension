@@ -23,6 +23,8 @@ const LEARNED = {
   labels: { 간행물: 'containerTitle' },
 };
 
+let listener: ((message: Loose, sender: Loose, sendResponse: (value: Loose) => void) => unknown) | null = null;
+
 function run(adapter: unknown): Loose[] {
   setAllowedSites([{ origin: `https://${HOST}`, kind: 'site' }]);
   (window as unknown as { happyDOM: { setURL(url: string): void } }).happyDOM.setURL(URL_B);
@@ -42,7 +44,7 @@ function run(adapter: unknown): Loose[] {
           setTimeout(() => cb?.({ success: true, host: HOST, adapter }), 10);
         else cb?.();
       },
-      onMessage: { addListener() {} },
+      onMessage: { addListener: (fn: typeof listener) => (listener = fn) },
     },
   });
   vi.useFakeTimers();
@@ -67,5 +69,28 @@ describe('콘텐츠 스크립트의 학습한 어댑터(5.5)', () => {
   it('어댑터가 없으면 허용 사이트의 근거 없는 페이지는 담지 않는다(2.10 그대로)', () => {
     const messages = run(null);
     expect(messages.filter((m) => m.type === 'paper-rename-download-context')).toEqual([]);
+  });
+
+  it('팝업이 개요를 받고 고른 번호로 어댑터를 만든다(옛 개요 번호는 받지 않는다)', () => {
+    run(null);
+    const ask = (message: Loose) => {
+      let response: Loose;
+      listener?.(message, {}, (value) => (response = value));
+      return response;
+    };
+    const outline = ask({ type: 'paper-rename-get-page-outline' });
+    expect(outline).toMatchObject({ success: true, outlineId: 1 });
+    const lines: string[] = outline.outline.split('\n');
+    const index = lines.findIndex((line) => line.includes('고려 시대 사찰 기와의 편년 연구'));
+    expect(ask({ type: 'paper-rename-build-learned-adapter', outlineId: 1, picks: { title: [index] } })).toEqual({
+      success: true,
+      adapter: { fields: { title: [{ selector: 'h2.paper-heading' }] } },
+      preview: { title: '고려 시대 사찰 기와의 편년 연구' },
+    });
+    ask({ type: 'paper-rename-get-page-outline' });
+    expect(ask({ type: 'paper-rename-build-learned-adapter', outlineId: 1, picks: { title: [index] } })).toEqual({
+      success: false,
+      reason: 'stale',
+    });
   });
 });

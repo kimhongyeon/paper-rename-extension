@@ -17,6 +17,8 @@ describe('messages', () => {
       GET_USER_ADAPTER: 'paper-rename-get-user-adapter',
       LIST_USER_ADAPTERS: 'paper-rename-list-user-adapters',
       SET_USER_ADAPTER: 'paper-rename-set-user-adapter',
+      GET_PAGE_OUTLINE: 'paper-rename-get-page-outline',
+      BUILD_LEARNED_ADAPTER: 'paper-rename-build-learned-adapter',
       USER_ADAPTER_CHANGED: 'paper-rename-user-adapter-changed',
     });
     expect(REPORT_MESSAGES).toEqual({

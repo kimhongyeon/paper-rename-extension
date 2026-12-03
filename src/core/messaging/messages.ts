@@ -36,6 +36,16 @@ export const PAPER_MESSAGES = {
    * (옵션, 이미 있는 것). adapter가 null이면 지운다. → `{ success, host?, errors? }`
    */
   SET_USER_ADAPTER: 'paper-rename-set-user-adapter',
+  /**
+   * 팝업 → 콘텐츠(맨 위 프레임): "이 사이트 학습"에 넣을 축약 개요(5.5). 응답 `{ success, outlineId, outline }`.
+   * 번호 → 요소는 콘텐츠 스크립트가 들고 있는다(BUILD_LEARNED_ADAPTER에서 쓴다)
+   */
+  GET_PAGE_OUTLINE: 'paper-rename-get-page-outline',
+  /**
+   * 팝업 → 콘텐츠(맨 위 프레임): 모델이 고른 번호로 어댑터를 만들어 이 페이지에 적용해 본다(5.5).
+   * `{ outlineId, picks: { title?: number[], … } }` → `{ success: true, adapter, preview } | { success: false, reason }`
+   */
+  BUILD_LEARNED_ADAPTER: 'paper-rename-build-learned-adapter',
   /** 팝업 → 콘텐츠: 학습한 어댑터가 바뀌었다(5.5). 콘텐츠가 GET_USER_ADAPTER로 다시 받는다 */
   USER_ADAPTER_CHANGED: 'paper-rename-user-adapter-changed',
   /** 개발용(콘솔) → 백그라운드: 다운로드 진단 기록 */

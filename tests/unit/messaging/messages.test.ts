@@ -11,6 +11,8 @@ describe('messages', () => {
       GET_PAGE_INFO: 'paper-rename-get-page-info',
       GET_TAB_PAGE_INFO: 'paper-rename-get-tab-page-info',
       SET_USER_EDITS: 'paper-rename-set-user-edits',
+      SET_LLM_ESTIMATE: 'paper-rename-set-llm-estimate',
+      GET_LLM_ESTIMATE: 'paper-rename-get-llm-estimate',
     });
     expect(REPORT_MESSAGES).toEqual({
       DOWNLOAD_CONTEXT: 'arch-report-download-context',

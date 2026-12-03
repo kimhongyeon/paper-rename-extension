@@ -51,6 +51,7 @@ const SESSION_KEYS = new Set([
   'paperRenameTabGraph',
   'archReportDownloadState',
   'paperRenameUserEdits',
+  'paperRenameLlmEstimates',
 ]);
 function areaFor(key: string): AreaName {
   if (SYNC_KEYS.has(key) || String(key).startsWith('preset:')) return 'sync';
@@ -205,6 +206,8 @@ export function createWorker(options: WorkerOptions = {}) {
     'llm-run',
     'paper-rename-get-tab-page-info',
     'paper-rename-set-user-edits',
+    'paper-rename-set-llm-estimate',
+    'paper-rename-get-llm-estimate',
     'paper-rename-get-download-diagnostics',
     'paper-rename-clear-download-diagnostics',
     'paper-rename-set-download-diagnostics-enabled',

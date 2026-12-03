@@ -130,6 +130,7 @@ export function OutputField({
 const SOURCE_TONE: Record<DisplaySource, string> = {
   page: 'text-text-muted',
   crossref: 'text-accent',
+  llm: 'text-danger',
   user: 'text-primary',
 };
 
@@ -145,7 +146,13 @@ export function TruncatedBadge() {
 export function SourceBadge({ source, siteName }: { source?: DisplaySource; siteName?: string }) {
   if (!source) return null;
   const text =
-    source === 'user' ? t('popup.sourceUser') : source === 'crossref' ? 'Crossref' : siteName || t('popup.sourcePage');
+    source === 'user'
+      ? t('popup.sourceUser')
+      : source === 'crossref'
+        ? 'Crossref'
+        : source === 'llm'
+          ? t('popup.sourceLlm')
+          : siteName || t('popup.sourcePage');
   return (
     <span className={`text-[11px] ${SOURCE_TONE[source]}`} title={t('popup.sourceTitle')}>
       {text}

@@ -36,6 +36,7 @@ popup:
   truncated: 일부만
   sourceUser: 직접 고침
   sourcePage: 페이지
+  sourceLlm: AI 추정
   sourceTitle: 이 값을 어디서 가져왔는지
   paper:
     saveEditsFailed: 고친 값을 저장하지 못했습니다

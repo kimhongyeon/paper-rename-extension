@@ -164,8 +164,8 @@ export function applyUserEdits<T extends MetadataLike>(metadata: T, edits: UserE
   return next as T;
 }
 
-/** 필드 값이 어디서 왔는가(팝업 표시용). 9.1의 출처 중 지금 알 수 있는 것만: 페이지·Crossref·사용자 */
-export type DisplaySource = 'page' | 'crossref' | 'user';
+/** 필드 값이 어디서 왔는가(팝업 표시용). 9.1의 출처 중 지금 알 수 있는 것만: 페이지·Crossref·AI 추정(5.4)·사용자 */
+export type DisplaySource = 'page' | 'crossref' | 'llm' | 'user';
 
 /**
  * 고칠 수 있는 필드마다의 출처. 값이 빈 필드는 넣지 않는다.
@@ -174,6 +174,8 @@ export type DisplaySource = 'page' | 'crossref' | 'user';
 export function fieldSources(
   metadata: MetadataLike,
   edits: UserEdits | null | undefined,
+  /** AI 추정으로 채운 칸(core/match/llm-estimates의 applyLlmEstimates가 돌려준 것) */
+  llmFilled: readonly EditablePaperField[] = [],
 ): Partial<Record<EditablePaperField, DisplaySource>> {
   const crossref = new Set(Array.isArray(metadata.crossrefFields) ? (metadata.crossrefFields as string[]) : []);
   const sources: Partial<Record<EditablePaperField, DisplaySource>> = {};
@@ -185,7 +187,7 @@ export function fieldSources(
     const value = metadata[field];
     const empty = Array.isArray(value) ? value.length === 0 : !String(value ?? '').trim();
     if (empty) continue;
-    sources[field] = crossref.has(field) ? 'crossref' : 'page';
+    sources[field] = llmFilled.includes(field) ? 'llm' : crossref.has(field) ? 'crossref' : 'page';
   }
   return sources;
 }

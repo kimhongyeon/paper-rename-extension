@@ -18,6 +18,15 @@ import {
   type UserEdits,
   type UserEditsMap,
 } from '../match/user-edits';
+import {
+  applyLlmEstimates,
+  LLM_ESTIMATES_STORAGE_KEY,
+  parseLlmEstimates,
+  parseLlmEstimatesMap,
+  putLlmEstimate,
+  type LlmEstimates,
+  type LlmEstimatesMap,
+} from '../match/llm-estimates';
 import { downloadValues, isDocumentDownload, isLikelyViewerDownload } from '../match/paper-match';
 import * as contextStore from '../match/context-store';
 import { createPaperMatcher } from '../match/paper-matcher';
@@ -170,6 +179,8 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
 
   // B11(3.10): 팝업에서 고친 서지. 논문 열쇠별로 session에 둔다(core/match/user-edits). null이면 아직 안 읽었다.
   let userEdits: UserEditsMap | null = null;
+  // 5.4: AI 추정 서지(core/match/llm-estimates). 고친 값과 같은 읽기에서 함께 읽는다(새 대기를 만들지 않는다).
+  let llmEstimates: LlmEstimatesMap | null = null;
   const userEditsWaiters: Array<() => void> = [];
 
   function loadUserEdits(callback: () => void) {
@@ -179,8 +190,9 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
     }
     userEditsWaiters.push(callback);
     if (userEditsWaiters.length > 1) return;
-    const finish = (value: unknown) => {
+    const finish = (value: unknown, estimates?: unknown) => {
       userEdits = parseUserEditsMap(value);
+      llmEstimates = parseLlmEstimatesMap(estimates);
       userEditsWaiters.splice(0).forEach((fn) => fn());
     };
     const area = contextArea();
@@ -189,9 +201,10 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
       return;
     }
     try {
-      area.get([USER_EDITS_STORAGE_KEY], (result) => {
+      area.get([USER_EDITS_STORAGE_KEY, LLM_ESTIMATES_STORAGE_KEY], (result) => {
         consumeLastError();
-        finish(result && (result as Record<string, unknown>)[USER_EDITS_STORAGE_KEY]);
+        const items = (result || {}) as Record<string, unknown>;
+        finish(items[USER_EDITS_STORAGE_KEY], items[LLM_ESTIMATES_STORAGE_KEY]);
       });
     } catch (_error) {
       finish(undefined);
@@ -201,6 +214,58 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
   function editsFor(context: StoredContext | null | undefined): UserEdits | undefined {
     const key = paperKeyOf(context as Parameters<typeof paperKeyOf>[0], extractPaperId);
     return key && userEdits ? userEdits[key]?.fields : undefined;
+  }
+
+  function estimatesFor(context: StoredContext | null | undefined): LlmEstimates | undefined {
+    const key = paperKeyOf(context as Parameters<typeof paperKeyOf>[0], extractPaperId);
+    return key && llmEstimates ? llmEstimates[key]?.fields : undefined;
+  }
+
+  /** 얹는 순서(5.4): 페이지(Crossref가 채운 칸 포함) → AI 추정(빈 칸만) → 고친 값 */
+  function layeredMetadata(context: StoredContext) {
+    const original = (context.metadata || {}) as StoredMetadata;
+    const estimated = applyLlmEstimates(original, estimatesFor(context));
+    const edits = editsFor(context);
+    return {
+      original,
+      estimated: estimated.metadata,
+      filled: estimated.filled,
+      edits,
+      metadata: applyUserEdits(estimated.metadata, edits),
+    };
+  }
+
+  /**
+   * AI 추정을 논문 열쇠로 저장한다(5.4). 값은 고친 값과 같은 스키마로 다시 본다. 부르는 쪽: 팝업(SET_LLM_ESTIMATE),
+   * 자동 실행(엔트리포인트가 LLM 쪽에 넘긴다). 이 파일은 core/llm을 모른다.
+   */
+  function saveLlmEstimate(key: string, fields: unknown, callback: (ok: boolean) => void = () => undefined) {
+    const estimate = isPaperKey(key) ? parseLlmEstimates(fields) : null;
+    if (!estimate) {
+      callback(false);
+      return;
+    }
+    loadUserEdits(() => {
+      llmEstimates = putLlmEstimate(llmEstimates || {}, key, estimate, Date.now());
+      const area = contextArea();
+      if (!area) {
+        callback(true);
+        return;
+      }
+      area.set({ [LLM_ESTIMATES_STORAGE_KEY]: llmEstimates }, () => callback(!consumeLastError()));
+    });
+  }
+
+  /** 팝업이 보낸 대상의 논문 열쇠(고친 값과 같은 규칙) */
+  function estimateKeyOf(value: unknown): string {
+    const target = (value || {}) as { paperKey?: unknown; pageUrl?: unknown; doi?: unknown; title?: unknown };
+    return isPaperKey(target.paperKey)
+      ? target.paperKey
+      : paperKeyOf({ pageUrl: target.pageUrl, metadata: { doi: target.doi, titleMain: target.title } }, extractPaperId);
+  }
+
+  function hasLlmEstimate(key: string, callback: (has: boolean) => void) {
+    loadUserEdits(() => callback(Boolean(llmEstimates && llmEstimates[key])));
   }
 
   // 팝업은 탭 정보에서 받은 열쇠(paperKey)를 그대로 돌려준다. 백그라운드에 정보가 없던 페이지(콘텐츠 스크립트에 직접
@@ -232,7 +297,7 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
   }
 
   function renderDownloadFilename(entry: ContextEntry, downloadItem: DownloadLike) {
-    const contextMetadata = applyUserEdits(entry.context.metadata as StoredMetadata, editsFor(entry.context));
+    const contextMetadata = layeredMetadata(entry.context).metadata;
     const metadata = Object.assign({}, contextMetadata, {
       originalFilename: contextMetadata.originalFilename || entry.context.originalFilename,
     });
@@ -1041,15 +1106,16 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
         // 3.10: 고친 값을 얹은 서지와 함께 원래 값·고친 값·필드별 출처·논문 열쇠를 준다(팝업이 출처를 보이고 되돌린다).
         loadUserEdits(() => {
           const context = (entries[0] as ContextEntry).context;
-          const original = (context.metadata || {}) as StoredMetadata;
-          const edits = editsFor(context) || {};
+          const layered = layeredMetadata(context);
+          const edits = layered.edits || {};
+          // 팝업의 "원래 값"은 AI 추정까지 얹은 값이다(고친 값을 되돌리면 추정으로 돌아간다). 출처는 칸마다 llm으로 보인다.
           sendResponse({
             success: true,
             academic: true,
-            metadata: applyUserEdits(original, edits),
-            original,
+            metadata: layered.metadata,
+            original: layered.estimated,
             edits,
-            sources: fieldSources(original, edits),
+            sources: fieldSources(layered.estimated, edits, layered.filled),
             pageUrl: context.pageUrl,
             paperKey: paperKeyOf(context as Parameters<typeof paperKeyOf>[0], extractPaperId),
           });
@@ -1070,6 +1136,26 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
         return false;
       }
       saveUserEdits(target, edits, sendResponse);
+      return true;
+    }
+    if (message && message.type === PAPER_MESSAGES.GET_LLM_ESTIMATE) {
+      // 5.4: 백그라운드에 페이지 정보가 없는 논문(제목이 없어 첫 정보를 보내지 않은 페이지)의 AI 추정. 팝업이 페이지 값에 얹는다.
+      const key = estimateKeyOf(message.target);
+      if (!key) {
+        sendResponse({ success: false });
+        return false;
+      }
+      loadUserEdits(() => sendResponse({ success: true, fields: (llmEstimates && llmEstimates[key]?.fields) || {} }));
+      return true;
+    }
+    if (message && message.type === PAPER_MESSAGES.SET_LLM_ESTIMATE) {
+      // 5.4: 팝업의 "AI로 서지 추정" 결과. 열쇠는 고친 값과 같은 규칙(탭 정보의 paperKey, 없으면 주소·DOI·원래 제목).
+      const key = estimateKeyOf(message.target);
+      if (!key) {
+        sendResponse({ success: false });
+        return false;
+      }
+      saveLlmEstimate(key, message.fields, (ok) => sendResponse({ success: ok, paperKey: key }));
       return true;
     }
     if (message && message.type === PAPER_MESSAGES.GET_DOWNLOAD_DIAGNOSTICS) {
@@ -1236,5 +1322,7 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
     registerListeners,
     onMessage,
     decide: decidePaperFilename,
+    saveLlmEstimate,
+    hasLlmEstimate,
   };
 }

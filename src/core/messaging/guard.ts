@@ -29,6 +29,8 @@ const ACCEPTED: Record<string, Sender> = {
   [PAPER_MESSAGES.DOWNLOAD_CONTEXT]: 'content',
   [PAPER_MESSAGES.GET_TAB_PAGE_INFO]: 'extension-page',
   [PAPER_MESSAGES.SET_USER_EDITS]: 'extension-page',
+  [PAPER_MESSAGES.SET_LLM_ESTIMATE]: 'extension-page',
+  [PAPER_MESSAGES.GET_LLM_ESTIMATE]: 'extension-page',
   [PAPER_MESSAGES.GET_DOWNLOAD_DIAGNOSTICS]: 'extension-page',
   [PAPER_MESSAGES.CLEAR_DOWNLOAD_DIAGNOSTICS]: 'extension-page',
   [PAPER_MESSAGES.SET_DOWNLOAD_DIAGNOSTICS_ENABLED]: 'extension-page',
@@ -157,6 +159,18 @@ export function guardMessage(message: unknown, sender: SenderLike, runtimeId: st
       // 실행 계기(trigger)는 받지 않는다. 처리하는 쪽이 늘 사용자 실행으로 부른다.
       return { ok: true, message: { type: message.type, task, input, ...(prefer ? { prefer } : {}) } };
     }
+    case PAPER_MESSAGES.SET_LLM_ESTIMATE: {
+      // 값의 모양은 백그라운드가 스키마로 본다(core/match/llm-estimates). 여기서는 크기만 막는다.
+      const target = message.target;
+      if (!isPlainObject(target) || !hasSaneFields(target, ['pageUrl']) || !isPlainObject(message.fields))
+        return { ok: false, reason: 'bad-payload' };
+      if (!hasSaneFields(message.fields, [])) return { ok: false, reason: 'bad-payload' };
+      return { ok: true, message: { type: message.type, target, fields: message.fields } };
+    }
+    case PAPER_MESSAGES.GET_LLM_ESTIMATE:
+      if (!isPlainObject(message.target) || !hasSaneFields(message.target, ['pageUrl']))
+        return { ok: false, reason: 'bad-payload' };
+      return { ok: true, message: { type: message.type, target: message.target } };
     case PAPER_MESSAGES.GET_TAB_PAGE_INFO:
       if (!Number.isInteger(message.tabId)) return { ok: false, reason: 'bad-payload' };
       return { ok: true, message };

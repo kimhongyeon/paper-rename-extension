@@ -18,6 +18,10 @@ export const PAPER_MESSAGES = {
   GET_TAB_PAGE_INFO: 'paper-rename-get-tab-page-info',
   /** 팝업 → 백그라운드: 고친 서지(B11, 3.10). `{ target: { paperKey? | pageUrl, doi?, title? }, edits }` → `{ success, paperKey? }` */
   SET_USER_EDITS: 'paper-rename-set-user-edits',
+  /** 팝업 → 백그라운드: AI가 추정한 서지(5.4). `{ target: { paperKey? | pageUrl, doi?, title? }, fields }` → `{ success, paperKey? }` */
+  SET_LLM_ESTIMATE: 'paper-rename-set-llm-estimate',
+  /** 팝업 → 백그라운드: 저장된 AI 추정(5.4). `{ target }` → `{ success, fields }` */
+  GET_LLM_ESTIMATE: 'paper-rename-get-llm-estimate',
   /** 개발용(콘솔) → 백그라운드: 다운로드 진단 기록 */
   GET_DOWNLOAD_DIAGNOSTICS: 'paper-rename-get-download-diagnostics',
   CLEAR_DOWNLOAD_DIAGNOSTICS: 'paper-rename-clear-download-diagnostics',

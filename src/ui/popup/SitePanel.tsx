@@ -8,10 +8,9 @@ import {
   allowedSitePatterns,
   normalizeAllowedSites,
   type AllowedSite,
-  proxyAllowHint,
   type AllowedSiteKind,
-  type ProxyAllowHint,
 } from '../../core/sites/site-policy';
+import { proxyAllowHint, type ProxyAllowHint } from '../../core/sites/proxy-hint';
 import { Button } from '../components/Button';
 import { t } from '../i18n';
 import type { ActiveTab } from './api';

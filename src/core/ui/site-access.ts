@@ -1,13 +1,8 @@
 // 팝업의 "사이트" 탭이 보여 줄 현재 사이트의 상태와 허용할 출처를 정한다 (PLAN.md S8.3).
 // 화면(DOM)은 popup/main.ts가 그린다. 여기는 순수 함수만 둔다.
 import { hostMatchesDomain } from '../sites/registry';
-import {
-  isRegisteredSiteUrl,
-  parseAllowedOrigin,
-  proxyAllowHint,
-  type AllowedSite,
-  type ProxyAllowHint,
-} from '../sites/site-policy';
+import { isRegisteredSiteUrl, parseAllowedOrigin, type AllowedSite } from '../sites/site-policy';
+import { proxyAllowHint, type ProxyAllowHint } from '../sites/proxy-hint';
 
 export type SiteAccessState =
   /** http(s) 페이지가 아니다(새 탭, 크롬 설정 등) */

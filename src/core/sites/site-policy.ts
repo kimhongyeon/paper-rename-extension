@@ -237,10 +237,10 @@ function decodeProxyHost(host: string, proxyDomain: string): string | null {
 const MAX_TRUSTED_CANDIDATES = 12;
 
 /**
- * 엄격한 판정에 쓰는 주소 후보. blob 주소는 만든 쪽 출처로 풀고(다른 사이트가 위조할 수 없다),
+ * 엄격한 판정에 쓰는 주소 후보(4.13: 학교 프록시 알아보기가 가상의 허용 목록으로도 부른다, core/sites/proxy-hint). blob 주소는 만든 쪽 출처로 풀고(다른 사이트가 위조할 수 없다),
  * 사용자가 허용한 프록시에서만 하이픈 호스트·URL 파라미터·경로에 박힌 주소를 푼다.
  */
-function trustedCandidates(value: unknown, sites: readonly AllowedSite[] = allowedSites): URL[] {
+export function trustedCandidates(value: unknown, sites: readonly AllowedSite[] = allowedSites): URL[] {
   const result: URL[] = [];
   const seen = new Set<string>();
   const queue: { value: string; depth: number }[] = [{ value: String(value || ''), depth: 0 }];
@@ -337,39 +337,4 @@ export function isRegisteredSiteUrl(value: unknown): boolean {
 /** 사용자가 허용한 일반 사이트(kind 'site')의 주소인가. */
 export function isAllowedSiteUrl(value: unknown): boolean {
   return trustedCandidates(value).some((url) => Boolean(allowedEntryFor(url, 'site')));
-}
-
-/**
- * 4.13: 이 주소를 학교 프록시로 허용하면(kind 'proxy') 등록 사이트의 주소로 풀리는가. 풀리면 허용할 출처와 풀린 등록 사이트.
- * 런타임과 같은 풀이(trustedCandidates)에 가상의 허용 목록을 넘겨 본다(모듈의 허용 목록은 건드리지 않는다).
- * - 하이픈 호스트(`www-riss-kr.openlib.uos.ac.kr`): 첫 이름표를 뗀 도메인 전체(`https://*.openlib.uos.ac.kr`). 같은 학교의 다른 DB도 덮는다.
- * - 경로·주소 파라미터에 원래 주소를 담는 프록시(`libproxy.univ.ac.kr/_Lib_Proxy_Url/https://…`, `?url=`): 그 호스트만.
- * 도메인 전체보다 호스트 하나를 먼저 본다(더 좁은 권한). 포트가 붙은 주소는 허용할 수 없어 null.
- */
-export interface ProxyAllowHint {
-  /** 허용할 출처(호스트 하나 또는 `*.도메인`) */
-  origin: string;
-  /** 풀린 등록 사이트의 id */
-  target: string;
-  /** 풀린 등록 사이트의 대표 도메인(화면 표시용) */
-  targetDomain: string;
-}
-
-export function proxyAllowHint(value: unknown): ProxyAllowHint | null {
-  const url = toUrl(String(value || ''));
-  if (!url || (url.protocol !== 'http:' && url.protocol !== 'https:') || url.port) return null;
-  if (siteForUrl(url)) return null;
-  const host = url.hostname.toLowerCase();
-  const labels = host.split('.');
-  const origins = [`${url.protocol}//${host}`];
-  if (labels.length >= 3) origins.push(`${url.protocol}//*.${labels.slice(1).join('.')}`);
-  for (const origin of origins) {
-    if (!parseAllowedOrigin(origin)) continue;
-    const target = trustedCandidates(url.href, [{ origin, kind: 'proxy' }])
-      .slice(1)
-      .map((candidate) => siteForUrl(candidate))
-      .find((site) => site !== undefined);
-    if (target) return { origin, target: target.id, targetDomain: target.domains[0] ?? target.id };
-  }
-  return null;
 }

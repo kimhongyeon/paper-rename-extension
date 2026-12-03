@@ -2,12 +2,8 @@
 // e2e로 확인한 것(2026-12-03): 하이픈 호스트와 경로에 원래 주소를 담는 프록시는 kind가 'site'면 이름이 바뀌지 않는다.
 // 불투명 프록시(원래 주소가 드러나지 않음)는 kind와 상관없이 화면·경로 흔적으로 동작해 알아볼 필요가 없다.
 import { describe, expect, it } from 'vitest';
-import {
-  isKnownAcademicSite,
-  isReportSite,
-  proxyAllowHint,
-  setAllowedSites,
-} from '../../../src/core/sites/site-policy';
+import { isKnownAcademicSite, isReportSite, setAllowedSites } from '../../../src/core/sites/site-policy';
+import { proxyAllowHint } from '../../../src/core/sites/proxy-hint';
 
 const SHAPES: Array<[string, string, string]> = [
   ['https://www-riss-kr-ssl.openlib.uos.ac.kr/search/Search.do?query=x', 'https://*.openlib.uos.ac.kr', 'riss'],

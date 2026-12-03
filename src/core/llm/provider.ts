@@ -45,10 +45,13 @@ export interface LlmProvider {
   generate(request: ProviderRequest, signal?: AbortSignal): Promise<string>;
 }
 
+/** 제공자 오류의 이유: 상태 이유 + 입력 초과(모델이 실제로 넘쳤다고 알린 경우, 5.2) */
+export type LlmProviderErrorReason = LlmUnavailableReason | 'too-long';
+
 /** 제공자가 이유를 붙여 던지는 오류. 내장 모델의 한국어 입력 거부(11.4.1)는 reason 'unsupported-language'다 */
 export class LlmProviderError extends Error {
-  readonly reason: LlmUnavailableReason;
-  constructor(reason: LlmUnavailableReason, message?: string) {
+  readonly reason: LlmProviderErrorReason;
+  constructor(reason: LlmProviderErrorReason, message?: string) {
     super(message ?? reason);
     this.name = 'LlmProviderError';
     this.reason = reason;

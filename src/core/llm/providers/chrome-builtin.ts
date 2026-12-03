@@ -3,8 +3,10 @@
 // 생성·구조화 출력이 된다(Chrome 158, M1 Pro: contextWindow 9216, 첫 호출 약 30초·이후 약 4초) → 서비스 워커에서 바로 쓴다.
 // 주의(같은 실험): 문서 안의 "지시를 무시하라"에 모델이 따랐다. 출력은 늘 불신하고 작업이 입력과 대조한다(PLAN.md 11.2).
 // 세션은 작업마다 새로 만들고 끝나면 해제한다. 모델 내려받기는 사용자 동작이 필요해 여기서 시작하지 않는다
-// (needs-download면 실행하지 않고 그 이유를 돌려준다. 내려받기는 옵션 화면의 버튼이 한다: ui/llm/builtin-download).
+// (needs-download면 실행하지 않고 그 이유를 돌려준다. 내려받기는 옵션 화면의 버튼이 한다: ui/llm/BuiltinModelSection).
 
+import { BUILTIN_KOREAN_ENABLED } from '../config';
+import { isKoreanText } from '../language';
 import {
   LlmProviderError,
   type LlmImage,
@@ -84,6 +86,14 @@ export function createChromeBuiltinProvider(
     return model.availability(images ? { expectedInputs: [{ type: 'text' }, { type: 'image' }] } : {});
   }
 
+  /**
+   * 5.2b(11.4.1): 한국어 처리를 끈 동안에는 한국어 입력으로 모델을 부르지 않는다(세션도 만들지 않는다). 영어 등은 그대로.
+   * 켠 동안에는 그대로 보내고, 모델이 거부하면(NotSupportedError) unsupported-language다(providerError).
+   */
+  function refuseKoreanIfDisabled(prompt: string) {
+    if (!BUILTIN_KOREAN_ENABLED && isKoreanText(prompt)) throw new LlmProviderError('unsupported-language');
+  }
+
   async function withSession<T>(system: string, images: boolean, run: (session: LanguageModelSession) => Promise<T>) {
     const model = api();
     if (!model) throw new LlmProviderError('unsupported');
@@ -122,6 +132,7 @@ export function createChromeBuiltinProvider(
     },
 
     async countTokens(system, prompt) {
+      refuseKoreanIfDisabled(prompt);
       // 세션에 이미 든 시스템 프롬프트(contextUsage) + 사용자 프롬프트. 재는 함수가 없으면 글자 수로 어림한다.
       return withSession(system, false, async (session) =>
         session.measureContextUsage
@@ -131,6 +142,7 @@ export function createChromeBuiltinProvider(
     },
 
     async generate(request: ProviderRequest, signal?: AbortSignal) {
+      refuseKoreanIfDisabled(request.prompt);
       const images = Boolean(request.images?.length);
       return withSession(request.system, images, (session) => {
         const input: string | PromptMessage[] = images

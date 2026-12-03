@@ -137,6 +137,16 @@ describe('createChromeBuiltinProvider: generate', () => {
     expect(await blob.text()).toBe('png');
   });
 
+  it('5.2b: 한국어 처리를 켠 동안(지금 값) 한국어 입력도 그대로 모델에 보낸다(언어 선언 없이)', async () => {
+    const { api, log } = fakeLanguageModel();
+    await createChromeBuiltinProvider(() => api).generate({
+      ...request,
+      prompt: '백제 한성기 몽촌토성의 축조 목적과 기능 김영희',
+    });
+    expect(log.prompts[0]?.input).toBe('백제 한성기 몽촌토성의 축조 목적과 기능 김영희');
+    expect(log.created[0]).not.toHaveProperty('expectedInputs');
+  });
+
   it('입력 토큰은 세션이 쓴 시스템 프롬프트 + 사용자 프롬프트', async () => {
     const { api } = fakeLanguageModel({ contextUsage: 30, measure: 12 });
     expect(await createChromeBuiltinProvider(() => api).countTokens('sys', 'prompt')).toBe(42);

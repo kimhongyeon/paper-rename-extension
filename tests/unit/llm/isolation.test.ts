@@ -29,3 +29,17 @@ describe('LLM 코드의 경계', () => {
       expect(fs.readFileSync(`src/core/background/${file}`, 'utf8')).not.toMatch(/from ['"][^'"]*\/llm\//);
   });
 });
+
+describe('한국어 스위치는 하나다(5.2b, PLAN.md 11.4.1)', () => {
+  it('BUILTIN_KOREAN_ENABLED·isKoreanText는 config·language와 내장 제공자에서만 쓴다', () => {
+    const users = files('src')
+      .filter((file) => /BUILTIN_KOREAN_ENABLED|isKoreanText/.test(fs.readFileSync(file, 'utf8')))
+      .map((file) => file.split(path.sep).join('/'))
+      .sort();
+    expect(users).toEqual([
+      'src/core/llm/config.ts',
+      'src/core/llm/language.ts',
+      'src/core/llm/providers/chrome-builtin.ts',
+    ]);
+  });
+});

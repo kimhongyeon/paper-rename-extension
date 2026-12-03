@@ -1,4 +1,4 @@
-// @ts-nocheck -- 1단계 이식 테스트. 원본(legacy-paper/tests/run-tests.js)을 그대로 옮겼다. 단언은 node:assert를 유지한다.
+// 1단계 이식 테스트. 원본(legacy-paper/tests/run-tests.js)을 그대로 옮겼다. 단언은 node:assert를 유지한다.
 // 백그라운드에 의존하는 테스트는 1.17에서 tests/legacy/paper/background.test.ts로 옮긴다.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -27,8 +27,8 @@ import { detectSource, isAcademicListPage, pathSignatureSource } from '../../../
 
 // 4.14: HTML 문자열 하네스(parseFixtureHtml)와 legacy 덮어쓰기 흐름(extractFromDocument)은 테스트에서만 쓰여 지웠다.
 // 같은 글을 런타임처럼 문서로 만들어 런타임 파이프라인에 넣는다.
-const htmlDoc = (html) => new DOMParser().parseFromString(html, 'text/html');
-const parseFixtureHtml = (html, url) => metadata.extractFromDocumentPipeline(htmlDoc(html), url);
+const htmlDoc = (html: string) => new DOMParser().parseFromString(html, 'text/html');
+const parseFixtureHtml = (html: string, url: string) => metadata.extractFromDocumentPipeline(htmlDoc(html), url);
 import { renderPaperBibtex, renderPaperRis } from '../../../src/core/format/paper-export';
 
 // 4.14: legacy metadata 모듈을 지웠다. 옮겨 온 테스트가 쓰던 이름을 그대로 둔다.
@@ -63,12 +63,12 @@ const constants = {
   MAX_FILENAME_BYTES,
 };
 
-function fixture(name) {
+function fixture(name: string) {
   return fs.readFileSync(path.resolve('tests/fixtures/paper', name), 'utf8');
 }
 
 // 원본은 linkedom의 parseHTML을 썼다. happy-dom의 DOMParser로 같은 모양을 돌려준다.
-function parseHTML(html) {
+function parseHTML(html: string) {
   const document = new DOMParser().parseFromString(html, 'text/html');
   return { document, window: document.defaultView };
 }
@@ -363,10 +363,14 @@ it('RISS search result list page does not merge all result authors for popup met
       textContent: '김영애 채경화 손영준 양재명 구찬동 김준홍 김역군 정성원 2026',
     },
     querySelector: () => null,
-    querySelectorAll: (selector) => (selector.includes('author') ? authorNodes : []),
+    querySelectorAll: (selector: string) => (selector.includes('author') ? authorNodes : []),
   };
 
-  const actual = metadata.extractFromDocumentPipeline(doc, 'https://www.riss.kr/search/Search.do?query=test');
+  // 원본처럼 DOM 흉내 객체를 넘긴다.
+  const actual = metadata.extractFromDocumentPipeline(
+    doc as unknown as Document,
+    'https://www.riss.kr/search/Search.do?query=test',
+  );
 
   assert.equal(actual.titleMain, '');
   assert.deepEqual(actual.authors, []);
@@ -487,7 +491,7 @@ it('RISS search result text without pipes still avoids page-title fallback', () 
   assert.equal(actual.year, '2025');
 });
 
-const fixtureCases = [
+const fixtureCases: [string, string, string, string, string, string][] = [
   [
     'riss.html',
     'https://www.riss.kr/search/detail/DetailView.do?p_mat_type=1',
@@ -840,7 +844,7 @@ it('JSON-LD metadata is correctly parsed from unknown host', () => {
 });
 
 it('hasUsefulMetadata returns true with single field present', () => {
-  const hasUsefulMetadata = (meta) => {
+  const hasUsefulMetadata = (meta: Record<string, unknown> | null) => {
     if (!meta) return false;
     const authors = Array.isArray(meta.authors) ? meta.authors : [];
     return Boolean(
@@ -899,7 +903,7 @@ it('default settings has includePages as false', () => {
 
 it('default template does not end with pages field', () => {
   const lastToken = filename.DEFAULT_TEMPLATE[filename.DEFAULT_TEMPLATE.length - 1];
-  assert.notEqual(lastToken.value, 'pages');
+  assert.notEqual(lastToken?.value, 'pages');
 });
 
 it('isAcademicMainPage returns true for main page URLs and yields empty metadata', () => {
@@ -912,11 +916,11 @@ it('isAcademicMainPage returns true for main page URLs and yields empty metadata
     body: { textContent: 'Copyright KERIS. ALL RIGHTS RESERVED.' },
   };
 
-  const parsed1 = metadata.extractFromDocumentPipeline(doc, rissMain);
+  const parsed1 = metadata.extractFromDocumentPipeline(doc as unknown as Document, rissMain);
   assert.equal(parsed1.titleMain, '');
   assert.deepEqual(parsed1.authors, []);
 
-  const parsed2 = metadata.extractFromDocumentPipeline(doc, rissProxyMain);
+  const parsed2 = metadata.extractFromDocumentPipeline(doc as unknown as Document, rissProxyMain);
   assert.equal(parsed2.titleMain, '');
   assert.deepEqual(parsed2.authors, []);
 });
@@ -927,7 +931,7 @@ it('isUsableTitle and cleanAuthorName filters copyright and site promo texts', (
     documentElement: { textContent: 'Copyright KERIS. ALL RIGHTS RESERVED.' },
   };
   const parsed = metadata.extractFromDocumentPipeline(
-    doc,
+    doc as unknown as Document,
     'https://www.riss.kr/search/detail/DetailView.do?p_mat_type=1',
   );
   assert.equal(parsed.titleMain, '');
@@ -1607,7 +1611,7 @@ it('parseCrossrefWork maps a work payload', () => {
 
 it('download folder prefixes the filename and resolves {year}', () => {
   const meta = { authors: ['김영희'], titleMain: '제목', year: '2025', journalName: '학술지' };
-  const withFolder = (downloadFolder, overrides) =>
+  const withFolder = (downloadFolder: string, overrides?: object) =>
     filename.renderFilename(Object.assign({}, meta, overrides), filename.safeSettings({ downloadFolder }), {
       filename: 'a.pdf',
     });
@@ -1622,7 +1626,7 @@ it('download folder prefixes the filename and resolves {year}', () => {
 
 it('download folder cannot escape the downloads directory', () => {
   const meta = { authors: ['김영희'], titleMain: '제목', year: '2025' };
-  const folderOf = (downloadFolder) => {
+  const folderOf = (downloadFolder: string) => {
     const rendered = filename.renderFilename(meta, filename.safeSettings({ downloadFolder }), { filename: 'a.pdf' });
     return rendered.slice(0, rendered.lastIndexOf('/') + 1);
   };
@@ -1692,7 +1696,7 @@ it('renderBibtex and renderRis round-trip through the parsers', () => {
 });
 
 it('bibtex citation keys stay distinct for Korean authors', () => {
-  const keyOf = (meta) => renderPaperBibtex(meta).split('\n')[0];
+  const keyOf = (meta: object) => renderPaperBibtex(meta).split('\n')[0] ?? '';
   const first = keyOf({ authors: ['김영희'], titleMain: '근대 문학의 매체성', year: '2025' });
   const second = keyOf({ authors: ['박철수'], titleMain: '조선 후기 회화', year: '2025' });
 

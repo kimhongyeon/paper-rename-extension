@@ -1,4 +1,4 @@
-// @ts-nocheck -- 1단계 이식 테스트. 원본: legacy-paper/tests/thesis.test.cjs. 단언은 node:assert를 유지한다.
+// 1단계 이식 테스트. 원본: legacy-paper/tests/thesis.test.cjs. 단언은 node:assert를 유지한다.
 import assert from 'node:assert/strict';
 import { it as test } from 'vitest';
 import * as citation from '../../helpers/legacy-paper-citation';
@@ -14,7 +14,7 @@ const metadata = {
 };
 
 // 원본은 linkedom의 parseHTML을 썼다. happy-dom의 DOMParser로 같은 모양을 돌려준다.
-function parseHTML(html) {
+function parseHTML(html: string) {
   const document = new DOMParser().parseFromString(html, 'text/html');
   return { document, window: document.defaultView };
 }

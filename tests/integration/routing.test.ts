@@ -3,7 +3,7 @@
 // 통합 후에는 리스너가 하나라 설치 순서가 없다. 같은 사례(아래 CASES는 원본 그대로)를 한 워커에서 확인하고,
 // 한쪽 컨텍스트만 있을 때·한쪽이 꺼졌을 때·관련 없는 다운로드를 더한다(PLAN.md 6.14).
 import { afterEach, describe, expect, it } from 'vitest';
-import { createWorker } from '../legacy/helpers/worker';
+import { createWorker } from '../helpers/worker';
 
 type Worker = ReturnType<typeof createWorker>;
 const workers: Worker[] = [];

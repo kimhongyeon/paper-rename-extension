@@ -2,7 +2,7 @@
 // 보고서 쪽의 활성 프리셋으로 이름을 짓는다. 논문 저장 폴더는 붙이지 않는다(보고서 쪽에는 폴더 설정이 없다).
 // 다운로드는 논문 쪽이 맡으므로 켜짐 스위치는 논문 쪽(enabled.paper)을 따른다.
 import { afterEach, describe, expect, it } from 'vitest';
-import { createWorker } from '../legacy/helpers/worker';
+import { createWorker } from '../helpers/worker';
 import { DEFAULT_SETTINGS } from '../../src/core/config/settings';
 
 type Worker = ReturnType<typeof createWorker>;

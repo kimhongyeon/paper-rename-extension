@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { renderPaperBibtex } from '../../src/core/format/paper-export';
 import { extractPaperMetadata } from '../../src/core/extract/paper-document';
-import { createWorker } from '../legacy/helpers/worker';
+import { createWorker } from '../helpers/worker';
 
 type Worker = ReturnType<typeof createWorker>;
 const workers: Worker[] = [];

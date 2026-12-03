@@ -1,6 +1,6 @@
 // B7(PLAN.md 8절): 팝업 인용문용 보고서 정보는 storage.session에 두고, 예전 버전이 local에 남긴 사본은 지운다.
 import { afterEach, expect, it } from 'vitest';
-import { createWorker } from '../legacy/helpers/worker';
+import { createWorker } from '../helpers/worker';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- 헬퍼가 @ts-nocheck 파일이라 타입이 없다
 let worker: any;

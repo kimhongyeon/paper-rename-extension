@@ -1,6 +1,6 @@
 // B5(PLAN.md 8절): onCreated·onChanged로 들어온 e-minwon ZIP에는 탭 ID가 없다. referrer로 탭을 찾아 순차 다운로드를 요청한다.
 import { afterEach, expect, it } from 'vitest';
-import { createWorker } from '../legacy/helpers/worker';
+import { createWorker } from '../helpers/worker';
 
 const EMINWON_PAGE = 'https://www.e-minwon.go.kr/ge/ee/getLinkGrndsRptp.do?id=1';
 type Call = { tabId: unknown; payload: { type?: string } };

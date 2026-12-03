@@ -2,7 +2,7 @@
 // 2.15(PLAN.md S15): 꺼져 있으면 다운로드 결정이 설정 한 번만 읽고 답한다. 저장된 정보(session)를 기다리지 않는다.
 import assert from 'node:assert/strict';
 import { afterEach, it } from 'vitest';
-import { createWorker } from '../legacy/helpers/worker';
+import { createWorker } from '../helpers/worker';
 
 type Worker = ReturnType<typeof createWorker>;
 const workers: Worker[] = [];

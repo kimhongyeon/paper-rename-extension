@@ -1,6 +1,6 @@
 // B10(PLAN.md 8절): 다운로드 컨트롤이 많은 탭이 다른 탭의 수집 정보를 밀어내지 않는다.
 import { afterEach, expect, it } from 'vitest';
-import { createWorker } from '../legacy/helpers/worker';
+import { createWorker } from '../helpers/worker';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- 헬퍼가 @ts-nocheck 파일이라 타입이 없다
 let worker: any;

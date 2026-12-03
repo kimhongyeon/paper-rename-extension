@@ -3,7 +3,7 @@
 // 콘텐츠 스크립트가 어느 downloadUrl을 담는지는 여기서 보지 않는다: 다른 논문 링크를 눌러 이 화면의 서지가 담겨 와도
 // 백그라운드가 번호로 거른다는 것을 본다(가장 나쁜 경우를 흉내 낸다).
 import { afterEach, expect, it } from 'vitest';
-import { createWorker } from '../legacy/helpers/worker';
+import { createWorker } from '../helpers/worker';
 
 const workers: ReturnType<typeof createWorker>[] = [];
 afterEach(() => workers.splice(0).forEach((w) => w.dispose()));

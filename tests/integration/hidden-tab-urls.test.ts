@@ -4,7 +4,7 @@
 // 주소가 보이지 않는 페이지는 onUpdated가 { status: 'complete' }만, 탭 정보는 { id }만 준다.
 import assert from 'node:assert/strict';
 import { afterEach, it } from 'vitest';
-import { createWorker } from '../legacy/helpers/worker';
+import { createWorker } from '../helpers/worker';
 
 type Worker = ReturnType<typeof createWorker>;
 type Tab = { id: number; openerTabId?: number; url?: string };

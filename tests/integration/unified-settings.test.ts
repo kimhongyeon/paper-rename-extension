@@ -1,7 +1,7 @@
 // 3.10(PLAN.md 9.4): 백그라운드는 통합 설정(settings)과 활성 프리셋으로 이름을 짓는다.
 // 통합 설정이 없으면 옛 키를 마이그레이션과 같은 규칙으로 읽는다(옛 키 사례는 routing·off-state 테스트가 본다).
 import { afterEach, describe, expect, it } from 'vitest';
-import { createWorker } from '../legacy/helpers/worker';
+import { createWorker } from '../helpers/worker';
 import { DEFAULT_SETTINGS } from '../../src/core/config/settings';
 
 type Worker = ReturnType<typeof createWorker>;

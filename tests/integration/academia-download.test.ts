@@ -2,7 +2,7 @@
 // 넘어간다(V13. 실제 CDN 호스트는 확인하지 않았다). 다운로드의 처음 주소(url)가 누른 링크와 같으면 넘어간 뒤의 주소(finalUrl)가
 // 달라도 그 화면의 서지로 이름을 바꾼다. 같은 탭이 프로필 화면으로 옮겨 간 뒤 받은 다른 첨부에는 앞 화면의 서지를 쓰지 않는다.
 import { afterEach, expect, it } from 'vitest';
-import { createWorker } from '../legacy/helpers/worker';
+import { createWorker } from '../helpers/worker';
 
 const workers: ReturnType<typeof createWorker>[] = [];
 afterEach(() => workers.splice(0).forEach((w) => w.dispose()));

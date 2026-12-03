@@ -1,7 +1,7 @@
 // 4.10 회귀 확인: 논문 ID가 없는 국내 사이트(KRM)에서 상세 화면 → 같은 탭이 같은 호스트의 뷰어로 옮겨 감 → 뷰어에서 받은 파일은
 // 상세 화면의 서지로 이름이 바뀐다(다운로드 항목에 탭이 없는 실제 크롬 모양, 담은 지 10초). 아카데미아 프로필 고침이 이 경로를 막지 않는다.
 import { afterEach, expect, it } from 'vitest';
-import { createWorker } from '../legacy/helpers/worker';
+import { createWorker } from '../helpers/worker';
 
 const workers: ReturnType<typeof createWorker>[] = [];
 afterEach(() => workers.splice(0).forEach((w) => w.dispose()));

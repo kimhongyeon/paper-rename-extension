@@ -3,7 +3,7 @@
 // - [PDF] 링크는 외부 호스트로 바로 간다(V29). S2: 클릭한 주소와 정확히 같은 다운로드만 그 행의 서지로 이름을 바꾼다.
 //   출판사가 다른 주소로 넘겨도(finalUrl) 처음 주소(url)가 같으면 같다. 다른 탭의 관계없는 외부 다운로드는 건드리지 않는다.
 import { afterEach, describe, expect, it } from 'vitest';
-import { createWorker } from '../legacy/helpers/worker';
+import { createWorker } from '../helpers/worker';
 
 const workers: ReturnType<typeof createWorker>[] = [];
 afterEach(() => workers.splice(0).forEach((w) => w.dispose()));

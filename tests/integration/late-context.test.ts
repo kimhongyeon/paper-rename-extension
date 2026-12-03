@@ -2,7 +2,7 @@
 // 학술 사이트의 문서 다운로드인데 맞는 정보가 아직 없으면 결정 예산 안에서 한 번 짧게 기다린다.
 import assert from 'node:assert/strict';
 import { afterEach, it } from 'vitest';
-import { createWorker } from '../legacy/helpers/worker';
+import { createWorker } from '../helpers/worker';
 
 type Worker = ReturnType<typeof createWorker>;
 const workers: Worker[] = [];

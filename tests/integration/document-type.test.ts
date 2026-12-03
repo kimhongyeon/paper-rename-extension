@@ -1,6 +1,6 @@
 // 2.9(PLAN.md S7): 실제 라우팅에서 문서가 아닌 다운로드는 이름을 바꾸지 않는다.
 import { afterEach, describe, expect, it } from 'vitest';
-import { createWorker } from '../legacy/helpers/worker';
+import { createWorker } from '../helpers/worker';
 
 type Worker = ReturnType<typeof createWorker>;
 let w: Worker | undefined;

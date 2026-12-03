@@ -5,9 +5,9 @@
 // - 확장 간 메시지(공존 프로토콜)는 없어졌으므로 runtime.sendMessage(외부)를 기록만 한다
 // - 타이머는 전역 setTimeout을 잠시 바꿔 추적하고 dispose에서 모두 지운다
 import { vi } from 'vitest';
-import { createActionState, startBackground } from '../../../src/core/background/start';
-import { createPaperBackground } from '../../../src/core/background/paper-background';
-import { createReportBackground } from '../../../src/core/background/report-background';
+import { createActionState, startBackground } from '../../src/core/background/start';
+import { createPaperBackground } from '../../src/core/background/paper-background';
+import { createReportBackground } from '../../src/core/background/report-background';
 
 const realSetTimeout = globalThis.setTimeout;
 const realClearTimeout = globalThis.clearTimeout;

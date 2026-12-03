@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { afterEach, it as test } from 'vitest';
 import * as policy from '../../src/core/sites/site-policy';
 import { detectSource } from '../../src/core/sites/paper-source';
-import { createWorker as createLegacyWorker } from './helpers/worker';
+import { createWorker as createLegacyWorker } from '../helpers/worker';
 
 const workers = [];
 afterEach(() => {

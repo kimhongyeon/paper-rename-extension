@@ -2,7 +2,7 @@
 // 고친 값은 수집한 정보와 따로(논문 열쇠별로, session에) 둔다. 다시 수집돼도, 워커가 다시 떠도, Crossref가 빈 칸을
 // 채워도 사용자의 값이 남는다.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createWorker } from '../legacy/helpers/worker';
+import { createWorker } from '../helpers/worker';
 import { DEFAULT_SETTINGS } from '../../src/core/config/settings';
 
 type Worker = ReturnType<typeof createWorker>;

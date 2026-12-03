@@ -31,7 +31,9 @@ describe('모델에 보내는 글은 영어로(사용자 지시)', () => {
     expect(SYSTEM_GUARD).not.toMatch(/[가-힣]/);
     for (const task of LLM_TASKS) {
       expect(task.system, task.name).not.toMatch(/[가-힣]/);
-      const frame = task.buildPrompt({ text: 'PAGE', url: 'https://example.org/' } as never).replace(/PAGE/g, '');
+      const frame = task
+        .buildPrompt({ text: 'PAGE', outline: 'PAGE', url: 'https://example.org/' } as never)
+        .replace(/PAGE/g, '');
       expect(frame, task.name).not.toMatch(/[가-힣]/);
     }
   });

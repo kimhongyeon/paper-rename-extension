@@ -13,6 +13,15 @@ export const ACTION_STATE = {
   OFF_BADGE_COLOR: '#5f6368',
 } as const;
 
+/**
+ * 보고서 백그라운드가 혼자 배지를 다룰 때의 색(원본 archreport). 런타임은 start.ts가 onEnabledChange로 배지를 한곳에서 정하므로
+ * 이 값은 onEnabledChange 없이 띄우는 옛 테스트에서만 쓰인다(4.14에 legacy constants에서 옮김).
+ */
+export const REPORT_ACTION_STATE = {
+  OFF_BADGE_TEXT: 'OFF',
+  OFF_BADGE_COLOR: '#9b5b1c',
+} as const;
+
 /** 확장의 화면 문자열(chrome.i18n). 없거나(테스트의 가짜 chrome) 비면 대신 값. 서비스 워커에서도 쓴다. */
 export function localMessage(key: string, fallback: string): string {
   try {

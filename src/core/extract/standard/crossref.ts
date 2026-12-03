@@ -7,6 +7,9 @@ import { textRulesFor } from '../text-rules';
 import { normalizeDoi } from './doi';
 import type { PaperFields } from './meta-tags';
 
+/** Crossref 공개 API. 요청은 DOI 하나만 담으며 사용자 식별 정보를 보내지 않는다(4.14에 legacy constants에서 옮김). */
+export const CROSSREF_API_BASE = 'https://api.crossref.org/works/';
+
 /** language는 그 논문을 찾은 페이지 글의 언어(4.4). 제목을 나누는 규칙을 고른다. 없으면 한국어 규칙(4.4 전과 같다). */
 export function parseCrossrefWork(payload: any, language?: unknown): PaperFields {
   const message = payload && (payload.message || payload);

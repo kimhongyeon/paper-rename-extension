@@ -23,7 +23,14 @@ import * as contextStore from '../match/context-store';
 import { createPaperMatcher } from '../match/paper-matcher';
 import * as tabGraph from '../match/tab-graph';
 import { validTabId } from '../match/tab-graph';
-import * as constants from '../../legacy/paper/constants';
+import { PAPER_MESSAGES } from '../messaging/messages';
+import { PAPER_SOURCES } from '../config/sources';
+import { CONTEXT_SETTLE_DELAY_MS, CONTEXT_TTL_MS, CROSSREF_FETCH_TIMEOUT_MS } from '../config/timing';
+import { MAX_DOWNLOAD_DIAGNOSTICS, MAX_FILENAME_BYTES } from '../config/limits';
+import { ACTION_STATE } from '../config/app';
+import { CROSSREF_API_BASE } from '../extract/standard/crossref';
+import { KNOWN_HOST_PATTERNS } from '../match/paper-matcher';
+import { isAcademicSite, looksLikeReportSite, sameUrl } from '../sites/site-policy';
 import { actionTitle } from '../config/app';
 import { renderPaperFilename } from '../format/filename';
 import { paperFilenameFromUrl } from '../format/file-name-parts';
@@ -35,6 +42,13 @@ import type { DownloadLike } from '../match/paper-match';
 import type { FocusInfo } from '../match/paper-matcher';
 
 import type { ChromeApi, ChromeTab } from '../browser/chrome-api';
+
+// 2.1: 논문 쪽이 손을 떼는 판단이라 느슨한 판정을 쓴다(PLAN.md S1). 옛 constants.isBlacklistedSite(4.14).
+const isBlacklistedSite = looksLikeReportSite;
+
+/** 다운로드 진단 기록(개발용, 기본 꺼짐)의 저장 키 */
+export const DOWNLOAD_DIAGNOSTICS_STORAGE_KEY = 'paperRenameDownloadDiagnostics';
+export const DIAGNOSTICS_ENABLED_STORAGE_KEY = 'paperRenameDiagnosticsEnabled';
 
 // 전역 chrome(테스트에서는 가짜 객체)을 부를 때 읽는다. 타입만 붙인다(2.18).
 declare const chrome: ChromeApi;
@@ -109,12 +123,12 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
   let settingsCache = defaultPaperSettings();
   // 수집한 논문 정보, 팝업용 페이지 정보, 탭 계보(원문보기/뷰어가 새 탭·팝업으로 열려도 "어느 논문 페이지에서 열었는지")와
   // 탭 최상위 주소, 저장·복원 상태. 상태는 이 인스턴스가 갖는다(core/match/context-store, tab-graph).
-  const store = contextStore.createContextStore(constants.CONTEXT_TTL_MS);
+  const store = contextStore.createContextStore(CONTEXT_TTL_MS);
   const graph = store.graph;
   // 다운로드와 논문 정보를 짝짓는 판정(core/match/paper-matcher). hasContextMetadata는 아래의 함수 선언이다.
   const matcher = createPaperMatcher(store, {
     hasContextMetadata,
-    knownHostPatterns: constants.KNOWN_HOST_PATTERNS || [],
+    knownHostPatterns: KNOWN_HOST_PATTERNS || [],
     isUsableTitle: (title) =>
       !metadataModule || typeof metadataModule.isUsableTitle !== 'function' || metadataModule.isUsableTitle(title),
     extractDcollectionId: (urlText) => metadataModule.extractDcollectionId(urlText),
@@ -144,7 +158,7 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
   // macOS(APFS)/리눅스(ext4 등)는 255바이트라 한글 제목이 쉽게 넘쳐 별도 상한이 필요하다.
   // navigator는 서비스 워커에서 동기로 읽히므로 getPlatformInfo의 비동기 경합이 없다.
   function detectFilenameByteLimit(): number {
-    const cap = Number(constants.MAX_FILENAME_BYTES) || 235;
+    const cap = Number(MAX_FILENAME_BYTES) || 235;
     try {
       if (typeof navigator === 'undefined') {
         return cap;
@@ -256,10 +270,10 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
     }
     const enabled = (settings as PaperSettings | undefined)?.enabled !== false;
     if (chrome.action.setBadgeText) {
-      chrome.action.setBadgeText({ text: enabled ? '' : constants.ACTION.OFF_BADGE_TEXT });
+      chrome.action.setBadgeText({ text: enabled ? '' : ACTION_STATE.OFF_BADGE_TEXT });
     }
     if (chrome.action.setBadgeBackgroundColor) {
-      chrome.action.setBadgeBackgroundColor({ color: constants.ACTION.OFF_BADGE_COLOR });
+      chrome.action.setBadgeBackgroundColor({ color: ACTION_STATE.OFF_BADGE_COLOR });
     }
     if (chrome.action.setTitle) {
       chrome.action.setTitle({
@@ -313,7 +327,7 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
       return false;
     }
     if (
-      (metadata.source || context.source) === constants.SOURCES.DCOLLECTION &&
+      (metadata.source || context.source) === PAPER_SOURCES.DCOLLECTION &&
       /(?:dCollection\s*디지털\s*학술정보\s*유통시스템|디지털\s*학술정보\s*유통시스템)/i.test(title)
     ) {
       return false;
@@ -382,7 +396,7 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
     }
     chrome.storage.local.set(
       {
-        [constants.DOWNLOAD_DIAGNOSTICS_STORAGE_KEY]: recentDiagnostics,
+        [DOWNLOAD_DIAGNOSTICS_STORAGE_KEY]: recentDiagnostics,
       },
       () => {
         consumeLastError();
@@ -396,8 +410,8 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
       done(diagnosticsEnabled);
       return;
     }
-    chrome.storage.local.get(constants.DIAGNOSTICS_ENABLED_STORAGE_KEY, (result) => {
-      diagnosticsEnabled = Boolean(result && result[constants.DIAGNOSTICS_ENABLED_STORAGE_KEY]);
+    chrome.storage.local.get(DIAGNOSTICS_ENABLED_STORAGE_KEY, (result) => {
+      diagnosticsEnabled = Boolean(result && result[DIAGNOSTICS_ENABLED_STORAGE_KEY]);
       done(diagnosticsEnabled);
     });
   }
@@ -413,8 +427,8 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
     }
     chrome.storage.local.set(
       {
-        [constants.DIAGNOSTICS_ENABLED_STORAGE_KEY]: diagnosticsEnabled,
-        [constants.DOWNLOAD_DIAGNOSTICS_STORAGE_KEY]: recentDiagnostics,
+        [DIAGNOSTICS_ENABLED_STORAGE_KEY]: diagnosticsEnabled,
+        [DOWNLOAD_DIAGNOSTICS_STORAGE_KEY]: recentDiagnostics,
       },
       () => {
         consumeLastError();
@@ -441,13 +455,13 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
       done(recentDiagnostics.slice());
       return;
     }
-    chrome.storage.local.get(constants.DOWNLOAD_DIAGNOSTICS_STORAGE_KEY, (result) => {
+    chrome.storage.local.get(DOWNLOAD_DIAGNOSTICS_STORAGE_KEY, (result) => {
       const stored =
-        result && Array.isArray(result[constants.DOWNLOAD_DIAGNOSTICS_STORAGE_KEY])
-          ? result[constants.DOWNLOAD_DIAGNOSTICS_STORAGE_KEY]
+        result && Array.isArray(result[DOWNLOAD_DIAGNOSTICS_STORAGE_KEY])
+          ? result[DOWNLOAD_DIAGNOSTICS_STORAGE_KEY]
           : [];
       if (stored.length) {
-        recentDiagnostics = stored.slice(0, constants.MAX_DOWNLOAD_DIAGNOSTICS || 20);
+        recentDiagnostics = stored.slice(0, MAX_DOWNLOAD_DIAGNOSTICS || 20);
       }
       done(recentDiagnostics.slice());
     });
@@ -461,7 +475,7 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
     }
     chrome.storage.local.set(
       {
-        [constants.DOWNLOAD_DIAGNOSTICS_STORAGE_KEY]: [],
+        [DOWNLOAD_DIAGNOSTICS_STORAGE_KEY]: [],
       },
       () => {
         consumeLastError();
@@ -524,7 +538,7 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
     if (isBlacklistedDownload(downloadItem)) {
       return 'blacklisted';
     }
-    if (!downloadValues(downloadItem).some((value) => constants.isAcademicSite(value))) {
+    if (!downloadValues(downloadItem).some((value) => isAcademicSite(value))) {
       return 'not-academic';
     }
     return 'not-candidate';
@@ -553,16 +567,16 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
       contextCount: store.pendingContexts.length,
     };
     recentDiagnostics.unshift(diagnostic);
-    recentDiagnostics = recentDiagnostics.slice(0, constants.MAX_DOWNLOAD_DIAGNOSTICS || 20);
+    recentDiagnostics = recentDiagnostics.slice(0, MAX_DOWNLOAD_DIAGNOSTICS || 20);
     persistDiagnostics();
     return diagnostic;
   }
 
   function isBlacklistedDownload(downloadItem: DownloadLike | null | undefined): boolean {
-    if (!downloadItem || !constants || typeof constants.isBlacklistedSite !== 'function') {
+    if (!downloadItem) {
       return false;
     }
-    if (downloadValues(downloadItem).some((value) => constants.isBlacklistedSite(value))) {
+    if (downloadValues(downloadItem).some((value) => isBlacklistedSite(value))) {
       return true;
     }
     const extensionName = String(downloadItem.byExtensionName || '');
@@ -581,19 +595,11 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
     }
     // 2.9(PLAN.md S7): 문서(.pdf 등)일 때만 개입한다. .ris·.csv·이미지는 건드리지 않는다.
     // 형식을 알 수 없으면(이름에 확장자가 없고 MIME도 octet-stream 등) 등록 사이트의 다운로드일 때만 개입한다(.pdf가 붙는다).
-    if (
-      !typeAllowsRename(downloadItem, () =>
-        downloadValues(downloadItem).some((value) => constants.isAcademicSite(value)),
-      )
-    ) {
+    if (!typeAllowsRename(downloadItem, () => downloadValues(downloadItem).some((value) => isAcademicSite(value)))) {
       return false;
     }
     return (
-      Boolean(
-        constants &&
-        typeof constants.isAcademicSite === 'function' &&
-        downloadValues(downloadItem).some((value) => constants.isAcademicSite(value)),
-      ) ||
+      downloadValues(downloadItem).some((value) => isAcademicSite(value)) ||
       store.pendingContexts.some(
         (entry) => isTrustedPaperContext(entry.context) && hasExplicitContextMatch(entry.context, downloadItem),
       ) ||
@@ -718,7 +724,7 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
     const context = entry && entry.context;
     const source = context && (context.source || (context.metadata && context.metadata.source));
     const pageUrl = context && context.pageUrl;
-    return source === constants.SOURCES.RISS && /\/search\/(?:Search|search|result|Result)/i.test(pageUrl || '');
+    return source === PAPER_SOURCES.RISS && /\/search\/(?:Search|search|result|Result)/i.test(pageUrl || '');
   }
 
   function shouldWaitForRissEnrichment(
@@ -750,7 +756,7 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
   }
 
   function rememberContext(context: StoredContext | null | undefined, sender?: SenderLike | null) {
-    if (!context || constants.isBlacklistedSite(context.pageUrl) || !hasContextMetadata(context)) {
+    if (!context || isBlacklistedSite(context.pageUrl) || !hasContextMetadata(context)) {
       return;
     }
     const tabId = sender && sender.tab && Number.isInteger(sender.tab.id) ? sender.tab.id : -1;
@@ -794,11 +800,9 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
     // B14(PLAN.md 8절): 페이지가 뜬 직후의 다운로드는 콘텐츠 스크립트의 정보(로드 뒤 0.5초, 클릭 때)보다 결정이 먼저
     // 올 수 있다. 학술 사이트의 문서 다운로드인데 맞는 정보가 아직 없으면 한 번 짧게(CONTEXT_SETTLE_DELAY_MS) 기다린다.
     const mayArriveLate =
-      !first &&
-      isDocumentDownload(downloadItem) &&
-      downloadValues(downloadItem).some((value) => constants.isAcademicSite(value));
+      !first && isDocumentDownload(downloadItem) && downloadValues(downloadItem).some((value) => isAcademicSite(value));
     if (mayArriveLate || shouldWaitForRissEnrichment(first, downloadItem, now)) {
-      setTimeout(() => chooseAfterRestore(downloadItem, finish, focusInfo), constants.CONTEXT_SETTLE_DELAY_MS);
+      setTimeout(() => chooseAfterRestore(downloadItem, finish, focusInfo), CONTEXT_SETTLE_DELAY_MS);
       return;
     }
     chooseAfterRestore(downloadItem, finish, focusInfo);
@@ -902,14 +906,14 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
       return;
     }
     const controller = typeof AbortController === 'function' ? new AbortController() : null;
-    const timeoutId = controller ? setTimeout(() => controller.abort(), constants.CROSSREF_FETCH_TIMEOUT_MS) : null;
+    const timeoutId = controller ? setTimeout(() => controller.abort(), CROSSREF_FETCH_TIMEOUT_MS) : null;
     const clearFetchTimeout = () => {
       if (timeoutId) {
         clearTimeout(timeoutId);
       }
     };
     // credentials를 보내지 않는다. 요청에 담기는 건 DOI뿐이다.
-    fetch(`${constants.CROSSREF_API_BASE}${encodeURIComponent(doi)}`, {
+    fetch(`${CROSSREF_API_BASE}${encodeURIComponent(doi)}`, {
       credentials: 'omit',
       headers: { Accept: 'application/json' },
       signal: controller ? controller.signal : undefined,
@@ -996,9 +1000,7 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
           const before = store.pageContexts.length;
           store.pageContexts = store.pageContexts.filter(
             (entry) =>
-              !entry ||
-              entry.tabId !== tabId ||
-              constants.sitePolicy.sameUrl(entry.context && entry.context.pageUrl, changeInfo.url),
+              !entry || entry.tabId !== tabId || sameUrl(entry.context && entry.context.pageUrl, changeInfo.url),
           );
           if (before !== store.pageContexts.length) persistContexts();
           recordTabTop(tabId, changeInfo.url, Date.now());
@@ -1016,8 +1018,8 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
 
     if (hasChromeApi(['storage', 'onChanged'])) {
       chrome.storage.onChanged.addListener((changes, areaName) => {
-        if (areaName === 'local' && changes[constants.DIAGNOSTICS_ENABLED_STORAGE_KEY]) {
-          diagnosticsEnabled = Boolean(changes[constants.DIAGNOSTICS_ENABLED_STORAGE_KEY].newValue);
+        if (areaName === 'local' && changes[DIAGNOSTICS_ENABLED_STORAGE_KEY]) {
+          diagnosticsEnabled = Boolean(changes[DIAGNOSTICS_ENABLED_STORAGE_KEY].newValue);
           if (!diagnosticsEnabled) {
             recentDiagnostics = [];
           }
@@ -1040,11 +1042,11 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
     sendResponse: (response?: unknown) => void,
   ) {
     // 1.13: 공존 프로토콜(coop.js)을 없애면서 COOP_STATUS 응답도 없앴다.
-    if (message && message.type === constants.MESSAGES.DOWNLOAD_CONTEXT) {
+    if (message && message.type === PAPER_MESSAGES.DOWNLOAD_CONTEXT) {
       rememberContext(message.context as StoredContext | undefined, sender);
       return false;
     }
-    if (message && message.type === constants.MESSAGES.GET_TAB_PAGE_INFO) {
+    if (message && message.type === PAPER_MESSAGES.GET_TAB_PAGE_INFO) {
       restoreContexts(() => {
         const entries = store.pageContexts.filter(
           (entry) => entry.tabId === message.tabId && isTrustedPaperContext(entry.context),
@@ -1073,7 +1075,7 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
       });
       return true;
     }
-    if (message && message.type === constants.MESSAGES.SET_USER_EDITS) {
+    if (message && message.type === PAPER_MESSAGES.SET_USER_EDITS) {
       const edits = parseUserEdits(message.edits);
       const target = (message.target || {}) as {
         paperKey?: unknown;
@@ -1088,19 +1090,19 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
       saveUserEdits(target, edits, sendResponse);
       return true;
     }
-    if (message && message.type === constants.MESSAGES.GET_DOWNLOAD_DIAGNOSTICS) {
+    if (message && message.type === PAPER_MESSAGES.GET_DOWNLOAD_DIAGNOSTICS) {
       loadDiagnostics((diagnostics) => {
         sendResponse({ success: true, enabled: diagnosticsEnabled, diagnostics });
       });
       return true;
     }
-    if (message && message.type === constants.MESSAGES.CLEAR_DOWNLOAD_DIAGNOSTICS) {
+    if (message && message.type === PAPER_MESSAGES.CLEAR_DOWNLOAD_DIAGNOSTICS) {
       clearDownloadDiagnostics(() => {
         sendResponse({ success: true, enabled: diagnosticsEnabled });
       });
       return true;
     }
-    if (message && message.type === constants.MESSAGES.SET_DOWNLOAD_DIAGNOSTICS_ENABLED) {
+    if (message && message.type === PAPER_MESSAGES.SET_DOWNLOAD_DIAGNOSTICS_ENABLED) {
       setDiagnosticsEnabled(message.enabled, (enabled) => {
         sendResponse({ success: true, enabled });
       });

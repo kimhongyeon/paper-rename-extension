@@ -1,12 +1,27 @@
 import { describe, expect, it } from 'vitest';
-import * as paperConstants from '../../../src/legacy/paper/constants';
-import * as reportConstants from '../../../src/legacy/report/constants';
 import { messageSide, PAPER_MESSAGES, REPORT_MESSAGES } from '../../../src/core/messaging/messages';
 
 describe('messages', () => {
-  it('이식한 코드의 메시지 이름과 같다', () => {
-    expect(paperConstants.MESSAGES).toEqual(PAPER_MESSAGES);
-    expect(reportConstants.MESSAGES).toEqual(REPORT_MESSAGES);
+  it('원본 두 확장의 메시지 이름 그대로다(4.14: legacy constants를 지우며 값을 여기에 적었다)', () => {
+    expect(PAPER_MESSAGES).toEqual({
+      DOWNLOAD_CONTEXT: 'paper-rename-download-context',
+      GET_DOWNLOAD_DIAGNOSTICS: 'paper-rename-get-download-diagnostics',
+      CLEAR_DOWNLOAD_DIAGNOSTICS: 'paper-rename-clear-download-diagnostics',
+      SET_DOWNLOAD_DIAGNOSTICS_ENABLED: 'paper-rename-set-download-diagnostics-enabled',
+      GET_PAGE_INFO: 'paper-rename-get-page-info',
+      GET_TAB_PAGE_INFO: 'paper-rename-get-tab-page-info',
+      SET_USER_EDITS: 'paper-rename-set-user-edits',
+    });
+    expect(REPORT_MESSAGES).toEqual({
+      DOWNLOAD_CONTEXT: 'arch-report-download-context',
+      PAGE_READY: 'arch-report-page-ready',
+      START_EMINWON_QUEUE: 'arch-report-start-eminwon-download-queue',
+      EMINWON_CONTEXT_REQUEST: 'arch-report-eminwon-context-request',
+      EMINWON_GET_CONTEXTS: 'arch-report-eminwon-get-contexts',
+      EMINWON_QUEUE_DOWNLOAD_STARTED: 'arch-report-eminwon-queue-download-started',
+      REPORT_METADATA_EXTRACTED: 'arch-report-metadata-extracted',
+      GET_REPORT_TITLE: 'arch-report-get-title',
+    });
   });
 
   it('모든 메시지 이름에 쪽을 가리는 접두사가 있다', () => {

@@ -18,7 +18,9 @@ import {
 import { capText, PAGE_TEXT_MAX_CHARS } from '../config/limits';
 import { reportAdapterForHost } from '../sites/report-controls';
 import { findPdfName, isFilenameForbidden } from '../text/pdf-name';
-import * as constants from '../../legacy/report/constants';
+import { REPORT_MESSAGES } from '../messaging/messages';
+import { REPORT_SOURCES } from '../config/sources';
+import { REPORT_TIMING } from '../config/timing';
 import * as legacyExtractors from '../../legacy/report/page-extractors';
 import { deriveAttachmentTitle, withDerivedContext } from '../format/report-context';
 import { enabledFrom, gateKeys, touchesGate } from '../config/enabled-gate';
@@ -114,18 +116,18 @@ const filename: ReportFilenameApi = {
 };
 
 export function startReportContent() {
-  const MESSAGE_TYPE = constants && constants.MESSAGES.DOWNLOAD_CONTEXT;
-  const PAGE_READY_TYPE = constants && constants.MESSAGES.PAGE_READY;
-  const START_EMINWON_QUEUE_TYPE = constants && constants.MESSAGES.START_EMINWON_QUEUE;
-  const EMINWON_CONTEXT_REQUEST_TYPE = constants && constants.MESSAGES.EMINWON_CONTEXT_REQUEST;
-  const EMINWON_GET_CONTEXTS_TYPE = constants && constants.MESSAGES.EMINWON_GET_CONTEXTS;
-  const EMINWON_QUEUE_DOWNLOAD_STARTED_TYPE = constants && constants.MESSAGES.EMINWON_QUEUE_DOWNLOAD_STARTED;
-  const REPORT_METADATA_EXTRACTED_TYPE = constants && constants.MESSAGES.REPORT_METADATA_EXTRACTED;
-  const GET_REPORT_TITLE_TYPE = constants && constants.MESSAGES.GET_REPORT_TITLE;
-  const EMINWON_QUEUE_ACK_TIMEOUT_MS = constants && constants.TIMING.EMINWON_QUEUE_ACK_TIMEOUT_MS;
-  const EMINWON_QUEUE_AFTER_ACK_DELAY_MS = constants && constants.TIMING.EMINWON_QUEUE_AFTER_ACK_DELAY_MS;
-  const EMINWON_QUEUE_CLICK_DELAY_MS = constants && constants.TIMING.EMINWON_QUEUE_CLICK_DELAY_MS;
-  const PAGE_INIT_RETRY_DELAYS_MS = constants && constants.TIMING.PAGE_INIT_RETRY_DELAYS_MS;
+  const MESSAGE_TYPE = REPORT_MESSAGES.DOWNLOAD_CONTEXT;
+  const PAGE_READY_TYPE = REPORT_MESSAGES.PAGE_READY;
+  const START_EMINWON_QUEUE_TYPE = REPORT_MESSAGES.START_EMINWON_QUEUE;
+  const EMINWON_CONTEXT_REQUEST_TYPE = REPORT_MESSAGES.EMINWON_CONTEXT_REQUEST;
+  const EMINWON_GET_CONTEXTS_TYPE = REPORT_MESSAGES.EMINWON_GET_CONTEXTS;
+  const EMINWON_QUEUE_DOWNLOAD_STARTED_TYPE = REPORT_MESSAGES.EMINWON_QUEUE_DOWNLOAD_STARTED;
+  const REPORT_METADATA_EXTRACTED_TYPE = REPORT_MESSAGES.REPORT_METADATA_EXTRACTED;
+  const GET_REPORT_TITLE_TYPE = REPORT_MESSAGES.GET_REPORT_TITLE;
+  const EMINWON_QUEUE_ACK_TIMEOUT_MS = REPORT_TIMING.EMINWON_QUEUE_ACK_TIMEOUT_MS;
+  const EMINWON_QUEUE_AFTER_ACK_DELAY_MS = REPORT_TIMING.EMINWON_QUEUE_AFTER_ACK_DELAY_MS;
+  const EMINWON_QUEUE_CLICK_DELAY_MS = REPORT_TIMING.EMINWON_QUEUE_CLICK_DELAY_MS;
+  const PAGE_INIT_RETRY_DELAYS_MS = REPORT_TIMING.PAGE_INIT_RETRY_DELAYS_MS;
   const EMINWON_CHILD_INTERCEPT_MARK = '__archReportEminwonChildInterceptInstalled';
   const DEBUG_PREFIX = '[archreport]';
   let eminwonDownloadQueueRunning = false;
@@ -137,7 +139,7 @@ export function startReportContent() {
   let lastCapturedAt = 0;
   const INTENT_DEBOUNCE_MS = 250;
 
-  if (!constants || !extractors || !filename) {
+  if (!extractors || !filename) {
     return;
   }
 
@@ -244,7 +246,7 @@ export function startReportContent() {
     }
     return filename.withDerivedContext(
       Object.assign({}, context, {
-        source: constants.SOURCES.EMINWON,
+        source: REPORT_SOURCES.EMINWON,
         pageUrl: (context as ReportPageContext).pageUrl || location.href,
         capturedAt: Date.now(),
       }),
@@ -360,7 +362,7 @@ export function startReportContent() {
     return files.map((file, index) =>
       Object.assign({}, facts, {
         reportTitle,
-        sourceKind: constants.SOURCES.EMINWON,
+        sourceKind: REPORT_SOURCES.EMINWON,
         fileTitle: file.fileTitle,
         originalFilename: file.fileTitle,
         attachmentTitle: '',
@@ -391,7 +393,7 @@ export function startReportContent() {
     chrome.runtime.sendMessage(
       {
         type: PAGE_READY_TYPE,
-        source: isEminwonContextFrame() ? constants.SOURCES.EMINWON : sourceName(),
+        source: isEminwonContextFrame() ? REPORT_SOURCES.EMINWON : sourceName(),
         pageUrl: (bridgedEminwonContexts[0] && bridgedEminwonContexts[0].pageUrl) || location.href,
       },
       function ignoreResponse() {

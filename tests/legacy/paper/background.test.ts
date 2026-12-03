@@ -7,13 +7,12 @@ import path from 'node:path';
 import { afterEach, beforeEach, it, vi } from 'vitest';
 import { createPaperBackground } from '../../../src/core/background/paper-background';
 import * as citation from '../../helpers/legacy-paper-citation';
-import * as constants from '../../../src/legacy/paper/constants';
+import { CONTEXT_TTL_MS } from '../../../src/core/config/timing';
 import * as filename from '../../helpers/legacy-paper-filename';
 import * as metadata from '../../../src/legacy/paper/metadata';
 import { renderPaperBibtex, renderPaperRis } from '../../../src/core/format/paper-export';
 
 void citation;
-void constants;
 
 const background = createPaperBackground();
 
@@ -82,7 +81,7 @@ it('background ignores expired contexts', () => {
     {
       metadata: fullMeta,
       downloadUrl: 'https://example.test/article.pdf',
-      capturedAt: now - constants.CONTEXT_TTL_MS - 1000,
+      capturedAt: now - CONTEXT_TTL_MS - 1000,
     },
     { tab: { id: 3 }, frameId: 0 },
   );

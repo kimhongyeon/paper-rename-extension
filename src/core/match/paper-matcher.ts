@@ -57,6 +57,21 @@ export interface ContextMatch {
 // 새 창·탭으로 열린 뷰어에서 받은 파일에 부모의 "갓 담은" 정보를 인정하는 시간
 export const OPENER_CONTEXT_COPY_WINDOW_MS = 5000;
 
+/** 같은 학술 DB인지 볼 때 쓰는 호스트 패턴(4.14에 legacy constants에서 옮김) */
+export const KNOWN_HOST_PATTERNS: readonly RegExp[] = [
+  /riss/i,
+  /kci/i,
+  /kiss/i,
+  /dbpia/i,
+  /earticle/i,
+  /scholar.*kyobobook/i,
+  /koreascience/i,
+  /scienceon/i,
+  /krm/i,
+  /dcollection/i,
+  /history\.seoul\.go\.kr/i,
+];
+
 // 2.1: 논문 쪽이 손을 떼는 판단이라 느슨한 판정을 쓴다(PLAN.md S1). 논문 constants.isBlacklistedSite와 같다.
 const isBlacklistedSite = looksLikeReportSite;
 

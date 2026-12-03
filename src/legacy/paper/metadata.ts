@@ -1,6 +1,7 @@
 // @ts-nocheck -- 1단계 이식 코드. 타입은 해당 코드를 다시 쓰는 단계에서 붙인다(PLAN.md 6.4).
 // 원본: legacy-paper/src/metadata.js. 1단계 이식: 본문 로직은 그대로 두고 모듈 형식만 바꿨다.
-import * as constants from './constants';
+import { PAPER_SOURCES } from '../../core/config/sources';
+import { academicSourceUrl } from '../../core/sites/site-policy';
 import {
   cleanValue,
   fixTypography,
@@ -48,7 +49,7 @@ import { toPaperMetadata } from '../../core/model/convert';
 import { applyFactsToMetadata, collectFactsFromDocument } from '../../core/extract/heuristic/table-labels';
 import { parseDcollectionVolumeLine, parseKciCitationText } from '../../core/extract/sites/modules';
 
-const SOURCES = constants.SOURCES || {};
+const SOURCES = PAPER_SOURCES;
 
 // 3.12: legacy citation 모듈을 지우면서 쓰던 isThesis를 그대로 옮겼다(같은 동작). 4.2: 글자 규칙은 core/extract/ko-text로 옮겼다.
 // 4.3: 표 라벨·제목·저자·연도 폴백·KCI·dCollection DOM 파서는 core/extract/heuristic·sites로 옮겼다.
@@ -89,7 +90,7 @@ function isAcademicMainPage(url) {
   if (!url) return false;
   if (isAdapterPage('main', url)) return true;
   try {
-    const path = new URL(constants.sitePolicy.academicSourceUrl(url)).pathname.toLowerCase();
+    const path = new URL(academicSourceUrl(url)).pathname.toLowerCase();
     return COMMON_MAIN_PATHS.includes(path);
   } catch (_e) {
     // 주소를 해석할 수 없으면 첫 화면이 아닌 것으로 본다.

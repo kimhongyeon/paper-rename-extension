@@ -9,8 +9,11 @@ import { typeAllowsRename } from '../download/document-type';
 import { isSaneReportContext } from '../messaging/guard';
 import { hostMatchesDomain } from '../sites/registry';
 import { isRuntimeSettingsKey, loadRuntimeConfig, type RuntimeConfig } from '../config/runtime-settings';
-import * as constants from '../../legacy/report/constants';
-import { actionTitle, APP_NAMES } from '../config/app';
+import { REPORT_MESSAGES } from '../messaging/messages';
+import { EMINWON_HOST, REPORT_SOURCES } from '../config/sources';
+import { MAX_FILENAME_BYTES } from '../config/limits';
+import { actionTitle, APP_NAMES, REPORT_ACTION_STATE } from '../config/app';
+import { isReportSite, looksLikeAcademicSite, sameUrl } from '../sites/site-policy';
 import { renderReportFilename } from '../format/filename';
 import { reportFilenameFromUrl } from '../format/file-name-parts';
 import { withDerivedContext } from '../format/report-context';
@@ -58,18 +61,17 @@ type DownloadItemLike = ZipItemLike & { byExtensionId?: string; byExtensionName?
  *   통합 확장에서는 두 쪽의 상태를 합쳐 엔트리포인트가 툴바를 정한다(원본 테스트는 옵션 없이 원래 동작을 쓴다).
  */
 export function createReportBackground(options: CreateReportBackgroundOptions = {}) {
-  const MESSAGE_TYPE = constants.MESSAGES.DOWNLOAD_CONTEXT;
-  const PAGE_READY_TYPE = constants.MESSAGES.PAGE_READY;
-  const START_EMINWON_QUEUE_TYPE = constants.MESSAGES.START_EMINWON_QUEUE;
-  const EMINWON_QUEUE_DOWNLOAD_STARTED_TYPE = constants.MESSAGES.EMINWON_QUEUE_DOWNLOAD_STARTED;
-  const REPORT_METADATA_EXTRACTED_TYPE = constants.MESSAGES.REPORT_METADATA_EXTRACTED;
-  const EMINWON_CONTEXT_REQUEST_TYPE = constants.MESSAGES.EMINWON_CONTEXT_REQUEST;
-  const EMINWON_GET_CONTEXTS_TYPE = constants.MESSAGES.EMINWON_GET_CONTEXTS;
+  const MESSAGE_TYPE = REPORT_MESSAGES.DOWNLOAD_CONTEXT;
+  const PAGE_READY_TYPE = REPORT_MESSAGES.PAGE_READY;
+  const START_EMINWON_QUEUE_TYPE = REPORT_MESSAGES.START_EMINWON_QUEUE;
+  const EMINWON_QUEUE_DOWNLOAD_STARTED_TYPE = REPORT_MESSAGES.EMINWON_QUEUE_DOWNLOAD_STARTED;
+  const REPORT_METADATA_EXTRACTED_TYPE = REPORT_MESSAGES.REPORT_METADATA_EXTRACTED;
+  const EMINWON_CONTEXT_REQUEST_TYPE = REPORT_MESSAGES.EMINWON_CONTEXT_REQUEST;
+  const EMINWON_GET_CONTEXTS_TYPE = REPORT_MESSAGES.EMINWON_GET_CONTEXTS;
   const EMINWON_RELAY_MAX_CONTEXTS = 50;
   const CONTEXT_TTL_MS = 30 * 60 * 1000;
   const DOWNLOAD_STATE_TTL_MS = 10 * 60 * 1000;
-  const EMINWON_HOST = constants.HOSTS.EMINWON;
-  const EMINWON_SOURCE = constants.SOURCES.EMINWON;
+  const EMINWON_SOURCE = REPORT_SOURCES.EMINWON;
   const DOWNLOAD_DEBUG_PREFIX = '[archreport]';
 
   let settingsCache = defaultReportSettings();
@@ -115,7 +117,7 @@ export function createReportBackground(options: CreateReportBackgroundOptions = 
   // Windows(NTFS)는 문자 수 제한(180자)이 먼저 걸리고, macOS(APFS)/리눅스(ext4 등)는
   // 255 UTF-8 바이트가 먼저 걸린다. 플랫폼에 맞춰 바이트 상한을 정한다.
   function detectFilenameByteLimit(): number {
-    const cap = Number(constants.MAX_FILENAME_BYTES) || 235;
+    const cap = Number(MAX_FILENAME_BYTES) || 235;
     try {
       if (typeof navigator === 'undefined') {
         return cap;
@@ -272,12 +274,12 @@ export function createReportBackground(options: CreateReportBackgroundOptions = 
     const enabled = (settings as ReportSettings | undefined)?.enabled !== false;
     if (chrome.action.setBadgeText) {
       chrome.action.setBadgeText({
-        text: enabled ? '' : constants.ACTION.DISABLED_BADGE_TEXT,
+        text: enabled ? '' : REPORT_ACTION_STATE.OFF_BADGE_TEXT,
       });
     }
     if (chrome.action.setBadgeBackgroundColor) {
       chrome.action.setBadgeBackgroundColor({
-        color: constants.ACTION.DISABLED_BADGE_COLOR,
+        color: REPORT_ACTION_STATE.OFF_BADGE_COLOR,
       });
     }
     if (chrome.action.setTitle) {
@@ -340,7 +342,7 @@ export function createReportBackground(options: CreateReportBackgroundOptions = 
 
   function isAcademicHostDownload(item: DownloadItemLike | null | undefined): boolean {
     // 2.1: 보고서 쪽이 손을 떼는 판단이라 느슨한 판정을 쓴다(PLAN.md S1).
-    return downloadValues(item).some((value) => constants.sitePolicy.looksLikeAcademicSite(value));
+    return downloadValues(item).some((value) => looksLikeAcademicSite(value));
   }
 
   function hasEminwonQueueContext() {
@@ -485,7 +487,7 @@ export function createReportBackground(options: CreateReportBackgroundOptions = 
     if (Number.isInteger(item.tabId) && (item.tabId as number) >= 0) return item.tabId as number;
     const referrer = item.referrer || '';
     if (!referrer) return -1;
-    const same = constants.sitePolicy.sameUrl;
+    const same = sameUrl;
     let best = null;
     for (const [tabId, source] of Object.entries(reportState.tabSources)) {
       if (!source) continue;
@@ -564,11 +566,7 @@ export function createReportBackground(options: CreateReportBackgroundOptions = 
       }
 
       // 2.9(PLAN.md S7): 문서일 때만 개입한다. 형식을 모르면 등록 보고서 사이트의 다운로드일 때만.
-      if (
-        !typeAllowsRename(downloadItem, () =>
-          downloadValues(downloadItem).some((value) => constants.sitePolicy.isReportSite(value)),
-        )
-      ) {
+      if (!typeAllowsRename(downloadItem, () => downloadValues(downloadItem).some((value) => isReportSite(value)))) {
         safeSuggest();
         return;
       }
@@ -727,12 +725,7 @@ export function createReportBackground(options: CreateReportBackgroundOptions = 
       if (changeInfo && changeInfo.url) {
         forgetReportMetadata(tabId);
         const source = reportState.tabSources[String(tabId)];
-        if (
-          source &&
-          source.pageUrl &&
-          !constants.sitePolicy.sameUrl(source.pageUrl, changeInfo.url) &&
-          !constants.sitePolicy.isReportSite(changeInfo.url)
-        ) {
+        if (source && source.pageUrl && !sameUrl(source.pageUrl, changeInfo.url) && !isReportSite(changeInfo.url)) {
           delete reportState.tabSources[String(tabId)];
           persistState();
         }
@@ -757,7 +750,7 @@ export function createReportBackground(options: CreateReportBackgroundOptions = 
       if (!metadata) {
         return;
       }
-      const source = metadata.url && metadata.url.includes(EMINWON_HOST) ? EMINWON_SOURCE : constants.SOURCES.UNKNOWN;
+      const source = metadata.url && metadata.url.includes(EMINWON_HOST) ? EMINWON_SOURCE : REPORT_SOURCES.UNKNOWN;
       rememberTabSource(tabId, source, metadata.url, sender.frameId);
       const area = reportMetadataArea();
       if (!area) return;
@@ -765,7 +758,7 @@ export function createReportBackground(options: CreateReportBackgroundOptions = 
       area.get(key, (result) => {
         consumeLastError();
         const existing = (result && result[key]) as { url?: string; isTableExtract?: boolean } | undefined;
-        const samePage = existing && constants.sitePolicy.sameUrl(existing.url, metadata.url);
+        const samePage = existing && sameUrl(existing.url, metadata.url);
         if (!existing || !samePage || metadata.isTableExtract || !existing.isTableExtract) {
           area.set({ [key]: metadata }, () => consumeLastError());
         }

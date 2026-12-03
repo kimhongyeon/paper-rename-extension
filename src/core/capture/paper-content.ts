@@ -13,7 +13,9 @@ import {
   safeClosest,
 } from './paper-capture';
 import type { ControlLike } from './paper-capture';
-import * as constants from '../../legacy/paper/constants';
+import { PAPER_MESSAGES } from '../messaging/messages';
+import { PAPER_SOURCES } from '../config/sources';
+import { isKnownAcademicSite, looksLikeReportSite, sameUrl } from '../sites/site-policy';
 import { paperFilenameFromUrl } from '../format/file-name-parts';
 import { enabledFrom, gateKeys, touchesGate } from '../config/enabled-gate';
 import {
@@ -31,6 +33,9 @@ import {
 import type { ChromeApi } from '../browser/chrome-api';
 import { isScholarlyPage } from '../extract/scholarly';
 import type { StoredMetadata } from '../match/context-store';
+
+// 2.1: 논문 쪽이 손을 떼는 판단이라 느슨한 판정을 쓴다(PLAN.md S1). 옛 constants.isBlacklistedSite(4.14).
+const isBlacklistedSite = looksLikeReportSite;
 
 // 전역 chrome(테스트에서는 가짜 객체)을 부를 때 읽는다. 타입만 붙인다(2.18).
 declare const chrome: ChromeApi;
@@ -169,7 +174,7 @@ export function startPaperContent() {
         (document.body.innerText || '').trim().length < 400);
     return loginPageCache;
   }
-  if (!constants || !metadataModule || !filenameModule) {
+  if (!metadataModule || !filenameModule) {
     return;
   }
 
@@ -188,10 +193,10 @@ export function startPaperContent() {
 
   function isScholarlyPage() {
     const url = pageUrl();
-    if (constants.isBlacklistedSite(url)) return false;
+    if (isBlacklistedSite(url)) return false;
     return (
       // 2.10: 사용자가 허용한 일반 사이트는 서지 근거가 있어야 한다(isKnownAcademicSite는 그것을 넣지 않는다).
-      constants.isKnownAcademicSite(url) ||
+      isKnownAcademicSite(url) ||
       metadataModule.hasScholarlyMetadata(document) ||
       // 원 주소를 남기지 않는 학교 프록시: 학술 DB 고유의 경로 모양으로 알아본다.
       Boolean(metadataModule.pathSignatureSource && metadataModule.pathSignatureSource(url)) ||
@@ -208,9 +213,9 @@ export function startPaperContent() {
       const doc = opener.document;
       if (!doc || !doc.documentElement) return null;
       const openerUrl = opener.location.href;
-      if (constants.isBlacklistedSite(openerUrl)) return null;
+      if (isBlacklistedSite(openerUrl)) return null;
       if (!(
-        constants.isKnownAcademicSite(openerUrl) ||
+        isKnownAcademicSite(openerUrl) ||
         metadataModule.hasScholarlyMetadata(doc) ||
         (metadataModule.pathSignatureSource && metadataModule.pathSignatureSource(openerUrl))
       )) {
@@ -255,7 +260,7 @@ export function startPaperContent() {
       const docToExtract = document;
       let urlToExtract = pageUrl();
 
-      if (constants && typeof constants.isBlacklistedSite === 'function' && constants.isBlacklistedSite(urlToExtract)) {
+      if (isBlacklistedSite(urlToExtract)) {
         return lastMetadata || metadataModule.blankMetadata(metadataModule.detectSource(urlToExtract), urlToExtract);
       }
 
@@ -313,7 +318,7 @@ export function startPaperContent() {
   function isRissSearchPage(metadata: PaperMetadata | null | undefined): boolean {
     return Boolean(
       metadata &&
-      metadata.source === constants.SOURCES.RISS &&
+      metadata.source === PAPER_SOURCES.RISS &&
       metadataModule.isAcademicListPage(pageUrl(), metadata.source) &&
       !/\/search\/detail\//i.test(location.pathname),
     );
@@ -333,7 +338,7 @@ export function startPaperContent() {
     );
     return Boolean(
       metadata &&
-      metadata.source === constants.SOURCES.DCOLLECTION &&
+      metadata.source === PAPER_SOURCES.DCOLLECTION &&
       (!hasPaperIdentity ||
         /(?:dCollection\s*디지털\s*학술정보\s*유통시스템|디지털\s*학술정보\s*유통시스템)/i.test(title)),
     );
@@ -486,7 +491,7 @@ export function startPaperContent() {
     try {
       chrome.runtime.sendMessage(
         {
-          type: constants.MESSAGES.DOWNLOAD_CONTEXT,
+          type: PAPER_MESSAGES.DOWNLOAD_CONTEXT,
           context,
         },
         consumeRuntimeLastError,
@@ -497,7 +502,7 @@ export function startPaperContent() {
   }
 
   function enrichRissContextFromDetail(context: PaperContext, container: ControlLike | null): void {
-    if (!context || context.source !== constants.SOURCES.RISS || !/\/search\//i.test(location.pathname)) {
+    if (!context || context.source !== PAPER_SOURCES.RISS || !/\/search\//i.test(location.pathname)) {
       return;
     }
     const detailUrl = detailUrlFromContainer(container);
@@ -525,7 +530,7 @@ export function startPaperContent() {
     const itemId = metadataModule.extractDcollectionId(downloadUrl);
     if (!itemId) return;
     const detailUrl = `${location.origin}/srch/srchDetail/${itemId}`;
-    if (constants.sitePolicy.sameUrl(detailUrl, location.href)) return; // 상세 페이지에서는 이미 페이지 정보를 보냈다.
+    if (sameUrl(detailUrl, location.href)) return; // 상세 페이지에서는 이미 페이지 정보를 보냈다.
     fetchSameOriginDocument(detailUrl).then((doc) => {
       if (!doc) return;
       const detailMetadata = metadataModule.extractFromDocument(doc, detailUrl);
@@ -538,7 +543,7 @@ export function startPaperContent() {
           }),
           pageUrl: detailUrl,
           downloadUrl,
-          source: constants.SOURCES.DCOLLECTION,
+          source: PAPER_SOURCES.DCOLLECTION,
           capturedAt: Date.now(),
         }),
       );
@@ -592,7 +597,7 @@ export function startPaperContent() {
     if (paperEnabled === false) {
       return;
     }
-    if (constants && typeof constants.isBlacklistedSite === 'function' && constants.isBlacklistedSite(pageUrl())) {
+    if (isBlacklistedSite(pageUrl())) {
       return;
     }
     const control = safeClosest(
@@ -615,7 +620,7 @@ export function startPaperContent() {
   try {
     if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.onMessage) {
       chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
-        if (!message || (message as { type?: unknown }).type !== constants.MESSAGES.GET_PAGE_INFO) {
+        if (!message || (message as { type?: unknown }).type !== PAPER_MESSAGES.GET_PAGE_INFO) {
           return false;
         }
         try {

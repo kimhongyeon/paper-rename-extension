@@ -5,7 +5,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { it } from 'vitest';
 import * as citation from '../../helpers/legacy-paper-citation';
-import * as constants from '../../../src/legacy/paper/constants';
+import * as sitePolicy from '../../../src/core/sites/site-policy';
+import { MAX_FILENAME_BYTES } from '../../../src/core/config/limits';
 import * as filename from '../../helpers/legacy-paper-filename';
 import * as metadata from '../../../src/legacy/paper/metadata';
 
@@ -15,7 +16,13 @@ const htmlDoc = (html) => new DOMParser().parseFromString(html, 'text/html');
 const parseFixtureHtml = (html, url) => metadata.extractFromDocumentPipeline(htmlDoc(html), url);
 import { renderPaperBibtex, renderPaperRis } from '../../../src/core/format/paper-export';
 
-void constants;
+// 4.14: legacy constants를 지웠다. 테스트가 쓰던 이름을 그대로 둔다(isBlacklistedSite는 느슨한 보고서 판정, PLAN.md S1).
+const constants = {
+  sitePolicy,
+  isAcademicSite: sitePolicy.isAcademicSite,
+  isBlacklistedSite: sitePolicy.looksLikeReportSite,
+  MAX_FILENAME_BYTES,
+};
 
 function fixture(name) {
   return fs.readFileSync(path.resolve('tests/fixtures/paper', name), 'utf8');

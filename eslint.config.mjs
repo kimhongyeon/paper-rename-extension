@@ -57,12 +57,7 @@ export default tseslint.config(
   {
     // 1단계에서 그대로 옮긴 테스트와 얼려 둔 legacy 판정 사본(tests/helpers/legacy-*-rules). 원본에 있던 문제는 경고로만 남긴다.
     // 4.14: src/legacy를 지워 제품 코드에는 이 완화가 없다.
-    files: [
-      'tests/legacy/**',
-      'tests/helpers/legacy-site-rules.ts',
-      'tests/helpers/legacy-report-rules.ts',
-      'tests/helpers/legacy-scholar-rules.ts',
-    ],
+    files: ['tests/legacy/**'],
     rules: {
       'no-empty': 'warn',
       '@typescript-eslint/no-explicit-any': 'warn',

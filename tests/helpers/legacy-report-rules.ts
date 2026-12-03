@@ -1,4 +1,4 @@
-// @ts-nocheck -- legacy 코드를 그대로 얼려 둔 것(타입을 붙이지 않는다)
+// legacy 코드를 그대로 얼려 둔 것. 4.14: 본문은 그대로 두고 타입만 붙였다.
 // 4.7(PLAN.md 10.3) 시작 전의 보고서 사이트 판정을 얼려 둔 기준. 4.7에서 이 판정을 사이트 어댑터로 바꾸므로, 비교 테스트는
 // 살아 있는 함수가 아니라 이 사본과 견준다.
 // 원본(604e2ca): src/legacy/report/page-extractors.ts의 parseJsCallArgs·getControlSource·controlSearchText·
@@ -7,6 +7,9 @@
 import { capText, FIELD_TEXT_MAX_CHARS } from '../../src/core/config/limits';
 import { findPdfName, isLineBreak } from '../../src/core/text/pdf-name';
 import { reportFilenameFromUrl } from '../../src/core/format/file-name-parts';
+
+/** 다운로드 컨트롤로 쓰이는 요소(a, button, input, img 등) */
+type Control = Element & { value?: string; dataset?: DOMStringMap };
 
 const HOSTS = {
   HERITAGE: 'heritage.go.kr',
@@ -27,7 +30,7 @@ const SOURCES = {
 };
 
 /** report-content.ts의 sourceName(location.hostname 대신 인수) */
-export function legacySourceName(host) {
+export function legacySourceName(host: string): string {
   if (host.includes(HOSTS.NRICH)) {
     return SOURCES.NRICH;
   }
@@ -46,13 +49,13 @@ export function legacySourceName(host) {
   return SOURCES.UNKNOWN;
 }
 
-function normalizeSpaces(value) {
+function normalizeSpaces(value: unknown): string {
   return String(value || '')
     .replace(/\s+/g, ' ')
     .trim();
 }
 
-function decodeHtmlEntities(value) {
+function decodeHtmlEntities(value: unknown): string {
   return String(value || '')
     .replace(/&nbsp;/gi, ' ')
     .replace(/&amp;/gi, '&')
@@ -70,7 +73,7 @@ function decodeHtmlEntities(value) {
     });
 }
 
-function parseJsCallArgs(source, functionName) {
+function parseJsCallArgs(source: unknown, functionName: string) {
   const text = String(source || '');
   const start = text.indexOf(`${functionName}(`);
   if (start < 0) {
@@ -133,14 +136,14 @@ function parseJsCallArgs(source, functionName) {
   return args.map((arg) => decodeHtmlEntities(arg));
 }
 
-function extractFilenameFromUrl(url) {
+function extractFilenameFromUrl(url: string | null | undefined): string {
   if (!url) {
     return '';
   }
   return reportFilenameFromUrl(url);
 }
 
-function getControlSource(control) {
+function getControlSource(control: Control | null | undefined): string {
   if (!control) {
     return '';
   }
@@ -149,7 +152,7 @@ function getControlSource(control) {
   return `${href || ''} ${onclick || ''}`;
 }
 
-function controlSearchText(control) {
+function controlSearchText(control: Control | null | undefined): string {
   if (!control) {
     return '';
   }
@@ -171,12 +174,12 @@ function controlSearchText(control) {
 const RELAXED_TEXT_DOWNLOAD_HOSTS = ['digital.khs.go.kr', 'cihc.or.kr', 'iha.go.kr'];
 const CIHC_AGENCY = '충남역사문화연구원';
 
-function isRelaxedDownloadHost(hostname) {
+function isRelaxedDownloadHost(hostname: string): boolean {
   const clean = String(hostname || '').toLowerCase();
   return RELAXED_TEXT_DOWNLOAD_HOSTS.some((host) => clean === host || clean.endsWith(`.${host}`));
 }
 
-export function legacyRelaxedDownloadControlForHost(control, hostname) {
+export function legacyRelaxedDownloadControlForHost(control: Control | null | undefined, hostname: string) {
   if (!control || !isRelaxedDownloadHost(hostname)) {
     return null;
   }
@@ -226,7 +229,7 @@ export function legacyRelaxedDownloadControlForHost(control, hostname) {
 }
 
 /** page-extractors.ts의 parseDownloadControl(호스트는 인수) */
-export function legacyParseDownloadControl(control, hostname) {
+export function legacyParseDownloadControl(control: Control | null | undefined, hostname: string) {
   if (!control) {
     return null;
   }
@@ -281,7 +284,7 @@ export function legacyParseDownloadControl(control, hostname) {
 }
 
 /** page-extractors.ts의 isDownloadControl(호스트는 인수) */
-export function legacyIsDownloadControl(control, hostname) {
+export function legacyIsDownloadControl(control: Control | null | undefined, hostname: string): boolean {
   if (!control) {
     return false;
   }

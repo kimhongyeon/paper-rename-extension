@@ -1,14 +1,27 @@
-// @ts-nocheck -- legacy 코드를 그대로 얼려 둔 것(타입을 붙이지 않는다)
+// legacy 코드를 그대로 얼려 둔 것. 4.14: 본문은 그대로 두고 타입만 붙였다.
 // 4.6(PLAN.md 10.3) 시작 전의 legacy 사이트 판정을 얼려 둔 기준. 4.6에서 이 함수들을 사이트 어댑터로 바꾸므로, 비교 테스트는
 // 살아 있는 legacy 함수가 아니라 이 사본과 견준다(바꾼 뒤에는 살아 있는 함수가 어댑터를 부른다).
 // 원본: src/legacy/paper/metadata.ts의 isAcademicMainPage·isAcademicListPage·PATH_SIGNATURES·TITLE_SIGNATURES·
 // pathSignatureSource·detectSourceFromDocument·detectSource(4.5 끝, a145793), heuristic/fallback.ts의 extractTitle.
 import * as sitePolicy from '../../src/core/sites/site-policy';
-import { cleanValue, firstText, isUsableTitle, metaContent } from '../../src/core/extract/text';
+import { cleanValue, firstText, isUsableTitle, metaContent, type ParentNodeLike } from '../../src/core/extract/text';
 import { splitTitle } from '../../src/core/locale/ko/text';
 
 const constants = { sitePolicy };
-const SOURCES = {
+type SourceKey =
+  | 'RISS'
+  | 'KCI'
+  | 'KISS'
+  | 'DBPIA'
+  | 'EARTICLE'
+  | 'SCHOLAR'
+  | 'KOREASCIENCE'
+  | 'SCIENCEON'
+  | 'KRM'
+  | 'DCOLLECTION'
+  | 'SEOUL_HISTORY'
+  | 'UNKNOWN';
+const SOURCES: Record<SourceKey, string> = {
   RISS: 'RISS',
   KCI: 'KCI',
   KISS: 'KISS',
@@ -23,7 +36,7 @@ const SOURCES = {
   UNKNOWN: 'unknown',
 };
 
-function isAcademicMainPage(url) {
+function isAcademicMainPage(url: string): boolean {
   if (!url) return false;
   try {
     const parsed = new URL(constants.sitePolicy.academicSourceUrl(url));
@@ -47,14 +60,14 @@ function isAcademicMainPage(url) {
   return false;
 }
 
-function isAcademicListPage(url, knownSource) {
+function isAcademicListPage(url: string, knownSource?: string): boolean {
   if (!url) return false;
   try {
     const parsed = new URL(constants.sitePolicy.academicSourceUrl(url));
     const host = parsed.hostname;
     const path = parsed.pathname.toLowerCase();
     // 불투명 프록시는 호스트로 사이트를 알 수 없으니 문서 지문으로 알아낸 출처를 쓴다.
-    const is = (hostPattern, sourceKey) =>
+    const is = (hostPattern: RegExp, sourceKey: SourceKey) =>
       hostPattern.test(host) || (knownSource && knownSource === SOURCES[sourceKey]);
     if (is(/riss/i, 'RISS') && /\/search\/(?:search|result)/i.test(path)) return true;
     if (is(/dcollection/i, 'DCOLLECTION') && /^\/search(?:\/|$)/i.test(path)) return true;
@@ -77,7 +90,7 @@ function isAcademicListPage(url, knownSource) {
 // 학교 프록시 중에는 원래 호스트 이름을 전혀 남기지 않는 곳(불투명 프록시)이 있다.
 // 그럴 때는 문서 자체의 흔적(정규 URL, 사이트 이름, 원 사이트로 남은 링크, 고유한 경로)으로
 // 어느 학술 DB의 화면인지 알아낸다. URL로 알 수 있으면 이 함수는 쓰이지 않는다.
-const PATH_SIGNATURES = [
+const PATH_SIGNATURES: [RegExp, SourceKey][] = [
   // 다른 사이트의 흔한 주소와 겹치지 않도록 대소문자와 시작 위치까지 맞춘다.
   // (경로 감싸기 프록시는 /_Lib_Proxy_Url/https://원래주소/... 형태라 시작 위치 대신 경계로 본다.)
   [/(?:^|\/)kciportal\/(?:ci|po|landing)\//, 'KCI'],
@@ -90,7 +103,7 @@ const PATH_SIGNATURES = [
   [/(?:^|\/)article\/JAKO\d{6,}\.page$/, 'KOREASCIENCE'],
   [/(?:^|\/)srch\/srchDetail\/\d{6,}$/, 'DCOLLECTION'],
 ];
-const TITLE_SIGNATURES = [
+const TITLE_SIGNATURES: [RegExp, SourceKey][] = [
   [/\bRISS\b|학술연구정보서비스/i, 'RISS'],
   [/\bKCI\b|한국학술지\s*인용색인/i, 'KCI'],
   [/\bDBpia\b|누리미디어/i, 'DBPIA'],
@@ -104,8 +117,8 @@ const TITLE_SIGNATURES = [
 ];
 
 // 경로만으로 학술 DB 화면임을 알 수 있는 고유한 주소 모양. 불투명 프록시에서 쓴다.
-function pathSignatureSource(url) {
-  let pathname = '';
+function pathSignatureSource(url: string): string {
+  let pathname: string;
   try {
     pathname = new URL(url || '').pathname;
   } catch (_error) {
@@ -117,15 +130,15 @@ function pathSignatureSource(url) {
   return '';
 }
 
-function detectSourceFromDocument(doc, url) {
+function detectSourceFromDocument(doc: Document | null | undefined, url?: string): string {
   const unknown = SOURCES.UNKNOWN || 'unknown';
   if (!doc || typeof doc.querySelector !== 'function') return unknown;
-  const fromUrl = (value) => {
+  const fromUrl = (value: string | null | undefined) => {
     if (!value) return '';
     const source = detectSource(value);
     return source && source !== unknown ? source : '';
   };
-  const attr = (selector, name) => {
+  const attr = (selector: string, name: string) => {
     try {
       const element = doc.querySelector(selector);
       return element ? String(element.getAttribute(name) || '') : '';
@@ -164,7 +177,7 @@ function detectSourceFromDocument(doc, url) {
   return unknown;
 }
 
-function detectSource(url) {
+function detectSource(url: string): string {
   let parsed;
   try {
     parsed = new URL(

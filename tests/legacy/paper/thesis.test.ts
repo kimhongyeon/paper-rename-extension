@@ -67,7 +67,7 @@ test('RISS thesis DOM normalizes away UI text mistakenly collected as the journa
     <li><span class="strong">학위논문사항</span> 한국대학교 일반대학원, 고고학과, 국내석사, 2025</li>
     <li><span class="strong">발행년도</span> 2025</li>
     </ul></section></body></html>`);
-  const data = metadata.extractFromDocument(
+  const data = metadata.extractFromDocumentPipeline(
     document,
     'https://www-riss-kr.proxy.example.edu/search/detail/DetailView.do?p_mat_type=be54d9b8bc7cdb09',
   );

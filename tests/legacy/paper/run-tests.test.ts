@@ -8,6 +8,11 @@ import * as citation from '../../helpers/legacy-paper-citation';
 import * as constants from '../../../src/legacy/paper/constants';
 import * as filename from '../../helpers/legacy-paper-filename';
 import * as metadata from '../../../src/legacy/paper/metadata';
+
+// 4.14: HTML 문자열 하네스(parseFixtureHtml)와 legacy 덮어쓰기 흐름(extractFromDocument)은 테스트에서만 쓰여 지웠다.
+// 같은 글을 런타임처럼 문서로 만들어 런타임 파이프라인에 넣는다.
+const htmlDoc = (html) => new DOMParser().parseFromString(html, 'text/html');
+const parseFixtureHtml = (html, url) => metadata.extractFromDocumentPipeline(htmlDoc(html), url);
 import { renderPaperBibtex, renderPaperRis } from '../../../src/core/format/paper-export';
 
 void constants;
@@ -243,7 +248,7 @@ it('author cleanup removes romanization and duplicate affiliation numbers', () =
 });
 
 it('RISS thesis detail facts extract Korean labels and thesis publisher', () => {
-  const actual = metadata.parseFixtureHtml(
+  const actual = parseFixtureHtml(
     `
     <!doctype html>
     <html lang="ko">
@@ -276,7 +281,7 @@ it('RISS thesis detail facts extract Korean labels and thesis publisher', () => 
 });
 
 it('RISS search page title is not accepted as paper title', () => {
-  const actual = metadata.parseFixtureHtml(
+  const actual = parseFixtureHtml(
     `
     <!doctype html>
     <html lang="ko">
@@ -315,7 +320,7 @@ it('RISS search result list page does not merge all result authors for popup met
     querySelectorAll: (selector) => (selector.includes('author') ? authorNodes : []),
   };
 
-  const actual = metadata.extractFromDocument(doc, 'https://www.riss.kr/search/Search.do?query=test');
+  const actual = metadata.extractFromDocumentPipeline(doc, 'https://www.riss.kr/search/Search.do?query=test');
 
   assert.equal(actual.titleMain, '');
   assert.deepEqual(actual.authors, []);
@@ -323,7 +328,7 @@ it('RISS search result list page does not merge all result authors for popup met
 });
 
 it('KCI DOM metadata uses article title and journalInfo instead of UI text', () => {
-  const actual = metadata.parseFixtureHtml(
+  const actual = parseFixtureHtml(
     `
     <!doctype html>
     <html lang="ko">
@@ -352,7 +357,7 @@ it('KCI DOM metadata uses article title and journalInfo instead of UI text', () 
 });
 
 it('KCI realistic page prefers citation metadata over UI button text', () => {
-  const actual = metadata.parseFixtureHtml(
+  const actual = parseFixtureHtml(
     fixture('kci-realistic.html'),
     'https://www.kci.go.kr/kciportal/ci/sereArticleSearch/ciSereArtiView.kci?sereArticleSearchBean.artiId=ART003238959',
   );
@@ -366,7 +371,7 @@ it('KCI realistic page prefers citation metadata over UI button text', () => {
 });
 
 it('KCI metadata ignores UI tab labels in issue field', () => {
-  const actual = metadata.parseFixtureHtml(
+  const actual = parseFixtureHtml(
     `
     <!doctype html>
     <html lang="ko">
@@ -523,7 +528,7 @@ const fixtureCases = [
 
 fixtureCases.forEach(([file, url, source, title, journal, year]) => {
   it(`${source} fixture extracts key metadata`, () => {
-    const actual = metadata.parseFixtureHtml(fixture(file), url);
+    const actual = parseFixtureHtml(fixture(file), url);
     assert.equal(actual.source, source);
     assert.equal(actual.titleMain, title);
     assert.equal(actual.journalName, journal);
@@ -533,7 +538,7 @@ fixtureCases.forEach(([file, url, source, title, journal, year]) => {
 });
 
 it('eArticle metadata removes trailing navigation link labels', () => {
-  const actual = metadata.parseFixtureHtml(
+  const actual = parseFixtureHtml(
     `
     <!doctype html>
     <html lang="ko">
@@ -565,7 +570,7 @@ it('eArticle metadata removes trailing navigation link labels', () => {
 });
 
 it('ScienceON ignores AI helper open-source modal labels as issue metadata', () => {
-  const actual = metadata.parseFixtureHtml(
+  const actual = parseFixtureHtml(
     `
     <!doctype html>
     <html lang="ko">
@@ -612,7 +617,7 @@ it('ScienceON ignores AI helper open-source modal labels as issue metadata', () 
 });
 
 it('Seoul History archive research article metadata is parsed', () => {
-  const actual = metadata.parseFixtureHtml(
+  const actual = parseFixtureHtml(
     `
     <!doctype html>
     <html lang="ko">
@@ -678,7 +683,7 @@ it('Google Scholar meta tags are correctly parsed from HTML', () => {
     </body>
     </html>
   `;
-  const actual = metadata.parseFixtureHtml(
+  const actual = parseFixtureHtml(
     html,
     'https://scholar-kyobobook-co-kr-ssl.openlib.uos.ac.kr/article/detail/4010028835542',
   );
@@ -710,7 +715,7 @@ it('Dublin Core meta tags are correctly parsed from unknown host', () => {
     </body>
     </html>
   `;
-  const actual = metadata.parseFixtureHtml(html, 'https://nonacademic.example.com/some-page');
+  const actual = parseFixtureHtml(html, 'https://nonacademic.example.com/some-page');
 
   assert.equal(actual.source, 'unknown');
   assert.equal(actual.titleMain, '조선 후기 읍성의 축조와 공간 재편');
@@ -733,7 +738,7 @@ it('Open Graph and title tag fallbacks are correctly parsed from unknown host', 
     </body>
     </html>
   `;
-  const actual = metadata.parseFixtureHtml(html, 'https://blog.example.com/post/123');
+  const actual = parseFixtureHtml(html, 'https://blog.example.com/post/123');
 
   assert.equal(actual.source, 'unknown');
   assert.equal(actual.titleMain, '일반 블로그 글 제목');
@@ -776,7 +781,7 @@ it('JSON-LD metadata is correctly parsed from unknown host', () => {
     </body>
     </html>
   `;
-  const actual = metadata.parseFixtureHtml(html, 'https://blog.example.com/ld-json-post');
+  const actual = parseFixtureHtml(html, 'https://blog.example.com/ld-json-post');
 
   assert.equal(actual.source, 'unknown');
   assert.equal(actual.titleMain, 'JSON-LD 기반의 구조화된 서지 정보 추출법');
@@ -861,11 +866,11 @@ it('isAcademicMainPage returns true for main page URLs and yields empty metadata
     body: { textContent: 'Copyright KERIS. ALL RIGHTS RESERVED.' },
   };
 
-  const parsed1 = metadata.extractFromDocument(doc, rissMain);
+  const parsed1 = metadata.extractFromDocumentPipeline(doc, rissMain);
   assert.equal(parsed1.titleMain, '');
   assert.deepEqual(parsed1.authors, []);
 
-  const parsed2 = metadata.extractFromDocument(doc, rissProxyMain);
+  const parsed2 = metadata.extractFromDocumentPipeline(doc, rissProxyMain);
   assert.equal(parsed2.titleMain, '');
   assert.deepEqual(parsed2.authors, []);
 });
@@ -875,7 +880,10 @@ it('isUsableTitle and cleanAuthorName filters copyright and site promo texts', (
     title: 'Copyright KERIS. ALL RIGHTS RESERVED.',
     documentElement: { textContent: 'Copyright KERIS. ALL RIGHTS RESERVED.' },
   };
-  const parsed = metadata.extractFromDocument(doc, 'https://www.riss.kr/search/detail/DetailView.do?p_mat_type=1');
+  const parsed = metadata.extractFromDocumentPipeline(
+    doc,
+    'https://www.riss.kr/search/detail/DetailView.do?p_mat_type=1',
+  );
   assert.equal(parsed.titleMain, '');
   assert.deepEqual(parsed.authors, []);
 });
@@ -916,7 +924,7 @@ it('dCollection detectSource detects dCollection urls', () => {
 });
 
 it('dCollection service title is not accepted as paper metadata', () => {
-  const actual = metadata.parseFixtureHtml(
+  const actual = parseFixtureHtml(
     `
     <!doctype html>
     <html lang="ko">
@@ -964,7 +972,7 @@ const dcollectionDetailHtml = `
 `;
 
 it('dCollection detail page parses book metadata instead of KDC noise', () => {
-  const actual = metadata.parseFixtureHtml(
+  const actual = parseFixtureHtml(
     dcollectionDetailHtml,
     'https://scholar.dcollection.net/srch/srchDetail/200000611177',
   );
@@ -1178,7 +1186,7 @@ it('detectSource recognizes viewer and print pages on known hosts', () => {
 });
 
 it('citation meta tags fill gaps left by heuristic extraction', () => {
-  const actual = metadata.parseFixtureHtml(
+  const actual = parseFixtureHtml(
     `
     <!doctype html>
     <html lang="ko">
@@ -1209,7 +1217,7 @@ it('citation meta tags fill gaps left by heuristic extraction', () => {
 });
 
 it('year falls back to citation date before scanning body text', () => {
-  const actual = metadata.parseFixtureHtml(
+  const actual = parseFixtureHtml(
     `
     <!doctype html>
     <html lang="ko">
@@ -1231,13 +1239,13 @@ it('title candidates prefer scoped selectors and meta over generic headings', ()
     <meta property="og:title" content="제철유적의 조성에 관한 연구">
     <title>논문 검색</title></head>
     <body><h1>논문 검색</h1><h2>간행물 정보</h2></body></html>`;
-  const actual = metadata.parseFixtureHtml(html, 'https://www.dbpia.co.kr/journal/articleDetail?nodeId=NODE001');
+  const actual = parseFixtureHtml(html, 'https://www.dbpia.co.kr/journal/articleDetail?nodeId=NODE001');
   assert.equal(actual.titleMain, '제철유적의 조성에 관한 연구');
 });
 
 it('real DBpia page extracts full citation metadata', () => {
   const html = fs.readFileSync(path.join('tests/fixtures/paper', 'dbpia-real.html'), 'utf8');
-  const m = metadata.parseFixtureHtml(html, 'https://www.dbpia.co.kr/journal/articleDetail?nodeId=NODE08910892');
+  const m = parseFixtureHtml(html, 'https://www.dbpia.co.kr/journal/articleDetail?nodeId=NODE08910892');
 
   assert.equal(m.titleMain, '미주신경성 실신 증례보고 1례');
   assert.deepEqual(m.authors, ['장재원', '노지애', '김현중', '홍정수', '배영춘', '김동진']);
@@ -1252,7 +1260,7 @@ it('real DBpia page extracts full citation metadata', () => {
 
 it('real eArticle page extracts full citation metadata', () => {
   const html = fs.readFileSync(path.join('tests/fixtures/paper', 'earticle-real.html'), 'utf8');
-  const m = metadata.parseFixtureHtml(html, 'https://www.earticle.net/Article/A335000');
+  const m = parseFixtureHtml(html, 'https://www.earticle.net/Article/A335000');
 
   assert.equal(m.titleMain, '사물인터넷 기기 보안평가를 위한 기술요소 기반의 모델 설계 및 체크리스트 적용');
   assert.deepEqual(m.authors, ['한슬기', '김명주']);
@@ -1481,10 +1489,10 @@ it('citation export block in page HTML wins over weaker heuristics', () => {
     '</body></html>',
   ].join('\n');
 
-  const found = metadata.findCitationExportTextInHtml(html);
+  const found = metadata.findCitationExportText(htmlDoc(html));
   assert.ok(found.includes('@article'));
 
-  const meta = metadata.parseFixtureHtml(
+  const meta = parseFixtureHtml(
     html,
     'https://www.kci.go.kr/kciportal/ci/sereArticleSearch/ciSereArtiView.kci?sereArticleSearchBean.artiId=ART001',
   );
@@ -1505,14 +1513,14 @@ it('normalizeDoi accepts the common shapes and trims trailing punctuation', () =
   assert.equal(metadata.normalizeDoi(''), '');
 });
 
-it('findDoiInHtml prefers the citation_doi meta tag', () => {
+it('findDoi prefers the citation_doi meta tag (4.14: was findDoiInHtml)', () => {
   const html =
     "<html><head><meta name='citation_doi' content='10.5555/meta.1'></head>" +
     "<body><a href='https://doi.org/10.9999/body.2'>링크</a></body></html>";
-  assert.equal(metadata.findDoiInHtml(html), '10.5555/meta.1');
+  assert.equal(metadata.findDoi(htmlDoc(html)), '10.5555/meta.1');
 
   const onlyLink = "<html><body><a href='https://doi.org/10.9999/body.2'>링크</a></body></html>";
-  assert.equal(metadata.findDoiInHtml(onlyLink), '10.9999/body.2');
+  assert.equal(metadata.findDoi(htmlDoc(onlyLink)), '10.9999/body.2');
 });
 
 // ── Crossref ──
@@ -1794,7 +1802,7 @@ it('thesis pages with embedded BibTeX retain full degree label (석사학위논�
     <li><span class="strong">학위논문사항</span> 서울대학교 일반대학원, 국사학과, 국내석사, 2025</li></ul></section>
     <textarea id="BibTex">@mastersthesis{hong2025, author={홍길동}, title={백제 토기 연구}, school={서울대학교}, year={2025}}</textarea>
   </body></html>`);
-  const extracted = metadata.extractFromDocument(
+  const extracted = metadata.extractFromDocumentPipeline(
     document,
     'https://www.riss.kr/search/detail/DetailView.do?control_no=1',
   );
@@ -1812,7 +1820,7 @@ it('parallel title stripping preserves equation equals signs while removing Engl
   assert.equal(metadata.splitTitle('P = NP 문제에 관한 고찰').titleMain, 'P = NP 문제에 관한 고찰');
   assert.equal(metadata.splitTitle('α = 0.05 유의수준에서의 검정').titleMain, 'α = 0.05 유의수준에서의 검정');
   assert.equal(metadata.splitTitle('백제 토기 연구 = A Study on Baekje Pottery').titleMain, '백제 토기 연구');
-  const copyPolluted = metadata.parseFixtureHtml(
+  const copyPolluted = parseFixtureHtml(
     `<html><head><title>논문 제목 예시</title><meta name="copyright" content="한국학술재단"></head><body>2025</body></html>`,
     'https://www.dbpia.co.kr/journal/articleDetail?nodeId=1',
   );

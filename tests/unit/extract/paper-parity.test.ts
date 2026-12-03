@@ -1,17 +1,19 @@
 // 4.3(PLAN.md 10.1): legacy extractFromDocument("정해진 순서로 덮어쓰기")와 추출 파이프라인(extractFromDocumentPipeline, 출처 순위 병합)을
 // 모든 논문 픽스처에서 정리까지 마친 legacy 메타데이터 전체(모든 칸)로 견준다. 사이트 픽스처는 사이트 주소와 모르는 사이트 주소 두 번 돌린다.
 // 달라지는 곳은 EXPECTED에 판정과 함께 적는다. 새로 달라지는 곳이 생기면 이 테스트가 실패한다.
-// 4.3에서 런타임을 파이프라인으로 바꾼 뒤에도 legacy 함수가 남아 있는 동안(4.14) 회귀 검사로 둔다.
+// 4.14: legacy 함수를 지우며 그 결과를 tests/fixtures/legacy-extract-oracle.json에 얼려 두었다(지우기 직전 코드로 같은 픽스처·주소를 돌린 값).
+// 픽스처를 더하면 그 경우는 얼린 값이 없어 이 테스트가 실패한다. 그때는 판정을 새로 적거나 골든으로만 지킨다.
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import * as metadata from '../../../src/legacy/paper/metadata';
+import oracle from '../../fixtures/legacy-extract-oracle.json';
 
 type Meta = Record<string, unknown>;
 const legacy = metadata as unknown as {
-  extractFromDocument(doc: Document, url: string): Meta;
   extractFromDocumentPipeline(doc: Document, url: string): Meta;
 };
+const frozen = oracle as Record<string, Meta>;
 
 const SITE_URLS: Record<string, string> = {
   riss: 'https://www.riss.kr/search/detail/DetailView.do?p_mat_type=1a0202e37d52c72d&control_no=abc',
@@ -109,17 +111,24 @@ const EXPECTED: Record<string, { fields: string[]; verdict: string }> = {
   },
 };
 
-describe('논문 추출: legacy extractFromDocument와 파이프라인', () => {
+describe('논문 추출: 얼린 legacy extractFromDocument 결과와 파이프라인', () => {
   it.each(cases)('%s @ %s', (file, url) => {
     const html = fs.readFileSync(file, 'utf8');
     const doc = () => new DOMParser().parseFromString(html, 'text/html');
-    const before = legacy.extractFromDocument(doc(), url);
+    const before = frozen[`${file} @ ${url}`];
+    expect(before, '얼린 legacy 결과가 없다(새 픽스처)').toBeDefined();
+    if (!before) return;
     const after = legacy.extractFromDocumentPipeline(doc(), url);
     // 4.4: 파이프라인만 페이지 글의 언어(language)를 남긴다. legacy에는 없는 칸이라 견주지 않는다.
     const differing = Object.keys({ ...before, ...after }).filter(
       (key) => key !== 'language' && JSON.stringify(before[key]) !== JSON.stringify(after[key]),
     );
     expect(differing).toEqual(EXPECTED[file]?.fields ?? []);
+  });
+
+  it('얼린 결과에 지금 없는 경우를 남기지 않는다', () => {
+    const keys = cases.map(([file, url]) => `${file} @ ${url}`);
+    expect(Object.keys(frozen).sort()).toEqual(keys.sort());
   });
 
   it('달라지는 곳 목록에 없는 픽스처를 적지 않는다', () => {

@@ -14,8 +14,8 @@ import * as extractors from '../../../src/legacy/report/page-extractors';
 
 const extract = (html: string, url: string) =>
   (
-    metadata as unknown as { extractFromDocument(doc: Document, url: string): Record<string, unknown> }
-  ).extractFromDocument(new DOMParser().parseFromString(html, 'text/html'), url);
+    metadata as unknown as { extractFromDocumentPipeline(doc: Document, url: string): Record<string, unknown> }
+  ).extractFromDocumentPipeline(new DOMParser().parseFromString(html, 'text/html'), url);
 const fixture = (name: string) => fs.readFileSync(`e2e/fixtures/${name}.html`, 'utf8');
 
 describe('fromPaperMetadata', () => {
@@ -33,6 +33,8 @@ describe('fromPaperMetadata', () => {
       page: '15-42',
       publisher: '한국문학회',
       URL: url,
+      // 4.14: 입력을 런타임 파이프라인으로 만든다. 파이프라인은 페이지 글의 언어를 남긴다(4.4).
+      language: 'ko',
     });
   });
 

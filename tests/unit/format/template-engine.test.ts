@@ -153,8 +153,8 @@ describe('legacy conversion', () => {
 // ── legacy 엔진과 같은 결과 ──
 const extract = (html: string, url: string) =>
   (
-    metadata as unknown as { extractFromDocument(doc: Document, url: string): Record<string, unknown> }
-  ).extractFromDocument(new DOMParser().parseFromString(html, 'text/html'), url);
+    metadata as unknown as { extractFromDocumentPipeline(doc: Document, url: string): Record<string, unknown> }
+  ).extractFromDocumentPipeline(new DOMParser().parseFromString(html, 'text/html'), url);
 const fixture = (name: string, url: string) => extract(fs.readFileSync(`e2e/fixtures/${name}.html`, 'utf8'), url);
 const thesisHtml = `<html><head><title>학위논문 제목</title></head><body>
   <section id="thesisInfoDiv"><h3 class="title">학위논문 제목</h3><ul>

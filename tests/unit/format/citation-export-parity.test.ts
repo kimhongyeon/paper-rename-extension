@@ -9,10 +9,10 @@ import * as metadata from '../../../src/legacy/paper/metadata';
 
 type Meta = Record<string, unknown>;
 const legacyMetadata = metadata as unknown as {
-  extractFromDocument(doc: Document, url: string): Meta;
+  extractFromDocumentPipeline(doc: Document, url: string): Meta;
 };
 const extract = (html: string, url: string) =>
-  legacyMetadata.extractFromDocument(new DOMParser().parseFromString(html, 'text/html'), url);
+  legacyMetadata.extractFromDocumentPipeline(new DOMParser().parseFromString(html, 'text/html'), url);
 const fixture = (name: string, url: string) => extract(fs.readFileSync(`e2e/fixtures/${name}.html`, 'utf8'), url);
 const thesis = (degree: string) =>
   extract(

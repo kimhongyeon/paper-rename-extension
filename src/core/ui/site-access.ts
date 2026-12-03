@@ -1,7 +1,13 @@
 // 팝업의 "사이트" 탭이 보여 줄 현재 사이트의 상태와 허용할 출처를 정한다 (PLAN.md S8.3).
 // 화면(DOM)은 popup/main.ts가 그린다. 여기는 순수 함수만 둔다.
 import { hostMatchesDomain } from '../sites/registry';
-import { isRegisteredSiteUrl, parseAllowedOrigin, type AllowedSite } from '../sites/site-policy';
+import {
+  isRegisteredSiteUrl,
+  parseAllowedOrigin,
+  proxyAllowHint,
+  type AllowedSite,
+  type ProxyAllowHint,
+} from '../sites/site-policy';
 
 export type SiteAccessState =
   /** http(s) 페이지가 아니다(새 탭, 크롬 설정 등) */
@@ -23,6 +29,11 @@ export interface SiteAccess {
   proxyOrigin: string | null;
   /** 이 주소를 덮는 허용 항목 */
   entry: AllowedSite | null;
+  /**
+   * 4.13: 학교 프록시를 거친 등록 사이트 주소로 보이면 프록시로 허용할 출처. 사이트(kind 'site')로 허용하면 프록시 주소를 풀지 않아
+   * 이름이 바뀌지 않는다. 허용한 항목이 이미 이 주소를 프록시로 덮으면 null.
+   */
+  proxyHint: ProxyAllowHint | null;
 }
 
 function parseHttpUrl(value: string | undefined): URL | null {
@@ -74,11 +85,15 @@ export function siteAccessFor(
   granted: (origin: string) => boolean,
 ): SiteAccess {
   const url = parseHttpUrl(tabUrl);
-  if (!url) return { state: 'unsupported', siteOrigin: null, proxyOrigin: null, entry: null };
+  if (!url) return { state: 'unsupported', siteOrigin: null, proxyOrigin: null, entry: null, proxyHint: null };
   const siteOrigin = siteOriginFor(tabUrl);
   const proxyOrigin = proxyOriginFor(tabUrl);
-  if (isRegisteredSiteUrl(tabUrl)) return { state: 'registered', siteOrigin, proxyOrigin, entry: null };
+  if (isRegisteredSiteUrl(tabUrl))
+    return { state: 'registered', siteOrigin, proxyOrigin, entry: null, proxyHint: null };
   const entry = allowedEntryForUrl(tabUrl, sites);
-  if (!entry) return { state: 'not-allowed', siteOrigin, proxyOrigin, entry: null };
-  return { state: granted(entry.origin) ? 'allowed' : 'needs-device-permission', siteOrigin, proxyOrigin, entry };
+  const hint = proxyAllowHint(tabUrl);
+  const proxyHint = hint && !(entry && entry.kind === 'proxy') ? hint : null;
+  if (!entry) return { state: 'not-allowed', siteOrigin, proxyOrigin, entry: null, proxyHint };
+  const state = granted(entry.origin) ? 'allowed' : 'needs-device-permission';
+  return { state, siteOrigin, proxyOrigin, entry, proxyHint };
 }

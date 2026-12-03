@@ -77,6 +77,10 @@ popup:
     address: Address
     allowOnlySite: Allow this site only
     allowAsProxy: Allow as a school proxy (all subaddresses)
+    proxyHint: This looks like a {site} address through a school proxy. Allow it as a school proxy to rename papers downloaded from it.
+    kindMismatch: You allowed this as a site, but it looks like a {site} address through a school proxy. Allow it as a school proxy to rename downloads.
+    switchToProxy: Change to school proxy
+    addressProxyHint: 'This looks like a {site} address through a school proxy. "Allow as a school proxy" allows {domain}.'
 
 fields:
   paper:

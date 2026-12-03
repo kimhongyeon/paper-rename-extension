@@ -8,7 +8,9 @@ import {
   allowedSitePatterns,
   normalizeAllowedSites,
   type AllowedSite,
+  proxyAllowHint,
   type AllowedSiteKind,
+  type ProxyAllowHint,
 } from '../../core/sites/site-policy';
 import { Button } from '../components/Button';
 import { t } from '../i18n';
@@ -122,6 +124,7 @@ export function SitePanel({
               <p className="text-text-muted">
                 {t('popup.site.allowedHere', { kind: kindLabel(access.entry.kind), origin: access.entry.origin })}
               </p>
+              {access.proxyHint ? <KindMismatch access={access} onAllow={requestAllow} /> : null}
               <div>
                 <Button size="sm" onClick={() => void removeSite(access.entry as AllowedSite)}>
                   {t('popup.site.removeAllow')}
@@ -143,7 +146,26 @@ export function SitePanel({
               </div>
             </>
           ) : null}
-          {access.state === 'not-allowed' ? (
+          {access.state === 'not-allowed' && access.proxyHint ? (
+            <>
+              <p className="text-text-muted">{t('popup.site.proxyHint', { site: access.proxyHint.targetDomain })}</p>
+              <div className="flex flex-col items-start gap-1.5">
+                <Button
+                  size="sm"
+                  variant="primary"
+                  onClick={() => requestAllow((access.proxyHint as ProxyAllowHint).origin, 'proxy')}
+                >
+                  {t('popup.site.allowProxy', { domain: displayOrigin(access.proxyHint.origin) })}
+                </Button>
+                {access.siteOrigin && access.siteOrigin !== access.proxyHint.origin ? (
+                  <Button size="sm" variant="ghost" onClick={() => requestAllow(access.siteOrigin as string, 'site')}>
+                    {t('popup.site.allowSite')}
+                  </Button>
+                ) : null}
+              </div>
+            </>
+          ) : null}
+          {access.state === 'not-allowed' && !access.proxyHint ? (
             <>
               <p className="text-text-muted">{t('popup.site.notAllowed')}</p>
               <div className="flex flex-col items-start gap-1.5">
@@ -196,14 +218,43 @@ export function SitePanel({
   );
 }
 
+const displayOrigin = (origin: string) => origin.replace(/^https?:\/\//, '');
+
+/**
+ * 4.13: 사이트(kind 'site')로 허용했지만 학교 프록시를 거친 주소로 보인다. 같은 출처면 종류만 바꾸고(권한은 이미 있다),
+ * 다른 출처(하이픈 호스트 → 도메인 전체)면 프록시 출처를 새로 허용한다. 앞의 항목은 지우지 않는다.
+ */
+function KindMismatch({
+  access,
+  onAllow,
+}: {
+  access: SiteAccess;
+  onAllow: (origin: string, kind: AllowedSiteKind) => void;
+}) {
+  const hint = access.proxyHint as ProxyAllowHint;
+  const sameOrigin = access.entry?.origin === hint.origin;
+  return (
+    <div className="flex flex-col items-start gap-1.5 rounded-md border border-accent bg-accent-soft px-3 py-2">
+      <p className="text-text">{t('popup.site.kindMismatch', { site: hint.targetDomain })}</p>
+      <Button size="sm" variant="primary" onClick={() => onAllow(hint.origin, 'proxy')}>
+        {sameOrigin
+          ? t('popup.site.switchToProxy')
+          : t('popup.site.allowProxy', { domain: displayOrigin(hint.origin) })}
+      </Button>
+    </div>
+  );
+}
+
 /** 옵션 페이지: 주소를 적어 허용한다(허용 창은 단추를 누른 그 자리에서 연다). */
 function AddSiteForm({ onAllow }: { onAllow: (origin: string, kind: AllowedSiteKind) => void }) {
   const id = useId();
   const [address, setAddress] = useState('');
   const [error, setError] = useState('');
   const normalized = /^[a-z][a-z0-9+.-]*:\/\//i.test(address.trim()) ? address.trim() : `https://${address.trim()}`;
+  // 4.13: 학교 프록시를 거친 등록 사이트 주소면 그 모양에 맞는 출처(호스트 하나 또는 도메인 전체)로 프록시 허용을 한다.
+  const hint = address.trim() ? proxyAllowHint(normalized) : null;
   const allow = (kind: AllowedSiteKind) => {
-    const origin = kind === 'site' ? siteOriginFor(normalized) : proxyOriginFor(normalized);
+    const origin = kind === 'site' ? siteOriginFor(normalized) : hint ? hint.origin : proxyOriginFor(normalized);
     if (!address.trim() || !origin) {
       setError(kind === 'site' ? t('popup.site.badSiteAddress') : t('popup.site.badProxyAddress'));
       return;
@@ -231,11 +282,16 @@ function AddSiteForm({ onAllow }: { onAllow: (origin: string, kind: AllowedSiteK
           {error}
         </p>
       ) : null}
+      {hint ? (
+        <p className="text-xs text-text-muted">
+          {t('popup.site.addressProxyHint', { site: hint.targetDomain, domain: displayOrigin(hint.origin) })}
+        </p>
+      ) : null}
       <div className="flex flex-wrap gap-1.5">
-        <Button size="sm" variant="primary" onClick={() => allow('site')}>
+        <Button size="sm" variant={hint ? undefined : 'primary'} onClick={() => allow('site')}>
           {t('popup.site.allowOnlySite')}
         </Button>
-        <Button size="sm" onClick={() => allow('proxy')}>
+        <Button size="sm" variant={hint ? 'primary' : undefined} onClick={() => allow('proxy')}>
           {t('popup.site.allowAsProxy')}
         </Button>
       </div>

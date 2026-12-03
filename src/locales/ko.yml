@@ -82,6 +82,10 @@ popup:
     address: 주소
     allowOnlySite: 이 사이트만 허용
     allowAsProxy: 학교 프록시로 허용(하위 주소 전체)
+    proxyHint: 학교 프록시를 거친 {site} 주소로 보입니다. 학교 프록시로 허용해야 이 주소에서 받은 논문의 이름을 바꿀 수 있습니다.
+    kindMismatch: 사이트로 허용했지만 학교 프록시를 거친 {site} 주소로 보입니다. 학교 프록시로 허용해야 이름을 바꿀 수 있습니다.
+    switchToProxy: 학교 프록시로 바꾸기
+    addressProxyHint: '학교 프록시를 거친 {site} 주소로 보입니다. "학교 프록시로 허용"을 누르면 {domain}을(를) 허용합니다.'
 
 # 서지 칸 이름(팝업의 논문·보고서 화면)
 fields:

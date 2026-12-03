@@ -167,6 +167,19 @@ options:
   tabGeneral: 일반
   tabSites: 사이트
   intro: 다운로드 이름의 양식을 고르거나 만들고, 자동 이름 바꾸기와 허용 사이트를 정합니다.
+  learned:
+    title: 학습한 사이트
+    hint: 팝업의 "이 사이트 학습"으로 만든 읽기 규칙입니다. 이 규칙은 AI 없이 돌며, 페이지에서 읽지 못한 칸만 채웁니다. 새 사이트는 그 사이트의 논문 페이지에서 팝업으로 학습하세요.
+    empty: 학습한 사이트가 없습니다.
+    edit: 고치기
+    delete: 지우기
+    editLabel: '{host}의 읽기 규칙(JSON: fields는 칸별 CSS 선택자, labels는 표 라벨 → 칸)'
+    save: 저장
+    cancel: 취소
+    saved: 규칙을 저장했습니다. 열려 있는 페이지는 새로 고치면 반영됩니다.
+    deleted: 규칙을 지웠습니다.
+    failed: 저장하지 못했습니다.
+    notJson: JSON 형식이 아닙니다.
   general:
     onOff: 켜기·끄기
     filename: 파일 이름

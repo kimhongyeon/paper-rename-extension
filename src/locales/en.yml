@@ -159,6 +159,19 @@ options:
   tabGeneral: General
   tabSites: Sites
   intro: Choose or create formats for download names, and set automatic renaming and allowed sites.
+  learned:
+    title: Learned sites
+    hint: Reading rules made with "Learn this site" in the popup. They run without AI and fill only the fields the page didn't give. To add a site, learn it from the popup on one of its paper pages.
+    empty: No learned sites.
+    edit: Edit
+    delete: Delete
+    editLabel: 'Reading rules for {host} (JSON: fields are CSS selectors per field, labels map table labels to fields)'
+    save: Save
+    cancel: Cancel
+    saved: Saved the rules. Reload open pages to use them.
+    deleted: Deleted the rules.
+    failed: Could not save.
+    notJson: This is not valid JSON.
   general:
     onOff: On/off
     filename: File names

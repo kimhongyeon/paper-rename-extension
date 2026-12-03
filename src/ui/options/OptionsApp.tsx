@@ -6,6 +6,7 @@ import { Tabs } from '../components/Tabs';
 import { useStorageItem } from '../hooks/use-storage-item';
 import { ensureSettings } from '../popup/App';
 import { SitePanel } from '../popup/SitePanel';
+import { LearnedSites } from './LearnedSites';
 import { useTheme } from '../theme';
 import { t } from '../i18n';
 import { GeneralPanel } from './GeneralPanel';
@@ -43,7 +44,17 @@ function Ready() {
             />
           ),
         },
-        { id: 'sites', label: t('options.tabSites'), panel: <SitePanel tab={{}} mode="options" /> },
+        {
+          id: 'sites',
+          label: t('options.tabSites'),
+          // 5.5: 허용한 사이트 아래에 학습한 사이트(읽기 규칙)
+          panel: (
+            <div className="flex flex-col gap-6">
+              <SitePanel tab={{}} mode="options" />
+              <LearnedSites />
+            </div>
+          ),
+        },
       ]}
     />
   );

@@ -1,4 +1,4 @@
-// @ts-nocheck -- 1단계 이식 테스트. 원본(legacy-archreport/tests/run-tests.js)을 그대로 옮겼다. 단언은 node:assert를 유지한다.
+// 1단계 이식 테스트. 원본(legacy-archreport/tests/run-tests.js)을 그대로 옮겼다. 단언은 node:assert를 유지한다.
 // 백그라운드에 의존하는 테스트는 1.17에서 옮긴다.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -9,7 +9,7 @@ import * as filename from '../../helpers/legacy-report-filename';
 
 // 4.7: 손으로 만든 가짜 DOM 객체(fakeControl·fakeHeader·fakeDocumentForEminwon)를 실제 DOM(happy-dom)으로 바꿨다.
 // 같은 값이 나오는지는 4.7 전 코드에서 확인했다(PLAN.md 10.3 4.7 결과).
-function parseHtml(html, title) {
+function parseHtml(html: string, title?: string) {
   return new DOMParser().parseFromString(
     `<!doctype html><html><head><title>${title || ''}</title></head><body>${html}</body></html>`,
     'text/html',
@@ -17,18 +17,32 @@ function parseHtml(html, title) {
 }
 
 /** id="c"인 요소(컨트롤) */
-function controlFrom(html) {
-  return parseHtml(html).getElementById('c');
+function controlFrom(html: string): HTMLElement {
+  const control = parseHtml(html).getElementById('c');
+  assert.ok(control);
+  return control;
 }
 
-function headerTable(rows) {
+function headerTable(rows: [string, string][]) {
   return `<table><tbody>${rows.map(([label, value]) => `<tr><th scope="row">${label}</th><td>${value}</td></tr>`).join('')}</tbody></table>`;
 }
 
-function documentForEminwon(fileNames, options) {
+interface EminwonOptions {
+  permitNumber?: string;
+  agency?: string;
+  submittedDate?: string;
+  province?: string;
+  district?: string;
+  omitReportTitle?: boolean;
+  reportTitle?: string;
+  headingText?: string;
+  title?: string;
+}
+
+function documentForEminwon(fileNames?: string[], options?: EminwonOptions) {
   const uploadedFiles = fileNames || ['울산 서하리 240-1번지 유적.pdf'];
   const opts = options || {};
-  const rows = [
+  const rows: [string, string][] = [
     ['허가번호', opts.permitNumber || '2024-0607'],
     ['유적명(사업명)', '울산 서하리(240-1번지) 축사 신축부지 내 유적(국비)'],
     ['발간기관', opts.agency || '(재)한울문화유산연구원'],
@@ -41,7 +55,7 @@ function documentForEminwon(fileNames, options) {
   }
   const script = uploadedFiles
     .map(
-      (fileName, index) =>
+      (fileName: string, index: number) =>
         `RAONKUPLOAD.AddUploadedFile('${index}', "${fileName}", "encoded-${index}", "95297915", "{}", upload1.ID);`,
     )
     .join('\n');
@@ -49,7 +63,14 @@ function documentForEminwon(fileNames, options) {
   return parseHtml(`${heading}${headerTable(rows)}<script>${script}</script>`, opts.title);
 }
 
-function readFixture(name) {
+/** 컨트롤을 읽는다. 읽지 못하면 그 자리에서 실패한다. */
+function parseControl(element: HTMLElement | null): extractors.ControlData {
+  const parsed = extractors.parseDownloadControl(element);
+  assert.ok(parsed);
+  return parsed;
+}
+
+function readFixture(name: string) {
   return fs.readFileSync(path.resolve('tests/fixtures/report', name), 'utf8');
 }
 
@@ -142,9 +163,9 @@ it('heritage fixture exposes year and direct PDF download metadata', () => {
   const parsed = extractors.parseDownloadControl(control);
 
   assert.equal(extractors.extractYearFromText(text), '2021');
-  assert.equal(parsed.sourceKind, 'heritage');
-  assert.equal(parsed.sequenceNumber, '1');
-  assert.equal(parsed.originalFilename, '경주 월성 시ㆍ발굴조사보고서 1권(시굴조사).pdf');
+  assert.equal(parsed?.sourceKind, 'heritage');
+  assert.equal(parsed?.sequenceNumber, '1');
+  assert.equal(parsed?.originalFilename, '경주 월성 시ㆍ발굴조사보고서 1권(시굴조사).pdf');
 });
 
 it('nrich fixture exposes agency, year, and form download metadata', () => {
@@ -156,10 +177,10 @@ it('nrich fixture exposes agency, year, and form download metadata', () => {
 
   assert.equal(extractors.extractYearFromText(text), '2025');
   assert.equal(extractors.extractAgencyFromText(text), '국립경주문화유산연구소');
-  assert.equal(parsed.sourceKind, 'nrich');
-  assert.equal(parsed.fileIdx, '714686');
-  assert.equal(parsed.menuIdx, '1046');
-  assert.equal(parsed.fileTitle, '경주 월성 발굴조사 보고서 - C지구 가구역.pdf');
+  assert.equal(parsed?.sourceKind, 'nrich');
+  assert.equal(parsed?.fileIdx, '714686');
+  assert.equal(parsed?.menuIdx, '1046');
+  assert.equal(parsed?.fileTitle, '경주 월성 발굴조사 보고서 - C지구 가구역.pdf');
 });
 
 it('nrich preview and download controls for one PDF do not add sequence number', () => {
@@ -169,8 +190,8 @@ it('nrich preview and download controls for one PDF do not add sequence number',
       <a id="download" onclick="fnOriFileDownload('/kor/includeFileDownLoad.do', '714686', '1046', '');">다운로드</a>
     </li></ul>`,
   );
-  const preview = extractors.parseDownloadControl(doc.getElementById('preview'));
-  const download = extractors.parseDownloadControl(doc.getElementById('download'));
+  const preview = parseControl(doc.getElementById('preview'));
+  const download = parseControl(doc.getElementById('download'));
 
   assert.equal(extractors.inferSequenceNumberForDownload(download, [preview, download]), '');
 });
@@ -184,8 +205,8 @@ it('sequence number is inferred only for distinct sibling files', () => {
         <a id="second" onclick="fnOriFileDownload('/kor/includeFileDownLoad.do', '714687', '1046', '');">다운로드</a></li>
     </ul>`,
   );
-  const first = extractors.parseDownloadControl(doc.getElementById('first'));
-  const second = extractors.parseDownloadControl(doc.getElementById('second'));
+  const first = parseControl(doc.getElementById('first'));
+  const second = parseControl(doc.getElementById('second'));
 
   assert.equal(extractors.inferSequenceNumberForDownload(first, [first, second]), '1');
   assert.equal(extractors.inferSequenceNumberForDownload(second, [first, second]), '2');
@@ -197,15 +218,15 @@ it('e-minwon detail table exposes report metadata and RAON file name', () => {
   const context = extractors.extractEminwonContextFromDocument(documentForEminwon());
   const rendered = filename.renderFilename(context, filename.mergeSettings());
 
-  assert.equal(files[0].fileTitle, '울산 서하리 240-1번지 유적.pdf');
-  assert.equal(context.permitNumber, '2024-0607');
-  assert.equal(context.reportTitle, '울산 서하리 240-1번지 유적');
-  assert.equal(context.siteName, '울산 서하리(240-1번지) 축사 신축부지 내 유적(국비)');
-  assert.equal(context.agency, '(재)한울문화유산연구원');
-  assert.equal(context.submittedDate, '2026-06-09');
-  assert.equal(context.year, '2026');
-  assert.equal(context.province, '울산');
-  assert.equal(context.district, '울주군');
+  assert.equal(files[0]?.fileTitle, '울산 서하리 240-1번지 유적.pdf');
+  assert.equal(context?.permitNumber, '2024-0607');
+  assert.equal(context?.reportTitle, '울산 서하리 240-1번지 유적');
+  assert.equal(context?.siteName, '울산 서하리(240-1번지) 축사 신축부지 내 유적(국비)');
+  assert.equal(context?.agency, '(재)한울문화유산연구원');
+  assert.equal(context?.submittedDate, '2026-06-09');
+  assert.equal(context?.year, '2026');
+  assert.equal(context?.province, '울산');
+  assert.equal(context?.district, '울주군');
   assert.equal(rendered, '(재)한울문화유산연구원, 2026, 울산 서하리 240-1번지 유적.pdf');
 });
 
@@ -217,11 +238,11 @@ it('e-minwon multi-file contexts keep RAON order and add sequence numbers', () =
 
   assert.equal(contexts.length, 3);
   assert.deepEqual(
-    contexts.map((context) => context.originalFilename),
+    contexts.map((context) => context?.originalFilename),
     ['경주읍성 III 보고서-1.pdf', '경주읍성 III 보고서-2.pdf', '경주읍성 III 보고서-3.pdf'],
   );
   assert.deepEqual(
-    contexts.map((context) => context.sequenceNumber),
+    contexts.map((context) => context?.sequenceNumber),
     ['1', '2', '3'],
   );
   assert.deepEqual(rendered, [
@@ -245,9 +266,9 @@ it('e-minwon derives report title from RAON file names when table has no report 
   const rendered = contexts.map((context) => filename.renderFilename(context, filename.mergeSettings()));
 
   assert.equal(contexts.length, 4);
-  assert.equal(contexts[0].reportTitle, '경주읍성Ⅲ');
-  assert.equal(contexts[0].agency, '국가유산진흥원');
-  assert.equal(contexts[0].year, '2024');
+  assert.equal(contexts[0]?.reportTitle, '경주읍성Ⅲ');
+  assert.equal(contexts[0]?.agency, '국가유산진흥원');
+  assert.equal(contexts[0]?.year, '2024');
   assert.deepEqual(rendered, [
     '국가유산진흥원, 2024, 경주읍성Ⅲ 1.pdf',
     '국가유산진흥원, 2024, 경주읍성Ⅲ 2.pdf',
@@ -315,19 +336,19 @@ it('e-minwon bulk target planner intercepts only multi-file downloads', () => {
 it('relaxed text download controls are detected only on supported archive hosts', () => {
   const cihcControl = controlFrom('<a id="c" href="#">선택된 자료 다운로드</a>');
   const parsed = extractors.relaxedDownloadControlForHost(cihcControl, 'www.cihc.or.kr');
-  assert.equal(parsed.sourceKind, 'cihc');
-  assert.equal(parsed.agency, '충남역사문화연구원');
+  assert.equal(parsed?.sourceKind, 'cihc');
+  assert.equal(parsed?.agency, '충남역사문화연구원');
 
   const digitalControl = controlFrom('<a id="c" href="#">파일 다운로드</a>');
   const digital = extractors.relaxedDownloadControlForHost(digitalControl, 'digital.khs.go.kr');
-  assert.equal(digital.sourceKind, 'digital-heritage');
+  assert.equal(digital?.sourceKind, 'digital-heritage');
 
   const ihaChapter = controlFrom(`<a id="c" href="javascript:getDownloadDataFile('96456');">1. 표지</a>`);
   const ihaParsed = extractors.relaxedDownloadControlForHost(ihaChapter, 'www.iha.go.kr');
-  assert.equal(ihaParsed.sourceKind, 'iha');
+  assert.equal(ihaParsed?.sourceKind, 'iha');
 
   const ihaMain = controlFrom('<a id="c" href="#">다운로드</a>');
-  assert.equal(extractors.relaxedDownloadControlForHost(ihaMain, 'www.iha.go.kr').sourceKind, 'iha');
+  assert.equal(extractors.relaxedDownloadControlForHost(ihaMain, 'www.iha.go.kr')?.sourceKind, 'iha');
 
   assert.equal(extractors.relaxedDownloadControlForHost(cihcControl, 'www.heritage.go.kr'), null);
   assert.equal(

@@ -257,5 +257,20 @@ options:
     sequenceNumber: Sequence
     attachmentTitle: Attachment title
 
+llm:
+  reason:
+    unsupported: The built-in AI model isn't available on this device or in this version of Chrome.
+    unsupportedLanguage: The built-in AI model doesn't support Korean yet. Connecting an external AI model will make this available.
+    needsDownload: Download the built-in AI model first (General tab in settings).
+    downloading: The built-in AI model is downloading. Try again when it finishes.
+    locked: The key vault for external AI models is locked. Unlock it and try again.
+    notConfigured: No AI model is available.
+    error: The AI model returned an error. Try again in a moment.
+    invalidOutput: The AI model's answer couldn't be used. Try again.
+    tooLong: The content is too long for the AI model.
+    noVision: This AI model can't read images.
+    aborted: Cancelled.
+    unknownTask: This AI task isn't supported.
+    invalidInput: The input for this AI task isn't valid.
 importedPaperPreset: Imported format
 importedReportPreset: Imported report format

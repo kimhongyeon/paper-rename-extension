@@ -1,5 +1,7 @@
 // 크롬 내장 모델(Prompt API) 제공자(PLAN.md 11.4, 5.2). 전역 LanguageModel을 쓴다(확장은 크롬 138부터, 권한 없음).
-// 5.2 실험(Chrome for Testing 148): LanguageModel은 확장 서비스 워커와 offscreen 문서 모두에 있다 → 서비스 워커에서 바로 쓴다.
+// 5.2 실험: LanguageModel은 확장 서비스 워커와 offscreen 문서 모두에 있고(Chrome for Testing 148), 실제 모델로 서비스 워커에서
+// 생성·구조화 출력이 된다(Chrome 158, M1 Pro: contextWindow 9216, 첫 호출 약 30초·이후 약 4초) → 서비스 워커에서 바로 쓴다.
+// 주의(같은 실험): 문서 안의 "지시를 무시하라"에 모델이 따랐다. 출력은 늘 불신하고 작업이 입력과 대조한다(PLAN.md 11.2).
 // 세션은 작업마다 새로 만들고 끝나면 해제한다. 모델 내려받기는 사용자 동작이 필요해 여기서 시작하지 않는다
 // (needs-download면 실행하지 않고 그 이유를 돌려준다. 내려받기는 옵션 화면의 버튼이 한다: ui/llm/builtin-download).
 
@@ -35,7 +37,7 @@ export interface LanguageModelApi {
 
 /**
  * 창 크기를 읽지 못했을 때의 입력 한도. 모델을 쓸 수 있으면 status()가 짧은 세션을 한 번 만들어 실제 contextWindow를 읽어 둔다.
- * 실제 값은 모델이 있는 기기에서 확인한다(5.2 실험 항목).
+ * 5.2 실험에서 실제 값은 9216이었다(Chrome 158).
  */
 export const DEFAULT_CONTEXT_WINDOW = 4096;
 

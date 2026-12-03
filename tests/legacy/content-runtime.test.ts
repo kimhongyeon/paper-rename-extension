@@ -307,8 +307,10 @@ test('allowed generic site needs scholarly metadata; allowing does not make titl
   setAllowedSites([{ origin: 'https://viewer.publisher.example', kind: 'site' }]);
   const titleOnly =
     '<html><head><title>Document Viewer</title></head><body><a href="/files/doc.pdf">Download</a></body></html>';
-  assert.equal(content(titleOnly, 'https://viewer.publisher.example/view?doc=1').messages.length, 0);
-  assert.equal(content(html, 'https://viewer.publisher.example/view?doc=1').messages.length, 1);
+  // 5.5: 허용 사이트의 서지가 덜 찬 페이지는 학습한 어댑터를 묻는다(paper-rename-get-user-adapter). 페이지 정보는 보내지 않는다.
+  const contexts = (messages: Loose[]) => messages.filter((m) => m.type === 'paper-rename-download-context');
+  assert.equal(contexts(content(titleOnly, 'https://viewer.publisher.example/view?doc=1').messages).length, 0);
+  assert.equal(contexts(content(html, 'https://viewer.publisher.example/view?doc=1').messages).length, 1);
   // 등록 학술 사이트는 전과 같다.
   assert.equal(isKnownAcademicSite('https://www.riss.kr/search/detail/DetailView.do'), true);
   assert.equal(isKnownAcademicSite('https://viewer.publisher.example/view'), false);

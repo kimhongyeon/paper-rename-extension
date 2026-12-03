@@ -15,7 +15,7 @@ import {
 import type { ControlLike } from './paper-capture';
 import { LLM_MESSAGES, LLM_PAGE_TEXT_MAX_CHARS, PAPER_MESSAGES } from '../messaging/messages';
 import { PAPER_SOURCES } from '../config/sources';
-import { isKnownAcademicSite, looksLikeReportSite, sameUrl } from '../sites/site-policy';
+import { isAcademicSite, isKnownAcademicSite, looksLikeReportSite, sameUrl } from '../sites/site-policy';
 import { paperFilenameFromUrl } from '../format/file-name-parts';
 import { enabledFrom, gateKeys, touchesGate } from '../config/enabled-gate';
 import { extractPaperMetadata } from '../extract/paper-document';
@@ -26,6 +26,8 @@ import { extractDcollectionId } from '../match/paper-match';
 import { detectSource, isAcademicListPage, pathSignatureSource } from '../sites/paper-source';
 import type { ChromeApi } from '../browser/chrome-api';
 import { isScholarlyPage as isScholarlyDocument } from '../extract/scholarly';
+import { pageUserAdapter, setPageUserAdapter } from '../sites/user-adapter-store';
+import { readAdapterValue } from '../extract/sites/adapter-fields';
 
 // 2.1: 논문 쪽이 손을 떼는 판단이라 느슨한 판정을 쓴다(PLAN.md S1). 옛 constants.isBlacklistedSite(4.14).
 const isBlacklistedSite = looksLikeReportSite;
@@ -159,8 +161,15 @@ export function startPaperContent() {
       // 원 주소를 남기지 않는 학교 프록시: 학술 DB 고유의 경로 모양으로 알아본다.
       Boolean(pathSignatureSource(url)) ||
       // 같은 출처의 부모 창이 논문 페이지인 뷰어 팝업.
-      Boolean(checkIsViewerPage() && openerDocument())
+      Boolean(checkIsViewerPage() && openerDocument()) ||
+      // 5.5: 사용자가 이 사이트를 학습시켰고, 그 어댑터가 이 페이지에서 쓸 만한 제목을 읽는다.
+      learnedTitleFound(url)
     );
+  }
+
+  function learnedTitleFound(url: string): boolean {
+    const adapter = pageUserAdapter(url);
+    return Boolean(adapter && isUsableTitle(readAdapterValue(document, adapter, 'title', true)));
   }
 
   // 같은 출처라서 읽을 수 있는 부모(opener) 창의 문서. 뷰어 팝업에서 서지를 가져올 때 쓴다.
@@ -570,6 +579,14 @@ export function startPaperContent() {
           sendResponse({ success: Boolean(text.trim()), text });
           return true;
         }
+        if (message && (message as { type?: unknown }).type === PAPER_MESSAGES.USER_ADAPTER_CHANGED) {
+          // 5.5: 팝업에서 이 사이트를 학습시켰거나 지웠다. 다시 받아 페이지 정보를 새로 담는다.
+          loadUserAdapter(() => {
+            initialFingerprint = '';
+            sendInitialContext();
+          });
+          return false;
+        }
         if (!message || (message as { type?: unknown }).type !== PAPER_MESSAGES.GET_PAGE_INFO) {
           return false;
         }
@@ -709,6 +726,36 @@ export function startPaperContent() {
     }
   }
 
+  // 5.5(PLAN.md 11.6의 2): 사용자가 학습시킨 이 호스트의 어댑터를 받는다. 저장소는 읽지 않는다(백그라운드가 프레임 주소로
+  // 고른다). 받으면 페이지 정보를 다시 담는다(처음 담기 전에 오면 같은 내용이라 한 번만 보낸다).
+  // 묻는 것은 등록 사이트·사용자가 허용한 사이트(학습할 수 있는 곳)에서, 논문 기능이 켜져 있고, 페이지에서
+  // 제목·저자·연도·학술지(발행기관)를 다 읽지 못했을 때만이다(학습한 어댑터는 빈 칸만 채운다). 일반 페이지에서는 묻지 않는다.
+  function loadUserAdapter(then?: () => void) {
+    if (!canUseRuntimeMessaging()) return;
+    try {
+      chrome.runtime.sendMessage({ type: PAPER_MESSAGES.GET_USER_ADAPTER }, (response: unknown) => {
+        consumeRuntimeLastError();
+        const value = response as { host?: unknown; adapter?: unknown } | undefined;
+        if (!value || typeof value.host !== 'string') return;
+        setPageUserAdapter(value.host, value.adapter ?? null);
+        if (then) then();
+        else if (value.adapter) sendInitialContext();
+      });
+    } catch (error) {
+      markRuntimeInvalidated(error);
+    }
+  }
+
+  whenPaperEnabled(() => {
+    const metadata = getCurrentMetadata();
+    const complete =
+      metadata.titleMain &&
+      Array.isArray(metadata.authors) &&
+      metadata.authors.length > 0 &&
+      metadata.year &&
+      (metadata.journalName || metadata.publisher);
+    if (!complete && isAcademicSite(pageUrl())) loadUserAdapter();
+  });
   if (activate()) getCurrentMetadata();
   [500, 1500, 4000].forEach((delay) => setTimeout(sendInitialContext, delay));
   setTimeout(requestAutoExtract, 1500);

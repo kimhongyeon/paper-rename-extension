@@ -33,6 +33,7 @@ import { createPaperMatcher } from '../match/paper-matcher';
 import * as tabGraph from '../match/tab-graph';
 import { validTabId } from '../match/tab-graph';
 import { PAPER_MESSAGES } from '../messaging/messages';
+import { handleUserAdapterMessage } from './user-adapter-background';
 import { PAPER_SOURCES } from '../config/sources';
 import { CONTEXT_SETTLE_DELAY_MS, CONTEXT_TTL_MS, CROSSREF_FETCH_TIMEOUT_MS } from '../config/timing';
 import { MAX_DOWNLOAD_DIAGNOSTICS, MAX_FILENAME_BYTES } from '../config/limits';
@@ -1089,6 +1090,11 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
     sendResponse: (response?: unknown) => void,
   ) {
     // 1.13: 공존 프로토콜(coop.js)을 없애면서 COOP_STATUS 응답도 없앴다.
+    // 5.5: 학습한 사이트 어댑터의 저장소(관문을 지난 메시지만 온다)
+    if (message) {
+      const handled = handleUserAdapterMessage(message, sendResponse);
+      if (handled !== null) return handled;
+    }
     if (message && message.type === PAPER_MESSAGES.DOWNLOAD_CONTEXT) {
       rememberContext(message.context as StoredContext | undefined, sender);
       return false;

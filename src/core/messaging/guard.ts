@@ -18,6 +18,8 @@ export const PAYLOAD_LIMITS = {
   URL: 4096,
   TEXT: 2000,
   AUTHORS: 300,
+  /** 학습한 어댑터 하나(JSON 글자 수). 값은 백그라운드가 다시 본다(5.5) */
+  USER_ADAPTER: 20_000,
   /** llm-run의 입력(JSON 글자 수). 작업이 자기 스키마로 다시 본다(5.1) */
   LLM_INPUT: 50_000,
 } as const;
@@ -31,6 +33,10 @@ const ACCEPTED: Record<string, Sender> = {
   [PAPER_MESSAGES.SET_USER_EDITS]: 'extension-page',
   [PAPER_MESSAGES.SET_LLM_ESTIMATE]: 'extension-page',
   [PAPER_MESSAGES.GET_LLM_ESTIMATE]: 'extension-page',
+  // 5.5: 학습한 어댑터. 콘텐츠는 자기 호스트의 것을 읽기만, 저장·목록은 확장 화면만
+  [PAPER_MESSAGES.GET_USER_ADAPTER]: 'content',
+  [PAPER_MESSAGES.LIST_USER_ADAPTERS]: 'extension-page',
+  [PAPER_MESSAGES.SET_USER_ADAPTER]: 'extension-page',
   [PAPER_MESSAGES.GET_DOWNLOAD_DIAGNOSTICS]: 'extension-page',
   [PAPER_MESSAGES.CLEAR_DOWNLOAD_DIAGNOSTICS]: 'extension-page',
   [PAPER_MESSAGES.SET_DOWNLOAD_DIAGNOSTICS_ENABLED]: 'extension-page',
@@ -187,6 +193,29 @@ export function guardMessage(message: unknown, sender: SenderLike, runtimeId: st
           doi: typeof doi === 'string' ? doi : '',
           title: typeof title === 'string' ? title : '',
           text,
+        },
+      };
+    }
+    case PAPER_MESSAGES.GET_USER_ADAPTER:
+      // 어느 호스트인지는 발신자 프레임으로만 정한다.
+      return { ok: true, message: { type: message.type, pageUrl: resolvePageUrl(undefined, sender) } };
+    case PAPER_MESSAGES.LIST_USER_ADAPTERS:
+      return { ok: true, message: { type: message.type } };
+    case PAPER_MESSAGES.SET_USER_ADAPTER: {
+      const { pageUrl, host, adapter } = message;
+      if (pageUrl !== undefined && (typeof pageUrl !== 'string' || pageUrl.length > PAYLOAD_LIMITS.URL))
+        return { ok: false, reason: 'bad-payload' };
+      if (host !== undefined && (typeof host !== 'string' || host.length > 253))
+        return { ok: false, reason: 'bad-payload' };
+      if (adapter !== null && !isPlainObject(adapter)) return { ok: false, reason: 'bad-payload' };
+      if (JSON.stringify(adapter).length > PAYLOAD_LIMITS.USER_ADAPTER) return { ok: false, reason: 'bad-payload' };
+      return {
+        ok: true,
+        message: {
+          type: message.type,
+          ...(pageUrl !== undefined ? { pageUrl } : {}),
+          ...(host !== undefined ? { host } : {}),
+          adapter,
         },
       };
     }

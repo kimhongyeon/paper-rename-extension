@@ -24,6 +24,20 @@ export const PAPER_MESSAGES = {
   GET_LLM_ESTIMATE: 'paper-rename-get-llm-estimate',
   /** 팝업 → 콘텐츠(맨 위 프레임): AI 추정에 넣을 페이지 글(5.4). 응답 `{ success, text }`(LLM_PAGE_TEXT_MAX_CHARS까지) */
   GET_PAGE_TEXT: 'paper-rename-get-page-text',
+  /**
+   * 콘텐츠 → 백그라운드: 이 프레임 호스트의 학습한 어댑터(5.5). `{ pageUrl }`(관문이 발신자 프레임으로 고친다)
+   * → `{ success, host, adapter: { fields?, labels? } | null }`
+   */
+  GET_USER_ADAPTER: 'paper-rename-get-user-adapter',
+  /** 팝업·옵션 → 백그라운드: 학습한 어댑터 목록(5.5). → `{ success, adapters: [{ host, at, fields?, labels? }] }` */
+  LIST_USER_ADAPTERS: 'paper-rename-list-user-adapters',
+  /**
+   * 팝업·옵션 → 백그라운드: 학습한 어댑터 저장(5.5). `{ pageUrl, adapter }`(팝업, 새로 배움) 또는 `{ host, adapter }`
+   * (옵션, 이미 있는 것). adapter가 null이면 지운다. → `{ success, host?, errors? }`
+   */
+  SET_USER_ADAPTER: 'paper-rename-set-user-adapter',
+  /** 팝업 → 콘텐츠: 학습한 어댑터가 바뀌었다(5.5). 콘텐츠가 GET_USER_ADAPTER로 다시 받는다 */
+  USER_ADAPTER_CHANGED: 'paper-rename-user-adapter-changed',
   /** 개발용(콘솔) → 백그라운드: 다운로드 진단 기록 */
   GET_DOWNLOAD_DIAGNOSTICS: 'paper-rename-get-download-diagnostics',
   CLEAR_DOWNLOAD_DIAGNOSTICS: 'paper-rename-clear-download-diagnostics',

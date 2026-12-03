@@ -14,6 +14,10 @@ describe('messages', () => {
       SET_LLM_ESTIMATE: 'paper-rename-set-llm-estimate',
       GET_LLM_ESTIMATE: 'paper-rename-get-llm-estimate',
       GET_PAGE_TEXT: 'paper-rename-get-page-text',
+      GET_USER_ADAPTER: 'paper-rename-get-user-adapter',
+      LIST_USER_ADAPTERS: 'paper-rename-list-user-adapters',
+      SET_USER_ADAPTER: 'paper-rename-set-user-adapter',
+      USER_ADAPTER_CHANGED: 'paper-rename-user-adapter-changed',
     });
     expect(REPORT_MESSAGES).toEqual({
       DOWNLOAD_CONTEXT: 'arch-report-download-context',

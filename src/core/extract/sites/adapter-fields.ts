@@ -65,6 +65,23 @@ export function valueForLabel(doc: ParentNodeLike, label: string): string {
   return '';
 }
 
+/** 어댑터로 칸 하나의 글자를 읽는다. withLabels면 fields가 값을 내지 못할 때 labels의 표 라벨로 */
+export function readAdapterValue(
+  doc: ParentNodeLike,
+  adapter: SiteAdapter,
+  field: AdapterField,
+  withLabels = false,
+): string {
+  const declared = firstValue(doc, buildAdapter(adapter).fields[field]);
+  if (declared || !withLabels) return declared;
+  for (const [label, target] of Object.entries(adapter.labels ?? {})) {
+    if (target !== field) continue;
+    const found = valueForLabel(doc, label);
+    if (found) return found;
+  }
+  return '';
+}
+
 /** 칸마다 읽은 글자 → legacy 논문 메타데이터 모양 */
 function fieldsFromValues(value: (field: AdapterField) => string, text: TextRules): PaperFields {
   const out: PaperFields = {};
@@ -109,18 +126,7 @@ export function readAdapterFields(
   text: TextRules,
   withLabels = false,
 ): PaperFields {
-  const labels = withLabels ? Object.entries(adapter.labels ?? {}) : [];
-  if (!adapter.fields && !labels.length) return {};
-  const compiled = buildAdapter(adapter).fields;
-  const value = (field: AdapterField) => {
-    const declared = firstValue(doc, compiled[field]);
-    if (declared) return declared;
-    for (const [label, target] of labels) {
-      if (target !== field) continue;
-      const found = valueForLabel(doc, label);
-      if (found) return found;
-    }
-    return '';
-  };
-  return fieldsFromValues(value, text);
+  const hasLabels = withLabels && Object.keys(adapter.labels ?? {}).length > 0;
+  if (!adapter.fields && !hasLabels) return {};
+  return fieldsFromValues((field) => readAdapterValue(doc, adapter, field, withLabels), text);
 }

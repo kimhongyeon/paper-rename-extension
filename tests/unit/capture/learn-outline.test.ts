@@ -74,6 +74,36 @@ describe('고른 번호 → 어댑터', () => {
     });
   });
 
+  it('dl 목록형 영문 사이트: A에서 배워 B에서 읽는다(dt 라벨)', () => {
+    const a = page('press-a');
+    const outline = buildOutline(a);
+    const built = buildLearnedAdapter(a, outline, {
+      title: [indexOf(outline, 'Pottery exchange networks in the Late Bronze Age uplands')],
+      author: [indexOf(outline, 'Helen Marsh'), indexOf(outline, 'Tomás Ibarra'), indexOf(outline, 'Ruth Okafor')],
+      containerTitle: [indexOf(outline, 'Upland Archaeology Review')],
+      year: [indexOf(outline, 'June 2019')],
+      DOI: [indexOf(outline, '10.5555/uar.2019.0182')],
+    });
+    expect(built.ok && built.adapter).toEqual({
+      fields: {
+        title: [{ selector: 'h1.record-title' }],
+        author: [{ selector: 'a.author-link', all: true }],
+      },
+      labels: { Journal: 'containerTitle', Published: 'year', DOI: 'DOI' },
+    });
+    if (!built.ok) return;
+    setPageUserAdapter('press.northfield.example.org', built.adapter);
+    expect(
+      extractPaperMetadata(page('press-b'), 'https://press.northfield.example.org/article/view?id=2'),
+    ).toMatchObject({
+      titleMain: 'Iron smelting debris from a hillfort ditch',
+      authors: ['Marcus Lindqvist'],
+      journalName: 'Upland Archaeology Review',
+      year: '2022',
+      doi: '10.5555/uar.2022.0011',
+    });
+  });
+
   it('이 페이지에만 맞는 모양(숫자 id)밖에 없으면 선택자를 만들지 않는다', () => {
     const d = doc('<div><span>다른 글</span></div><div><span id="art-48213">제목 같은 글</span></div>');
     const target = d.getElementById('art-48213') as Element;

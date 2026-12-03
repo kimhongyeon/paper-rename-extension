@@ -1,6 +1,8 @@
 // 논문 다운로드와 수집한 논문 정보를 짝짓는 데 쓰는 함수들 (PLAN.md 8.1, 2.18).
 // src/legacy/paper/background-core.ts에서 옮겼다. 본문은 그대로이고 타입만 붙였다.
 // 이 파일의 앞부분은 상태 없는 주소·다운로드 판정이다.
+import { builtinAdapters } from '../sites/adapters';
+import { hostMatchesDomain } from '../sites/registry';
 
 /** 크롬 DownloadItem 중 판정에 쓰는 필드(+ 우리가 붙이는 tabUrl·tabId 해석 결과) */
 export interface DownloadLike {
@@ -142,13 +144,14 @@ export function extractPaperId(
     if (scholarMatch) {
       return `scholar:${scholarMatch[1]}`;
     }
-    // 4.9: 리서치게이트 논문 번호는 경로에 있다(…/publication/<번호>_<제목>/links/<해시>/파일.pdf, 상세 화면도 같은 번호).
-    // 상대 주소가 풀리면 /publication/journal/…/publication/<번호>_처럼 앞에 숫자가 아닌 /publication/이 붙기도 해서 숫자를 요구한다.
-    // 사이트별 ID 규칙이 코드에 있는 곳(eArticle·교보 스콜라와 같이): 4.14에서 어댑터로 옮길 것.
-    if (/(?:^|\.)researchgate\.net$/i.test(parsed.hostname)) {
-      const researchGateMatch = parsed.pathname.match(/\/publication\/(\d+)(?:_|\/|$)/);
-      if (researchGateMatch) {
-        return `researchgate:${researchGateMatch[1]}`;
+    // 4.9·4.14: 경로에 논문 번호가 있는 사이트(리서치게이트)는 어댑터의 download.idPath로 읽는다. 그 사이트 도메인 주소에서만 본다.
+    // eArticle·교보 스콜라의 위 규칙은 어느 호스트에서나 보던 것이라(학교 프록시 경로 포함) 그대로 둔다.
+    for (const adapter of builtinAdapters()) {
+      if (!adapter.idPath || !adapter.spec.domains.some((domain) => hostMatchesDomain(parsed.hostname, domain)))
+        continue;
+      const idMatch = parsed.pathname.match(adapter.idPath);
+      if (idMatch && idMatch[1]) {
+        return `${adapter.id}:${idMatch[1]}`;
       }
     }
   } catch (_error) {

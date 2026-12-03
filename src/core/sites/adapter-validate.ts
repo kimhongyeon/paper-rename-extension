@@ -232,11 +232,17 @@ function checkDownload(value: unknown, domains: readonly string[], errors: Error
     errors.add('download', '객체여야 한다');
     return;
   }
-  const extra = Object.keys(value).filter((key) => !['controls', 'idParams', 'relaxedText'].includes(key));
+  const extra = Object.keys(value).filter((key) => !['controls', 'idParams', 'idPath', 'relaxedText'].includes(key));
   if (extra.length) errors.add('download', `모르는 칸 ${extra.join(', ')}`);
   if (value.idParams !== undefined && !isStringArray(value.idParams)) errors.add('download.idParams', '문자열 목록');
   if (value.relaxedText !== undefined && typeof value.relaxedText !== 'boolean')
     errors.add('download.relaxedText', '참/거짓');
+  if (value.idPath !== undefined) {
+    const re = compilePattern(value.idPath, 'download.idPath', errors);
+    // 첫 묶음이 번호다. 묶음이 없으면 짝지을 번호가 없다.
+    const groups = re ? (new RegExp(`${re.source}|`).exec('')?.length ?? 1) - 1 : 0;
+    if (re && groups < 1) errors.add('download.idPath', '번호를 담는 묶음이 없다');
+  }
   if (value.controls === undefined) return;
   if (!Array.isArray(value.controls)) {
     errors.add('download.controls', '목록이어야 한다');

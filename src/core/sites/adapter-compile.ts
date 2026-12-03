@@ -37,6 +37,8 @@ export interface CompiledAdapter {
   pages: Partial<Record<PageKind, CompiledUrlRule[]>>;
   fields: Partial<Record<AdapterField, CompiledFieldRule[]>>;
   controls: CompiledControlRule[];
+  /** download.idPath(논문 번호가 든 경로) */
+  idPath?: RegExp;
 }
 
 /** 패턴 하나(문자열이면 'i'). 검사를 통과한 값만 받는다 */
@@ -88,6 +90,7 @@ export function buildAdapter(spec: SiteAdapter): CompiledAdapter {
     pages,
     fields,
     controls: (spec.download?.controls || []).map(controlRule),
+    ...(spec.download?.idPath !== undefined ? { idPath: toRegExp(spec.download.idPath) } : {}),
   };
 }
 

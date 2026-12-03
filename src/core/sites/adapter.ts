@@ -142,6 +142,11 @@ export interface SiteAdapter {
     /** 논문 ID가 든 쿼리 이름(다운로드 주소와 상세 화면을 짝짓는다) */
     idParams?: string[];
     /**
+     * 논문 번호가 든 경로(정규식, 첫 묶음이 번호). 이 어댑터의 도메인 주소에서만 보고 "<id>:<번호>"로 짝짓는다
+     * (4.14: 리서치게이트 규칙을 코드에서 옮겼다). 쿼리 이름(idParams와 공용 이름)으로 못 찾을 때 본다.
+     */
+    idPath?: PatternSpec;
+    /**
      * 버튼 글자만으로 다운로드 컨트롤로 볼 수 있는가(legacy RELAXED_TEXT_DOWNLOAD_HOSTS). call·attrs 없이 글자·선택자만
      * 보는 규칙은 이것이 참이어야 쓸 수 있다(검사가 막는다): "다운로드" 글자는 어느 사이트에나 있다.
      */

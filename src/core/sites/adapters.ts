@@ -176,6 +176,9 @@ const DETAILS: ReadonlyArray<readonly [string, AdapterDetails]> = [
     {
       match: { urls: [{ host: 'researchgate\\.net' }] },
       pages: { detail: [{ path: '^/publication/\\d+' }] },
+      // 4.9: 논문 번호는 경로에 있다(…/publication/<번호>_<제목>/links/<해시>/파일.pdf, 상세 화면도 같은 번호). 상대 주소가 풀리면
+      // /publication/journal/…/publication/<번호>_처럼 앞에 숫자가 아닌 /publication/이 붙기도 해서 숫자를 요구한다. 대소문자를 가린다.
+      download: { idPath: { re: '/publication/(\\d+)(?:_|/|$)' } },
       fields: {
         title: [{ selector: 'meta[property="og:title"]', attr: 'content', strip: ['^\\(PDF\\)\\s*'] }],
         DOI: [

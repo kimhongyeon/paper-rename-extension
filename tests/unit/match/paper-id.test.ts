@@ -32,6 +32,9 @@ describe('리서치게이트 논문 번호', () => {
     expect(id('https://www.researchgate.net/profile/Some-Person')).toBe('');
     expect(id('https://www.researchgate.net/search/publication?q=x')).toBe('');
     expect(id('https://example.org/publication/123_x')).toBe('');
+    // 4.14: 규칙은 어댑터(download.idPath)에 있고 그 사이트 도메인 주소에서만 본다(전과 같다). 학교 프록시 주소에서는 읽지 않는다.
+    expect(id('https://www-researchgate-net.proxy.univ.ac.kr/publication/384279905_Deep')).toBe('');
+    expect(id('https://researchgate.net.example.org/publication/384279905_Deep')).toBe('');
   });
 
   it('다른 논문의 다운로드 링크는 화면의 논문과 부딪힌다', () => {

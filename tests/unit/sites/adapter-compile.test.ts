@@ -148,6 +148,24 @@ describe('compileAdapter', () => {
   });
 });
 
+describe('download.idPath (4.14: 경로의 논문 번호)', () => {
+  it('정규식으로 컴파일하고, 문자열이면 i 플래그, { re }이면 대소문자를 가린다', () => {
+    expect(compiled({ ...base, download: { idPath: '/p/(\\d+)' } }).idPath).toEqual(/\/p\/(\d+)/i);
+    expect(compiled({ ...base, download: { idPath: { re: '/p/(\\d+)' } } }).idPath?.flags).toBe('');
+    expect(compiled(base).idPath).toBeUndefined();
+  });
+
+  it('번호를 담는 묶음이 없거나 정규식이 아니면 쓰지 않는다', () => {
+    expect(errorsOf({ ...base, download: { idPath: '/p/\\d+' } })).toEqual([
+      'download.idPath: 번호를 담는 묶음이 없다',
+    ]);
+    expect(errorsOf({ ...base, download: { idPath: '/p/(?:x)' } })).toEqual([
+      'download.idPath: 번호를 담는 묶음이 없다',
+    ]);
+    expect(errorsOf({ ...base, download: { idPath: '(' } })).toEqual(['download.idPath: 정규식이 아니다']);
+  });
+});
+
 describe('urlRuleMatches', () => {
   const rules = compiled({
     ...base,

@@ -20,6 +20,11 @@ const CHROME = process.env.EVAL_CHROME ?? '/Applications/Google Chrome.app/Conte
 const EXT = process.env.EVAL_EXT ?? '.output/chrome-mv3';
 const RUNS = Number(process.env.EVAL_RUNS ?? 3);
 const PREFER = process.env.EVAL_PREFER === 'external' ? 'external' : undefined;
+/** 한 요청을 기다리는 상한. 넘으면 그 실행을 timeout 실패로 적고 다음으로 간다(멈추지 않게) */
+const REQUEST_TIMEOUT_MS = 120_000;
+const OUT_DIR = path.join('tests/eval/results');
+const PROGRESS = path.join(OUT_DIR, 'progress.log');
+const progress = (line: string) => fs.appendFileSync(PROGRESS, `${new Date().toISOString().slice(11, 19)} ${line}\n`);
 
 interface RunRecord {
   id: string;
@@ -77,7 +82,11 @@ it('LLM 서지 추출 평가', async () => {
   const profile = assertTestProfile(process.env.EVAL_PROFILE);
   expect(fs.existsSync(path.join(EXT, 'manifest.json')), `${EXT}에 빌드가 없다(pnpm build)`).toBe(true);
   const cases = EVAL_CASES.filter((c) => !process.env.EVAL_ONLY || c.id.startsWith(process.env.EVAL_ONLY));
+  fs.mkdirSync(OUT_DIR, { recursive: true });
+  fs.writeFileSync(PROGRESS, '');
+  progress(`시작: ${cases.length}건 × ${RUNS}회, 빌드 ${EXT}`);
   const chrome = await launchEvalChrome(CHROME, profile, EXT);
+  progress(`크롬 ${chrome.version}`);
   const records: RunRecord[] = [];
   let status: unknown;
   try {
@@ -92,7 +101,9 @@ it('LLM 서지 추출 평가', async () => {
           ...(PREFER ? { prefer: PREFER } : {}),
         };
         const started = Date.now();
-        const response = await chrome.evaluate(`chrome.runtime.sendMessage(${JSON.stringify(message)})`);
+        const response = await chrome.evaluate(
+          `Promise.race([chrome.runtime.sendMessage(${JSON.stringify(message)}), new Promise((resolve) => setTimeout(() => resolve({ ok: false, reason: 'timeout' }), ${REQUEST_TIMEOUT_MS}))])`,
+        );
         const ms = Date.now() - started;
         const value = response?.ok ? (response.value as ExtractBibResult) : undefined;
         const score = scoreCase(c, value ?? null);
@@ -107,6 +118,7 @@ it('LLM 서지 추출 평가', async () => {
           score,
         });
         const marks = FIELDS.map((f) => `${f}:${score.verdicts[f]}`).join(' ');
+        progress(`${c.id}#${run} ${ms}ms ${response?.ok ? 'ok' : `FAIL ${response?.reason}`} ${marks}`);
         console.log(
           `${c.id}#${run} ${ms}ms ${response?.ok ? 'ok' : `FAIL ${response?.reason}`} ${marks}${score.leaked.length ? ` LEAK ${score.leaked}` : ''}`,
         );
@@ -147,9 +159,7 @@ it('LLM 서지 추출 평가', async () => {
       '',
     );
   }
-  const outDir = path.join('tests/eval/results');
-  fs.mkdirSync(outDir, { recursive: true });
-  const stem = path.join(outDir, `extract-bib-${date.replace(/[:.]/g, '-')}`);
+  const stem = path.join(OUT_DIR, `extract-bib-${date.replace(/[:.]/g, '-')}`);
   fs.writeFileSync(`${stem}.md`, lines.join('\n'));
   fs.writeFileSync(`${stem}.json`, JSON.stringify({ date, chrome: chrome.version, status, records }, null, 2));
   console.log(`\n${lines.join('\n')}\n\n결과: ${stem}.md`);

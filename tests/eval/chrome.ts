@@ -66,10 +66,17 @@ export async function launchEvalChrome(chromePath: string, profile: string, exte
       pending.delete(msg.id);
     }
   });
-  const send = (method: string, params: object = {}, sessionId?: string): Promise<Json> =>
-    new Promise((resolve) => {
+  const send = (method: string, params: object = {}, sessionId?: string, timeoutMs = 30_000): Promise<Json> =>
+    new Promise((resolve, reject) => {
       const next = ++id;
-      pending.set(next, resolve);
+      const timer = setTimeout(() => {
+        pending.delete(next);
+        reject(new Error(`CDP ${method} 응답 없음(${timeoutMs}ms)`));
+      }, timeoutMs);
+      pending.set(next, (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      });
       ws.send(JSON.stringify({ id: next, method, params, sessionId }));
     });
   const loaded = await send('Extensions.loadUnpacked', { path: path.resolve(extensionDir) });
@@ -84,13 +91,18 @@ export async function launchEvalChrome(chromePath: string, profile: string, exte
   };
   // 같은 경로를 전에 올린 프로필이면 옛 코드가 남아 있을 수 있다. 한 번 다시 읽혀 지금 빌드로 돌게 한다.
   const first = await openOptions();
-  await send('Runtime.evaluate', { expression: 'chrome.runtime.reload()' }, first);
+  await send('Runtime.evaluate', { expression: 'chrome.runtime.reload()' }, first, 5_000).catch(() => undefined);
   await sleep(1500);
   const sessionId = await openOptions();
   return {
     version: version.Browser,
     async evaluate(expression) {
-      const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }, sessionId);
+      const r = await send(
+        'Runtime.evaluate',
+        { expression, awaitPromise: true, returnByValue: true },
+        sessionId,
+        180_000,
+      );
       if (r.result?.exceptionDetails) throw new Error(JSON.stringify(r.result.exceptionDetails).slice(0, 300));
       return r.result?.result?.value;
     },

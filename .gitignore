@@ -12,3 +12,6 @@ node_modules/
 .output/
 .output-e2e/
 .wxt/
+
+# LLM 평가 결과(5.3, 기기·실행마다 다르다)
+tests/eval/results/

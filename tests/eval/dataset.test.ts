@@ -69,3 +69,14 @@ describe('평가 세트', () => {
     expect(score.verdicts.titleFull).toBe('correct');
   });
 });
+
+describe('평가 실행기의 안전장치', () => {
+  it('시험용 프로필을 꼭 받고, 사용자의 크롬 프로필 폴더는 거부한다', async () => {
+    const { assertTestProfile } = await import('./chrome');
+    const os = await import('node:os');
+    expect(() => assertTestProfile(undefined)).toThrow();
+    expect(() => assertTestProfile(`${os.homedir()}/Library/Application Support/Google/Chrome`)).toThrow();
+    expect(() => assertTestProfile(`${os.homedir()}/Library/Application Support/Google/Chrome/Default`)).toThrow();
+    expect(assertTestProfile('/tmp/eval-profile')).toBe('/tmp/eval-profile');
+  });
+});

@@ -111,13 +111,13 @@ export function findAdapter(
   return matchAdapter(pageUrl, doc, adapters)?.adapter;
 }
 
-/** legacy 출처 이름(4.14까지). 찾지 못했거나, 등록 도메인으로만 찾았거나, 이름이 없으면 'unknown' */
+/** 출처 이름(어댑터의 legacySource). 찾지 못했거나, 등록 도메인으로만 찾았거나, 이름이 없으면 'unknown' */
 export function legacySourceOf(match: AdapterMatch | undefined): string {
   if (!match || match.by === 'registry') return 'unknown';
   return match.adapter.spec.legacySource || 'unknown';
 }
 
-/** legacy 출처 이름의 내장 어댑터(4.14까지: 콘텐츠 스크립트·백그라운드가 이 이름을 주고받는다) */
+/** 출처 이름의 내장 어댑터(콘텐츠 스크립트·백그라운드가 이 이름을 주고받는다) */
 export function adapterByLegacySource(
   source: string | undefined,
   adapters: readonly CompiledAdapter[] = builtinAdapters(),

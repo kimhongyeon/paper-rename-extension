@@ -81,7 +81,7 @@ export interface ControlRule {
   text?: PatternSpec;
   /** 컨트롤의 글자에 맞으면 다운로드 컨트롤이 아니다("마이 페이지" 등, legacy iha·디지털 국가유산 판정) */
   notText?: PatternSpec;
-  /** legacy 컨트롤 종류(sourceKind). 없으면 어댑터의 legacySource, 그것도 없으면 id. 4.14까지 */
+  /** 컨트롤 종류(sourceKind, 원본 이름 그대로). 없으면 어댑터의 legacySource, 그것도 없으면 id */
   kind?: string;
   /**
    * 등록된 보고서 사이트 어디서나 이 규칙을 본다(같은 관리 시스템의 함수 이름). legacy는 함수 이름 판정에 호스트를
@@ -113,8 +113,8 @@ export interface SiteAdapter {
   /** 사이트 글의 언어(BCP 47). 추출 글자 규칙을 고른다(4.4) */
   language?: string;
   /**
-   * legacy 출처 이름('RISS', '교보 스콜라' …). 4.14까지 임시: 저장된 컨텍스트·정리 단계·백그라운드가 이 글자를 견준다.
-   * 없으면 legacy에서도 'unknown'이던 사이트다.
+   * 출처 이름('RISS', '교보 스콜라' …, 원본 두 확장의 이름 그대로). 저장된 컨텍스트·정리 단계·백그라운드가 이 글자를 견준다.
+   * 4.14: 세션에 저장된 컨텍스트와 서지(source)에 남는 값이라 이름·글자를 바꾸지 않고 남겼다. 없으면 원본에서도 'unknown'이던 사이트다.
    */
   legacySource?: string;
   /**

@@ -215,7 +215,7 @@ function readControl(
 }
 
 /**
- * 보고서 출처 이름(4.14까지 legacy 이름: 'heritage'·'nrich'·'e-minwon'·'cihc'·'iha'·'unknown'). 등록 도메인(HTTP 예외 호스트
+ * 보고서 출처 이름('heritage'·'nrich'·'e-minwon'·'cihc'·'iha'·'unknown', 원본 이름 그대로). 등록 도메인(HTTP 예외 호스트
  * 포함)의 보고서 어댑터의 legacySource. legacy sourceName은 호스트에 도메인 글자가 들어 있는지(includes) 봤지만 콘텐츠 스크립트는
  * 등록 사이트에서만 돌므로 같다.
  */

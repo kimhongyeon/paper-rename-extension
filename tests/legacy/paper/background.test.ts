@@ -1,4 +1,4 @@
-// @ts-nocheck -- 1단계 이식 테스트. 원본(legacy-paper/tests/run-tests.js)의 백그라운드 테스트를 그대로 옮겼다.
+// 1단계 이식 테스트. 원본(legacy-paper/tests/run-tests.js)의 백그라운드 테스트를 그대로 옮겼다.
 // 원본은 모듈 하나를 공유하며 _state.reset()으로 초기화했다. 같은 방식으로 팩토리를 한 번 만들어 공유한다.
 // 원본 테스트는 chrome 전역이 없는 상태로 돌았다. Vitest에서는 chrome이 가짜 브라우저이므로 테스트마다 없앤다.
 import assert from 'node:assert/strict';
@@ -15,6 +15,9 @@ import { renderPaperBibtex, renderPaperRis } from '../../../src/core/format/pape
 void citation;
 
 const background = createPaperBackground();
+// 원본처럼 capturedAt 없는 컨텍스트 모양도 넘긴다.
+const hasContextMetadata = (context: object) =>
+  background.hasContextMetadata(context as Parameters<typeof background.hasContextMetadata>[0]);
 
 beforeEach(() => {
   vi.stubGlobal('chrome', undefined);
@@ -23,11 +26,11 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function fixture(name) {
+function fixture(name: string) {
   return fs.readFileSync(path.resolve('tests/fixtures/paper', name), 'utf8');
 }
 
-function parseHTML(html) {
+function parseHTML(html: string) {
   const document = new DOMParser().parseFromString(html, 'text/html');
   return { document, window: document.defaultView };
 }
@@ -71,7 +74,7 @@ it('background chooses the nearest same-tab context', () => {
   );
 
   assert.ok(entry);
-  assert.equal(entry.context.metadata.titleMain, fullMeta.titleMain);
+  assert.equal(entry.context.metadata?.titleMain, fullMeta.titleMain);
 });
 
 it('background ignores expired contexts', () => {
@@ -117,7 +120,7 @@ it('background accepts one recent context for viewer-mediated downloads', () => 
   );
 
   assert.ok(entry);
-  assert.equal(entry.context.metadata.titleMain, fullMeta.titleMain);
+  assert.equal(entry.context.metadata?.titleMain, fullMeta.titleMain);
 });
 
 it('background uses newest RISS context when viewer download is delayed', () => {
@@ -163,12 +166,12 @@ it('background uses newest RISS context when viewer download is delayed', () => 
   );
 
   assert.ok(entry);
-  assert.equal(entry.context.metadata.titleMain, '상세페이지 보강 제목');
-  assert.equal(entry.context.metadata.publisher, '서울시립대학교 국사학과 석사학위논문');
+  assert.equal(entry.context.metadata?.titleMain, '상세페이지 보강 제목');
+  assert.equal(entry.context.metadata?.publisher, '서울시립대학교 국사학과 석사학위논문');
 });
 
 it('background waits briefly for enriched RISS context before consuming search context', () =>
-  new Promise((resolve, reject) => {
+  new Promise<void>((resolve, reject) => {
     background._state.reset();
     const now = Date.now();
     background.rememberContext(
@@ -195,8 +198,8 @@ it('background waits briefly for enriched RISS context before consuming search c
       (entry) => {
         try {
           assert.ok(entry);
-          assert.equal(entry.context.metadata.titleMain, '상세페이지 보강 제목');
-          assert.equal(entry.context.metadata.publisher, '서울시립대학교 국사학과 석사학위논문');
+          assert.equal(entry.context.metadata?.titleMain, '상세페이지 보강 제목');
+          assert.equal(entry.context.metadata?.publisher, '서울시립대학교 국사학과 석사학위논문');
           resolve();
         } catch (error) {
           reject(error);
@@ -243,7 +246,7 @@ it('background ignores blank viewer contexts', () => {
   );
 
   assert.equal(background._state.pendingContexts.length, 1);
-  assert.equal(background._state.pendingContexts[0].context.metadata.titleMain, fullMeta.titleMain);
+  assert.equal(background._state.pendingContexts[0]?.context.metadata?.titleMain, fullMeta.titleMain);
 });
 
 const fixtureCases = [
@@ -397,7 +400,7 @@ it('dCollection public resource PDF url shares id with detail context', () => {
   );
 
   assert.ok(entry);
-  assert.equal(entry.context.metadata.titleMain, dcolMeta.titleMain);
+  assert.equal(entry.context.metadata?.titleMain, dcolMeta.titleMain);
 });
 
 it('download diagnostics are opt-in and record matching reasons', () => {
@@ -437,6 +440,7 @@ it('download diagnostics are opt-in and record matching reasons', () => {
       context: {
         pageUrl: 'https://scholar.dcollection.net/srch/srchDetail/200000611177',
         downloadUrl: item.url,
+        capturedAt: 0,
         metadata: {
           authors: ['임초롱', '주상훈'],
           titleMain: '경운궁 흥덕전의 조영 및 사용 연혁과 설행된 의례의 특징',
@@ -448,10 +452,10 @@ it('download diagnostics are opt-in and record matching reasons', () => {
   });
 
   assert.equal(background._state.recentDiagnostics.length, 1);
-  assert.equal(diagnostic.status, 'renamed');
-  assert.equal(diagnostic.itemId, 'dcollection:200000611177');
-  assert.equal(diagnostic.match.reason, 'dcollection-detail-fetch');
-  assert.equal(diagnostic.context.metadata.titleMain, '경운궁 흥덕전의 조영 및 사용 연혁과 설행된 의례의 특징');
+  assert.equal(diagnostic?.status, 'renamed');
+  assert.equal(diagnostic?.itemId, 'dcollection:200000611177');
+  assert.equal(diagnostic?.match?.reason, 'dcollection-detail-fetch');
+  assert.equal(diagnostic?.context?.metadata?.titleMain, '경운궁 흥덕전의 조영 및 사용 연혁과 설행된 의례의 특징');
 
   background.clearDownloadDiagnostics();
   assert.equal(background._state.recentDiagnostics.length, 0);
@@ -460,14 +464,14 @@ it('download diagnostics are opt-in and record matching reasons', () => {
 // 2.4(PLAN.md S3): 서비스 워커는 더 이상 dCollection 상세 페이지를 가져오지 않는다(콘텐츠 스크립트가 미리 한다:
 // tests/legacy/content-runtime.test.ts). 컨텍스트가 없으면 제안하지 않는다.
 it('background never fetches dCollection detail pages for a direct public resource PDF', () =>
-  new Promise((resolve, reject) => {
+  new Promise<void>((resolve, reject) => {
     background._state.reset();
     const originalFetch = global.fetch;
     let fetched = false;
-    global.fetch = async () => {
+    global.fetch = (async () => {
       fetched = true;
       return { ok: true, text: async () => dcollectionDetailHtml };
-    };
+    }) as unknown as typeof fetch;
     background.findContextEntry(
       {
         tabId: -1,
@@ -547,7 +551,7 @@ it('dCollection viewer background match links details using streamdocsId', () =>
   );
 
   assert.ok(entry);
-  assert.equal(entry.context.metadata.titleMain, '인공지능을 활용한 매장유산 분포 예측 통합 연구');
+  assert.equal(entry.context.metadata?.titleMain, '인공지능을 활용한 매장유산 분포 예측 통합 연구');
 });
 
 it('background passes through archreport-hosted archive downloads', () => {
@@ -664,7 +668,7 @@ it('background ignores blacklisted site downloads', () => {
 it('hasContextMetadata filters out polluted author lists containing organizations', () => {
   // 정상 데이터
   assert.ok(
-    background.hasContextMetadata({
+    hasContextMetadata({
       metadata: {
         authors: ['김영희', '박철수'],
         titleMain: '정상 논문 제목',
@@ -674,7 +678,7 @@ it('hasContextMetadata filters out polluted author lists containing organization
 
   // 비정상 데이터: 저자명 총합 40자 초과
   assert.ok(
-    !background.hasContextMetadata({
+    !hasContextMetadata({
       metadata: {
         authors: [
           '한국전통문화대학교 국립고궁박물관 국립무형유산원 국립문화유산연구원 국립해양유산연구소 궁능유적본부',
@@ -686,7 +690,7 @@ it('hasContextMetadata filters out polluted author lists containing organization
 
   // 비정상 데이터: 저자명에 기관 키워드 2개 이상 포함
   assert.ok(
-    !background.hasContextMetadata({
+    !hasContextMetadata({
       metadata: {
         authors: ['서울시립대학교', '국립문화유산연구원'],
         titleMain: '오염된 논문 제목',
@@ -719,7 +723,7 @@ it('background matches context even after 15 minutes', () => {
   );
 
   assert.ok(entry);
-  assert.equal(entry.context.metadata.titleMain, fullMeta.titleMain);
+  assert.equal(entry.context.metadata?.titleMain, fullMeta.titleMain);
 });
 
 it('background matches sameKnownPaperHost with relaxed subdomains', () => {
@@ -747,7 +751,7 @@ it('background matches sameKnownPaperHost with relaxed subdomains', () => {
   );
 
   assert.ok(entry);
-  assert.equal(entry.context.metadata.titleMain, fullMeta.titleMain);
+  assert.equal(entry.context.metadata?.titleMain, fullMeta.titleMain);
 });
 
 it('viewer page matches download using tabId thanks to initial context', () => {
@@ -776,7 +780,7 @@ it('viewer page matches download using tabId thanks to initial context', () => {
   );
 
   assert.ok(entry);
-  assert.equal(entry.context.metadata.titleMain, fullMeta.titleMain);
+  assert.equal(entry.context.metadata?.titleMain, fullMeta.titleMain);
 });
 
 it('tabs openerTabId relation copies parent context to viewer tab', () => {
@@ -813,7 +817,7 @@ it('tabs openerTabId relation copies parent context to viewer tab', () => {
 
   // 4. 동일 탭 매칭(tabId: 25)을 통해 매칭 성공하고 부모 탭의 정보 복구 확인
   assert.ok(entry);
-  assert.equal(entry.context.metadata.titleMain, fullMeta.titleMain);
+  assert.equal(entry.context.metadata?.titleMain, fullMeta.titleMain);
 });
 
 it('viewer tab opened long after the detail page loaded still gets the parent paper', () => {
@@ -847,7 +851,7 @@ it('viewer tab opened long after the detail page loaded still gets the parent pa
     now + 500,
   );
   assert.ok(entry);
-  assert.equal(entry.context.metadata.titleMain, '오래 읽은 부모 논문');
+  assert.equal(entry.context.metadata?.titleMain, '오래 읽은 부모 논문');
 });
 
 it('parent context captured after the viewer opened is not used for that viewer', () => {
@@ -884,12 +888,12 @@ it('parent context captured after the viewer opened is not used for that viewer'
     { activeTabIds: [41], focusedTabId: 41 },
   );
   assert.ok(entry);
-  assert.equal(entry.context.metadata.titleMain, '뷰어를 연 논문');
+  assert.equal(entry.context.metadata?.titleMain, '뷰어를 연 논문');
 });
 
 it('background sanitizes contexts whose title is site UI text', () => {
   background._state.reset();
-  const junk = (title) => ({
+  const junk = (title: string) => ({
     metadata: { titleMain: title, authors: ['홍길동'], year: '2024', source: 'KCI' },
     pageUrl: 'https://www.kci.go.kr/kciportal/ci/sereArticleSearch/ciSereArtiView.kci?artiId=1',
     source: 'KCI',
@@ -899,11 +903,11 @@ it('background sanitizes contexts whose title is site UI text', () => {
   background.rememberContext(junk('논문 검색'), null);
   background.rememberContext(junk('상세 검색'), null);
   assert.equal(background._state.pendingContexts.length, 2);
-  assert.equal(background._state.pendingContexts[0].context.metadata.titleMain, '');
-  assert.equal(background._state.pendingContexts[1].context.metadata.titleMain, '');
+  assert.equal(background._state.pendingContexts[0]?.context.metadata?.titleMain, '');
+  assert.equal(background._state.pendingContexts[1]?.context.metadata?.titleMain, '');
 
   background.rememberContext(junk('백제 한성기 몽촌토성의 성격과 기능'), null);
-  assert.equal(background._state.pendingContexts[2].context.metadata.titleMain, '백제 한성기 몽촌토성의 성격과 기능');
+  assert.equal(background._state.pendingContexts[2]?.context.metadata?.titleMain, '백제 한성기 몽촌토성의 성격과 기능');
 });
 
 // ── 파일명 바이트 길이 상한 (macOS/리눅스 255바이트 제한) ──
@@ -995,7 +999,7 @@ it('focused tab wins over another active tab on equal evidence', () => {
   );
 
   assert.ok(entry);
-  assert.equal(entry.context.metadata.titleMain, fullMeta.titleMain, '지금 보고 있는 창의 논문이 선택돼야 한다');
+  assert.equal(entry.context.metadata?.titleMain, fullMeta.titleMain, '지금 보고 있는 창의 논문이 선택돼야 한다');
 });
 
 it('same-tab match still wins regardless of focus info', () => {
@@ -1049,7 +1053,7 @@ it("forgetTabContexts drops only the closed tab's contexts", () => {
 
   background.forgetTabContexts(1);
   assert.equal(background._state.pendingContexts.length, 1);
-  assert.equal(background._state.pendingContexts[0].tabId, 2);
+  assert.equal(background._state.pendingContexts[0]?.tabId, 2);
 
   background.forgetTabContexts(-1);
   assert.equal(background._state.pendingContexts.length, 1, '잘못된 탭 ID는 무시한다');
@@ -1119,7 +1123,7 @@ it('crossref does not re-query the same doi in a short window', () => {
 
 it('our own .bib/.ris exports are never renamed', () => {
   // 팝업 내보내기가 시작한 다운로드에 논문 파일명을 다시 씌우면 확장자가 어긋난다.
-  global.chrome = { runtime: { id: 'self-extension-id' } };
+  (globalThis as Record<string, unknown>).chrome = { runtime: { id: 'self-extension-id' } };
   try {
     assert.equal(
       background.isPotentialPaperDownload({
@@ -1140,7 +1144,7 @@ it('our own .bib/.ris exports are never renamed', () => {
       true,
     );
   } finally {
-    delete global.chrome;
+    delete (globalThis as Record<string, unknown>).chrome;
   }
 });
 
@@ -1272,7 +1276,7 @@ it('many co-authors pass validation and abbreviate to et al. in Korean while exp
     '윤지후',
   ];
   const manyMeta = Object.assign({}, fullMeta, { authors: twelveAuthors });
-  assert.equal(background.hasContextMetadata({ metadata: manyMeta }), true);
+  assert.equal(hasContextMetadata({ metadata: manyMeta }), true);
   assert.equal(citation.joinAuthors(twelveAuthors), '장재원 외 11명');
   const rendered = filename.renderFilename(manyMeta, filename.safeSettings(), { filename: 'paper.pdf' });
   assert.ok(rendered.startsWith('장재원 외 11명, 2025,'));
@@ -1282,7 +1286,7 @@ it('many co-authors pass validation and abbreviate to et al. in Korean while exp
 
   const westernCoauthors = ['Christopher Alexander', 'Elizabeth Montgomery', 'Benjamin Franklin'];
   assert.equal(
-    background.hasContextMetadata({
+    hasContextMetadata({
       metadata: { authors: westernCoauthors, titleMain: 'Architectural Patterns' },
     }),
     true,
@@ -1319,8 +1323,8 @@ it('viewer popup can download multiple times from the same parent paper without 
     },
     now + 1000,
   );
-  assert.ok(first && first.context.metadata.titleMain === '재시도 테스트 논문');
-  assert.ok(second && second.context.metadata.titleMain === '재시도 테스트 논문');
+  assert.ok(first && first.context.metadata?.titleMain === '재시도 테스트 논문');
+  assert.ok(second && second.context.metadata?.titleMain === '재시도 테스트 논문');
 
   // 이미 소비된 컨텍스트는 탭·ID·URL 근거가 전혀 없는 다른 탭의 저신뢰 시간 폴백에는 다시 쓰이지 않는다.
   const unrelatedViewer = background.chooseContextEntry(

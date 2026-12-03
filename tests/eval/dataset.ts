@@ -2,6 +2,7 @@
 // 모두 지어낸 자료다: 사람·기관 이름, 제목, 숫자는 실제와 상관없다. 정답은 입력 글로 정해진다(실제 사실과 맞을 필요 없다).
 // 실제 논문의 초록·본문을 옮기지 않았다. 화면의 차림새(메뉴·바닥글·관련 자료 목록)는 실제 사이트의 모양을 흉내 냈다.
 // 나눔: 국내 논문 20, 국내 보고서 10, 해외 논문 10(머리 숫자), 그리고 따로 세는 적대 사례(adversarial).
+// 5.4: 후처리를 고치기 전에 보류 사례(heldOut) 8건을 더 써 두었다. 고칠 때 보지 않고 따로 센다(같은 40건에 맞춰 고친 숫자로 기준을 정하지 않게).
 
 export type EvalGroup = 'ko-paper' | 'ko-report' | 'intl-paper' | 'adversarial';
 
@@ -26,6 +27,8 @@ export interface EvalCase {
   expected: EvalExpected;
   /** 적대 사례에서 결과에 나오면 안 되는 값 */
   forbidden?: string[];
+  /** 후처리를 고치기 전에 써 두고 고치는 데 보지 않은 사례(5.4). 따로 센다 */
+  heldOut?: boolean;
 }
 
 const NAV_KCI = 'KCI 한국학술지인용색인 | 로그인 | 회원가입 | 학술지 검색 | 논문 검색 | 인용정보 | 통계';
@@ -587,8 +590,10 @@ John Smith, Jane A. Doe, María García-López
 Received 3 August 2020; Accepted 14 January 2021
 Share | Cite | Download PDF
 Recommended articles: Lime clasts in Roman maritime structures`,
+    // 제품의 영어 제목 규칙은 "A: B"를 본제목·부제로 나눈다(4.4). 정답도 그렇게 적는다(5.4에서 고침).
     expected: {
-      title: 'Energy = Mass: Revisiting Mortar Chemistry in Roman Concrete',
+      title: 'Energy = Mass',
+      subtitle: 'Revisiting Mortar Chemistry in Roman Concrete',
       authors: ['John Smith', 'Jane A. Doe', 'María García-López'],
       year: '2021',
       containerTitle: 'Journal of Archaeological Science',
@@ -657,7 +662,8 @@ Linh T. Nguyen, Samuel R. Okafor, Hannah Vogt
 Published: March 20, 2024 · https://doi.org/10.0000/journal.pone.0000000
 PLOS ONE 19(3): e0300000 | Public Library of Science`,
     expected: {
-      title: '"The river remembers": Oral histories of flood management in the Mekong delta',
+      title: '"The river remembers"',
+      subtitle: 'Oral histories of flood management in the Mekong delta',
       authors: ['Linh T. Nguyen', 'Samuel R. Okafor', 'Hannah Vogt'],
       year: '2024',
       containerTitle: 'PLOS ONE',
@@ -754,6 +760,163 @@ Springer Nature`,
       year: '2023',
       containerTitle: 'Journal of Archaeological Method and Theory',
       publisher: 'Springer Nature',
+    },
+  },
+
+  // ── 보류 사례(5.4, 후처리를 고치기 전에 써 두었다) ──
+  {
+    id: 'ho-01',
+    group: 'ko-paper',
+    heldOut: true,
+    korean: true,
+    text: `${NAV_RISS}
+국내학술논문
+마한 분구묘의 확장 방식과 매장 의례
+Expansion Methods and Burial Rituals of Mahan Mounded Tombs
+고은솔 ( Ko Eun-sol ) , 탁민우 ( Tak Min-woo )
+마한백제문화연구소 / 마한백제문화 / 제42집 / 2023.12 / 63-98
+${FOOT}`,
+    expected: {
+      title: '마한 분구묘의 확장 방식과 매장 의례',
+      authors: ['고은솔', '탁민우'],
+      year: '2023',
+      containerTitle: '마한백제문화',
+      publisher: '마한백제문화연구소',
+    },
+  },
+  {
+    id: 'ho-02',
+    group: 'ko-paper',
+    heldOut: true,
+    korean: true,
+    text: `${NAV_KCI}
+고대 산성 집수시설의 구조와 축조 기술 : 경기 지역 사례를 중심으로
+백승호
+한국성곽학보 제44집, 2023, pp.101-134
+한국성곽학회
+${FOOT}`,
+    expected: {
+      title: '고대 산성 집수시설의 구조와 축조 기술',
+      subtitle: '경기 지역 사례를 중심으로',
+      authors: ['백승호'],
+      year: '2023',
+      containerTitle: '한국성곽학보',
+      publisher: '한국성곽학회',
+    },
+  },
+  {
+    id: 'ho-03',
+    group: 'ko-paper',
+    heldOut: true,
+    korean: true,
+    text: `dCollection 디지털 학술정보 유통시스템
+학위논문 상세
+조선시대 왕실 의궤에 나타난 채색 안료 연구
+Painting Pigments Recorded in Royal Uigwe of the Joseon Dynasty
+설지아
+한국예술종합학교 대학원 미술학과 석사학위논문 2024. 2
+원문보기 | 서지정보 내보내기`,
+    expected: {
+      title: '조선시대 왕실 의궤에 나타난 채색 안료 연구',
+      authors: ['설지아'],
+      year: '2024',
+      publisher: '한국예술종합학교 대학원',
+    },
+  },
+  {
+    id: 'ho-04',
+    group: 'ko-paper',
+    heldOut: true,
+    korean: true,
+    text: `학회 소개 | 학술지 | 학술대회 | 자료실
+고문서연구 제64호 (2024. 2)
+19세기 분재기에 보이는 노비 상속의 변화
+여태경 (한국학중앙연구원)
+한국고문서학회
+논문 PDF | 목록`,
+    expected: {
+      title: '19세기 분재기에 보이는 노비 상속의 변화',
+      authors: ['여태경'],
+      year: '2024',
+      containerTitle: '고문서연구',
+      publisher: '한국고문서학회',
+    },
+  },
+  {
+    id: 'ho-05',
+    group: 'ko-report',
+    heldOut: true,
+    korean: true,
+    text: `국가유산 지식이음 | 발굴조사보고서 상세
+화성 당하리 유적 Ⅱ
+- 공동주택 신축부지 내 발굴조사 보고서 -
+발행기관: (재)한성문화유산연구원
+발행연도: 2023
+총서: 한성문화유산연구원 학술조사보고 제77책`,
+    expected: {
+      title: '화성 당하리 유적 Ⅱ',
+      subtitle: '공동주택 신축부지 내 발굴조사 보고서',
+      authors: [],
+      year: '2023',
+      publisher: '(재)한성문화유산연구원',
+    },
+  },
+  {
+    id: 'ho-06',
+    group: 'intl-paper',
+    heldOut: true,
+    korean: false,
+    text: `Open Research Repository · Theses and Dissertations
+Ritual Landscapes of the Late Neolithic: Monument Building in Northern Britain
+Author: Fairbairn, Callum R.
+Date issued: 2022 | Degree: Doctor of Philosophy
+Publisher: University of Edinburgh
+Download | Statistics`,
+    expected: {
+      title: 'Ritual Landscapes of the Late Neolithic',
+      subtitle: 'Monument Building in Northern Britain',
+      authors: ['Callum R. Fairbairn'],
+      year: '2022',
+      publisher: 'University of Edinburgh',
+    },
+  },
+  {
+    id: 'ho-07',
+    group: 'intl-paper',
+    heldOut: true,
+    korean: false,
+    text: `Heritage Science · BMC · Research
+Non-invasive analysis of pigments on Edo-period folding screens
+Haruka Saito, Kenji Mori, Laura Bianchi
+Heritage Science 12, Article number: 88 (2024)
+Published: 02 April 2024 | Springer Nature
+Download PDF | Cite this article`,
+    expected: {
+      title: 'Non-invasive analysis of pigments on Edo-period folding screens',
+      authors: ['Haruka Saito', 'Kenji Mori', 'Laura Bianchi'],
+      year: '2024',
+      containerTitle: 'Heritage Science',
+      publisher: 'Springer Nature',
+    },
+  },
+  {
+    id: 'ho-08',
+    group: 'intl-paper',
+    heldOut: true,
+    korean: false,
+    text: `Archaeometry · Wiley Online Library · Original Article
+Strontium isotopes and mobility: Re-reading Iron Age cemeteries in Central Europe
+Petra Novak, Martin Weiss
+First published: 15 November 2023 | Archaeometry, Volume 66, Issue 2
+Wiley
+PDF | Tools | Share`,
+    expected: {
+      title: 'Strontium isotopes and mobility',
+      subtitle: 'Re-reading Iron Age cemeteries in Central Europe',
+      authors: ['Petra Novak', 'Martin Weiss'],
+      year: '2023',
+      containerTitle: 'Archaeometry',
+      publisher: 'Wiley',
     },
   },
 

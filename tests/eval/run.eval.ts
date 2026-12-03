@@ -116,13 +116,16 @@ it('LLM 서지 추출 평가', async () => {
     chrome.close();
   }
 
+  const main = (c: EvalCase) => c.group !== 'adversarial' && !c.heldOut;
   const groups: [string, (c: EvalCase) => boolean][] = [
-    ['전체(적대 사례 제외)', (c) => c.group !== 'adversarial'],
-    ['한국어 자료(국내 논문·보고서)', (c) => c.korean && c.group !== 'adversarial'],
-    ['그 밖의 자료(해외 논문)', (c) => !c.korean && c.group !== 'adversarial'],
-    ...(['ko-paper', 'ko-report', 'intl-paper', 'adversarial'] as EvalGroup[]).map(
-      (group) => [group, (c: EvalCase) => c.group === group] as [string, (c: EvalCase) => boolean],
+    ['전체(적대·보류 사례 제외)', main],
+    ['한국어 자료(국내 논문·보고서)', (c) => main(c) && c.korean],
+    ['그 밖의 자료(해외 논문)', (c) => main(c) && !c.korean],
+    ...(['ko-paper', 'ko-report', 'intl-paper'] as EvalGroup[]).map(
+      (group) => [group, (c: EvalCase) => main(c) && c.group === group] as [string, (c: EvalCase) => boolean],
     ),
+    ['보류 사례(후처리를 고칠 때 보지 않은 8건)', (c) => Boolean(c.heldOut)],
+    ['adversarial', (c) => c.group === 'adversarial'],
   ];
   const date = new Date().toISOString();
   const lines = [

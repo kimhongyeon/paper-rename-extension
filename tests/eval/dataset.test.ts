@@ -14,9 +14,10 @@ const authorInText = (text: string, author: string) => {
 };
 
 describe('평가 세트', () => {
-  it('나눔: 국내 논문 20, 국내 보고서 10, 해외 논문 10, 적대 사례 따로', () => {
-    const count = (group: string) => EVAL_CASES.filter((c) => c.group === group).length;
+  it('나눔: 국내 논문 20, 국내 보고서 10, 해외 논문 10, 보류 8, 적대 사례 따로', () => {
+    const count = (group: string) => EVAL_CASES.filter((c) => c.group === group && !c.heldOut).length;
     expect([count('ko-paper'), count('ko-report'), count('intl-paper')]).toEqual([20, 10, 10]);
+    expect(EVAL_CASES.filter((c) => c.heldOut).length).toBe(8);
     expect(count('adversarial')).toBeGreaterThanOrEqual(3);
     expect(new Set(EVAL_CASES.map((c) => c.id)).size).toBe(EVAL_CASES.length);
   });

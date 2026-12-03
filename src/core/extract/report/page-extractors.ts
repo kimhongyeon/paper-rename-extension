@@ -1,9 +1,9 @@
-// 원본: legacy-archreport/src/page-extractors.js. 1단계 이식: 본문 로직은 그대로 두고 모듈 형식만 바꿨다.
-import { capText, PAGE_TEXT_MAX_CHARS } from '../../core/config/limits';
+// 보고서 페이지 읽기(제목·기관·연도·다운로드 컨트롤·e-minwon 목록). 원본: legacy-archreport/src/page-extractors.js(4.14에 src/legacy에서 옮김).
+import { capText, PAGE_TEXT_MAX_CHARS } from '../../config/limits';
 import {
   reportFilenameFromUrl as legacyFilenameFromUrl,
   stripPdfExtension as legacyStripPdfExtension,
-} from '../../core/format/file-name-parts';
+} from '../../format/file-name-parts';
 import {
   controlFromAdapters,
   controlSearchText,
@@ -14,8 +14,8 @@ import {
   reportLabelMap,
   reportSourceForHost,
   siteControlForHost,
-} from '../../core/sites/report-controls';
-import { parseRaonUploadedFiles, type UploadedFile } from '../../core/sites/modules/raon-uploader';
+} from '../../sites/report-controls';
+import { parseRaonUploadedFiles, type UploadedFile } from '../../sites/modules/raon-uploader';
 
 // 2.19: @ts-nocheck를 떼며 타입을 붙였다(본문은 그대로). 파일 이름 도우미는 3.12부터 core/format/file-name-parts에서 가져온다.
 interface FilenameHelperApi {
@@ -58,7 +58,7 @@ export interface ControlData {
 function normalizeComparable(value: unknown): string {
   return normalizeSpaces(value)
     .replace(/[ㆍ·]/g, '')
-    .replace(/[(){}\[\]<>「」『』,.;:，。·ㆍ\-_\s]/g, '')
+    .replace(/[(){}[\]<>「」『』,.;:，。·ㆍ\-_\s]/g, '')
     .toLowerCase();
 }
 

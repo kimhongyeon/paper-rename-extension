@@ -2,7 +2,7 @@
 // e-minwon 순차 다운로드 진행, 팝업 제목 응답 (PLAN.md 8.1).
 // 원본: legacy-archreport/src/content.js → src/legacy/report/content-core.ts(1단계) → 여기(2.18, 타입을 붙여 옮김).
 // 일괄 다운로드 대상 찾기는 core/capture/report-capture, 순차 다운로드의 DOM 조작은 core/sites/modules/eminwon-queue에 있다.
-// 리스너 등록 순서는 그대로 둔다(window 캡처가 document보다 먼저, B2). @ts-nocheck인 legacy 모듈은 쓰는 함수의 모양을 적어 쓴다.
+// 리스너 등록 순서는 그대로 둔다(window 캡처가 document보다 먼저, B2). 보고서 페이지 읽기는 core/extract/report/page-extractors(4.14)를 그대로 가져온다.
 import { findBulkDownloadTargets } from './report-capture';
 import {
   activateElement,
@@ -21,7 +21,7 @@ import { findPdfName, isFilenameForbidden } from '../text/pdf-name';
 import { REPORT_MESSAGES } from '../messaging/messages';
 import { REPORT_SOURCES } from '../config/sources';
 import { REPORT_TIMING } from '../config/timing';
-import * as legacyExtractors from '../../legacy/report/page-extractors';
+import * as extractors from '../extract/report/page-extractors';
 import { deriveAttachmentTitle, withDerivedContext } from '../format/report-context';
 import { enabledFrom, gateKeys, touchesGate } from '../config/enabled-gate';
 import type { ChromeApi } from '../browser/chrome-api';
@@ -42,55 +42,12 @@ interface ReportPageContext {
   [key: string]: unknown;
 }
 
-/** 다운로드 컨트롤에서 읽은 값(page-extractors.parseDownloadControl) */
-interface ControlData {
-  sourceKind?: string;
-  downloadUrl?: string;
-  fileIdx?: string;
-  menuIdx?: string;
-  originalFilename?: string;
-  fileTitle?: string;
-  sequenceNumber?: string;
-  agency?: string;
-  [key: string]: unknown;
-}
-
-/** 표에서 읽은 사실(page-extractors.extractTableFactsFromDocument) */
-interface TableFacts {
-  reportTitle?: string;
-  year?: string;
-  agency?: string;
-  permitNumber?: string;
-  siteName?: string;
-  province?: string;
-  district?: string;
-  submittedDate?: string;
-  [key: string]: unknown;
-}
-
 /** legacy/report/page-extractors.ts에서 쓰는 함수의 모양 */
-interface ReportExtractorsApi {
-  chooseEminwonDownloadTargetIndexes(...args: unknown[]): number[];
-  classifyEminwonDownloadControl(control: unknown): string;
-  controlSearchText(control: unknown): string;
-  deriveReportTitleFromUploadedFiles(files: unknown): string;
-  extractAgencyFromText(text: unknown): string;
-  extractEminwonContextsFromDocument(doc: unknown): ReportPageContext[];
-  extractReportTitleFromDocument(doc: unknown): string;
-  extractTableFactsFromDocument(doc: unknown): TableFacts;
-  extractYearFromText(text: unknown): string;
-  inferSequenceNumberForDownload(controlData: unknown, siblings: unknown): string;
-  isDownloadControl(control: unknown): boolean;
-  normalizeSpaces(value: unknown): string;
-  parseDownloadControl(control: unknown): ControlData | null;
-  reportSourceForHost(host: string): string;
-}
 /** 보고서 컨텍스트 정리 함수의 모양(core/format/report-context) */
 interface ReportFilenameApi {
   deriveAttachmentTitle(reportTitle: unknown, fileTitle?: unknown, originalFilename?: unknown): string;
   withDerivedContext(context: unknown): ReportPageContext;
 }
-const extractors = legacyExtractors as unknown as ReportExtractorsApi;
 
 /** e-minwon 순차 다운로드 계획 */
 interface EminwonPlan {
@@ -292,7 +249,7 @@ export function startReportContent() {
     const siblingControlData = Array.from(document.querySelectorAll('a, button, input'))
       .filter((el) => extractors.isDownloadControl(el))
       .map((el) => extractors.parseDownloadControl(el))
-      .filter(Boolean);
+      .filter((data): data is extractors.ControlData => Boolean(data));
     const sequenceNumber = extractors.inferSequenceNumberForDownload(controlData, siblingControlData);
 
     return filename.withDerivedContext({
@@ -317,7 +274,7 @@ export function startReportContent() {
   }
 
   function buildEminwonContexts(): ReportPageContext[] {
-    let detailContexts = extractors.extractEminwonContextsFromDocument(document);
+    let detailContexts: ReportPageContext[] = extractors.extractEminwonContextsFromDocument(document);
     if ((!detailContexts || detailContexts.length === 0) && bridgedEminwonContexts.length > 0) {
       detailContexts = bridgedEminwonContexts;
     }

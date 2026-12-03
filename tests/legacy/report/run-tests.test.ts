@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { it } from 'vitest';
-import * as extractors from '../../../src/legacy/report/page-extractors';
+import * as extractors from '../../../src/core/extract/report/page-extractors';
 import * as filename from '../../helpers/legacy-report-filename';
 
 // 4.7: 손으로 만든 가짜 DOM 객체(fakeControl·fakeHeader·fakeDocumentForEminwon)를 실제 DOM(happy-dom)으로 바꿨다.

@@ -6,7 +6,7 @@ import {
   isDownloadControl,
   parseDownloadControl,
   reportSourceForHost,
-} from '../../../src/legacy/report/page-extractors';
+} from '../../../src/core/extract/report/page-extractors';
 import {
   legacyIsDownloadControl,
   legacyParseDownloadControl,

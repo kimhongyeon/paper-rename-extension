@@ -10,7 +10,7 @@ import {
   toPaperMetadata,
 } from '../../../src/core/model/convert';
 import * as metadata from '../../../src/legacy/paper/metadata';
-import * as extractors from '../../../src/legacy/report/page-extractors';
+import * as extractors from '../../../src/core/extract/report/page-extractors';
 
 const extract = (html: string, url: string) =>
   (

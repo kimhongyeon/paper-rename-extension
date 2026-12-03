@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { PAGE_TEXT_MAX_CHARS, capText } from '../../../src/core/config/limits';
 import { findPdfName, isFilenameForbidden, isLineBreak } from '../../../src/core/text/pdf-name';
 import * as metadata from '../../../src/legacy/paper/metadata';
-import * as extractors from '../../../src/legacy/report/page-extractors';
+import * as extractors from '../../../src/core/extract/report/page-extractors';
 
 const ORIGINAL = {
   pdfFilename: /([^\\/:*?"<>|\r\n]+?\.pdf)\b/i,

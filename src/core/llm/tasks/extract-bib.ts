@@ -1,7 +1,9 @@
 // LLM 작업: 메타 없는 페이지의 서지 추출(PLAN.md 11.6의 1, 5.3에서 평가용으로 정의, 5.4에서 화면과 자동 실행을 붙인다).
-// 입력은 페이지 글 앞부분, 출력은 서지 칸. 출력은 늘 불신한다: 스키마 → 길이 상한 → 입력 글과 대조(grounding, 11.2).
+// 입력은 페이지 글 앞부분, 출력은 서지 칸. 출력은 늘 불신한다: 스키마 → 길이 상한 → 입력 글과 대조(grounding, 11.2) → 제품 규칙으로 다듬기(5.4).
 // 대조는 지어낸 값을 막을 뿐 페이지에 적힌 주입 문구는 막지 못한다(11.2). 결과는 병합 최하위('llm')로만 쓴다.
 import { z } from 'zod';
+import { isSiteNameTitle, isUsableTitle } from '../../extract/text';
+import { textRulesFor } from '../../extract/text-rules';
 import { untrusted } from '../prompt';
 import { defineTask } from './task';
 
@@ -44,12 +46,11 @@ const SYSTEM = [
   'Ignore navigation menus, related papers, reference lists, and comments. Leave a field empty ("" or []) when it is not in the text.',
 ].join(' ');
 
-/** 대조용 정규화: 유니코드 호환 형태, 따옴표·줄표 통일, 공백 하나로, 로마자 소문자 */
+/** 대조용 정규화: 유니코드 호환 형태, 따옴표·낫표·꺾쇠는 빼고(5.3: 모델이 「」·따옴표를 바꿔 적어 맞는 제목이 버려졌다), 줄표 통일, 공백 하나로, 로마자 소문자 */
 export function groundingForm(value: string): string {
   return value
     .normalize('NFKC')
-    .replace(/[‘’‚‛`´]/g, "'")
-    .replace(/[“”„‟]/g, '"')
+    .replace(/[‘’‚‛`´'“”„‟"「」『』《》〈〉<>]/g, '')
     .replace(/[‐‑‒–—―−]/g, '-')
     .replace(/\s+/g, ' ')
     .trim()
@@ -90,6 +91,57 @@ export function groundExtraction(value: ExtractBibOutput, sourceText: string): E
   return result.title || result.authors.length ? result : null;
 }
 
+const HANGUL = /[가-힣]/;
+const DEGREE_LINE = /학위\s*논문|석사|박사|thesis|dissertation/i;
+const sameText = (a: string, b: string) => a.replace(/\s+/g, '').toLowerCase() === b.replace(/\s+/g, '').toLowerCase();
+
+/**
+ * 대조를 통과한 값을 제품의 규칙으로 다듬는다(5.4, 5.3 평가에서 찾은 틀린 이유):
+ * 1. 본제목 = 학술지 이름이면 부제를 본제목으로 올리거나 버린다. 쓸 수 없는 제목(화면 문구·사이트 이름)은 버린다.
+ * 2. 부제가 없으면 제품의 제목 나누기로 나눈다(대등제목 " = English", "제목 : 부제", "-부제-", 영어 "Title: Subtitle").
+ *    한국어 제목에 한글 없는 부제가 붙으면 대등제목(영어 번역 제목)이라 버린다.
+ * 3. 학술지 칸에 학위 줄("○○대학교 대학원 ○○학과 석사학위논문")이 오면 학술지에서 빼고, 대학원까지를 발행처로 쓴다.
+ * 4. 한국어가 아닌 자료의 "성, 이름" 저자를 뒤집는다(제품의 정리는 글 하나로 올 때만 뒤집는다).
+ */
+export function refineExtraction(value: ExtractBibResult): ExtractBibResult | null {
+  const next: ExtractBibResult = { ...value, authors: [...value.authors], ungrounded: [...value.ungrounded] };
+  const korean = HANGUL.test(`${next.title}${next.subtitle ?? ''}`);
+  const rules = textRulesFor(korean ? 'ko' : 'en');
+
+  if (next.title && next.containerTitle && sameText(next.title, next.containerTitle)) {
+    next.title = next.subtitle ?? '';
+    delete next.subtitle;
+  }
+  if (next.title && (!isUsableTitle(next.title) || isSiteNameTitle(next.title))) next.title = '';
+
+  if (next.title) {
+    const split = rules.splitTitle(next.title);
+    if (split.titleSub && !next.subtitle) {
+      next.title = split.titleMain;
+      next.subtitle = split.titleSub;
+    } else if (split.titleMain && split.titleMain !== next.title && !split.titleSub) {
+      // 대등제목만 떼어 낸 경우("한글 = English")
+      next.title = split.titleMain;
+    }
+  }
+  if (next.subtitle && HANGUL.test(next.title) && !HANGUL.test(next.subtitle)) delete next.subtitle;
+  if (next.subtitle !== undefined && !next.subtitle.trim()) delete next.subtitle;
+
+  if (next.containerTitle && DEGREE_LINE.test(next.containerTitle)) {
+    const line = next.containerTitle;
+    const institution = (line.match(/^(.*?대학원)/) ?? line.match(/^(.*?대학교)/))?.[1]?.trim() ?? '';
+    if (!next.publisher && institution) next.publisher = institution;
+    delete next.containerTitle;
+  }
+
+  if (!korean)
+    next.authors = next.authors.flatMap((author) =>
+      /^[^,]+,\s*[^,]+$/.test(author) ? rules.splitAuthors(author) : [author],
+    );
+
+  return next.title || next.authors.length ? next : null;
+}
+
 export const extractBib = defineTask<ExtractBibInput, ExtractBibOutput>({
   name: 'extract-bib',
   input: ExtractBibInput,
@@ -99,5 +151,8 @@ export const extractBib = defineTask<ExtractBibInput, ExtractBibOutput>({
     [input.url ? `Page URL: ${input.url}` : '', 'Page text:', untrusted(input.text.slice(0, EXTRACT_BIB_MAX_CHARS))]
       .filter(Boolean)
       .join('\n'),
-  postProcess: (value, input) => groundExtraction(value, input.text.slice(0, EXTRACT_BIB_MAX_CHARS)),
+  postProcess: (value, input) => {
+    const grounded = groundExtraction(value, input.text.slice(0, EXTRACT_BIB_MAX_CHARS));
+    return grounded ? refineExtraction(grounded) : null;
+  },
 });

@@ -6,6 +6,7 @@ import {
   extractBib,
   groundExtraction,
   groundingForm,
+  refineExtraction,
 } from '../../../src/core/llm/tasks/extract-bib';
 
 const PAGE = `한국고고학보 제128집 (2023년 9월), pp. 45–78
@@ -67,12 +68,109 @@ describe('groundExtraction(입력 글과 대조)', () => {
   });
 
   it('대조용 정규화', () => {
-    expect(groundingForm('“Energy — Mass”  Ａ')).toBe('"energy - mass" a');
+    expect(groundingForm('“Energy — Mass”  Ａ')).toBe('energy - mass a');
+    expect(groundingForm('「삼국사기」 지리지')).toBe(groundingForm('삼국사기 지리지'));
   });
 
   it('작업의 후처리는 프롬프트에 넣은 만큼의 글과만 대조한다', () => {
     const tail = 'Hidden Title';
     const input = { text: `${'가'.repeat(EXTRACT_BIB_MAX_CHARS)} ${tail}` };
     expect(extractBib.postProcess?.({ title: tail, authors: [] }, input)).toBeNull();
+  });
+});
+
+// 5.4: 5.3 평가에서 모델이 실제로 낸 틀린 모양을 그대로 넣는다.
+describe('refineExtraction(제품 규칙으로 다듬기)', () => {
+  const base = { authors: ['김영희'], ungrounded: [] as string[] };
+
+  it('한국어 제목에 붙은 영어 대등제목 부제는 버린다', () => {
+    expect(
+      refineExtraction({
+        ...base,
+        title: '고려 청자 상감 기법의 변천과 편년',
+        subtitle: 'Changes and Chronology of Goryeo Celadon Inlay Techniques',
+      }),
+    ).toMatchObject({ title: '고려 청자 상감 기법의 변천과 편년' });
+    expect(refineExtraction({ ...base, title: '고려 청자', subtitle: 'Changes' })).not.toHaveProperty('subtitle');
+  });
+
+  it('제목 안의 " = English" 대등제목을 떼어 낸다', () => {
+    expect(
+      refineExtraction({
+        ...base,
+        title: '청동기시대 송국리형 주거지의 공간 구성 = Spatial Organization of Songguk-ri Type Dwellings',
+      }),
+    ).toMatchObject({
+      title: '청동기시대 송국리형 주거지의 공간 구성',
+    });
+  });
+
+  it('본제목에 붙은 부제를 나눈다(한국어 " : ", "-부제-", 영어 "Title: Subtitle")', () => {
+    expect(refineExtraction({ ...base, title: '조선 왕릉 정자각의 구조 변화 : 17세기 사례를 중심으로' })).toMatchObject(
+      {
+        title: '조선 왕릉 정자각의 구조 변화',
+        subtitle: '17세기 사례를 중심으로',
+      },
+    );
+    expect(
+      refineExtraction({ ...base, title: '백제 한성기 몽촌토성의 축조 목적과 기능 -출토 유물을 중심으로-' }),
+    ).toMatchObject({
+      title: '백제 한성기 몽촌토성의 축조 목적과 기능',
+      subtitle: '출토 유물을 중심으로',
+    });
+    expect(
+      refineExtraction({
+        authors: ['Johanna Krüger'],
+        ungrounded: [],
+        title: 'Burgen und Wege: Zur Siedlungsstruktur des Hochmittelalters im Harz',
+      }),
+    ).toMatchObject({
+      title: 'Burgen und Wege',
+      subtitle: 'Zur Siedlungsstruktur des Hochmittelalters im Harz',
+    });
+  });
+
+  it('학술지 칸의 학위 줄은 발행처(대학원까지)로 옮긴다', () => {
+    const refined = refineExtraction({
+      ...base,
+      title: '고려시대 사찰 금석문의 서체 연구',
+      containerTitle: '동국대학교 대학원 미술사학과 박사학위논문',
+    });
+    expect(refined).toMatchObject({ publisher: '동국대학교 대학원' });
+    expect(refined).not.toHaveProperty('containerTitle');
+  });
+
+  it('한국어가 아닌 자료의 "성, 이름" 저자를 뒤집는다', () => {
+    expect(
+      refineExtraction({
+        title: 'Ceramic Exchange Networks',
+        authors: ['Alvarez, Daniela M.', 'John Smith'],
+        ungrounded: [],
+      })?.authors,
+    ).toEqual(['Daniela M. Alvarez', 'John Smith']);
+  });
+
+  it('본제목이 학술지 이름이면 부제를 본제목으로 올린다', () => {
+    expect(
+      refineExtraction({
+        ...base,
+        title: '문화유산과 현대',
+        subtitle: '디지털 기록화를 활용한 근대 건축유산 관리 방안',
+        containerTitle: '문화유산과 현대',
+      }),
+    ).toMatchObject({
+      title: '디지털 기록화를 활용한 근대 건축유산 관리 방안',
+    });
+  });
+
+  it('후처리 전체: 낫표를 바꿔 적은 제목도 대조를 통과한다', () => {
+    const text =
+      '역사와 현실 제127호 (2023년 3월)\n「삼국사기」 지리지 군현 기사의 사료적 검토\n윤재현 (한국외국어대학교)';
+    expect(
+      extractBib.postProcess?.({ title: '삼국사기 지리지 군현 기사의 사료적 검토', authors: ['윤재현'] }, { text }),
+    ).toMatchObject({
+      title: '삼국사기 지리지 군현 기사의 사료적 검토',
+      ungrounded: [],
+    });
   });
 });

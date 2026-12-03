@@ -12,6 +12,8 @@ export interface ExtractInput {
   document: Document;
   url: URL;
   adapter?: SiteAdapter;
+  /** 사용자가 학습시킨 이 사이트의 어댑터(5.5, user-adapter 출처) */
+  userAdapter?: SiteAdapter;
   /** 페이지 글의 언어(core/extract/page-language). 없으면 추출기가 문서에서 정한다 */
   language?: string;
 }

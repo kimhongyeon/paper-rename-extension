@@ -7,7 +7,17 @@ import type { AdapterField, SiteAdapter } from '../../sites/adapter';
 import { buildAdapter, type CompiledFieldRule } from '../../sites/adapter-compile';
 import { normalizeDoi } from '../standard/doi';
 import type { PaperFields } from '../standard/meta-tags';
-import { cleanValue, isUsableTitle, parsePages, parseYear, q, qAll, textOf, type ParentNodeLike } from '../text';
+import {
+  cleanLabel,
+  cleanValue,
+  isUsableTitle,
+  parsePages,
+  parseYear,
+  q,
+  qAll,
+  textOf,
+  type ParentNodeLike,
+} from '../text';
 import type { TextRules } from '../text-rules';
 
 function readElement(element: Element | null, attr: string | undefined): string {
@@ -38,11 +48,25 @@ function firstValue(doc: ParentNodeLike, rules: CompiledFieldRule[] | undefined)
   return '';
 }
 
-/** 어댑터의 fields로 문서에서 읽은 값. 규칙이 없거나 값이 없으면 빈 객체 */
-export function readAdapterFields(doc: ParentNodeLike, adapter: SiteAdapter, text: TextRules): PaperFields {
-  if (!adapter.fields) return {};
-  const compiled = buildAdapter(adapter).fields;
-  const value = (field: AdapterField) => firstValue(doc, compiled[field]);
+/** 표 라벨 하나의 값: "라벨 | 값" 행, th·dt 다음 요소. 라벨은 cleanLabel 모양으로 견준다(공백 없이) */
+export function valueForLabel(doc: ParentNodeLike, label: string): string {
+  for (const row of qAll(doc, 'tr')) {
+    const cells = qAll(row, 'th, td');
+    if (cells.length >= 2 && cleanLabel(textOf(cells[0])) === label)
+      return cleanValue(cells.slice(1).map(textOf).join(' '));
+  }
+  for (const element of qAll(doc, 'th, dt')) {
+    if (cleanLabel(textOf(element)) !== label) continue;
+    let sibling = element.nextElementSibling;
+    while (sibling && /^(script|style)$/i.test(sibling.tagName || '')) sibling = sibling.nextElementSibling;
+    const value = cleanValue(textOf(sibling));
+    if (value) return value;
+  }
+  return '';
+}
+
+/** 칸마다 읽은 글자 → legacy 논문 메타데이터 모양 */
+function fieldsFromValues(value: (field: AdapterField) => string, text: TextRules): PaperFields {
   const out: PaperFields = {};
   const title = value('title');
   if (title && isUsableTitle(title)) Object.assign(out, text.splitTitle(title));
@@ -73,4 +97,30 @@ export function readAdapterFields(doc: ParentNodeLike, adapter: SiteAdapter, tex
   const genre = value('genre');
   if (genre) out.thesisDegree = genre;
   return out;
+}
+
+/**
+ * 어댑터의 fields로 문서에서 읽은 값. 규칙이 없거나 값이 없으면 빈 객체.
+ * withLabels(5.5, 학습한 어댑터): fields가 값을 내지 못한 칸은 labels의 표 라벨로 읽는다.
+ */
+export function readAdapterFields(
+  doc: ParentNodeLike,
+  adapter: SiteAdapter,
+  text: TextRules,
+  withLabels = false,
+): PaperFields {
+  const labels = withLabels ? Object.entries(adapter.labels ?? {}) : [];
+  if (!adapter.fields && !labels.length) return {};
+  const compiled = buildAdapter(adapter).fields;
+  const value = (field: AdapterField) => {
+    const declared = firstValue(doc, compiled[field]);
+    if (declared) return declared;
+    for (const [label, target] of labels) {
+      if (target !== field) continue;
+      const found = valueForLabel(doc, label);
+      if (found) return found;
+    }
+    return '';
+  };
+  return fieldsFromValues(value, text);
 }

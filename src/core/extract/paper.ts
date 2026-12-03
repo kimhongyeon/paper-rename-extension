@@ -80,6 +80,18 @@ export function siteDomExtractor(siteSource: string): Extractor {
   };
 }
 
+/** 사용자가 학습시킨 어댑터(5.5): fields, 값이 없으면 labels의 표 라벨 */
+export const userAdapterExtractor: Extractor = {
+  id: 'user-adapter',
+  extract: (input) =>
+    input.userAdapter
+      ? sourcedFromFields(
+          readAdapterFields(input.document, input.userAdapter, textRulesOf(input), true),
+          'user-adapter',
+        )
+      : null,
+};
+
 /** 제목·저자·연도·DOI 폴백 */
 export function heuristicExtractor(siteSource: string): Extractor {
   return {
@@ -100,7 +112,13 @@ export function heuristicExtractor(siteSource: string): Extractor {
 }
 
 export function paperExtractors(siteSource: string): Extractor[] {
-  return [...STANDARD_EXTRACTORS, tableLabelExtractor, siteDomExtractor(siteSource), heuristicExtractor(siteSource)];
+  return [
+    ...STANDARD_EXTRACTORS,
+    tableLabelExtractor,
+    siteDomExtractor(siteSource),
+    userAdapterExtractor,
+    heuristicExtractor(siteSource),
+  ];
 }
 
 /**

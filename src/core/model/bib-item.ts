@@ -73,6 +73,7 @@ export type FieldSource =
   | 'coins'
   | 'opengraph'
   | 'table-label'
+  | 'user-adapter'
   | 'heuristic'
   | 'crossref'
   | 'llm'
@@ -88,6 +89,7 @@ export const FIELD_SOURCES: readonly FieldSource[] = [
   'coins',
   'opengraph',
   'table-label',
+  'user-adapter',
   'heuristic',
   'crossref',
   'llm',

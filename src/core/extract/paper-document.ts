@@ -4,6 +4,7 @@ import { PAPER_SOURCES } from '../config/sources';
 import { toPaperMetadata } from '../model/convert';
 import { findAdapter } from '../sites/adapter-match';
 import { builtinAdapters } from '../sites/adapters';
+import { pageUserAdapter } from '../sites/user-adapter-store';
 import { detectSource, detectSourceFromDocument, isAcademicListPage, isAcademicMainPage } from '../sites/paper-source';
 import { extractPaper } from './paper';
 import { blankMetadata, normalizeMetadata, type PaperMetadata } from './paper-metadata';
@@ -34,6 +35,11 @@ export function extractPaperMetadata(doc: Document | null | undefined, url?: str
     source !== PAPER_SOURCES.UNKNOWN
       ? builtinAdapters().find((candidate) => candidate.spec.legacySource === source)
       : findAdapter(pageUrl);
-  const result = extractPaper({ document: doc, url: parsedUrl, adapter: adapter && adapter.spec }, source);
+  // 5.5: 사용자가 학습시킨 이 호스트의 어댑터(콘텐츠 스크립트가 백그라운드에서 받아 둔 것)
+  const userAdapter = pageUserAdapter(pageUrl);
+  const result = extractPaper(
+    { document: doc, url: parsedUrl, adapter: adapter && adapter.spec, ...(userAdapter ? { userAdapter } : {}) },
+    source,
+  );
   return normalizeMetadata(Object.assign(meta, toPaperMetadata(result.item)));
 }

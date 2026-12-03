@@ -25,6 +25,9 @@ export const SOURCE_RANK: Readonly<Record<FieldSource, number>> = {
   // 4.2: COinS(<span class="Z3988">, OpenURL)는 10.1의 표에 없다. 도서관·참고문헌 도구용 표준이라 사이트가 직접 넣은 값이지만
   // 표현할 수 있는 칸이 적어 Dublin Core 아래, 표 라벨 위에 둔다.
   coins: 55,
+  // 5.5: 사용자가 학습시킨 사이트 어댑터. 사이트가 넣은 메타 태그·내장 어댑터 값을 덮지 않고(잘못 배운 선택자가 좋은 값을
+  // 이기지 않게), 표 라벨(공용 사전)과 og:title·휴리스틱보다는 앞선다(사용자가 이 사이트를 보고 확인한 규칙이다).
+  'user-adapter': 52,
   'table-label': 50,
   opengraph: 40,
   heuristic: 30,

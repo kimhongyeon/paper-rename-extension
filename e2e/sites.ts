@@ -1,27 +1,27 @@
 // 지원 학술 사이트 전체 × (직접 접속 / 학교 프록시 호스트 인코딩 / 경로 감싸기 프록시) E2E.
-// node e2e/sites.cjs [--ext DIR] [--only key]
+// node e2e/sites.ts [--ext DIR] [--only key]
 // 원본: legacy-paper/tools/e2e/sites.js. 통합 빌드 하나를 올린다. 기대 제목은 원본 metadata.js로 미리 계산해 박아 두었다.
-const fs = require('node:fs');
-const os = require('node:os');
-const path = require('node:path');
-const https = require('node:https');
-const { launch, sleep, seedAllowedSites } = require('./harness.cjs');
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import https from 'node:https';
+import { launch, PORT, seedAllowedSites, sleep, tlsOptions } from './harness.ts';
 // 기본은 테스트용 학교 프록시를 허용한 상태로 돈다. --no-allow면 허용하지 않은 상태.
 const ALLOW = !process.argv.includes('--no-allow');
 
 const argv = process.argv.slice(2);
-const arg = (k, d) => {
+const arg = (k: string, d: string): string => {
   const i = argv.indexOf(k);
-  return i >= 0 ? argv[i + 1] : d;
+  return i >= 0 ? (argv[i + 1] ?? d) : d;
 };
-const EXT = path.resolve(arg('--ext', path.join(__dirname, '../.output-e2e/chrome-mv3')));
+const EXT = path.resolve(arg('--ext', path.join(import.meta.dirname, '../.output-e2e/chrome-mv3')));
 const ONLY = arg('--only', '');
 if (!fs.existsSync(path.join(EXT, 'manifest.json'))) {
   console.error(`빌드 결과가 없다: ${EXT}. 먼저 pnpm build를 실행한다.`);
   process.exit(2);
 }
 // 원본 legacy-paper/src/metadata.js의 parseFixtureHtml로 계산한 값(1.18에서 고정).
-const EXPECTED_TITLES = {
+const EXPECTED_TITLES: Record<string, string> = {
   riss: '근대 문학의 매체성과 독자',
   kci: '한국 고전 서사의 공간 연구',
   kiss: '일제강점기 잡지 번역의 양상',
@@ -37,7 +37,7 @@ const EXPECTED_TITLES = {
   dcollection: '경운궁 흥덕전의 조영 및 사용 연혁과 설행된 의례의 특징',
 };
 
-const SITES = [
+const SITES: [string, string, string][] = [
   ['riss', 'www.riss.kr', '/search/detail/DetailView.do?p_mat_type=1a0202e37d52c72d&control_no=abc'],
   ['kci', 'www.kci.go.kr', '/kciportal/ci/sereArticleSearch/ciSereArtiView.kci?sereArticleSearchBean.artiId=ART00001'],
   ['kiss', 'kiss.kstudy.com', '/Detail/Ar?key=3912345'],
@@ -54,10 +54,10 @@ const SITES = [
 ];
 
 // 학교 프록시 호스트 인코딩(서울시립대 openlib 형식): www.riss.kr -> www-riss-kr-ssl.openlib.uos.ac.kr
-const encodeProxyHost = (host) => `${host.replace(/\./g, '-')}-ssl.openlib.uos.ac.kr`;
+const encodeProxyHost = (host: string) => `${host.replace(/\./g, '-')}-ssl.openlib.uos.ac.kr`;
 const PDF = Buffer.from('%PDF-1.4\n%%EOF\n');
 
-function siteForHost(host) {
+function siteForHost(host: string) {
   const plain = host.endsWith('.openlib.uos.ac.kr')
     ? host
         .replace(/\.openlib\.uos\.ac\.kr$/, '')
@@ -67,9 +67,9 @@ function siteForHost(host) {
   return SITES.find(([, h]) => h === plain);
 }
 
-const server = https.createServer(require('./harness.cjs').tlsOptions(), (req, res) => {
-  const host = (req.headers.host || '').split(':')[0];
-  let reqPath = req.url;
+const server = https.createServer(tlsOptions(), (req, res) => {
+  const host = (req.headers.host || '').split(':')[0] ?? '';
+  let reqPath = req.url ?? '';
   let site = siteForHost(host);
   if (host === 'libproxy.univ.ac.kr' && reqPath.startsWith('/_Lib_Proxy_Url/')) {
     const inner = new URL(reqPath.slice('/_Lib_Proxy_Url/'.length));
@@ -88,13 +88,13 @@ const server = https.createServer(require('./harness.cjs').tlsOptions(), (req, r
     return res.end();
   }
   const html = fs
-    .readFileSync(path.join(__dirname, 'fixtures', `${site[0]}.html`), 'utf8')
+    .readFileSync(path.join(import.meta.dirname, 'fixtures', `${site[0]}.html`), 'utf8')
     .replace(/<\/body>/i, '<p><a id="site-dl" href="/download/file.do?no=1">원문 PDF 다운로드</a></p></body>');
   res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
   res.end(html);
 });
 
-async function waitForFile(dir, ms) {
+async function waitForFile(dir: string, ms: number) {
   const start = Date.now();
   while (Date.now() - start < ms) {
     const files = fs.readdirSync(dir).filter((f) => !f.endsWith('.crdownload') && !f.startsWith('.'));
@@ -105,7 +105,7 @@ async function waitForFile(dir, ms) {
 }
 
 async function main() {
-  await new Promise((r) => server.listen(require('./harness.cjs').PORT, r));
+  await new Promise<void>((r) => server.listen(PORT, r));
   const exts = [EXT];
   let pass = 0,
     total = 0;
@@ -115,13 +115,13 @@ async function main() {
       ['direct', `https://${host}${pagePath}`],
       ['proxy-host', `https://${encodeProxyHost(host)}${pagePath}`],
       ['proxy-path', `https://libproxy.univ.ac.kr/_Lib_Proxy_Url/https://${host}${pagePath}`],
-    ]) {
+    ] as [string, string][]) {
       total++;
       const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-site-'));
       const b = await launch({
         extensions: exts,
         downloadDir: dir,
-        hostRules: `MAP * 127.0.0.1:${require('./harness.cjs').PORT}`,
+        hostRules: `MAP * 127.0.0.1:${PORT}`,
       });
       let name = '',
         err = '';
@@ -132,11 +132,11 @@ async function main() {
         await b.click(p, '#site-dl');
         name = (await waitForFile(dir, 10000)).join(' | ');
       } catch (e) {
-        err = e.message;
+        err = (e as Error).message;
       }
       await b.close();
       fs.rmSync(dir, { recursive: true, force: true });
-      const ok = Boolean(expected) && name.includes(expected) && name.endsWith('.pdf');
+      const ok = Boolean(expected) && name.includes(expected ?? '') && name.endsWith('.pdf');
       if (ok) pass++;
       console.log(
         `${ok ? 'PASS' : 'FAIL'}  ${(key + ' ' + mode).padEnd(26)} ${name || '(no file)'} ${err} ${ok ? '' : '(expected title: ' + expected + ')'}`,

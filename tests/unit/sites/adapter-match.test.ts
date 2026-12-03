@@ -24,7 +24,7 @@ function legacySource(url: string, doc?: Document): string {
   return source === 'unknown' && doc ? legacy.detectSourceFromDocument(doc, url) : source;
 }
 
-// e2e/sites.cjs의 사이트 주소
+// e2e/sites.ts의 사이트 주소
 const SITE_PAGES: Record<string, [string, string]> = {
   riss: ['www.riss.kr', '/search/detail/DetailView.do?p_mat_type=1a0202e37d52c72d&control_no=abc'],
   kci: ['www.kci.go.kr', '/kciportal/ci/sereArticleSearch/ciSereArtiView.kci?sereArticleSearchBean.artiId=ART00001'],

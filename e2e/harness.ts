@@ -1,14 +1,33 @@
 // 원본: legacy-paper/tools/e2e/harness.js. 바뀐 점: 크로미움 경로 찾기, 프로세스 그룹째 정리(B15).
 // Minimal CDP harness: real Chromium + both extensions loaded, real downloads.
-const { spawn } = require('node:child_process');
-const fs = require('node:fs');
-const os = require('node:os');
-const path = require('node:path');
+import { execFileSync, spawn } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import type { ChildProcess } from 'node:child_process';
+
+/** CDP 응답·페이지에서 돌린 식의 값. 프로토콜 모양을 다 적지 않는다(4.14b). */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- 위 이유. CDP 경계에서만 쓴다.
+export type Json = any;
+/** 연 페이지(대상과 세션) */
+export interface Page {
+  targetId: string;
+  sessionId: string;
+}
+interface LiveEntry {
+  proc: ChildProcess;
+  userDir: string;
+}
+interface TargetInfo {
+  targetId: string;
+  type: string;
+  url: string;
+}
 
 // 크로미움 실행 파일. CHROME 환경 변수가 우선이고, 없으면 Playwright가 내려받은 크로미움을 찾는다.
 // 정식 Google Chrome 137 이상은 --load-extension을 막으므로 Chromium(Chrome for Testing)을 쓴다.
 // 기준선(PLAN.md V1)은 Playwright chromium-1223(Chrome for Testing 148)으로 잡았다.
-function findChrome() {
+function findChrome(): string {
   if (process.env.CHROME) return process.env.CHROME;
   const roots = [
     path.join(os.homedir(), 'Library/Caches/ms-playwright'),
@@ -23,7 +42,7 @@ function findChrome() {
     'chrome-linux/chrome',
   ];
   for (const root of roots) {
-    let dirs;
+    let dirs: string[];
     try {
       dirs = fs
         .readdirSync(root)
@@ -46,10 +65,10 @@ const CHROME = findChrome();
 
 // 실행 중인 브라우저를 모두 기억해 두었다가, 정상 종료·예외·Ctrl+C 어느 경우에도 정리한다(PLAN.md B15).
 // 원본은 메인 프로세스만 죽여 렌더러·GPU 하위 프로세스가 남았다. 프로세스 그룹째 죽인다.
-const live = new Set();
-function killBrowser(proc, userDir) {
+const live = new Set<LiveEntry>();
+function killBrowser(proc: ChildProcess, userDir: string) {
   try {
-    process.kill(-proc.pid, 'SIGKILL');
+    process.kill(-(proc.pid ?? 0), 'SIGKILL');
   } catch (_e) {
     try {
       proc.kill('SIGKILL');
@@ -68,7 +87,7 @@ function cleanupAll() {
   live.clear();
 }
 process.on('exit', cleanupAll);
-for (const signal of ['SIGINT', 'SIGTERM'])
+for (const signal of ['SIGINT', 'SIGTERM'] as const)
   process.on(signal, () => {
     cleanupAll();
     process.exit(130);
@@ -101,24 +120,29 @@ const HOSTS = [
   'heripo.app',
 ];
 
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 class CDP {
-  constructor(ws) {
+  ws: WebSocket;
+  id: number;
+  pending: Map<number, { resolve: (value: Json) => void; reject: (error: Error) => void }>;
+  listeners: ((msg: Json) => void)[];
+  constructor(ws: WebSocket) {
     this.ws = ws;
     this.id = 0;
     this.pending = new Map();
     this.listeners = [];
     ws.addEventListener('message', (ev) => {
-      const msg = JSON.parse(ev.data);
+      const msg = JSON.parse(String(ev.data));
       if (msg.id && this.pending.has(msg.id)) {
-        const { resolve, reject } = this.pending.get(msg.id);
+        const { resolve, reject } = this.pending.get(msg.id)!;
         this.pending.delete(msg.id);
-        msg.error ? reject(new Error(JSON.stringify(msg.error))) : resolve(msg.result);
+        if (msg.error) reject(new Error(JSON.stringify(msg.error)));
+        else resolve(msg.result);
       } else if (msg.method) this.listeners.forEach((l) => l(msg));
     });
   }
-  static async connect(url) {
+  static async connect(url: string) {
     const ws = new WebSocket(url);
     await new Promise((res, rej) => {
       ws.addEventListener('open', res);
@@ -126,10 +150,10 @@ class CDP {
     });
     return new CDP(ws);
   }
-  send(method, params = {}, sessionId) {
+  send(method: string, params: object = {}, sessionId?: string): Promise<Json> {
     const id = ++this.id;
     this.ws.send(JSON.stringify({ id, method, params, sessionId }));
-    return new Promise((resolve, reject) => {
+    return new Promise<Json>((resolve, reject) => {
       this.pending.set(id, { resolve, reject });
       setTimeout(() => {
         if (this.pending.has(id)) {
@@ -139,18 +163,26 @@ class CDP {
       }, 20000);
     });
   }
-  on(fn) {
+  on(fn: (msg: Json) => void) {
     this.listeners.push(fn);
   }
   close() {
     try {
       this.ws.close();
-    } catch (_e) {}
+    } catch (_e) {
+      /* 이미 닫혔다 */
+    }
   }
 }
 
 // 4.12: 확장 화면 언어는 브라우저 언어를 따른다. 기존 시나리오는 한국어 화면을 보므로 기본 ko로 띄운다(lang으로 바꾼다).
-async function launch({ extensions, downloadDir, hostRules, lang = 'ko' }) {
+interface LaunchOptions {
+  extensions: string[];
+  downloadDir: string;
+  hostRules?: string;
+  lang?: string;
+}
+async function launch({ extensions, downloadDir, hostRules, lang = 'ko' }: LaunchOptions): Promise<Browser> {
   const userDir = fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-profile-'));
   fs.mkdirSync(path.join(userDir, 'Default'), { recursive: true });
   fs.writeFileSync(
@@ -186,13 +218,13 @@ async function launch({ extensions, downloadDir, hostRules, lang = 'ko' }) {
     stdio: ['ignore', 'ignore', 'pipe'],
     env: Object.assign({}, process.env, { LANG: 'C.UTF-8', LC_ALL: 'C.UTF-8', LANGUAGE: lang }),
   });
-  const entry = { proc, userDir };
+  const entry: LiveEntry = { proc, userDir };
   live.add(entry);
   let stderr = '';
-  proc.stderr.on('data', (d) => {
+  proc.stderr.on('data', (d: Buffer) => {
     stderr += d;
   });
-  let version;
+  let version: Json;
   for (let i = 0; i < 100; i++) {
     try {
       version = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json();
@@ -210,17 +242,23 @@ async function launch({ extensions, downloadDir, hostRules, lang = 'ko' }) {
 }
 
 class Browser {
-  constructor(cdp, proc, userDir, downloadDir, entry) {
+  cdp: CDP;
+  proc: ChildProcess;
+  userDir: string;
+  downloadDir: string;
+  entry: LiveEntry;
+  extIds: Record<string, string> = {};
+  constructor(cdp: CDP, proc: ChildProcess, userDir: string, downloadDir: string, entry: LiveEntry) {
     this.cdp = cdp;
     this.proc = proc;
     this.userDir = userDir;
     this.downloadDir = downloadDir;
     this.entry = entry;
   }
-  async targets() {
+  async targets(): Promise<TargetInfo[]> {
     return (await this.cdp.send('Target.getTargets')).targetInfos;
   }
-  async waitForWorkers(n) {
+  async waitForWorkers(n: number) {
     for (let i = 0; i < 50; i++) {
       const sw = (await this.targets()).filter(
         (t) => t.type === 'service_worker' && t.url.startsWith('chrome-extension://'),
@@ -228,7 +266,7 @@ class Browser {
       if (sw.length >= n) {
         this.extIds = {};
         for (const t of sw) {
-          const id = t.url.split('/')[2];
+          const id = t.url.split('/')[2] ?? '';
           this.extIds[t.url.includes('src/background.js') ? id : id] = t.url;
         }
         return sw;
@@ -237,22 +275,24 @@ class Browser {
     }
     return [];
   }
-  async extensionId(manifestNameFragment) {
+  async extensionId(manifestNameFragment: string) {
     // Evaluate chrome.runtime.getManifest() in each worker.
     for (const t of (await this.targets()).filter((t) => t.type === 'service_worker')) {
-      let r = '';
+      let r: Json = '';
       try {
         r = await this.evalIn(t.targetId, 'chrome.runtime.getManifest().name');
-      } catch (_e) {}
+      } catch (_e) {
+        /* 이 워커는 건너뛴다 */
+      }
       if (String(r).includes(manifestNameFragment)) return t.url.split('/')[2];
     }
     return null;
   }
-  async attach(targetId) {
+  async attach(targetId: string): Promise<string> {
     const { sessionId } = await this.cdp.send('Target.attachToTarget', { targetId, flatten: true });
     return sessionId;
   }
-  async evalIn(targetId, expression) {
+  async evalIn(targetId: string, expression: string): Promise<Json> {
     const s = await this.attach(targetId);
     try {
       await this.cdp.send('Runtime.enable', {}, s).catch(() => {});
@@ -277,14 +317,14 @@ class Browser {
       await this.cdp.send('Target.detachFromTarget', { sessionId: s }).catch(() => {});
     }
   }
-  async workerTarget(extId) {
+  async workerTarget(extId: string) {
     return (await this.targets()).find(
       (t) => t.type === 'service_worker' && t.url.startsWith(`chrome-extension://${extId}/`),
     );
   }
   // Evaluate inside an extension context. If the worker is asleep, wake it by opening an extension page.
-  async evalExt(extId, expression) {
-    let t = await this.workerTarget(extId);
+  async evalExt(extId: string, expression: string): Promise<Json> {
+    const t = await this.workerTarget(extId);
     if (!t) {
       const page = await this.newPage(`chrome-extension://${extId}/manifest.json`);
       await sleep(300);
@@ -304,16 +344,16 @@ class Browser {
     }
     return false;
   }
-  async newPage(url) {
+  async newPage(url: string): Promise<Page> {
     const { targetId } = await this.cdp.send('Target.createTarget', { url: 'about:blank' });
     const sessionId = await this.attach(targetId);
     await this.cdp.send('Page.enable', {}, sessionId);
     await this.cdp.send('Runtime.enable', {}, sessionId);
-    const p = { targetId, sessionId };
+    const p: Page = { targetId, sessionId };
     if (url !== 'about:blank') await this.goto(p, url);
     return p;
   }
-  async goto(p, url) {
+  async goto(p: Page, url: string) {
     await this.cdp.send('Page.navigate', { url }, p.sessionId);
     // 다운로드로 끝나는 이동은 문서가 바뀌지 않는다. 문서 준비 상태를 직접 확인한다.
     const target = url.split('#')[0];
@@ -330,7 +370,7 @@ class Browser {
       if (value && value[0] === 'complete' && (value[1] === target || i > 30)) return;
     }
   }
-  async evalPage(p, expression) {
+  async evalPage(p: Page, expression: string): Promise<Json> {
     const r = await this.cdp.send(
       'Runtime.evaluate',
       { expression, awaitPromise: true, returnByValue: true },
@@ -339,7 +379,7 @@ class Browser {
     if (r.exceptionDetails) throw new Error(JSON.stringify(r.exceptionDetails).slice(0, 500));
     return r.result.value;
   }
-  async click(p, selector) {
+  async click(p: Page, selector: string) {
     const box = await this.evalPage(
       p,
       `(() => { const e = document.querySelector(${JSON.stringify(selector)}); if (!e) return null; e.scrollIntoView({block:'center'}); const r = e.getBoundingClientRect(); return {x: r.x + r.width/2, y: r.y + r.height/2}; })()`,
@@ -353,7 +393,7 @@ class Browser {
       );
     }
   }
-  async closePage(p) {
+  async closePage(p: Page) {
     await this.cdp.send('Target.closeTarget', { targetId: p.targetId }).catch(() => {});
   }
   async pageTargets() {
@@ -369,10 +409,10 @@ class Browser {
 
 // 테스트용 자체 서명 인증서(없으면 만든다). 크로미움은 --ignore-certificate-errors로 띄운다.
 function tlsOptions() {
-  const key = path.join(__dirname, '.key.pem'),
-    cert = path.join(__dirname, '.cert.pem');
+  const key = path.join(import.meta.dirname, '.key.pem'),
+    cert = path.join(import.meta.dirname, '.cert.pem');
   if (!fs.existsSync(key) || !fs.existsSync(cert)) {
-    require('node:child_process').execFileSync(
+    execFileSync(
       'openssl',
       [
         'req',
@@ -407,9 +447,9 @@ const E2E_ALLOWED_SITES = [
   { origin: 'https://lib.opaque-univ.ac.kr', kind: 'proxy' },
   { origin: 'https://journal.example.org', kind: 'site' },
 ];
-async function seedAllowedSites(b, sites = E2E_ALLOWED_SITES) {
+async function seedAllowedSites(b: Browser, sites: { origin: string; kind: string }[] = E2E_ALLOWED_SITES) {
   // 브라우저를 막 띄운 직후에는 서비스 워커 대상이 아직 안 보일 수 있다. 잠깐 기다리며 다시 찾는다.
-  let worker;
+  let worker: TargetInfo | undefined;
   for (let i = 0; i < 30 && !worker; i++) {
     worker = (await b.targets()).find((t) => t.type === 'service_worker' && t.url.endsWith('/background.js'));
     if (!worker) await sleep(100);
@@ -431,4 +471,5 @@ async function seedAllowedSites(b, sites = E2E_ALLOWED_SITES) {
   throw new Error('허용 사이트의 콘텐츠 스크립트가 등록되지 않았다');
 }
 
-module.exports = { launch, sleep, tlsOptions, PORT, seedAllowedSites, E2E_ALLOWED_SITES };
+export { launch, sleep, tlsOptions, PORT, seedAllowedSites, E2E_ALLOWED_SITES };
+export type { Browser };

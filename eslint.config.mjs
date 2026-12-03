@@ -54,17 +54,5 @@ export default tseslint.config(
       '@typescript-eslint/no-unused-vars': ['error', unusedVarsOptions],
     },
   },
-  {
-    // 실브라우저 e2e 하네스(CommonJS). 원본 tools/e2e에서 옮긴 코드라 원본 유래 문제는 경고로 둔다.
-    files: ['e2e/**/*.cjs'],
-    languageOptions: { sourceType: 'commonjs', globals: { ...globals.node } },
-    rules: {
-      '@typescript-eslint/no-require-imports': 'off',
-      '@typescript-eslint/no-unused-vars': ['warn', unusedVarsOptions],
-      'no-empty': 'warn',
-      'no-redeclare': 'warn',
-      '@typescript-eslint/no-unused-expressions': 'warn',
-    },
-  },
   prettier,
 );

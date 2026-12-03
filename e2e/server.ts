@@ -1,18 +1,33 @@
 // 원본: legacy-paper/tools/e2e/server.js. 가짜 학술·국가유산 사이트를 띄운다(내용 변경 없음).
 // Fake academic / heritage / unrelated sites, dispatched by Host header.
 // Chromium maps the real hostnames to 127.0.0.1 with --host-resolver-rules.
-const http = require('node:https');
-const fs = require('node:fs');
-const { URL } = require('node:url');
+import http from 'node:https';
+import fs from 'node:fs';
+import nodePath from 'node:path';
+import type { ServerResponse } from 'node:http';
+import { tlsOptions } from './harness.ts';
+import { URL } from 'node:url';
 
 const PDF = Buffer.from('%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n');
 
-function page(title, head, body) {
+function page(title: string, head: string, body: string) {
   return `<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>${title}</title>${head || ''}</head><body>${body}</body></html>`;
 }
 
-function meta(m) {
-  const tags = [];
+interface PaperMeta {
+  title?: string;
+  authors?: string[];
+  journal?: string;
+  date?: string;
+  volume?: string;
+  issue?: string;
+  first?: string;
+  last?: string;
+  publisher?: string;
+  pdf?: string;
+}
+function meta(m: PaperMeta) {
+  const tags: string[] = [];
   if (m.title) tags.push(`<meta name="citation_title" content="${m.title}">`);
   for (const a of m.authors || []) tags.push(`<meta name="citation_author" content="${a}">`);
   if (m.journal) tags.push(`<meta name="citation_journal_title" content="${m.journal}">`);
@@ -51,8 +66,13 @@ const PAPERS = {
   },
 };
 
-function kciDetail(id, url) {
-  const p = PAPERS[id];
+/** 시나리오가 주는 논문 번호의 가짜 서지(없으면 원본처럼 undefined로 읽다가 실패한다) */
+function paper(id: string) {
+  return PAPERS[id as keyof typeof PAPERS];
+}
+
+function kciDetail(id: string) {
+  const p = paper(id);
   const dl = `/kciportal/ci/sereArticleSearch/ciSereArtiOrteDown.kci?sereArticleSearchBean.artiId=${id}`;
   return page(
     `${p.title} | KCI`,
@@ -74,7 +94,7 @@ function kciDetail(id, url) {
   );
 }
 
-function kciViewer(id) {
+function kciViewer(id: string) {
   const dl = `/kciportal/ci/sereArticleSearch/ciSereArtiOrteDown.kci?sereArticleSearchBean.artiId=${id}`;
   return page('한국학술지인용색인', '', `<div id="viewer"><a id="viewer-dl" href="${dl}">다운로드</a></div>`);
 }
@@ -95,8 +115,8 @@ function rissList() {
   return page('RISS 검색 - 학술논문', '', `<div class="srchResultListW"><ul>${rows}</ul></div>`);
 }
 
-function journalSite(id) {
-  const p = PAPERS[id];
+function journalSite(id: string) {
+  const p = paper(id);
   return page(p.title, meta(p), `<h1>${p.title}</h1><a id="j-dl" href="/files/${id}.pdf?download=1">Download PDF</a>`);
 }
 
@@ -132,8 +152,8 @@ function heritageDetail() {
   );
 }
 
-function rissDetail(id, base) {
-  const p = PAPERS[id];
+function rissDetail(id: string, base?: string) {
+  const p = paper(id);
   return page(
     'RISS 상세보기',
     '',
@@ -157,7 +177,7 @@ function rissDetail(id, base) {
   );
 }
 
-function dbpiaViewer(node) {
+function dbpiaViewer(node: string | null) {
   return page(
     'DBpia',
     '',
@@ -180,7 +200,7 @@ function scholarList() {
   return page('Google 학술 검색', '', `<div id="gs_res_ccl_mid">${rows}</div>`);
 }
 
-function sendPdf(res, name) {
+function sendPdf(res: ServerResponse, name: string) {
   res.writeHead(200, {
     'Content-Type': 'application/pdf',
     'Content-Disposition': `attachment; filename="${encodeURIComponent(name)}"; filename*=UTF-8''${encodeURIComponent(name)}`,
@@ -189,14 +209,14 @@ function sendPdf(res, name) {
   res.end(PDF);
 }
 
-function sendHtml(res, html) {
+function sendHtml(res: ServerResponse, html: string) {
   res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
   res.end(html);
 }
 
-const server = http.createServer(require('./harness.cjs').tlsOptions(), (req, res) => {
-  const host = (req.headers.host || '').split(':')[0];
-  const url = new URL(req.url, `https://${host}`);
+const server = http.createServer(tlsOptions(), (req, res) => {
+  const host = (req.headers.host || '').split(':')[0] ?? '';
+  const url = new URL(req.url ?? '/', `https://${host}`);
   const path = url.pathname;
   const id = url.searchParams.get('sereArticleSearchBean.artiId') || url.searchParams.get('control_no') || 'ART1';
   if (/kci\.go\.kr$/.test(host)) {
@@ -230,7 +250,7 @@ const server = http.createServer(require('./harness.cjs').tlsOptions(), (req, re
     if (/^\/\d+(?:\/|$)/.test(path))
       return sendHtml(
         res,
-        fs.readFileSync(require('node:path').join(__dirname, '../tests/fixtures/paper/academia.html'), 'utf8'),
+        fs.readFileSync(nodePath.join(import.meta.dirname, '../tests/fixtures/paper/academia.html'), 'utf8'),
       );
   }
   if (host === 'independent.academia.edu')
@@ -243,14 +263,14 @@ const server = http.createServer(require('./harness.cjs').tlsOptions(), (req, re
          <a id="academia-profile-attachment" href="https://www.academia.edu/attachments/131000099/download_file">Download (PDF)</a></div>`,
       ),
     );
-  if (host === 'cdn.academia-files.example') return sendPdf(res, path.split('/').pop());
+  if (host === 'cdn.academia-files.example') return sendPdf(res, path.split('/').pop() ?? '');
   // 4.10c: 헤리포 보고서 상세(실제 화면의 메타 태그를 담은 픽스처). 화면 안 이동(#heripo-next)은 실제 화면처럼 주소만 바꾸고
   // citation_* 태그를 다음 보고서의 것으로 바꾸며 JSON-LD는 지운다(2026-12-02 사용자 크롬에서 본 동작). PDF는 /api/…/download.
   if (host === 'heripo.app') {
     if (/^\/api\/basecamp\/reports\/[^/]+\/files\/[^/]+\/download$/.test(path)) return sendPdf(res, 'download.pdf');
     if (path === '/basecamp') {
       const html = fs.readFileSync(
-        require('node:path').join(__dirname, '../tests/fixtures/paper/heripo-report.html'),
+        nodePath.join(import.meta.dirname, '../tests/fixtures/paper/heripo-report.html'),
         'utf8',
       );
       const next = `<button id="heripo-next" type="button">태안 마도 해역 수중발굴조사 보고서</button>
@@ -274,11 +294,11 @@ document.getElementById('heripo-next').addEventListener('click', () => {
   }
   // 4.9: 리서치게이트 상세 화면(손으로 만든 픽스처를 그대로 낸다). 상대 주소 Download 링크는 /publication/journal/…/x.pdf로 풀린다.
   if (host === 'www.researchgate.net') {
-    if (path.endsWith('.pdf')) return sendPdf(res, path.split('/').pop());
+    if (path.endsWith('.pdf')) return sendPdf(res, path.split('/').pop() ?? '');
     if (/^\/publication\/\d+/.test(path))
       return sendHtml(
         res,
-        fs.readFileSync(require('node:path').join(__dirname, '../tests/fixtures/paper/researchgate.html'), 'utf8'),
+        fs.readFileSync(nodePath.join(import.meta.dirname, '../tests/fixtures/paper/researchgate.html'), 'utf8'),
       );
   }
   if (host === 'viewer.publisher.example' || host === 'viewer.unlisted.example') {
@@ -292,7 +312,7 @@ document.getElementById('heripo-next').addEventListener('click', () => {
   if (host === 'cdn.files.example') return sendPdf(res, '7f3a9c.pdf');
   if (host === 'libproxy.univ.ac.kr') {
     // 경로 감싸기형 프록시: /_Lib_Proxy_Url/https://www.kci.go.kr/...
-    const inner = req.url.replace(/^\/_Lib_Proxy_Url\//, '');
+    const inner = (req.url ?? '').replace(/^\/_Lib_Proxy_Url\//, '');
     if (inner !== req.url) {
       const target = new URL(inner);
       if (target.pathname.endsWith('ciSereArtiView.kci'))
@@ -314,8 +334,8 @@ document.getElementById('heripo-next').addEventListener('click', () => {
   }
   if (host === 'journal.example.org') {
     const m = path.match(/\/article\/(ART\d)/);
-    if (m) return sendHtml(res, journalSite(m[1]));
-    if (path.startsWith('/files/')) return sendPdf(res, path.split('/').pop());
+    if (m) return sendHtml(res, journalSite(m[1] ?? ''));
+    if (path.startsWith('/files/')) return sendPdf(res, path.split('/').pop() ?? '');
   }
   if (/nrich\.go\.kr$/.test(host)) {
     if (path.startsWith('/kor/includeFileDownLoad.do')) return sendPdf(res, 'download.pdf');
@@ -333,4 +353,4 @@ document.getElementById('heripo-next').addEventListener('click', () => {
   res.end('nf');
 });
 
-module.exports = { server, PAPERS };
+export { server, PAPERS };

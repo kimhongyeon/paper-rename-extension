@@ -8,7 +8,7 @@
 
 ## 준비
 
-- Node.js 24 이상
+- Node.js 24 이상(하네스는 TypeScript이고 Node가 타입만 지워 그대로 실행한다. 따로 빌드하지 않는다)
 - `openssl`(테스트용 자체 서명 인증서를 처음 한 번 만든다. `e2e/.key.pem`, `e2e/.cert.pem`, 커밋하지 않음)
 - 확장을 올릴 수 있는 크로미움. 정식 Google Chrome 137 이상은 `--load-extension`을 막으므로 Chromium(Chrome for Testing)을 쓴다.
   - `CHROME=/path/to/chrome`으로 지정하거나,
@@ -22,14 +22,14 @@ pnpm test:e2e                          # 빌드 → 화면 확인 → 다운로�
 ```
 
 ```bash
-node e2e/ui.cjs                        # 팝업 세 탭(논문·보고서·사이트)과 옵션 페이지
-node e2e/run.cjs                       # 다운로드 경로 38가지
-node e2e/run.cjs --no-allow            # 테스트용 학교 프록시·출판사를 허용하지 않은 상태
-node e2e/run.cjs --only kci-popup      # 이름에 kci-popup이 들어간 시나리오만
-node e2e/run.cjs --repeat 3            # 반복 실행. 끝에 시나리오별 실패 횟수를 보여 준다
-node e2e/sites.cjs                     # 지원 학술 사이트 13곳 × (직접 / 학교 프록시 호스트 / 경로 감싸기 프록시)
-node e2e/sites.cjs --only riss         # 한 사이트만
-node e2e/sites.cjs --no-allow          # 학교 프록시를 허용하지 않은 상태(프록시 경로는 이름이 바뀌지 않아야 정상)
+node e2e/ui.ts                        # 팝업 세 탭(논문·보고서·사이트)과 옵션 페이지
+node e2e/run.ts                       # 다운로드 경로 38가지
+node e2e/run.ts --no-allow            # 테스트용 학교 프록시·출판사를 허용하지 않은 상태
+node e2e/run.ts --only kci-popup      # 이름에 kci-popup이 들어간 시나리오만
+node e2e/run.ts --repeat 3            # 반복 실행. 끝에 시나리오별 실패 횟수를 보여 준다
+node e2e/sites.ts                     # 지원 학술 사이트 13곳 × (직접 / 학교 프록시 호스트 / 경로 감싸기 프록시)
+node e2e/sites.ts --only riss         # 한 사이트만
+node e2e/sites.ts --no-allow          # 학교 프록시를 허용하지 않은 상태(프록시 경로는 이름이 바뀌지 않아야 정상)
 ```
 
 개별 스크립트는 `.output-e2e/chrome-mv3`가 있어야 한다(`pnpm build:e2e`). 다른 빌드를 쓰려면 `--ext <폴더>`.

@@ -1,19 +1,28 @@
-// node e2e/run.cjs [--ext DIR] [--only name] [--repeat N]
+// node e2e/run.ts [--ext DIR] [--only name] [--repeat N]
 // 원본: legacy-paper/tools/e2e/run.js. 두 확장 대신 통합 e2e 빌드(.output-e2e/chrome-mv3, pnpm build:e2e) 하나를 올린다.
 // 설치 순서(--order), 한쪽만(--solo), 서로 찾기(--discover) 옵션은 확장이 하나라 없앴다.
 // 실행 전에 `pnpm build`가 필요하다(package.json의 test:e2e가 한다).
-const fs = require('node:fs');
-const os = require('node:os');
-const path = require('node:path');
-const { server } = require('./server.cjs');
-const { launch, sleep, seedAllowedSites, E2E_ALLOWED_SITES } = require('./harness.cjs');
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { server } from './server.ts';
+import {
+  E2E_ALLOWED_SITES,
+  launch,
+  PORT,
+  seedAllowedSites,
+  sleep,
+  type Browser,
+  type Json,
+  type Page,
+} from './harness.ts';
 
 const argv = process.argv.slice(2);
-const arg = (k, d) => {
+const arg = (k: string, d: string): string => {
   const i = argv.indexOf(k);
-  return i >= 0 ? argv[i + 1] : d;
+  return i >= 0 ? (argv[i + 1] ?? d) : d;
 };
-const EXT = path.resolve(arg('--ext', path.join(__dirname, '../.output-e2e/chrome-mv3')));
+const EXT = path.resolve(arg('--ext', path.join(import.meta.dirname, '../.output-e2e/chrome-mv3')));
 const ONLY = arg('--only', '');
 const REPEAT = Number(arg('--repeat', '1'));
 // 기본은 테스트용 학교 프록시를 허용한 상태로 돈다. --no-allow면 허용하지 않은 상태.
@@ -23,7 +32,7 @@ if (!fs.existsSync(path.join(EXT, 'manifest.json'))) {
   process.exit(2);
 }
 
-const KCI = (id) =>
+const KCI = (id: string) =>
   `https://www.kci.go.kr/kciportal/ci/sereArticleSearch/ciSereArtiView.kci?sereArticleSearchBean.artiId=${id}`;
 const T1 = '백제 한성기 토기의 편년';
 const T2 = '고구려 산성의 축조 기법';
@@ -33,14 +42,10 @@ const ACADEMIA_WORK =
   'https://www.academia.edu/150000001/Graph_neural_networks_for_coastal_sediment_transport_modelling';
 const RG_DETAIL =
   'https://www.researchgate.net/publication/390000001_Graph_neural_networks_for_coastal_sediment_transport_modelling';
-const has = (s) => (name) => name.includes(s);
-const hasNot =
-  (...ss) =>
-  (name) =>
-    ss.every((s) => !name.includes(s));
-const eq = (s) => (name) => name === s;
+const has = (s: string) => (name: string) => name.includes(s);
+const eq = (s: string) => (name: string) => name === s;
 
-async function clickOpensPage(b, p, selector, urlFragment) {
+async function clickOpensPage(b: Browser, p: Page, selector: string, urlFragment: string): Promise<Page> {
   const before = new Set((await b.pageTargets()).map((t) => t.targetId));
   await b.click(p, selector);
   let found;
@@ -53,10 +58,17 @@ async function clickOpensPage(b, p, selector, urlFragment) {
   await b.cdp.send('Runtime.enable', {}, sessionId);
   return { targetId: found.targetId, sessionId };
 }
-const RISS = (id) => `https://www.riss.kr/search/detail/DetailView.do?p_mat_type=1a0202e37d52c72d&control_no=${id}`;
+const RISS = (id: string) =>
+  `https://www.riss.kr/search/detail/DetailView.do?p_mat_type=1a0202e37d52c72d&control_no=${id}`;
 
 // Each scenario: steps(b) performs the user's actions; expect(name) checks the saved filename.
-const SCENARIOS = [
+/** 시나리오: run(b)이 사용자 동작을 하고, expect(name)이 저장된 파일 이름을 본다 */
+interface Scenario {
+  name: string;
+  run: (b: Browser) => Promise<unknown>;
+  expect: (name: string) => boolean;
+}
+const SCENARIOS: Scenario[] = [
   {
     name: 'kci-same-tab-link',
     run: async (b) => {
@@ -176,7 +188,7 @@ const SCENARIOS = [
     run: async (b) => {
       const p1 = await b.newPage(KCI('ART1'));
       await sleep(700);
-      const p2 = await b.newPage(KCI('ART2'));
+      await b.newPage(KCI('ART2'));
       await sleep(700);
       await b.click(p1, '#dl-same');
       return p1;
@@ -186,7 +198,7 @@ const SCENARIOS = [
   {
     name: 'kci-two-tabs-download-second',
     run: async (b) => {
-      const p1 = await b.newPage(KCI('ART1'));
+      await b.newPage(KCI('ART1'));
       await sleep(700);
       const p2 = await b.newPage(KCI('ART2'));
       await sleep(700);
@@ -279,6 +291,7 @@ const SCENARIOS = [
       const p = await b.newPage('https://journal.example.org/article/ART2');
       await sleep(800);
       const sw = (await b.targets()).find((t) => t.type === 'service_worker' && t.url.endsWith('/background.js'));
+      if (!sw) throw new Error('확장 서비스 워커가 없다');
       const injected = await b.evalIn(
         sw.targetId,
         `chrome.tabs.query({ url: 'https://journal.example.org/*' }).then(([tab]) =>
@@ -623,7 +636,7 @@ const SCENARIOS = [
   },
 ];
 
-async function waitForDownload(dir, timeoutMs) {
+async function waitForDownload(dir: string, timeoutMs: number) {
   const start = Date.now();
   while (Date.now() - start < timeoutMs) {
     const files = fs.readdirSync(dir).filter((f) => !f.endsWith('.crdownload') && !f.startsWith('.'));
@@ -637,9 +650,9 @@ async function waitForDownload(dir, timeoutMs) {
 }
 
 async function main() {
-  await new Promise((r) => server.listen(require('./harness.cjs').PORT, r));
+  await new Promise<void>((r) => server.listen(PORT, r));
   const exts = [EXT];
-  const results = [];
+  const results: { sc: string; ok: boolean; name: string; err: string }[] = [];
   const scenarios = SCENARIOS.filter((s) => !ONLY || s.name.includes(ONLY));
   for (let rep = 0; rep < REPEAT; rep++) {
     for (const sc of scenarios) {
@@ -661,7 +674,7 @@ async function main() {
         const files = await waitForDownload(dir, 15000);
         const took = Date.now() - t0;
         name = files.join(' | ') + `  [${took}ms]`;
-        ok = files.length === 1 && sc.expect(files[0]);
+        ok = files.length === 1 && sc.expect(files[0] ?? '');
         if (!files.length) {
           // 진단: 크롬이 다운로드를 시작했는지, 어디서 멈췄는지 본다.
           try {
@@ -673,17 +686,17 @@ async function main() {
               ' downloads=' +
               JSON.stringify(
                 items && items.map
-                  ? items.map((i) => ({ s: i.state, f: i.filename, e: i.error, u: (i.url || '').slice(0, 60) }))
+                  ? items.map((i: Json) => ({ s: i.state, f: i.filename, e: i.error, u: (i.url || '').slice(0, 60) }))
                   : items,
               );
             const pages = (await b.pageTargets()).map((t) => t.url.slice(0, 80));
             err += ' pages=' + JSON.stringify(pages);
           } catch (e2) {
-            err += ' diag-failed ' + e2.message;
+            err += ' diag-failed ' + (e2 as Error).message;
           }
         }
       } catch (e) {
-        err = e.message;
+        err = (e as Error).message;
       }
       await b.close();
       fs.rmSync(dir, { recursive: true, force: true });
@@ -694,7 +707,7 @@ async function main() {
   const failed = results.filter((r) => !r.ok).length;
   if (REPEAT > 1) {
     // 반복 실행 시 시나리오별 실패 횟수를 모아 보여 준다(기준선 비교용, PLAN.md V1).
-    const byName = new Map();
+    const byName = new Map<string, number>();
     for (const r of results) byName.set(r.sc, (byName.get(r.sc) || 0) + (r.ok ? 0 : 1));
     console.log('\n시나리오별 실패 횟수(' + REPEAT + '회 중):');
     for (const [name, count] of byName) if (count) console.log(`  ${name}: ${count}`);

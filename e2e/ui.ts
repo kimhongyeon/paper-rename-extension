@@ -1,31 +1,31 @@
-// node e2e/ui.cjs [--ext DIR]
+// node e2e/ui.ts [--ext DIR]
 // 팝업·설정 화면을 실제 크로미움에서 열어 본다. 콘솔 오류·예외가 없고, 팝업의 세 탭이 제 화면을 보이는지 확인한다.
 // E2E_SCREENSHOT_DIR을 주면 팝업을 밝은·어두운 테마로 찍어 둔다(3.10, 눈으로 보는 확인용).
 // (1.16에서 손으로 확인하던 것을 옮겼다.)
-const fs = require('node:fs');
-const os = require('node:os');
-const path = require('node:path');
-const { launch, sleep } = require('./harness.cjs');
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { launch, sleep, type Browser, type Json, type Page } from './harness.ts';
 
 const argv = process.argv.slice(2);
-const arg = (k, d) => {
+const arg = (k: string, d: string): string => {
   const i = argv.indexOf(k);
-  return i >= 0 ? argv[i + 1] : d;
+  return i >= 0 ? (argv[i + 1] ?? d) : d;
 };
-const EXT = path.resolve(arg('--ext', path.join(__dirname, '../.output-e2e/chrome-mv3')));
+const EXT = path.resolve(arg('--ext', path.join(import.meta.dirname, '../.output-e2e/chrome-mv3')));
 if (!fs.existsSync(path.join(EXT, 'manifest.json'))) {
   console.error(`빌드 결과가 없다: ${EXT}. 먼저 pnpm build를 실행한다.`);
   process.exit(2);
 }
 
-function collectErrors(b, sessionId) {
-  const errors = [];
-  b.cdp.on((msg) => {
+function collectErrors(b: Browser, sessionId: string) {
+  const errors: string[] = [];
+  b.cdp.on((msg: Json) => {
     if (msg.sessionId !== sessionId) return;
     if (msg.method === 'Runtime.exceptionThrown')
       errors.push('예외: ' + (msg.params.exceptionDetails.exception?.description || msg.params.exceptionDetails.text));
     if (msg.method === 'Runtime.consoleAPICalled' && msg.params.type === 'error')
-      errors.push('console.error: ' + msg.params.args.map((a) => a.value ?? a.description).join(' '));
+      errors.push('console.error: ' + msg.params.args.map((a: Json) => a.value ?? a.description).join(' '));
   });
   return errors;
 }
@@ -33,8 +33,8 @@ function collectErrors(b, sessionId) {
 async function main() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-ui-'));
   const b = await launch({ extensions: [EXT], downloadDir: dir });
-  const failures = [];
-  const check = (ok, message) => {
+  const failures: string[] = [];
+  const check = (ok: unknown, message: string) => {
     console.log(`${ok ? 'PASS' : 'FAIL'}  ${message}`);
     if (!ok) failures.push(message);
   };
@@ -67,12 +67,12 @@ async function main() {
       iframes: document.querySelectorAll('iframe').length })`,
         )
         .then(JSON.parse);
-    const clickTab = (name) =>
+    const clickTab = (name: string) =>
       b.evalPage(
         popup,
         `[...document.querySelectorAll('[role=tab]')].find((e) => e.textContent.startsWith(${JSON.stringify(name)})).click()`,
       );
-    const shoot = async (name) => {
+    const shoot = async (name: string) => {
       if (!process.env.E2E_SCREENSHOT_DIR) return;
       const shot = await b.cdp.send(
         'Page.captureScreenshot',
@@ -82,14 +82,14 @@ async function main() {
       fs.writeFileSync(path.join(process.env.E2E_SCREENSHOT_DIR, `${name}.png`), Buffer.from(shot.data, 'base64'));
     };
     // 3.13(V23): 화면 하나를 밝게·어둡게 둘 다 찍는다(찍을 때만). 끝나면 찍기 전 테마로 돌린다.
-    const themeOf = (page) =>
+    const themeOf = (page: Page) =>
       b.evalPage(page, "chrome.storage.sync.get('settings').then((r) => (r.settings && r.settings.theme) || 'system')");
-    const applyTheme = (page, theme) =>
+    const applyTheme = (page: Page, theme: string) =>
       b.evalPage(
         page,
         `chrome.storage.sync.get('settings').then((r) => chrome.storage.sync.set({ settings: { ...r.settings, theme: '${theme}' } })).then(() => true)`,
       );
-    const shootBoth = async (page, name) => {
+    const shootBoth = async (page: Page, name: string) => {
       if (!process.env.E2E_SCREENSHOT_DIR) return;
       const before = await themeOf(page);
       for (const theme of ['light', 'dark']) {
@@ -188,12 +188,12 @@ async function main() {
           "JSON.stringify([...document.querySelectorAll('[role=tablist][aria-label=설정] [role=tab]')].map((e) => e.textContent))",
         )
         .then(JSON.parse);
-    const clickOption = (name) =>
+    const clickOption = (name: string) =>
       b.evalPage(
         options,
         `[...document.querySelectorAll('[role=tab]')].find((e) => e.textContent === ${JSON.stringify(name)}).click()`,
       );
-    const shootOptions = async (name) => {
+    const shootOptions = async (name: string) => {
       if (!process.env.E2E_SCREENSHOT_DIR) return;
       const shot = await b.cdp.send(
         'Page.captureScreenshot',
@@ -202,7 +202,7 @@ async function main() {
       );
       fs.writeFileSync(path.join(process.env.E2E_SCREENSHOT_DIR, `${name}.png`), Buffer.from(shot.data, 'base64'));
     };
-    const setTheme = (theme) =>
+    const setTheme = (theme: string) =>
       b.evalPage(
         options,
         `chrome.storage.sync.get('settings').then((r) => chrome.storage.sync.set({ settings: { ...r.settings, theme: '${theme}' } })).then(() => true)`,
@@ -247,7 +247,7 @@ async function main() {
     await shootBoth(options, 'options-sites');
     check(optionErrors.length === 0, `옵션 페이지에 콘솔 오류가 없다 ${JSON.stringify(optionErrors)}`);
   } catch (error) {
-    check(false, error.message);
+    check(false, (error as Error).message);
   }
   await b.close();
   fs.rmSync(dir, { recursive: true, force: true });
@@ -257,7 +257,7 @@ async function main() {
 }
 // 4.12: 브라우저 언어가 영어면 팝업·설정 화면이 영어이고 한글이 없다(빌드한 _locales/en을 실제 크롬이 읽는지 본다).
 // 팝업은 웹 페이지가 아닌 탭에서 열려 서지가 없다. 설정의 양식 미리보기 견본 서지는 한국어 데이터라 뺀다.
-async function checkEnglish(check) {
+async function checkEnglish(check: (ok: unknown, message: string) => void) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-ui-en-'));
   const b = await launch({ extensions: [EXT], downloadDir: dir, lang: 'en' });
   try {
@@ -277,7 +277,7 @@ async function checkEnglish(check) {
           const attrs = [...c.querySelectorAll('[aria-label],[title],[placeholder]')].map((e) => [e.getAttribute('aria-label'), e.getAttribute('title'), e.getAttribute('placeholder')].join(' ')).join(' ');
           return document.title + ' ' + document.documentElement.lang + ' ' + c.innerText + ' ' + attrs; })()`,
       );
-    const clickTab = (name) =>
+    const clickTab = (name: string) =>
       b.evalPage(
         page,
         `[...document.querySelectorAll('[role=tab]')].find((e) => e.textContent.startsWith(${JSON.stringify(name)})).click()`,
@@ -306,7 +306,7 @@ async function checkEnglish(check) {
     check(hangul.length === 0, `영어 화면에 한글이 없다 ${JSON.stringify(hangul.slice(0, 5))}`);
     check(errors.length === 0, `영어 화면에 콘솔 오류가 없다 ${JSON.stringify(errors)}`);
   } catch (error) {
-    check(false, `영어 화면: ${error.message}`);
+    check(false, `영어 화면: ${(error as Error).message}`);
   }
   await b.close();
   fs.rmSync(dir, { recursive: true, force: true });

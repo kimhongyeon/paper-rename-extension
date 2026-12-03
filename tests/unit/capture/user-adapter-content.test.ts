@@ -25,13 +25,10 @@ const LEARNED = {
 
 let listener: ((message: Loose, sender: Loose, sendResponse: (value: Loose) => void) => unknown) | null = null;
 
-function run(adapter: unknown): Loose[] {
+function run(adapter: unknown, html = fs.readFileSync('tests/fixtures/learn/journal-b.html', 'utf8')): Loose[] {
   setAllowedSites([{ origin: `https://${HOST}`, kind: 'site' }]);
   (window as unknown as { happyDOM: { setURL(url: string): void } }).happyDOM.setURL(URL_B);
-  const parsed = new DOMParser().parseFromString(
-    fs.readFileSync('tests/fixtures/learn/journal-b.html', 'utf8'),
-    'text/html',
-  );
+  const parsed = new DOMParser().parseFromString(html, 'text/html');
   document.head.replaceChildren(...[...parsed.head.childNodes].map((node) => document.importNode(node, true)));
   document.body.replaceChildren(...[...parsed.body.childNodes].map((node) => document.importNode(node, true)));
   const messages: Loose[] = [];
@@ -92,5 +89,30 @@ describe('콘텐츠 스크립트의 학습한 어댑터(5.5)', () => {
       success: false,
       reason: 'stale',
     });
+  });
+
+  it('학습한 규칙을 논문 근거로 칠 때는 좁게: 표지 없는 제목 규칙, 제목만 읽히는 페이지는 논문이 아니다(2.10)', () => {
+    const contexts = (messages: Loose[]) => messages.filter((m) => m.type === 'paper-rename-download-context');
+    const about =
+      '<html><head><title>한빛학회</title></head><body><main><h1>학회 소개와 연혁 안내</h1><p>본 학회는 …</p></main></body></html>';
+    // 표지 없는 태그 줄(학회 소개 페이지의 h1에도 맞는다)
+    expect(
+      contexts(run({ fields: { title: [{ selector: 'main h1' }], author: [{ selector: 'main p' }] } }, about)),
+    ).toEqual([]);
+    // 표지 있는 제목 규칙이어도 제목 말고는 아무것도 읽히지 않는 페이지
+    const titled = about.replace('<h1>', '<h1 class="paper-heading">');
+    expect(
+      contexts(
+        run(
+          {
+            fields: {
+              title: [{ selector: 'h1.paper-heading' }],
+              author: [{ selector: 'span.writer-name', all: true }],
+            },
+          },
+          titled,
+        ),
+      ),
+    ).toEqual([]);
   });
 });

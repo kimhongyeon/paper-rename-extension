@@ -89,6 +89,14 @@ export function isStableSelector(selector: unknown): selector is string {
   return true;
 }
 
+/**
+ * 페이지를 가리키는 표지(클래스·id·속성)가 있는 선택자인가. 표지 없는 태그 줄(`div h1`, `h1`)은 같은 사이트의 첫 화면·
+ * 목록·소개 페이지에도 맞기 쉬워, 논문 페이지인지의 근거로는 쓰지 않는다(값 읽기에는 쓴다).
+ */
+export function isAnchoredSelector(selector: string): boolean {
+  return /[.#[]/.test(selector);
+}
+
 function checkRule(rule: unknown, at: string, errors: string[]): FieldRule | null {
   if (!isObject(rule)) {
     errors.push(`${at}: 객체여야 한다`);

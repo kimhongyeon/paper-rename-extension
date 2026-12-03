@@ -4,7 +4,7 @@
 // 휴리스틱 제목 후보는 fields가 아니라 titleHints다(순위 30).
 // 콘텐츠 스크립트에서 돈다: 템플릿 엔진·zod를 가져오지 않는다.
 import type { AdapterField, SiteAdapter } from '../../sites/adapter';
-import { buildAdapter, type CompiledFieldRule } from '../../sites/adapter-compile';
+import { buildAdapter, type CompiledAdapter, type CompiledFieldRule } from '../../sites/adapter-compile';
 import { normalizeDoi } from '../standard/doi';
 import type { PaperFields } from '../standard/meta-tags';
 import {
@@ -72,8 +72,10 @@ export function readAdapterValue(
   adapter: SiteAdapter,
   field: AdapterField,
   withLabels = false,
+  /** 미리 컴파일한 규칙(한 번의 추출에서 칸마다 다시 컴파일하지 않게) */
+  compiled: CompiledAdapter['fields'] = buildAdapter(adapter).fields,
 ): string {
-  const declared = firstValue(doc, buildAdapter(adapter).fields[field]);
+  const declared = firstValue(doc, compiled[field]);
   if (declared || !withLabels) return declared;
   for (const [label, target] of Object.entries(adapter.labels ?? {})) {
     if (target !== field) continue;
@@ -142,5 +144,6 @@ export function readAdapterFields(
 ): PaperFields {
   const hasLabels = withLabels && Object.keys(adapter.labels ?? {}).length > 0;
   if (!adapter.fields && !hasLabels) return {};
-  return fieldsFromValues((field) => readAdapterValue(doc, adapter, field, withLabels), text);
+  const compiled = buildAdapter(adapter).fields;
+  return fieldsFromValues((field) => readAdapterValue(doc, adapter, field, withLabels, compiled), text);
 }

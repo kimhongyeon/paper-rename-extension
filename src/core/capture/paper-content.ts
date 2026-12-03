@@ -27,6 +27,7 @@ import { detectSource, isAcademicListPage, pathSignatureSource } from '../sites/
 import type { ChromeApi } from '../browser/chrome-api';
 import { isScholarlyPage as isScholarlyDocument } from '../extract/scholarly';
 import { pageUserAdapter, setPageUserAdapter } from '../sites/user-adapter-store';
+import { isAnchoredSelector } from '../sites/user-adapter';
 import { readAdapterValue } from '../extract/sites/adapter-fields';
 import { buildLearnedAdapter, buildOutline, type LearnPicks, type PageOutline } from './learn-outline';
 
@@ -168,9 +169,19 @@ export function startPaperContent() {
     );
   }
 
+  // 5.5: 학습한 규칙을 허용 사이트의 논문 근거로 칠 때는 좁게 본다(2.10: 허용만으로 사이트의 아무 페이지나 논문이 되지 않는다).
+  // 표지(클래스·id·속성)가 있는 제목 규칙이나 표 라벨이 쓸 만한 제목을 읽고, 저자·연도·학술지·발행기관 중 하나도 읽혀야 한다.
   function learnedTitleFound(url: string): boolean {
     const adapter = pageUserAdapter(url);
-    return Boolean(adapter && isUsableTitle(readAdapterValue(document, adapter, 'title', true)));
+    if (!adapter) return false;
+    const anchored = {
+      ...adapter,
+      fields: { title: (adapter.fields?.title ?? []).filter((rule) => isAnchoredSelector(rule.selector)) },
+    };
+    if (!isUsableTitle(readAdapterValue(document, anchored, 'title', true))) return false;
+    return (['author', 'year', 'containerTitle', 'publisher'] as const).some((field) =>
+      Boolean(readAdapterValue(document, adapter, field, true)),
+    );
   }
 
   // 같은 출처라서 읽을 수 있는 부모(opener) 창의 문서. 뷰어 팝업에서 서지를 가져올 때 쓴다.

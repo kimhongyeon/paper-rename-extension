@@ -1,4 +1,4 @@
-// @ts-nocheck -- 1단계 이식 테스트. 원본: legacy-paper/tests/runtime.test.cjs(워커만 쓰는 것),
+// 1단계 이식 테스트. 원본: legacy-paper/tests/runtime.test.cjs(워커만 쓰는 것),
 // legacy-archreport/tests/runtime.test.cjs(전부), 그리고 두 run-tests.js에서 워커 모의 환경을 쓰던 1개씩.
 // 원본은 두 확장을 각각의 워커로 띄웠다. 이제는 한 워커 안에서 두 쪽이 함께 돈다.
 // 원본 단언 중 공존 프로토콜 메시지(worker.external)를 보던 것은 통합 후 메시지가 없어 항상 참이다. 그대로 두었다.
@@ -6,20 +6,20 @@ import assert from 'node:assert/strict';
 import { afterEach, it as test } from 'vitest';
 import * as policy from '../../src/core/sites/site-policy';
 import { detectSource } from '../../src/core/sites/paper-source';
-import { createWorker as createLegacyWorker } from '../helpers/worker';
+import { createWorker as createLegacyWorker, type Worker, type WorkerOptions } from '../helpers/worker';
 
-const workers = [];
+const workers: Worker[] = [];
 afterEach(() => {
   workers.splice(0).forEach((w) => w.dispose());
 });
 // 원본 시그니처 createWorker(root, options)를 유지한다(root는 쓰지 않는다).
-function createWorker(_root, options) {
+function createWorker(_root: string, options?: WorkerOptions) {
   const worker = createLegacyWorker(options);
   workers.push(worker);
   return worker;
 }
 const root = '.';
-const t = { after() {} };
+const t = { after(_fn: () => void) {} };
 
 // ── 논문(원본 legacy-paper/tests/runtime.test.cjs) ──
 const meta = {
@@ -29,7 +29,7 @@ const meta = {
   journalName: '학술지',
   source: 'unknown',
 };
-function seed(worker, context, frameId = 0) {
+function seed(worker: Worker, context: Record<string, unknown>, frameId = 0) {
   worker.message(
     { type: 'paper-rename-download-context', context: { metadata: meta, capturedAt: Date.now(), ...context } },
     { tab: { id: 22 }, frameId },
@@ -207,7 +207,7 @@ const fullMeta = {
   pageUrl: 'https://example.test',
 };
 test("context survives the tab's own loading event caused by the download click", async () => {
-  const worker = createWorker(root, { id: 'abcdefghijklmnopabcdefghijklmnop', register: false });
+  const worker = createWorker(root, { id: 'abcdefghijklmnopabcdefghijklmnop' });
   worker.message(
     {
       type: 'paper-rename-download-context',
@@ -231,7 +231,7 @@ test("context survives the tab's own loading event caused by the download click"
 });
 
 // ── 보고서(원본 legacy-archreport/tests/runtime.test.cjs) ──
-function report(worker) {
+function report(worker: Worker) {
   worker.message(
     {
       type: 'arch-report-download-context',
@@ -392,7 +392,7 @@ test('async storage hydration does not clobber existing report contexts and tabS
 
 // 원본 legacy-archreport/tests/run-tests.js
 test('background deduplicates empty-URL contexts while keeping distinct e-minwon queue items', () => {
-  const worker = createWorker(root, { id: 'ponmlkjihgfedcbaponmlkjihgfedcba', register: false });
+  const worker = createWorker(root, { id: 'ponmlkjihgfedcbaponmlkjihgfedcba' });
   const baseCtx = {
     source: 'cihc',
     reportTitle: '조선왕실 가봉태실 근현대 학술자료집',

@@ -53,6 +53,36 @@ popup:
     copyRis: Copy RIS
     saveBib: Save .bib
     saveRis: Save .ris
+  learn:
+    title: Learn this site
+    learn: Learn this site
+    relearn: Learn again
+    learning: Learning…
+    forget: Forget learned rules
+    hint: AI finds where this page shows the title, authors and other citation details and makes reading rules for this site. Saved rules then work without AI on this site's other paper pages.
+    learnedHint: This site is read with learned rules. If values are wrong, learn again or forget the rules (you can also edit them in Options).
+    allowFirst: To learn this site, first allow it on the Site tab.
+    previewTitle: Values these rules read on this page
+    previewHint: Save if the values are right. The same places are read on other paper pages.
+    save: Save rules
+    cancel: Cancel
+    saved: Saved the rules for this site.
+    forgotten: Forgot the learned rules.
+    saveFailed: Could not save the rules.
+    noOutline: This page can't be read. Reload the page and try again.
+    nothingFound: Couldn't find where the title or authors are. Try on a paper detail page.
+    stale: The page changed. Try again.
+    field:
+      title: Title
+      subtitle: Subtitle
+      author: Authors
+      containerTitle: Journal
+      publisher: Publisher
+      year: Year
+      volume: Volume
+      issue: Issue
+      page: Pages
+      doi: DOI
   report:
     switchLabel: Rename report PDFs automatically
     switchOff: Off. Pages and downloads are left alone.

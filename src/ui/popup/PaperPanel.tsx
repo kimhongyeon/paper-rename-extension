@@ -29,6 +29,7 @@ import {
   resolvePreset,
   type PaperMeta,
 } from './format';
+import { LearnSite } from './LearnSite';
 import { Notice, OutputField, PresetSelect, SourceBadge, Switch, TruncatedBadge, useStatus } from './parts';
 import { t } from '../i18n';
 
@@ -89,6 +90,8 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
   // 5.4: AI로 서지 추정(제목이나 저자가 빌 때). 모델을 쓸 수 없어도 단추를 숨기지 않고 이유를 보인다(11.6).
   const [llm, setLlm] = useState<LlmAvailability | null>(null);
   const [estimating, setEstimating] = useState(false);
+  // 5.5: 학습한 규칙을 저장·지우면 페이지 정보를 다시 읽는다
+  const [reload, setReload] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -101,7 +104,7 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
     return () => {
       active = false;
     };
-  }, [api, tab]);
+  }, [api, tab, reload]);
 
   const current = info ? editedMeta(info, edits) : null;
   const missingIdentity =
@@ -296,6 +299,14 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
           )}
         </div>
       ) : null}
+
+      <LearnSite
+        api={api}
+        tab={tab}
+        missing={missingIdentity}
+        onChanged={() => setReload((count) => count + 1)}
+        showStatus={showStatus}
+      />
 
       <OutputField
         label={t('common.downloadName')}

@@ -6,7 +6,11 @@ import { applyLlmEstimates, parseLlmEstimates, type LlmEstimates } from '../../c
 import type { LlmRunReason } from '../../core/llm/run-task';
 import { estimateFieldsOf, type ExtractBibResult } from '../../core/llm/tasks/extract-bib';
 import { injectContentScript, ONE_SHOT_RETRIES, ONE_SHOT_RETRY_MS, type ScriptingApi } from '../../core/ui/one-shot';
-import { sameUrl } from '../../core/sites/site-policy';
+import { allowedSitePatterns, normalizeAllowedSites, sameUrl } from '../../core/sites/site-policy';
+import { ALLOWED_SITES_KEY } from '../../core/sites/allowed-sites';
+import { siteAccessFor } from '../../core/ui/site-access';
+import { picksOf, type LearnAdapterOutput } from '../../core/llm/tasks/learn-adapter';
+import { userAdapterHostOf, type LearnableField, type LearnedAdapter } from '../../core/sites/user-adapter';
 import { isUsableReportMeta, type PaperMeta, type ReportMeta } from './format';
 
 export interface ActiveTab {
@@ -44,6 +48,17 @@ export interface LlmAvailability {
 /** "AI로 서지 추정" 결과: 저장할 칸(논문 메타데이터 이름) 또는 이유. no-text는 페이지 글을 읽지 못함 */
 export type EstimateResult = { ok: true; fields: LlmEstimates } | { ok: false; reason: LlmRunReason | 'no-text' };
 
+/** "이 사이트 학습"을 할 수 있는가(5.5): 등록·허용 사이트만. learned는 이미 학습한 규칙이 있는지 */
+export interface LearnState {
+  access: 'learnable' | 'not-allowed' | 'unsupported';
+  learned: boolean;
+}
+
+/** "이 사이트 학습" 결과: 만든 규칙과 이 페이지에서 읽은 값, 또는 이유 */
+export type LearnResult =
+  | { ok: true; adapter: LearnedAdapter; preview: Partial<Record<LearnableField, string>> }
+  | { ok: false; reason: LlmRunReason | 'no-outline' | 'nothing-found' | 'stale' | 'invalid' };
+
 export interface PopupApi {
   activeTab(): Promise<ActiveTab>;
   paperInfo(tab: ActiveTab): Promise<PaperInfo>;
@@ -51,6 +66,10 @@ export interface PopupApi {
   llmStatus(): Promise<LlmAvailability>;
   estimateBib(tab: ActiveTab): Promise<EstimateResult>;
   saveEstimate(target: EditTarget, fields: LlmEstimates): Promise<boolean>;
+  learnState(tab: ActiveTab): Promise<LearnState>;
+  learnSite(tab: ActiveTab): Promise<LearnResult>;
+  /** 학습한 규칙을 저장한다(null이면 지운다). 저장하면 페이지의 콘텐츠 스크립트가 다시 받는다 */
+  saveLearned(tab: ActiveTab, adapter: LearnedAdapter | null): Promise<boolean>;
   reportInfo(tab: ActiveTab): Promise<ReportMeta | null>;
   copyText(text: string): Promise<boolean>;
   saveTextFile(filename: string, text: string): Promise<boolean>;
@@ -212,6 +231,102 @@ async function saveEstimate(target: EditTarget, fields: LlmEstimates): Promise<b
   }
 }
 
+async function learnState(tab: ActiveTab): Promise<LearnState> {
+  const items = await browser.storage.sync.get(ALLOWED_SITES_KEY).catch(() => ({}) as Record<string, unknown>);
+  const sites = normalizeAllowedSites((items as Record<string, unknown>)[ALLOWED_SITES_KEY]);
+  const granted = new Map<string, boolean>();
+  for (const site of sites)
+    granted.set(
+      site.origin,
+      await browser.permissions.contains({ origins: allowedSitePatterns(site.origin) }).catch(() => false),
+    );
+  const access = siteAccessFor(tab.url, sites, (origin) => granted.get(origin) === true);
+  const host = userAdapterHostOf(tab.url);
+  const state: LearnState['access'] =
+    !host || access.state === 'unsupported'
+      ? 'unsupported'
+      : access.state === 'registered' || access.state === 'allowed'
+        ? 'learnable'
+        : 'not-allowed';
+  let learned = false;
+  if (state === 'learnable') {
+    try {
+      const response = (await browser.runtime.sendMessage({ type: PAPER_MESSAGES.LIST_USER_ADAPTERS })) as {
+        adapters?: Array<{ host?: string }>;
+      } | null;
+      learned = Boolean(response?.adapters?.some((entry) => entry.host === host));
+    } catch {
+      learned = false;
+    }
+  }
+  return { access: state, learned };
+}
+
+/** 페이지 개요(맨 위 프레임) → llm-run(learn-adapter, 번호 고르기) → 콘텐츠 스크립트가 규칙을 만들어 이 페이지에 적용 */
+async function learnSite(tab: ActiveTab): Promise<LearnResult> {
+  if (!Number.isInteger(tab.id)) return { ok: false, reason: 'no-outline' };
+  const tabId = tab.id as number;
+  type Outline = { success?: boolean; outlineId?: number; outline?: string };
+  let outline: Outline | null;
+  try {
+    outline = (await browser.tabs.sendMessage(
+      tabId,
+      { type: PAPER_MESSAGES.GET_PAGE_OUTLINE },
+      { frameId: 0 },
+    )) as Outline | null;
+  } catch {
+    outline = null;
+  }
+  if (!outline?.success || !outline.outline) return { ok: false, reason: 'no-outline' };
+  let picks;
+  try {
+    const result = (await browser.runtime.sendMessage({
+      type: LLM_MESSAGES.RUN,
+      task: 'learn-adapter',
+      input: { outline: outline.outline, ...(tab.url ? { url: tab.url } : {}) },
+    })) as { ok?: boolean; value?: unknown; reason?: LlmRunReason } | null;
+    if (!result?.ok) return { ok: false, reason: result?.reason ?? 'error' };
+    picks = picksOf(result.value as LearnAdapterOutput);
+  } catch {
+    return { ok: false, reason: 'error' };
+  }
+  try {
+    const built = (await browser.tabs.sendMessage(
+      tabId,
+      { type: PAPER_MESSAGES.BUILD_LEARNED_ADAPTER, outlineId: outline.outlineId, picks },
+      { frameId: 0 },
+    )) as
+      | { success: true; adapter: LearnedAdapter; preview: Partial<Record<LearnableField, string>> }
+      | { success: false; reason?: 'nothing-found' | 'stale' | 'invalid' }
+      | null;
+    if (!built) return { ok: false, reason: 'error' };
+    return built.success
+      ? { ok: true, adapter: built.adapter, preview: built.preview }
+      : { ok: false, reason: built.reason ?? 'nothing-found' };
+  } catch {
+    return { ok: false, reason: 'error' };
+  }
+}
+
+async function saveLearned(tab: ActiveTab, adapter: LearnedAdapter | null): Promise<boolean> {
+  if (!tab.url) return false;
+  try {
+    const response = (await browser.runtime.sendMessage({
+      type: PAPER_MESSAGES.SET_USER_ADAPTER,
+      pageUrl: tab.url,
+      adapter,
+    })) as { success?: boolean } | null;
+    if (!response?.success) return false;
+  } catch {
+    return false;
+  }
+  if (Number.isInteger(tab.id))
+    void browser.tabs
+      .sendMessage(tab.id as number, { type: PAPER_MESSAGES.USER_ADAPTER_CHANGED })
+      .catch(() => undefined);
+  return true;
+}
+
 async function saveEdits(target: EditTarget, edits: UserEdits): Promise<boolean> {
   try {
     const response = (await browser.runtime.sendMessage({ type: PAPER_MESSAGES.SET_USER_EDITS, target, edits })) as {
@@ -313,6 +428,9 @@ export const browserPopupApi: PopupApi = {
   llmStatus,
   estimateBib,
   saveEstimate,
+  learnState,
+  learnSite,
+  saveLearned,
   reportInfo,
   copyText,
   saveTextFile,

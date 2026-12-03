@@ -58,6 +58,36 @@ popup:
     copyRis: RIS 복사
     saveBib: '.bib 저장'
     saveRis: '.ris 저장'
+  learn:
+    title: 이 사이트 학습
+    learn: 이 사이트 학습
+    relearn: 다시 학습
+    learning: 학습하는 중…
+    forget: 학습한 규칙 지우기
+    hint: AI가 이 페이지에서 제목·저자 같은 서지가 놓인 자리를 찾아 이 사이트의 읽기 규칙을 만듭니다. 저장한 규칙은 그 뒤 AI 없이 이 사이트의 다른 논문 페이지에도 쓰입니다.
+    learnedHint: 이 사이트는 학습한 규칙으로 읽고 있습니다. 값이 틀리면 다시 학습하거나 규칙을 지우세요(옵션에서도 고칠 수 있습니다).
+    allowFirst: 이 사이트를 학습하려면 먼저 사이트 탭에서 이 사이트를 허용해 주세요.
+    previewTitle: 이 규칙으로 이 페이지에서 읽은 값
+    previewHint: 값이 맞으면 저장하세요. 다른 논문 페이지에서도 같은 자리를 읽습니다.
+    save: 규칙 저장
+    cancel: 취소
+    saved: 이 사이트의 규칙을 저장했습니다.
+    forgotten: 학습한 규칙을 지웠습니다.
+    saveFailed: 규칙을 저장하지 못했습니다.
+    noOutline: 이 페이지를 읽을 수 없습니다. 페이지를 새로 고친 뒤 다시 해 보세요.
+    nothingFound: 제목이나 저자가 놓인 자리를 찾지 못했습니다. 논문 상세 페이지에서 해 보세요.
+    stale: 페이지가 바뀌었습니다. 다시 해 보세요.
+    field:
+      title: 제목
+      subtitle: 부제
+      author: 저자
+      containerTitle: 학술지
+      publisher: 발행기관
+      year: 연도
+      volume: 권
+      issue: 호
+      page: 쪽
+      doi: DOI
   report:
     switchLabel: 보고서 PDF 이름 자동으로 바꾸기
     switchOff: 꺼져 있습니다. 페이지와 다운로드를 건드리지 않습니다.

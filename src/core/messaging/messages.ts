@@ -57,7 +57,15 @@ export const LLM_MESSAGES = {
   STATUS: 'llm-status',
   /** 작업 실행. `{ task, input, prefer? }` → `{ ok: true, value, provider } | { ok: false, reason }` */
   RUN: 'llm-run',
+  /**
+   * 콘텐츠 → 백그라운드(5.4 자동 실행): 결정론적으로 제목이나 저자를 얻지 못한 상세 페이지의 글을 넘긴다.
+   * `{ pageUrl, doi?, title?, text }`. 콘텐츠 스크립트는 LLM을 부르지 않는다: 조건은 모두 백그라운드가 다시 본다. 응답 없음
+   */
+  AUTO_EXTRACT: 'llm-auto-extract',
 } as const;
+
+/** 자동 실행에 넘기는 페이지 글의 최대 글자 수(서지 추출 작업이 프롬프트에 넣는 만큼) */
+export const LLM_PAGE_TEXT_MAX_CHARS = 6000;
 
 export type PaperMessageType = (typeof PAPER_MESSAGES)[keyof typeof PAPER_MESSAGES];
 export type ReportMessageType = (typeof REPORT_MESSAGES)[keyof typeof REPORT_MESSAGES];

@@ -13,7 +13,7 @@ import {
   safeClosest,
 } from './paper-capture';
 import type { ControlLike } from './paper-capture';
-import { PAPER_MESSAGES } from '../messaging/messages';
+import { LLM_MESSAGES, LLM_PAGE_TEXT_MAX_CHARS, PAPER_MESSAGES } from '../messaging/messages';
 import { PAPER_SOURCES } from '../config/sources';
 import { isKnownAcademicSite, looksLikeReportSite, sameUrl } from '../sites/site-policy';
 import { paperFilenameFromUrl } from '../format/file-name-parts';
@@ -672,6 +672,37 @@ export function startPaperContent() {
     }
   }
 
+  // 5.4(PLAN.md 11.2, 11.6의 1): 결정론적으로 제목이나 저자를 얻지 못한 상세 페이지는 글을 백그라운드에 넘겨 AI 추정을 맡긴다.
+  // LLM은 부르지 않는다(백그라운드가 사이트·화면 종류를 다시 보고 내장 모델로만 돌린다). 페이지마다 한 번, 맨 위 프레임에서만.
+  let autoExtractSentFor = '';
+  function requestAutoExtract() {
+    if (paperEnabled === false || !activate() || window.top !== window || !canUseRuntimeMessaging()) return;
+    const metadata = getCurrentMetadata();
+    const url = pageUrl();
+    const hasAuthors = Array.isArray(metadata.authors) && metadata.authors.length > 0;
+    if ((metadata.titleMain && hasAuthors) || autoExtractSentFor === url) return;
+    if (isAcademicListPage(url, metadata.source) || isRissSearchPage(metadata) || !isScholarlyPage()) return;
+    const body = document.body as HTMLElement | null;
+    const text = String((body && (body.innerText || body.textContent)) || '').slice(0, LLM_PAGE_TEXT_MAX_CHARS);
+    if (!text.trim()) return;
+    autoExtractSentFor = url;
+    try {
+      chrome.runtime.sendMessage(
+        {
+          type: LLM_MESSAGES.AUTO_EXTRACT,
+          pageUrl: url,
+          doi: typeof metadata.doi === 'string' ? metadata.doi : '',
+          title: metadata.titleMain || '',
+          text,
+        },
+        consumeRuntimeLastError,
+      );
+    } catch (error) {
+      markRuntimeInvalidated(error);
+    }
+  }
+
   if (activate()) getCurrentMetadata();
   [500, 1500, 4000].forEach((delay) => setTimeout(sendInitialContext, delay));
+  setTimeout(requestAutoExtract, 1500);
 }

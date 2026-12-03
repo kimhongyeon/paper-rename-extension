@@ -4,6 +4,7 @@
 import { z } from 'zod';
 import { isSiteNameTitle, isUsableTitle } from '../../extract/text';
 import { textRulesFor } from '../../extract/text-rules';
+import { LLM_PAGE_TEXT_MAX_CHARS } from '../../messaging/messages';
 import { untrusted } from '../prompt';
 import { defineTask } from './task';
 
@@ -11,7 +12,7 @@ import { defineTask } from './task';
  * 프롬프트에 넣는 페이지 글의 최대 글자 수. 내장 모델의 창은 9216토큰(5.2 실험)이고 한국어는 대략 한 글자 0.6토큰이었다.
  * 시스템 프롬프트·JSON 스키마·출력 몫을 빼고 남는 만큼으로 잡았다.
  */
-export const EXTRACT_BIB_MAX_CHARS = 6000;
+export const EXTRACT_BIB_MAX_CHARS = LLM_PAGE_TEXT_MAX_CHARS;
 
 const text = (max: number) => z.string().max(max);
 
@@ -140,6 +141,18 @@ export function refineExtraction(value: ExtractBibResult): ExtractBibResult | nu
     );
 
   return next.title || next.authors.length ? next : null;
+}
+
+/** 작업 결과 → 저장하는 AI 추정 칸(논문 메타데이터 이름, core/match/llm-estimates) */
+export function estimateFieldsOf(result: ExtractBibResult): Record<string, unknown> {
+  const fields: Record<string, unknown> = {};
+  if (result.title) fields.titleMain = result.title;
+  if (result.subtitle) fields.titleSub = result.subtitle;
+  if (result.authors.length) fields.authors = result.authors;
+  if (result.year) fields.year = result.year;
+  if (result.containerTitle) fields.journalName = result.containerTitle;
+  if (result.publisher) fields.publisher = result.publisher;
+  return fields;
 }
 
 export const extractBib = defineTask<ExtractBibInput, ExtractBibOutput>({

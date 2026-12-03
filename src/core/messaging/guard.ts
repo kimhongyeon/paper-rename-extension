@@ -11,7 +11,7 @@ import {
   type SenderLike,
 } from '../match/trust';
 import { isReportFrameUrl } from '../sites/report-frame';
-import { LLM_MESSAGES, PAPER_MESSAGES, REPORT_MESSAGES } from './messages';
+import { LLM_MESSAGES, LLM_PAGE_TEXT_MAX_CHARS, PAPER_MESSAGES, REPORT_MESSAGES } from './messages';
 
 /** 페이로드 크기 상한. 정상 페이지에서는 나올 수 없는 크기만 거른다. */
 export const PAYLOAD_LIMITS = {
@@ -41,6 +41,8 @@ const ACCEPTED: Record<string, Sender> = {
   // 5.1: LLM은 확장 페이지(팝업·옵션)의 버튼으로만 부른다. 콘텐츠 스크립트는 부르지 못한다(11.3).
   [LLM_MESSAGES.STATUS]: 'extension-page',
   [LLM_MESSAGES.RUN]: 'extension-page',
+  // 5.4: 자동 실행용 페이지 글은 콘텐츠 스크립트가 넘긴다(LLM을 부르는 것은 백그라운드다).
+  [LLM_MESSAGES.AUTO_EXTRACT]: 'content',
 };
 
 /** 보고서 쪽 콘텐츠 메시지: 보고서 프레임에서 온 것만 받는다(보고서 콘텐츠 스크립트는 거기서만 돈다). */
@@ -171,6 +173,23 @@ export function guardMessage(message: unknown, sender: SenderLike, runtimeId: st
       if (!isPlainObject(message.target) || !hasSaneFields(message.target, ['pageUrl']))
         return { ok: false, reason: 'bad-payload' };
       return { ok: true, message: { type: message.type, target: message.target } };
+    case LLM_MESSAGES.AUTO_EXTRACT: {
+      const { text, doi, title } = message;
+      if (typeof text !== 'string' || !text.trim() || text.length > LLM_PAGE_TEXT_MAX_CHARS)
+        return { ok: false, reason: 'bad-payload' };
+      if (!hasSaneFields({ doi, title }, [])) return { ok: false, reason: 'bad-payload' };
+      // 주소는 발신자 프레임으로 고친다(페이지가 밝힌 주소를 믿지 않는다).
+      return {
+        ok: true,
+        message: {
+          type: message.type,
+          pageUrl: resolvePageUrl(message.pageUrl, sender),
+          doi: typeof doi === 'string' ? doi : '',
+          title: typeof title === 'string' ? title : '',
+          text,
+        },
+      };
+    }
     case PAPER_MESSAGES.GET_TAB_PAGE_INFO:
       if (!Number.isInteger(message.tabId)) return { ok: false, reason: 'bad-payload' };
       return { ok: true, message };

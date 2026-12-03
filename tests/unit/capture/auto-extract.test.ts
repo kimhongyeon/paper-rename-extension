@@ -1,0 +1,60 @@
+// 5.4(PLAN.md 11.6의 1): 콘텐츠 스크립트는 제목이나 저자를 얻지 못한 상세 페이지의 글만 넘긴다(LLM은 부르지 않는다).
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { startPaperContent } from '../../../src/core/capture/paper-content';
+import type { Loose } from '../../helpers/worker';
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+function run(html: string, url: string): Loose[] {
+  (window as unknown as { happyDOM: { setURL(url: string): void } }).happyDOM.setURL(url);
+  const parsed = new DOMParser().parseFromString(html, 'text/html');
+  document.head.replaceChildren(...[...parsed.head.childNodes].map((node) => document.importNode(node, true)));
+  document.body.replaceChildren(...[...parsed.body.childNodes].map((node) => document.importNode(node, true)));
+  const messages: Loose[] = [];
+  vi.stubGlobal('chrome', {
+    runtime: {
+      id: 'ext',
+      sendMessage(message: Loose, cb?: () => void) {
+        messages.push(message);
+        cb?.();
+      },
+      onMessage: { addListener() {} },
+    },
+  });
+  vi.useFakeTimers();
+  startPaperContent();
+  vi.advanceTimersByTime(5000);
+  return messages.filter((m) => m.type === 'llm-auto-extract');
+}
+
+const KCI =
+  'https://www.kci.go.kr/kciportal/ci/sereArticleSearch/ciSereArtiView.kci?sereArticleSearchBean.artiId=ART001';
+
+describe('자동 실행 글 넘기기', () => {
+  it('제목·저자를 읽지 못한 등록 사이트 상세 페이지는 글을 한 번 넘긴다(주소·제목·글)', () => {
+    const sent = run(
+      '<html><head><title>KCI</title></head><body><p>백제 한성기 몽촌토성의 축조 목적과 기능</p><p>김영희</p></body></html>',
+      KCI,
+    );
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({ pageUrl: KCI, title: '' });
+    expect(sent[0].text).toContain('백제 한성기 몽촌토성의 축조 목적과 기능');
+  });
+
+  it('제목과 저자를 다 읽은 페이지는 넘기지 않는다', () => {
+    const html = `<html><head><title>논문</title><meta name="citation_title" content="고려 청자 상감 기법"><meta name="citation_author" content="정해인"><meta name="citation_publication_date" content="2023"><meta name="citation_journal_title" content="미술사학연구"></head><body><p>본문</p></body></html>`;
+    expect(run(html, KCI)).toHaveLength(0);
+  });
+
+  it('목록 화면은 넘기지 않는다', () => {
+    expect(
+      run(
+        '<html><body><p>검색 결과 1</p><p>검색 결과 2</p></body></html>',
+        'https://www.riss.kr/search/Search.do?query=x',
+      ),
+    ).toHaveLength(0);
+  });
+});

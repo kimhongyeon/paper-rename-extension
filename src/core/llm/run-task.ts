@@ -19,6 +19,8 @@ export async function runLlmTask(
   tasks: readonly LlmTask[],
   payload: LlmRunPayload,
   signal?: AbortSignal,
+  /** 메시지(llm-run)는 늘 사용자 실행이다. 자동 실행(5.4)만 백그라운드가 'auto'로 부른다 */
+  trigger: 'user' | 'auto' = 'user',
 ): Promise<LlmRunResponse> {
   const task = tasks.find((candidate) => candidate.name === payload.task);
   if (!task) return { ok: false, reason: 'unknown-task' };
@@ -26,7 +28,7 @@ export async function runLlmTask(
   if (!input.success) return { ok: false, reason: 'invalid-input' };
   const result = await client.generateObject({
     task: task.name,
-    trigger: 'user',
+    trigger,
     schema: task.output,
     system: task.system,
     prompt: task.buildPrompt(input.data),

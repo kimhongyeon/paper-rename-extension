@@ -1,18 +1,73 @@
 // 서비스 워커의 LLM 쪽(PLAN.md 11.3, 5.1). llm-status(쓸 수 있는지)와 llm-run(작업 실행)을 받는다.
 // 관문(messaging/guard)이 확장 페이지에서 온 메시지만 넘긴다. 다운로드 파일명 결정 경로와는 닿지 않는다(11.2).
+// 5.4: 자동 실행(llm-auto-extract). 콘텐츠 스크립트가 넘긴 페이지 글로 서지를 추정해 논문 쪽 저장소에 넣는다.
+// 논문 쪽은 core/llm을 모르므로 엔트리포인트가 저장 함수(estimates)를 넘긴다.
 import type { LlmClient } from '../llm/client';
 import { runLlmTask, type LlmRunPayload } from '../llm/run-task';
+import { estimateFieldsOf, type ExtractBibResult } from '../llm/tasks/extract-bib';
 import type { LlmTask } from '../llm/tasks/task';
 import { LLM_MESSAGES } from '../messaging/messages';
+import { isAcademicListPage, isAcademicMainPage } from '../sites/paper-source';
+import { isAcademicSite } from '../sites/site-policy';
 
 type SendResponse = (response: unknown) => void;
+
+/** AI 추정 저장소(논문 쪽 paper-background가 가진 것) */
+export interface EstimateStore {
+  /** 자동 실행이 넘긴 주소·DOI·제목으로 만든 논문 열쇠(다운로드 때 컨텍스트와 같은 규칙) */
+  keyFor(pageUrl: string, doi: string, title: string): string;
+  has(key: string, callback: (has: boolean) => void): void;
+  save(key: string, fields: unknown, callback?: (ok: boolean) => void): void;
+}
 
 export interface LlmBackgroundOptions {
   client: LlmClient;
   tasks: readonly LlmTask[];
+  /** 없으면 자동 실행을 받지 않는다 */
+  estimates?: EstimateStore;
+  /** 자동 실행이 끝났을 때(시험용) */
+  onAutoExtractDone?: (key: string, saved: boolean) => void;
 }
 
-export function createLlmBackground({ client, tasks }: LlmBackgroundOptions) {
+/**
+ * 자동 실행할 페이지인가(11.2): 등록 사이트 또는 사용자가 허용한 사이트의, 첫 화면·목록 화면이 아닌 페이지.
+ * 콘텐츠 스크립트가 밝힌 조건(제목·저자가 없다)은 믿지만, 사이트와 화면 종류는 여기서 다시 본다.
+ */
+export function isAutoExtractPage(pageUrl: string): boolean {
+  return Boolean(pageUrl) && isAcademicSite(pageUrl) && !isAcademicMainPage(pageUrl) && !isAcademicListPage(pageUrl);
+}
+
+export function createLlmBackground({ client, tasks, estimates, onAutoExtractDone }: LlmBackgroundOptions) {
+  // 한 세션에 논문마다 한 번, 한 번에 하나만(내장 모델은 첫 호출이 30초쯤 걸린다, 5.2).
+  const attempted = new Set<string>();
+  let running = false;
+
+  function autoExtract(message: { pageUrl?: unknown; doi?: unknown; title?: unknown; text?: unknown }) {
+    if (!estimates || running) return;
+    const pageUrl = String(message.pageUrl ?? '');
+    if (!isAutoExtractPage(pageUrl)) return;
+    const key = estimates.keyFor(pageUrl, String(message.doi ?? ''), String(message.title ?? ''));
+    if (!key || attempted.has(key)) return;
+    attempted.add(key);
+    running = true;
+    const done = (saved: boolean) => {
+      running = false;
+      onAutoExtractDone?.(key, saved);
+    };
+    estimates.has(key, (has) => {
+      if (has) return done(false);
+      // 자동 실행: 내장 모델만(외부 자동 보강은 기본 꺼짐), 내려받기 전이면 그 이유로 끝난다(내려받기를 시작하지 않는다).
+      runLlmTask(client, tasks, { task: 'extract-bib', input: { text: message.text, url: pageUrl } }, undefined, 'auto')
+        .then((result) => {
+          if (!result.ok) return done(false);
+          const fields = estimateFieldsOf(result.value as ExtractBibResult);
+          if (!Object.keys(fields).length) return done(false);
+          estimates.save(key, fields, (ok) => done(ok));
+        })
+        .catch(() => done(false));
+    });
+  }
+
   return {
     onMessage(message: unknown, _sender: unknown, sendResponse: SendResponse): boolean {
       const type = (message as { type?: unknown }).type;
@@ -25,6 +80,10 @@ export function createLlmBackground({ client, tasks }: LlmBackgroundOptions) {
           sendResponse({ ok: false, reason: 'error' }),
         );
         return true;
+      }
+      if (type === LLM_MESSAGES.AUTO_EXTRACT) {
+        autoExtract(message as Record<string, unknown>);
+        return false;
       }
       return false;
     },

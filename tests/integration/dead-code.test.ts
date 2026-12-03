@@ -1,10 +1,9 @@
 // B13(PLAN.md 8절, 2.17): 지운 미사용 코드가 다시 들어오지 않는다.
 import { afterEach, expect, it } from 'vitest';
 import fs from 'node:fs';
-import { createWorker } from '../helpers/worker';
+import { createWorker, type Worker } from '../helpers/worker';
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any -- 헬퍼가 @ts-nocheck 파일이라 타입이 없다
-let worker: any;
+let worker: Worker;
 afterEach(() => worker?.dispose());
 
 it('removed report background helpers stay removed', () => {
@@ -16,7 +15,7 @@ it('removed report background helpers stay removed', () => {
     'handleDownloadFilenameDetermination',
     'chooseContext',
   ]) {
-    expect(worker.report[name], name).toBeUndefined();
+    expect((worker.report as Record<string, unknown>)[name], name).toBeUndefined();
   }
 });
 

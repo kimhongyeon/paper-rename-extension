@@ -59,8 +59,6 @@ export default tseslint.config(
     // 4.14: src/legacy를 지워 제품 코드에는 이 완화가 없다.
     files: [
       'tests/legacy/**',
-      // 4.14: tests/legacy/helpers에서 옮긴 워커 모의 헬퍼(아직 @ts-nocheck)
-      'tests/helpers/worker.ts',
       'tests/helpers/legacy-site-rules.ts',
       'tests/helpers/legacy-report-rules.ts',
       'tests/helpers/legacy-scholar-rules.ts',

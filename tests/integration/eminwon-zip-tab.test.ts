@@ -1,12 +1,11 @@
 // B5(PLAN.md 8절): onCreated·onChanged로 들어온 e-minwon ZIP에는 탭 ID가 없다. referrer로 탭을 찾아 순차 다운로드를 요청한다.
 import { afterEach, expect, it } from 'vitest';
-import { createWorker } from '../helpers/worker';
+import { createWorker, type Worker } from '../helpers/worker';
 
 const EMINWON_PAGE = 'https://www.e-minwon.go.kr/ge/ee/getLinkGrndsRptp.do?id=1';
 type Call = { tabId: unknown; payload: { type?: string } };
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any -- 헬퍼가 @ts-nocheck 파일이라 타입이 없다
-let worker: any;
+let worker: Worker;
 afterEach(() => worker?.dispose());
 
 function setup() {

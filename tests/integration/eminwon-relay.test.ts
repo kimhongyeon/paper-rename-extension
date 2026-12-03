@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createWorker } from '../helpers/worker';
+import { createWorker, type Worker } from '../helpers/worker';
 import { startReportContent } from '../../src/core/capture/report-content';
 
 const EMINWON_PAGE = 'https://www.e-minwon.go.kr/ge/ee/getLinkGrndsRptp.do?id=1';
@@ -12,8 +12,7 @@ type Msg = { type: string; [key: string]: unknown };
 const CONTEXT = { source: 'e-minwon', reportTitle: '울산 서하리 유적', pageUrl: EMINWON_PAGE, fileName: 'a.pdf' };
 
 describe('백그라운드 중계', () => {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- 헬퍼가 @ts-nocheck 파일이라 타입이 없다
-  let worker: any;
+  let worker: Worker;
   afterEach(() => worker?.dispose());
 
   function setup(tabMessage?: (payload: Msg, options: unknown) => unknown) {

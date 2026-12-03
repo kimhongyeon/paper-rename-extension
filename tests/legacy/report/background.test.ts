@@ -1,28 +1,27 @@
-// @ts-nocheck -- 1단계 이식 테스트. 원본(legacy-archreport/tests/run-tests.js)의 백그라운드 테스트를 그대로 옮겼다.
+// 1단계 이식 테스트. 원본(legacy-archreport/tests/run-tests.js)의 백그라운드 테스트를 그대로 옮겼다.
 // 원본은 모듈 하나를 공유하며 _state.reset()으로 초기화했다. 같은 방식으로 팩토리를 한 번 만들어 공유한다.
 // 원본 테스트는 chrome 전역이 없는 상태(또는 테스트가 직접 넣은 모의 객체)로 돌았다.
 // Vitest에서는 chrome이 가짜 브라우저이므로 테스트마다 없앤다.
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import path from 'node:path';
 import { afterEach, beforeEach, it, vi } from 'vitest';
 import { runDecisionWithCallback } from '../../../src/core/download/run-decision';
 import { createReportBackground } from '../../../src/core/background/report-background';
 import * as extractors from '../../../src/core/extract/report/page-extractors';
 import * as filename from '../../helpers/legacy-report-filename';
+import type { Loose } from '../../helpers/worker';
 
 void extractors;
-void fs;
-void path;
 
 const background = createReportBackground();
+// 원본 테스트는 chrome 전역에 테스트마다 다른 모양의 모의 객체를 넣었다.
+const g = globalThis as unknown as { chrome?: Loose };
 
 // 2.17(B13): 테스트 전용이던 armDownloadFilenameListener·chooseContext를 지웠다. 엔트리포인트처럼 결정 함수를
 // runDecisionWithCallback으로 부르고, 고른 컨텍스트는 chooseContextEntry로 본다.
-function decide(item, callback) {
+function decide(item: Loose, callback: (value?: Loose) => void) {
   runDecisionWithCallback(background.decideReportFilename, item, callback);
 }
-function chooseContext(item) {
+function chooseContext(item: Loose) {
   const entry = background.chooseContextEntry(item);
   return entry ? entry.context : null;
 }
@@ -34,103 +33,25 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function fakeControl(attrs) {
-  return {
-    tagName: attrs.tagName || 'A',
-    dataset: attrs.dataset || {},
-    textContent: attrs.textContent || '',
-    value: attrs.value || '',
-    getAttribute(name) {
-      return attrs[name] || '';
-    },
-    closest() {
-      if (!attrs.nearbyText) {
-        return null;
-      }
-      return { textContent: attrs.nearbyText };
-    },
-  };
-}
-
-function fakeHeader(label, value) {
-  return {
-    textContent: label,
-    tagName: 'TH',
-    parentElement: {},
-    nextElementSibling: {
-      tagName: 'TD',
-      textContent: value,
-      nextElementSibling: null,
-    },
-  };
-}
-
-function fakeDocumentForEminwon(fileNames, options) {
-  const uploadedFiles = fileNames || ['울산 서하리 240-1번지 유적.pdf'];
-  const opts = options || {};
-  return {
-    querySelectorAll(selector) {
-      if (selector === 'th, dt') {
-        const headers = [
-          fakeHeader('허가번호', opts.permitNumber || '2024-0607'),
-          fakeHeader('유적명(사업명)', '울산 서하리(240-1번지) 축사 신축부지 내 유적(국비)'),
-          fakeHeader('발간기관', opts.agency || '(재)한울문화유산연구원'),
-          fakeHeader('제출일', opts.submittedDate || '2026-06-09'),
-          fakeHeader('조사 시도', opts.province || '울산'),
-          fakeHeader('조사 시군구', opts.district || '울주군'),
-        ];
-        if (!opts.omitReportTitle) {
-          headers.splice(1, 0, fakeHeader('보고서명', opts.reportTitle || '울산 서하리 240-1번지 유적'));
-        }
-        return headers;
-      }
-      if (selector === 'script') {
-        return [
-          {
-            textContent: uploadedFiles
-              .map(
-                (fileName, index) =>
-                  `RAONKUPLOAD.AddUploadedFile('${index}', "${fileName}", "encoded-${index}", "95297915", "{}", upload1.ID);`,
-              )
-              .join('\n'),
-          },
-        ];
-      }
-      if (selector === 'main h1' || selector === 'h1') {
-        return opts.headingText ? [{ textContent: opts.headingText }] : [];
-      }
-      return [];
-    },
-    querySelector() {
-      return null;
-    },
-    title: opts.title || '',
-  };
-}
-
 function fakeChromeEvent() {
-  const listeners = [];
+  const listeners: Loose[] = [];
   return {
     listeners,
-    addListener(listener) {
+    addListener(listener: Loose) {
       if (!listeners.includes(listener)) {
         listeners.push(listener);
       }
     },
-    removeListener(listener) {
+    removeListener(listener: Loose) {
       const index = listeners.indexOf(listener);
       if (index >= 0) {
         listeners.splice(index, 1);
       }
     },
-    hasListener(listener) {
+    hasListener(listener: Loose) {
       return listeners.includes(listener);
     },
   };
-}
-
-function readFixture(name) {
-  return fs.readFileSync(path.resolve('tests/fixtures/report', name), 'utf8');
 }
 
 it('background identifies e-minwon ZIP downloads from remembered frames', () => {
@@ -160,13 +81,13 @@ it('background cleanup prunes stale ZIP states', () => {
 });
 
 it('background sends e-minwon queue messages with an options object', () => {
-  const calls = [];
-  global.chrome = {
+  const calls: Loose[] = [];
+  g.chrome = {
     runtime: {
       lastError: null,
     },
     tabs: {
-      sendMessage(...args) {
+      sendMessage(...args: Loose[]) {
         calls.push(args);
         args[3]({ started: true });
       },
@@ -187,17 +108,17 @@ it('background sends e-minwon queue messages with an options object', () => {
   assert.equal(calls.length, 2);
   assert.deepEqual(calls[0].slice(0, 3), [3, { type: 'x' }, {}]);
   assert.deepEqual(calls[1].slice(0, 3), [3, { type: 'x' }, { frameId: 7 }]);
-  delete global.chrome;
+  delete g.chrome;
 });
 
 it('background notifies e-minwon queue frame when a queued download starts', () => {
-  const calls = [];
-  global.chrome = {
+  const calls: Loose[] = [];
+  g.chrome = {
     runtime: {
       lastError: null,
     },
     tabs: {
-      sendMessage(...args) {
+      sendMessage(...args: Loose[]) {
         calls.push(args);
         args[3]({ received: true });
       },
@@ -213,6 +134,7 @@ it('background notifies e-minwon queue frame when a queued download starts', () 
         queueBatchId: 'batch-3',
         queueOrder: '2',
         queueTargetIndex: '1',
+        capturedAt: 0, // 4.14: 컨텍스트 형의 필수 칸. 이 함수는 읽지 않는다
       },
     },
     {
@@ -233,7 +155,7 @@ it('background notifies e-minwon queue frame when a queued download starts', () 
     filename: 'renamed.pdf',
   });
   assert.deepEqual(calls[0][2], { frameId: 4 });
-  delete global.chrome;
+  delete g.chrome;
 });
 
 it('background cancels e-minwon ZIP only after queue starts', () => {
@@ -242,24 +164,24 @@ it('background cancels e-minwon ZIP only after queue starts', () => {
 
   try {
     let cancelCount = 0;
-    global.chrome = {
+    g.chrome = {
       runtime: {
         lastError: null,
       },
       tabs: {
-        sendMessage(_tabId, _payload, _options, callback) {
+        sendMessage(_tabId: Loose, _payload: Loose, _options: Loose, callback: Loose) {
           callback({ started: false, reason: 'no-plan' });
         },
       },
       downloads: {
-        cancel(_downloadId, callback) {
+        cancel(_downloadId: Loose, callback: Loose) {
           cancelCount += 1;
           callback();
         },
-        removeFile(_downloadId, callback) {
+        removeFile(_downloadId: Loose, callback: Loose) {
           callback();
         },
-        erase(_query, callback) {
+        erase(_query: Loose, callback: Loose) {
           callback();
         },
       },
@@ -270,7 +192,7 @@ it('background cancels e-minwon ZIP only after queue starts', () => {
     background.maybeCancelEminwonZip({ id: 21, tabId: 3, filename: 'download.zip' });
     assert.equal(cancelCount, 0);
 
-    global.chrome.tabs.sendMessage = (_tabId, _payload, _options, callback) => {
+    g.chrome.tabs.sendMessage = (_tabId: Loose, _payload: Loose, _options: Loose, callback: Loose) => {
       callback({ started: true });
     };
     background._state.reset();
@@ -279,30 +201,30 @@ it('background cancels e-minwon ZIP only after queue starts', () => {
     assert.equal(cancelCount, 1);
   } finally {
     console.warn = originalWarn;
-    delete global.chrome;
+    delete g.chrome;
   }
 });
 
 it('background leaves e-minwon ZIP untouched while extension is disabled', () => {
   let messageCount = 0;
-  global.chrome = {
+  g.chrome = {
     runtime: {
       lastError: null,
     },
     tabs: {
-      sendMessage(_tabId, _payload, _options, callback) {
+      sendMessage(_tabId: Loose, _payload: Loose, _options: Loose, callback: Loose) {
         messageCount += 1;
         callback({ started: true });
       },
     },
     downloads: {
-      cancel(_downloadId, callback) {
+      cancel(_downloadId: Loose, callback: Loose) {
         callback();
       },
-      removeFile(_downloadId, callback) {
+      removeFile(_downloadId: Loose, callback: Loose) {
         callback();
       },
-      erase(_query, callback) {
+      erase(_query: Loose, callback: Loose) {
         callback();
       },
     },
@@ -316,12 +238,12 @@ it('background leaves e-minwon ZIP untouched while extension is disabled', () =>
     assert.equal(background.maybeCancelEminwonZip({ id: 31, tabId: 3, filename: 'download.zip' }), false);
     assert.equal(messageCount, 0);
   } finally {
-    delete global.chrome;
+    delete g.chrome;
   }
 });
 
 it('background suggests nothing without context', () => {
-  global.chrome = { runtime: { lastError: null } };
+  g.chrome = { runtime: { lastError: null } };
   try {
     background._state.reset();
     let suggestion = 'untouched';
@@ -331,13 +253,13 @@ it('background suggests nothing without context', () => {
     assert.equal(suggestion, undefined);
   } finally {
     background._state.reset();
-    delete global.chrome;
+    delete g.chrome;
   }
 });
 
 it('persistent filename listener renames a matched report and consumes its context', () => {
   const filenameEvent = fakeChromeEvent();
-  global.chrome = {
+  g.chrome = {
     runtime: {
       lastError: null,
     },
@@ -363,7 +285,7 @@ it('persistent filename listener renames a matched report and consumes its conte
       },
     });
 
-    let suggestion;
+    let suggestion: Loose;
     decide(
       {
         id: 101,
@@ -383,13 +305,13 @@ it('persistent filename listener renames a matched report and consumes its conte
     assert.equal(background._state.pendingContexts.length, 0);
   } finally {
     background._state.reset();
-    delete global.chrome;
+    delete g.chrome;
   }
 });
 
 it('disabled extension suggests nothing even with pending context', () => {
   const filenameEvent = fakeChromeEvent();
-  global.chrome = {
+  g.chrome = {
     downloads: {
       onDeterminingFilename: filenameEvent,
     },
@@ -415,7 +337,7 @@ it('disabled extension suggests nothing even with pending context', () => {
     assert.equal(suggestion, undefined);
   } finally {
     background._state.reset();
-    delete global.chrome;
+    delete g.chrome;
   }
 });
 
@@ -455,15 +377,15 @@ it('academic hosts are recognised through library proxy hyphen encoding', () => 
 });
 
 it('background updates toolbar badge for enabled state', () => {
-  const badgeTexts = [];
-  const titles = [];
-  global.chrome = {
+  const badgeTexts: Loose[] = [];
+  const titles: Loose[] = [];
+  g.chrome = {
     action: {
-      setBadgeText(details) {
+      setBadgeText(details: Loose) {
         badgeTexts.push(details.text);
       },
       setBadgeBackgroundColor() {},
-      setTitle(details) {
+      setTitle(details: Loose) {
         titles.push(details.title);
       },
     },
@@ -477,7 +399,7 @@ it('background updates toolbar badge for enabled state', () => {
     assert.match(titles[0], /꺼짐/);
     assert.ok(!/꺼짐/.test(titles[1]));
   } finally {
-    delete global.chrome;
+    delete g.chrome;
   }
 });
 
@@ -515,8 +437,8 @@ it('background consumes e-minwon queue contexts in queue order', () => {
   const first = chooseContext({ tabId: 5, filename: 'download.pdf' });
   const second = chooseContext({ tabId: 5, filename: 'download.pdf' });
 
-  assert.equal(first.sequenceNumber, '1');
-  assert.equal(second.sequenceNumber, '2');
+  assert.equal(first?.sequenceNumber, '1');
+  assert.equal(second?.sequenceNumber, '2');
 });
 
 it('background consumes e-minwon queue context for tabless e-minwon downloads', () => {
@@ -541,7 +463,7 @@ it('background consumes e-minwon queue context for tabless e-minwon downloads', 
     filename: 'download.pdf',
   });
 
-  assert.equal(context.sequenceNumber, '1');
+  assert.equal(context?.sequenceNumber, '1');
 });
 
 it('background consumes e-minwon queue context when download item omits tabId', () => {
@@ -565,7 +487,7 @@ it('background consumes e-minwon queue context when download item omits tabId', 
     filename: 'download.pdf',
   });
 
-  assert.equal(context.sequenceNumber, '1');
+  assert.equal(context?.sequenceNumber, '1');
 });
 
 it('background ignores e-minwon queue context for unrelated same-tab downloads', () => {
@@ -596,7 +518,7 @@ it('background ignores e-minwon queue context for unrelated same-tab downloads',
 
 it("background defers to another extension's renamed download", () => {
   const filenameEvent = fakeChromeEvent();
-  global.chrome = {
+  g.chrome = {
     downloads: {
       onDeterminingFilename: filenameEvent,
     },
@@ -618,7 +540,7 @@ it("background defers to another extension's renamed download", () => {
         capturedAt: Date.now(),
       },
     });
-    let suggestion;
+    let suggestion: Loose;
     decide(
       {
         id: 201,
@@ -636,7 +558,7 @@ it("background defers to another extension's renamed download", () => {
     assert.equal(background._state.pendingContexts.length, 1);
   } finally {
     background._state.reset();
-    delete global.chrome;
+    delete g.chrome;
   }
 });
 
@@ -645,7 +567,7 @@ it.each(['논문·보고서 PDF 인용식 파일명', 'Citation-Style PDF Names 
   'background does not defer to its own name in either UI language (%s)',
   (ownName) => {
     const filenameEvent = fakeChromeEvent();
-    global.chrome = { downloads: { onDeterminingFilename: filenameEvent } };
+    g.chrome = { downloads: { onDeterminingFilename: filenameEvent } };
     try {
       background._state.reset();
       background._state.pendingContexts.push({
@@ -662,7 +584,7 @@ it.each(['논문·보고서 PDF 인용식 파일명', 'Citation-Style PDF Names 
           capturedAt: Date.now(),
         },
       });
-      let suggestion;
+      let suggestion: Loose;
       decide(
         {
           id: 202,
@@ -678,14 +600,14 @@ it.each(['논문·보고서 PDF 인용식 파일명', 'Citation-Style PDF Names 
       assert.ok(suggestion && /Agency, 2026, Report/.test(suggestion.filename), JSON.stringify(suggestion));
     } finally {
       background._state.reset();
-      delete global.chrome;
+      delete g.chrome;
     }
   },
 );
 
 it('background defers on academic hosts even for same-tab contexts', () => {
   const filenameEvent = fakeChromeEvent();
-  global.chrome = {
+  g.chrome = {
     downloads: {
       onDeterminingFilename: filenameEvent,
     },
@@ -707,7 +629,7 @@ it('background defers on academic hosts even for same-tab contexts', () => {
         capturedAt: Date.now(),
       },
     });
-    let suggestion;
+    let suggestion: Loose;
     decide(
       {
         id: 202,
@@ -725,13 +647,13 @@ it('background defers on academic hosts even for same-tab contexts', () => {
     assert.equal(background._state.pendingContexts.length, 1);
   } finally {
     background._state.reset();
-    delete global.chrome;
+    delete g.chrome;
   }
 });
 
 it('background renames e-minwon queue downloads even when another extension renamed', () => {
   const filenameEvent = fakeChromeEvent();
-  global.chrome = {
+  g.chrome = {
     downloads: {
       onDeterminingFilename: filenameEvent,
     },
@@ -756,7 +678,7 @@ it('background renames e-minwon queue downloads even when another extension rena
         capturedAt: Date.now(),
       },
     });
-    let suggestion;
+    let suggestion: Loose;
     decide(
       {
         id: 203,
@@ -776,7 +698,7 @@ it('background renames e-minwon queue downloads even when another extension rena
     });
   } finally {
     background._state.reset();
-    delete global.chrome;
+    delete g.chrome;
   }
 });
 

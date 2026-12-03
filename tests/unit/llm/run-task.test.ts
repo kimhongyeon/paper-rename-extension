@@ -30,8 +30,8 @@ function spyClient(reply: Awaited<ReturnType<LlmClient['generateObject']>>) {
 }
 
 describe('runLlmTask', () => {
-  it('5.1에는 등록된 작업이 없다', () => {
-    expect(LLM_TASKS).toEqual([]);
+  it('등록된 작업(5.3: 서지 추출)', () => {
+    expect(LLM_TASKS.map((task) => task.name)).toEqual(['extract-bib']);
   });
 
   it('모르는 작업·맞지 않는 입력은 모델을 부르지 않는다', async () => {

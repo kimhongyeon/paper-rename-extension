@@ -1,4 +1,4 @@
-// @ts-nocheck -- 1단계 이식 테스트. 원본: legacy-paper/tests/runtime.test.cjs 중 콘텐츠 스크립트를 쓰는 6개.
+// 1단계 이식 테스트. 원본: legacy-paper/tests/runtime.test.cjs 중 콘텐츠 스크립트를 쓰는 6개.
 // 원본은 linkedom 문서와 vm 컨텍스트에 manifest의 스크립트들을 차례로 실행했다.
 // 여기서는 happy-dom 전역 문서를 바꾸고 startPaperContent()를 부른다. 타이머는 가짜 타이머로 원본처럼
 // "예약된 것을 한 번씩" 실행한다.
@@ -9,49 +9,49 @@ import { registeredMatchPatterns } from '../../src/core/sites/registry';
 import { isAcademicSite, isKnownAcademicSite, setAllowedSites } from '../../src/core/sites/site-policy';
 import contentScript from '../../src/entrypoints/content';
 import { startPaperContent } from '../../src/core/capture/paper-content';
-import { createWorker as createLegacyWorker } from '../helpers/worker';
+import { createWorker as createLegacyWorker, type Loose, type Worker, type WorkerOptions } from '../helpers/worker';
 
-const workers = [];
+const workers: Worker[] = [];
 afterEach(() => {
   workers.splice(0).forEach((w) => w.dispose());
   vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
-function createWorker(_root, options) {
+function createWorker(_root: string, options?: WorkerOptions) {
   const worker = createLegacyWorker(options);
   workers.push(worker);
   return worker;
 }
 const root = '.';
-const t = { after() {} };
+const t = { after(_fn: () => void) {} };
 
-function parseHTML(html) {
+function parseHTML(html: string) {
   const document = new DOMParser().parseFromString(html, 'text/html');
   return { document, window: document.defaultView };
 }
 
-function loadDocument(html, url) {
-  window.happyDOM.setURL(url);
+function loadDocument(html: string, url: string) {
+  (window as unknown as { happyDOM: { setURL(url: string): void } }).happyDOM.setURL(url);
   const parsed = new DOMParser().parseFromString(html, 'text/html');
   // happy-dom은 문서 루트 교체를 거부한다. head·body의 자식을 바꿔 넣는다.
   document.head.replaceChildren(...[...parsed.head.childNodes].map((node) => document.importNode(node, true)));
   document.body.replaceChildren(...[...parsed.body.childNodes].map((node) => document.importNode(node, true)));
 }
 
-function content(html, url, options = {}) {
+function content(html: string, url: string, options: { afterLoad?: (doc: Document) => void } = {}) {
   loadDocument(html, url);
-  const messages = [];
-  const listeners = [];
+  const messages: Loose[] = [];
+  const listeners: Loose[] = [];
   vi.stubGlobal('chrome', {
     runtime: {
       id: 'arbitrary-local-id',
-      sendMessage(message, cb) {
+      sendMessage(message: Loose, cb?: () => void) {
         messages.push(message);
         cb?.();
       },
       onMessage: {
-        addListener(fn) {
+        addListener(fn: Loose) {
           listeners.push(fn);
         },
       },
@@ -72,7 +72,7 @@ const meta = {
   journalName: '학술지',
   source: 'unknown',
 };
-function seed(worker, context, frameId = 0) {
+function seed(worker: Worker, context: Record<string, unknown>, frameId = 0) {
   worker.message(
     { type: 'paper-rename-download-context', context: { metadata: meta, capturedAt: Date.now(), ...context } },
     { tab: { id: 22 }, frameId },
@@ -123,11 +123,12 @@ test('unknown publisher in HTTP iframe can be read by popup through its tab cach
   // 2.10(PLAN.md S8.5): 원본은 모든 http 페이지에 들어갔다(matches에 'http://*/*').
   // 이제 manifest로는 등록 사이트에만 들어가고, 이런 출판사는 사용자가 허용해야 등록 스크립트로 들어간다.
   // 위의 추출·탭 캐시 동작은 허용된 사이트에서 그대로다.
-  assert.ok(!script.matches.includes('http://*/*') && !script.matches.includes('https://*/*'));
+  const matches: string[] = Array.isArray(script.matches) ? script.matches : [];
+  assert.ok(!matches.includes('http://*/*') && !matches.includes('https://*/*'));
   assert.deepEqual(script.matches, registeredMatchPatterns());
 });
 test('scholarly JSON-LD on an unknown publisher is accepted, news Article is not', () => {
-  const make = (type) =>
+  const make = (type: string) =>
     `<html><head><script type="application/ld+json">${JSON.stringify({ '@type': type, headline: meta.titleMain, author: { '@type': 'Person', name: '홍길동' }, datePublished: '2025', isPartOf: { name: '학술지' } })}</script></head><body></body></html>`;
   assert.equal(content(make('ScholarlyArticle'), 'https://opaque.school.example/paper/1').messages.length, 1);
   assert.equal(content(make('Article'), 'https://news.example/article/1').messages.length, 0);
@@ -148,7 +149,7 @@ test('late scholarly metadata starts capture without school-domain configuration
     '<html><head><title>Loading</title></head><body></body></html>',
     'https://opaque.other.edu/article/123',
     {
-      afterLoad(doc) {
+      afterLoad(doc: Document) {
         // 원본: doc.head.innerHTML = parseHTML(html).document.head.innerHTML. 같은 결과를 DOM API로 만든다.
         doc.head.replaceChildren(
           ...[...parseHTML(html).document.head.childNodes].map((node) => doc.importNode(node, true)),
@@ -172,13 +173,13 @@ test('non-scholarly pages never start the soft-navigation polling interval', () 
 
 // ── 2.4(PLAN.md S3, S10): 상세 페이지는 콘텐츠 스크립트가 같은 출처로만 가져와 DOMParser로 읽는다 ──
 const DCOLLECTION_DETAIL = fs.readFileSync('e2e/fixtures/dcollection.html', 'utf8');
-function startOn(html, url) {
+function startOn(html: string, url: string) {
   loadDocument(html, url);
-  const messages = [];
+  const messages: Loose[] = [];
   vi.stubGlobal('chrome', {
     runtime: {
       id: 'arbitrary-local-id',
-      sendMessage(message, cb) {
+      sendMessage(message: Loose, cb?: () => void) {
         messages.push(message);
         cb?.();
       },
@@ -190,12 +191,15 @@ function startOn(html, url) {
   startPaperContent();
   return messages;
 }
-function click(selector) {
-  document.querySelector(selector).dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+function click(selector: string) {
+  document.querySelector(selector)?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
 }
 
 test('dCollection list click fetches the same-origin detail page and sends its metadata', async () => {
-  const fetchMock = vi.fn(async () => ({ ok: true, text: async () => DCOLLECTION_DETAIL }));
+  const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => ({
+    ok: true,
+    text: async () => DCOLLECTION_DETAIL,
+  }));
   vi.stubGlobal('fetch', fetchMock);
   const messages = startOn(
     '<html><head><title>dCollection 검색</title></head><body><ul><li><a id="pdf" href="/public_resource/pdf/200000611177_20260616105509.pdf">원문보기</a></li></ul></body></html>',
@@ -205,8 +209,8 @@ test('dCollection list click fetches the same-origin detail page and sends its m
   await vi.waitFor(() =>
     assert.ok(messages.some((m) => m.context && m.context.pageUrl.endsWith('/srch/srchDetail/200000611177'))),
   );
-  assert.equal(fetchMock.mock.calls[0][0], 'https://scholar.dcollection.net/srch/srchDetail/200000611177');
-  assert.equal(fetchMock.mock.calls[0][1].credentials, 'same-origin');
+  assert.equal(fetchMock.mock.calls[0]?.[0], 'https://scholar.dcollection.net/srch/srchDetail/200000611177');
+  assert.equal(fetchMock.mock.calls[0]?.[1]?.credentials, 'same-origin');
   const enriched = messages.find(
     (m) => m.context && m.context.pageUrl.endsWith('/srch/srchDetail/200000611177'),
   ).context;
@@ -219,7 +223,10 @@ test('dCollection list click fetches the same-origin detail page and sends its m
 });
 
 test('detail pages on another origin are never fetched, and oversized responses are ignored', async () => {
-  const fetchMock = vi.fn(async () => ({ ok: true, text: async () => 'x'.repeat(2_000_001) }));
+  const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => ({
+    ok: true,
+    text: async () => 'x'.repeat(2_000_001),
+  }));
   vi.stubGlobal('fetch', fetchMock);
   // RISS 목록에서 다른 출처의 상세 링크: 가져오지 않는다
   let messages = startOn(
@@ -246,7 +253,7 @@ test('detail pages on another origin are never fetched, and oversized responses 
 });
 
 // ── 2.11(PLAN.md S10): 쿠키를 싣는 상세 페이지 요청을 더 좁힌다 ──
-function rissRow(detailHref) {
+function rissRow(detailHref: string) {
   return `<html><head><title>RISS 검색</title></head><body><div class="srchResultListW"><ul><li>
       <p class="title"><a href="${detailHref}">백제 토기 연구</a></p>
       <p class="etc"><span>홍길동</span><span>백제학회</span><span>2024</span></p>
@@ -255,7 +262,10 @@ function rissRow(detailHref) {
 }
 
 test('a RISS row link to a same-origin non-detail path is never fetched with cookies', async () => {
-  const fetchMock = vi.fn(async () => ({ ok: true, text: async () => DCOLLECTION_DETAIL }));
+  const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => ({
+    ok: true,
+    text: async () => DCOLLECTION_DETAIL,
+  }));
   vi.stubGlobal('fetch', fetchMock);
   startOn(rissRow('/member/logout.do?next=DetailView.do&p_mat_type=1'), 'https://www.riss.kr/search/Search.do?query=x');
   click('#dl');

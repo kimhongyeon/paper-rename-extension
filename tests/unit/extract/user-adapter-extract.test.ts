@@ -74,4 +74,9 @@ describe('학습한 어댑터로 읽기(5.5)', () => {
     setPageUserAdapter(HOST, { fields: { title: [{ selector: 'h2', pattern: '(.+)+$' }] } });
     expect(extractPaperMetadata(page('journal-b'), URL_B).titleMain).toBe('한빛학회 전자저널');
   });
+
+  it('"권호" 칸 하나를 권으로 배워도 권·호를 나눠 읽는다(통째로 넣어 표 라벨 값을 덮지 않는다)', () => {
+    setPageUserAdapter(HOST, { ...LEARNED, labels: { ...LEARNED.labels, 권호: 'volume' } });
+    expect(extractPaperMetadata(page('journal-b'), URL_B)).toMatchObject({ volume: '14', issue: '1' });
+  });
 });

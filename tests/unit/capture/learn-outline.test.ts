@@ -120,4 +120,17 @@ describe('고른 번호 → 어댑터', () => {
       reason: 'nothing-found',
     });
   });
+
+  it('같은 요소를 두 칸에 고르면 앞 칸에만 쓴다(부제를 호로도 고른 경우)', () => {
+    const a = page('journal-a');
+    const outline = buildOutline(a);
+    const subtitle = indexOf(outline, '경상도 사례를 중심으로');
+    const built = buildLearnedAdapter(a, outline, {
+      title: [indexOf(outline, '조선 후기 읍성 축조와 지방 재정')],
+      subtitle: [subtitle],
+      issue: [subtitle],
+    });
+    expect(built.ok && built.adapter.fields?.issue).toBeUndefined();
+    expect(built.ok && built.preview.issue).toBeUndefined();
+  });
 });

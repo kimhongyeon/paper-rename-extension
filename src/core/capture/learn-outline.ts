@@ -170,10 +170,14 @@ export type BuiltAdapter =
 export function buildLearnedAdapter(doc: Document, outline: PageOutline, picks: LearnPicks): BuiltAdapter {
   const fields: Record<string, FieldRule[]> = {};
   const labels: Record<string, LearnableField> = {};
+  // 요소 하나는 칸 하나에만 쓴다(5.5 평가: 모델이 부제 요소를 '호'로도 골랐다). LEARNABLE_FIELDS 순서(제목·부제·저자 …)가 앞선다.
+  const used = new Set<number>();
   for (const field of LEARNABLE_FIELDS) {
-    const chosen = (picks[field] ?? [])
-      .filter((index) => Number.isInteger(index) && index >= 0 && index < outline.elements.length)
-      .map((index) => outline.elements[index] as Element);
+    const indexes = (picks[field] ?? []).filter(
+      (index) => Number.isInteger(index) && index >= 0 && index < outline.elements.length && !used.has(index),
+    );
+    indexes.forEach((index) => used.add(index));
+    const chosen = indexes.map((index) => outline.elements[index] as Element);
     if (!chosen.length) continue;
     const many = field === 'author' && chosen.length > 1;
     const label = many ? '' : cleanLabel(labelFor(chosen[0] as Element));

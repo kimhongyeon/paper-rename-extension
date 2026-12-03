@@ -15,6 +15,7 @@ import {
   parseYear,
   q,
   qAll,
+  parseVolumeIssue,
   textOf,
   type ParentNodeLike,
 } from '../text';
@@ -100,9 +101,22 @@ function fieldsFromValues(value: (field: AdapterField) => string, text: TextRule
   if (publisher) out.publisher = text.cleanName(publisher);
   const year = parseYear(value('year'));
   if (year) out.year = year;
-  for (const field of ['volume', 'issue'] as const) {
-    const v = value(field);
-    if (v) out[field] = v;
+  // 권·호: 숫자 하나("12", "3-1")면 그대로, "제12권 제3호"·"Vol. 18, No. 2" 같은 글이면 나눠 읽는다(5.5: 학습한 규칙이
+  // "권호" 칸 하나를 권으로 고르면 통째로 들어가 표 라벨이 나눠 읽은 값을 덮었다). 숫자가 없는 글은 버린다.
+  const plain = (v: string) => /^[\dA-Za-z.-]{1,12}$/.test(v);
+  const volumeText = value('volume');
+  const issueText = value('issue');
+  if (volumeText && plain(volumeText)) out.volume = volumeText;
+  else if (/\d/.test(volumeText)) {
+    const parsed = parseVolumeIssue(volumeText);
+    if (parsed.volume) out.volume = parsed.volume;
+    if (parsed.issue && !issueText) out.issue = parsed.issue;
+  }
+  if (issueText && plain(issueText)) out.issue = issueText;
+  else if (/\d/.test(issueText)) {
+    const parsed = parseVolumeIssue(issueText);
+    const issue = parsed.issue || parsed.volume;
+    if (issue) out.issue = issue;
   }
   const page = value('page');
   if (page) Object.assign(out, parsePages(page));

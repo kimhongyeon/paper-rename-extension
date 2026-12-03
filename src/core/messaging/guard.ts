@@ -11,13 +11,15 @@ import {
   type SenderLike,
 } from '../match/trust';
 import { isReportFrameUrl } from '../sites/report-frame';
-import { PAPER_MESSAGES, REPORT_MESSAGES } from './messages';
+import { LLM_MESSAGES, PAPER_MESSAGES, REPORT_MESSAGES } from './messages';
 
 /** 페이로드 크기 상한. 정상 페이지에서는 나올 수 없는 크기만 거른다. */
 export const PAYLOAD_LIMITS = {
   URL: 4096,
   TEXT: 2000,
   AUTHORS: 300,
+  /** llm-run의 입력(JSON 글자 수). 작업이 자기 스키마로 다시 본다(5.1) */
+  LLM_INPUT: 50_000,
 } as const;
 
 type Sender = 'content' | 'extension-page';
@@ -34,6 +36,9 @@ const ACCEPTED: Record<string, Sender> = {
   [REPORT_MESSAGES.PAGE_READY]: 'content',
   [REPORT_MESSAGES.REPORT_METADATA_EXTRACTED]: 'content',
   [REPORT_MESSAGES.EMINWON_CONTEXT_REQUEST]: 'content',
+  // 5.1: LLM은 확장 페이지(팝업·옵션)의 버튼으로만 부른다. 콘텐츠 스크립트는 부르지 못한다(11.3).
+  [LLM_MESSAGES.STATUS]: 'extension-page',
+  [LLM_MESSAGES.RUN]: 'extension-page',
 };
 
 /** 보고서 쪽 콘텐츠 메시지: 보고서 프레임에서 온 것만 받는다(보고서 콘텐츠 스크립트는 거기서만 돈다). */
@@ -134,6 +139,23 @@ export function guardMessage(message: unknown, sender: SenderLike, runtimeId: st
         return { ok: false, reason: 'bad-payload' };
       if (!hasSaneFields(message.edits, [])) return { ok: false, reason: 'bad-payload' };
       return { ok: true, message: { type: message.type, target, edits: message.edits } };
+    }
+    case LLM_MESSAGES.STATUS:
+      return { ok: true, message: { type: message.type } };
+    case LLM_MESSAGES.RUN: {
+      const { task, input, prefer } = message;
+      if (typeof task !== 'string' || !/^[a-z0-9-]{1,64}$/.test(task)) return { ok: false, reason: 'bad-payload' };
+      if (prefer !== undefined && prefer !== 'default' && prefer !== 'external')
+        return { ok: false, reason: 'bad-payload' };
+      let size: number;
+      try {
+        size = JSON.stringify(input ?? null).length;
+      } catch {
+        return { ok: false, reason: 'bad-payload' };
+      }
+      if (size > PAYLOAD_LIMITS.LLM_INPUT) return { ok: false, reason: 'bad-payload' };
+      // 실행 계기(trigger)는 받지 않는다. 처리하는 쪽이 늘 사용자 실행으로 부른다.
+      return { ok: true, message: { type: message.type, task, input, ...(prefer ? { prefer } : {}) } };
     }
     case PAPER_MESSAGES.GET_TAB_PAGE_INFO:
       if (!Number.isInteger(message.tabId)) return { ok: false, reason: 'bad-payload' };

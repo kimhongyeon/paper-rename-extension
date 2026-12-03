@@ -33,9 +33,18 @@ export interface BackgroundSide {
   registerListeners(): void;
 }
 
+/** 다운로드 이름을 정하는 두 쪽 */
+export type DownloadSideName = 'paper' | 'report';
+
+/** 메시지만 받는 쪽(5.1의 LLM). 다운로드 결정에는 끼지 않는다(PLAN.md 11.2) */
+export interface MessageSide {
+  onMessage(message: unknown, sender: unknown, sendResponse: SendResponse): boolean | void;
+}
+
 export interface Sides {
   paper: BackgroundSide;
   report: BackgroundSide;
+  llm?: MessageSide;
 }
 
 /**
@@ -55,8 +64,8 @@ export function decideFilename(
   sides: Sides,
   deadlineMs: number = LISTENER_DEADLINE_MS,
 ): Promise<FilenameSuggestion | undefined> {
-  const order: (keyof Sides)[] = isReportFirst(item) ? ['report', 'paper'] : ['paper', 'report'];
-  const results: Partial<Record<keyof Sides, FilenameSuggestion | undefined>> = {};
+  const order: DownloadSideName[] = isReportFirst(item) ? ['report', 'paper'] : ['paper', 'report'];
+  const results: Partial<Record<DownloadSideName, FilenameSuggestion | undefined>> = {};
   const pick = () => {
     for (const side of order) {
       const suggestion = results[side];
@@ -115,7 +124,7 @@ export function createActionState(api: ExtensionApi) {
     api.action?.setTitle?.({ title: actionTitle(off) });
   };
   return {
-    report: (side: keyof Sides, value: boolean) => {
+    report: (side: DownloadSideName, value: boolean) => {
       enabled[side] = value;
       apply();
     },
@@ -158,7 +167,8 @@ export function startBackground(api: ExtensionApi, sides: Sides): void {
     if (!guarded.ok) return false;
     const side = messageSide(guarded.message);
     if (!side) return false;
-    return sides[side].onMessage(guarded.message, sender, sendResponse) === true;
+    const handler = side === 'llm' ? sides.llm : sides[side];
+    return handler?.onMessage(guarded.message, sender, sendResponse) === true;
   });
   sides.paper.registerListeners();
   sides.report.registerListeners();

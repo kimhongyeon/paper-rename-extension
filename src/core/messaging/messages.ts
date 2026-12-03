@@ -6,6 +6,7 @@
 
 export const PAPER_MESSAGE_PREFIX = 'paper-rename-';
 export const REPORT_MESSAGE_PREFIX = 'arch-report-';
+export const LLM_MESSAGE_PREFIX = 'llm-';
 
 /** 논문 쪽 메시지(원본 legacy-paper/src/constants.js의 MESSAGES). */
 export const PAPER_MESSAGES = {
@@ -46,15 +47,24 @@ export const REPORT_MESSAGES = {
   EMINWON_GET_CONTEXTS: 'arch-report-eminwon-get-contexts',
 } as const;
 
+/** LLM 메시지(PLAN.md 11.3, 5.1). 팝업·옵션(확장 페이지) → 백그라운드만. 콘텐츠 스크립트는 LLM을 직접 부르지 않는다 */
+export const LLM_MESSAGES = {
+  /** 쓸 수 있는지. 응답 LlmStatus */
+  STATUS: 'llm-status',
+  /** 작업 실행. `{ task, input, prefer? }` → `{ ok: true, value, provider } | { ok: false, reason }` */
+  RUN: 'llm-run',
+} as const;
+
 export type PaperMessageType = (typeof PAPER_MESSAGES)[keyof typeof PAPER_MESSAGES];
 export type ReportMessageType = (typeof REPORT_MESSAGES)[keyof typeof REPORT_MESSAGES];
 
 /** 메시지가 어느 쪽 것인지 접두사로 정한다. 모르는 메시지면 null. */
-export function messageSide(message: unknown): 'paper' | 'report' | null {
+export function messageSide(message: unknown): 'paper' | 'report' | 'llm' | null {
   if (!message || typeof message !== 'object') return null;
   const type = (message as { type?: unknown }).type;
   if (typeof type !== 'string') return null;
   if (type.startsWith(PAPER_MESSAGE_PREFIX)) return 'paper';
   if (type.startsWith(REPORT_MESSAGE_PREFIX)) return 'report';
+  if (type.startsWith(LLM_MESSAGE_PREFIX)) return 'llm';
   return null;
 }

@@ -1,0 +1,40 @@
+// llm-run 메시지 처리(PLAN.md 11.3, 5.1): 작업을 찾고, 입력을 그 작업의 스키마로 보고, 사용자 실행으로 LlmClient를 부르고,
+// 후처리한다. 실행 계기(trigger)는 메시지에서 읽지 않는다: 확장 페이지의 버튼으로만 오는 메시지라 늘 'user'다.
+import type { LlmClient, LlmFailureReason } from './client';
+import type { LlmProviderId } from './provider';
+import type { LlmTask } from './tasks/task';
+
+export type LlmRunReason = LlmFailureReason | 'unknown-task' | 'invalid-input';
+export type LlmRunResponse =
+  { ok: true; value: unknown; provider: LlmProviderId } | { ok: false; reason: LlmRunReason };
+
+export interface LlmRunPayload {
+  task: string;
+  input: unknown;
+  prefer?: 'default' | 'external';
+}
+
+export async function runLlmTask(
+  client: LlmClient,
+  tasks: readonly LlmTask[],
+  payload: LlmRunPayload,
+  signal?: AbortSignal,
+): Promise<LlmRunResponse> {
+  const task = tasks.find((candidate) => candidate.name === payload.task);
+  if (!task) return { ok: false, reason: 'unknown-task' };
+  const input = task.input.safeParse(payload.input);
+  if (!input.success) return { ok: false, reason: 'invalid-input' };
+  const result = await client.generateObject({
+    task: task.name,
+    trigger: 'user',
+    schema: task.output,
+    system: task.system,
+    prompt: task.buildPrompt(input.data),
+    ...(payload.prefer ? { prefer: payload.prefer } : {}),
+    ...(signal ? { signal } : {}),
+  });
+  if (!result.ok) return result;
+  const value = task.postProcess ? task.postProcess(result.value, input.data) : result.value;
+  if (value === null || value === undefined) return { ok: false, reason: 'invalid-output' };
+  return { ok: true, value, provider: result.provider };
+}

@@ -9,6 +9,7 @@ import { vi } from 'vitest';
 import { createActionState, startBackground } from '../../src/core/background/start';
 import { createPaperBackground } from '../../src/core/background/paper-background';
 import { createReportBackground } from '../../src/core/background/report-background';
+import type { MessageSide } from '../../src/core/background/start';
 
 /** 테스트가 읽는 모양이 제각각인 값(메시지 응답, 저장값, 다운로드 제안, 리스너 인자) */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- 위 이유. 모의 객체 경계에서만 쓴다.
@@ -29,6 +30,8 @@ export interface WorkerOptions {
   asyncStorage?: boolean;
   noSession?: boolean;
   fastTimeouts?: boolean;
+  /** 5.1: LLM 쪽(llm-status·llm-run)을 넣는다. 없으면 엔트리포인트처럼 받지 않는다 */
+  llm?: MessageSide;
 }
 
 const realSetTimeout = globalThis.setTimeout;
@@ -191,13 +194,15 @@ export function createWorker(options: WorkerOptions = {}) {
   const actionState = createActionState(chrome);
   const paper = createPaperBackground({ onEnabledChange: (enabled) => actionState.report('paper', enabled) });
   const report = createReportBackground({ onEnabledChange: (enabled) => actionState.report('report', enabled) });
-  startBackground(chrome, { paper, report });
+  startBackground(chrome, { paper, report, ...(options.llm ? { llm: options.llm } : {}) });
 
   // 실제 크롬의 발신자 모양을 채운다(PLAN.md S9의 관문이 본다).
   // - 콘텐츠 메시지: 같은 확장 ID, 탭, 그리고 프레임 주소 = 페이로드가 밝힌 페이지 주소(콘텐츠 스크립트는 자기 위치를 보낸다)
   // - 팝업·진단 메시지(탭 없음): 확장 페이지 주소
   // 테스트가 sender를 직접 주면 빠진 필드만 채운다(공격 시나리오는 url을 직접 준다).
   const EXTENSION_PAGE_TYPES = new Set([
+    'llm-status',
+    'llm-run',
     'paper-rename-get-tab-page-info',
     'paper-rename-set-user-edits',
     'paper-rename-get-download-diagnostics',

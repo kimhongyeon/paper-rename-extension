@@ -3,7 +3,13 @@
 import { describe, expect, it } from 'vitest';
 import { PAGE_TEXT_MAX_CHARS, capText } from '../../../src/core/config/limits';
 import { findPdfName, isFilenameForbidden, isLineBreak } from '../../../src/core/text/pdf-name';
-import * as metadata from '../../../src/legacy/paper/metadata';
+import { normalizeSpaces } from '../../../src/core/extract/text';
+import {
+  removeAffiliationParens,
+  removeNonKoreanParen,
+  splitAuthors,
+  splitTitle,
+} from '../../../src/core/locale/ko/text';
 import * as extractors from '../../../src/core/extract/report/page-extractors';
 
 const ORIGINAL = {
@@ -78,18 +84,14 @@ describe('원본 정규식과 같은 결과', () => {
 
   it('removeAffiliationParens = 원본 소속 괄호 치환', () => {
     forEachRandom((text) => {
-      expect(metadata.removeAffiliationParens(text), JSON.stringify(text)).toBe(
-        text.replace(ORIGINAL.affiliation, ' '),
-      );
+      expect(removeAffiliationParens(text), JSON.stringify(text)).toBe(text.replace(ORIGINAL.affiliation, ' '));
     });
   });
 
   it('removeNonKoreanParen = 원본 비한글 괄호 제거', () => {
     forEachRandom((text) => {
-      const normalized = metadata.normalizeSpaces(text);
-      expect(metadata.removeNonKoreanParen(text), JSON.stringify(text)).toBe(
-        normalized.replace(ORIGINAL.nonKoreanParen, ''),
-      );
+      const normalized = normalizeSpaces(text);
+      expect(removeNonKoreanParen(text), JSON.stringify(text)).toBe(normalized.replace(ORIGINAL.nonKoreanParen, ''));
     });
   });
 });
@@ -129,9 +131,9 @@ describe('큰 공격 입력에서 빨리 끝난다', () => {
   });
 
   it('닫히지 않은 괄호가 많은 저자·기관 문자열', () => {
-    expect(timed(() => metadata.splitAuthors(`${big('(')}대학`))).toBeLessThan(FAST_MS);
-    expect(timed(() => metadata.removeNonKoreanParen(big('(a')))).toBeLessThan(FAST_MS);
-    expect(timed(() => metadata.splitTitle(`${big('a = ')}x`))).toBeLessThan(FAST_MS);
+    expect(timed(() => splitAuthors(`${big('(')}대학`))).toBeLessThan(FAST_MS);
+    expect(timed(() => removeNonKoreanParen(big('(a')))).toBeLessThan(FAST_MS);
+    expect(timed(() => splitTitle(`${big('a = ')}x`))).toBeLessThan(FAST_MS);
   });
 
   it('capText는 상한에서 자른다', () => {

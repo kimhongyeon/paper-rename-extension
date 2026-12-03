@@ -1,17 +1,14 @@
 // 4.10(PLAN.md 10.4): 아카데미아. 픽스처(tests/fixtures/paper/academia.html)는 실제 논문 화면의 모양(V13)을 따라 손으로 만든 것이다.
 import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import * as metadata from '../../../src/legacy/paper/metadata';
+import { extractPaperMetadata } from '../../../src/core/extract/paper-document';
+import { isAcademicListPage } from '../../../src/core/sites/paper-source';
 import { findAdapter, isOutsideDetailPages } from '../../../src/core/sites/adapter-match';
 import { isKnownAcademicSite } from '../../../src/core/sites/site-policy';
 import { siteForHost } from '../../../src/core/sites/registry';
 import { createPaperControlReader } from '../../../src/core/capture/paper-capture';
 import { reportFilenameFromUrl } from '../../../src/core/format/file-name-parts';
 
-const legacy = metadata as unknown as {
-  extractFromDocumentPipeline(doc: Document, url: string): Record<string, unknown>;
-  isAcademicListPage(url: string, source?: string): boolean;
-};
 const html = fs.readFileSync('tests/fixtures/paper/academia.html', 'utf8');
 const doc = () => new DOMParser().parseFromString(html, 'text/html');
 const WORK = 'https://www.academia.edu/150000001/Graph_neural_networks_for_coastal_sediment_transport_modelling';
@@ -27,7 +24,7 @@ describe('아카데미아 등록', () => {
 
 describe('아카데미아 논문 화면', () => {
   it('제목 h1, 머리의 "연도, 학술지" 줄, Paper details의 DOI를 읽고, 올린 사람 이름은 저자로 읽지 않는다', () => {
-    expect(legacy.extractFromDocumentPipeline(doc(), WORK)).toMatchObject({
+    expect(extractPaperMetadata(doc(), WORK)).toMatchObject({
       titleMain: 'Graph neural networks for coastal sediment transport modelling',
       journalName: 'Coastal Engineering Letters',
       year: '2025',
@@ -38,9 +35,7 @@ describe('아카데미아 논문 화면', () => {
   });
 
   it('비슷한 논문 칸의 연도·학술지·DOI를 섞지 않는다', () => {
-    expect(JSON.stringify(legacy.extractFromDocumentPipeline(doc(), WORK))).not.toMatch(
-      /Ocean Modelling|OM\.2021|2021/,
-    );
+    expect(JSON.stringify(extractPaperMetadata(doc(), WORK))).not.toMatch(/Ocean Modelling|OM\.2021|2021/);
   });
 });
 
@@ -55,11 +50,11 @@ describe('www의 /<번호>/… 화면만 논문 화면이다', () => {
     ['https://uci.academia.edu/150000001/x', true],
   ])('%s: 논문 화면 아님 %s', (url, outside) => {
     expect(isOutsideDetailPages(url)).toBe(outside);
-    expect(legacy.isAcademicListPage(url)).toBe(outside);
+    expect(isAcademicListPage(url)).toBe(outside);
   });
 
   it('프로필 화면에서는 같은 문서라도 서지를 짓지 않는다', () => {
-    expect(legacy.extractFromDocumentPipeline(doc(), 'https://independent.academia.edu/MiraHalden').titleMain).toBe('');
+    expect(extractPaperMetadata(doc(), 'https://independent.academia.edu/MiraHalden').titleMain).toBe('');
   });
 });
 

@@ -2,7 +2,7 @@
 // 픽스처의 head는 실제 화면의 메타 태그·JSON-LD 그대로이고 body는 줄였다.
 import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import * as metadata from '../../../src/legacy/paper/metadata';
+import { extractPaperMetadata } from '../../../src/core/extract/paper-document';
 import { isScholarlyPage } from '../../../src/core/extract/scholarly';
 import { BUILTIN_PAPER_PRESETS } from '../../../src/core/format/presets';
 import { renderPaperPresetText } from '../../../src/core/format/render';
@@ -11,9 +11,6 @@ import { findAdapter } from '../../../src/core/sites/adapter-match';
 import { fromPaperMetadata, toPaperMetadata } from '../../../src/core/model/convert';
 import { parseHighwireMetaTags } from '../../../src/core/extract/standard/meta-tags';
 
-const legacy = metadata as unknown as {
-  extractFromDocumentPipeline(doc: Document, url: string): Record<string, unknown>;
-};
 const REPORT_URL = 'https://heripo.app/basecamp?reportId=4038a7c8-2073-4b8e-b268-54b27d141cfe';
 const PAPER_URL = 'https://heripo.app/basecamp?paperSearch=1&kciPaper=ART003324444';
 const defaultPreset = BUILTIN_PAPER_PRESETS[0] as Template;
@@ -25,7 +22,7 @@ function load(name: string) {
 
 describe('헤리포 보고서 상세', () => {
   const doc = load('report');
-  const meta = legacy.extractFromDocumentPipeline(doc, REPORT_URL);
+  const meta = extractPaperMetadata(doc, REPORT_URL);
   it('citation_* 태그로 제목·기관·연도를 읽는다(og:title "heripo"·문서 제목 "베이스캠프 | heripo"는 쓰지 않는다)', () => {
     expect(meta).toMatchObject({
       titleMain: '부여 화지산 백제과원 및 둘레길조성사업부지 내 유적',
@@ -49,7 +46,7 @@ describe('헤리포 보고서 상세', () => {
 
 describe('헤리포 논문 상세(KCI 논문)', () => {
   const doc = load('paper');
-  const meta = legacy.extractFromDocumentPipeline(doc, PAPER_URL);
+  const meta = extractPaperMetadata(doc, PAPER_URL);
   it('제목의 " - 부제 -"를 나누고 학술지·권·쪽을 읽는다. "KCI에서 논문 보기" 링크로 출처를 KCI라고 하지 않는다', () => {
     expect(meta).toMatchObject({
       titleMain: '백제 사비시기 왕실 헌향의례(獻香儀禮)에 관한 시론적 고찰',
@@ -78,8 +75,8 @@ describe('헤리포 논문 상세(KCI 논문)', () => {
 // 헤리포만의 규칙이 아니다. 표시는 메타데이터의 documentType 'report'로 콘텐츠 → 백그라운드에 간다(파일명만 이것을 본다).
 describe('보고서 표시(citation_technical_report_*)', () => {
   it('보고서 상세는 documentType이 report, 논문 상세는 표시가 없다', () => {
-    expect(legacy.extractFromDocumentPipeline(load('report'), REPORT_URL).documentType).toBe('report');
-    expect(legacy.extractFromDocumentPipeline(load('paper'), PAPER_URL).documentType).toBeUndefined();
+    expect(extractPaperMetadata(load('report'), REPORT_URL).documentType).toBe('report');
+    expect(extractPaperMetadata(load('paper'), PAPER_URL).documentType).toBeUndefined();
   });
   it('citation_technical_report_institution을 읽는다(citation_publisher가 없으면 발행기관으로)', () => {
     const doc = new DOMParser().parseFromString(
@@ -87,7 +84,7 @@ describe('보고서 표시(citation_technical_report_*)', () => {
       'text/html',
     );
     expect(parseHighwireMetaTags(doc)).toMatchObject({ reportInstitution: '기관' });
-    expect(legacy.extractFromDocumentPipeline(doc, 'https://heripo.app/basecamp?reportId=1')).toMatchObject({
+    expect(extractPaperMetadata(doc, 'https://heripo.app/basecamp?reportId=1')).toMatchObject({
       publisher: '기관',
       documentType: 'report',
     });
@@ -98,7 +95,7 @@ describe('보고서 표시(citation_technical_report_*)', () => {
         '<meta name="citation_technical_report_institution" content="기관">',
       'text/html',
     );
-    const meta = legacy.extractFromDocumentPipeline(doc, 'https://heripo.app/basecamp?reportId=1');
+    const meta = extractPaperMetadata(doc, 'https://heripo.app/basecamp?reportId=1');
     expect(meta.documentType).toBeUndefined();
     expect(meta.thesisInstitution).toBe('대학');
   });

@@ -60,6 +60,34 @@ export function isLikelyViewerDownload(downloadItem: DownloadLike | null | undef
   return /(?:viewer|view|download|down|file|pdf|riss|kci|원문|다운로드)/i.test(text);
 }
 
+/** dCollection 주소에서 항목 번호를 뽑는다. 원본: legacy-paper/src/background.js(2.4에서 legacy metadata로, 4.14에 여기로 옮김, 본문 그대로). */
+export function extractDcollectionId(urlText: unknown): string {
+  if (!urlText) {
+    return '';
+  }
+  const raw = String(urlText);
+  // 경로 패턴은 dCollection 주소에서만 본다. RISS 상세(/search/detail/DetailView.do)까지
+  // "DetailView"라는 같은 ID로 묶여 서로 다른 논문이 섞이던 문제가 있었다.
+  let host = '';
+  try {
+    host = new URL(raw).hostname;
+  } catch {
+    // 상대 주소 등 해석할 수 없는 값은 호스트 없이(dCollection일 수도 있는 것으로) 본다.
+  }
+  const dcollectionHost = !host || /dcollection|dcoll/i.test(host);
+  const inlineMatch =
+    raw.match(/(?:streamdocsId|sItemId)[=;:'"]+([A-Za-z0-9_-]+)/i) ||
+    raw.match(/orgView\(\s*['"]?([A-Za-z0-9_-]+)/i) ||
+    raw.match(/\/public_resource\/pdf\/([A-Za-z0-9_-]+?)(?:[_.]|$)/i) ||
+    (dcollectionHost &&
+      raw.match(/\/(?:srch\/srchDetail|common\/orgView|search\/detail|public_resource\/detail)\/([A-Za-z0-9_-]+)/i)) ||
+    (dcollectionHost && raw.match(/\/handler\/[^/]+\/([A-Za-z0-9_-]+)/i));
+  if (inlineMatch) {
+    return inlineMatch[1] ?? '';
+  }
+  return '';
+}
+
 /**
  * 주소에서 논문 ID를 뽑는다(같은 논문인지 비교하는 데 쓴다).
  * @param extractDcollectionId dCollection 주소의 항목 번호를 뽑는 함수(metadata 모듈의 것을 넘긴다)

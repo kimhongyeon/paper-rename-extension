@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { parseScholarResultRow } from '../../../src/legacy/paper/metadata';
+import { parseScholarResultRow } from '../../../src/core/extract/sites/result-rows';
 import { scholarListRowFor } from '../../../src/core/extract/sites/scholar-row';
 import { legacyIsGoogleScholarHost, legacyParseScholarResultRow } from '../../helpers/legacy-scholar-rules';
 

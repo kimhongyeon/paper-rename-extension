@@ -81,10 +81,8 @@ describe('detectPageLanguage: 학술지·발행기관', () => {
 
 describe('4.5: 파이프라인이 사이트 어댑터를 넘긴다', () => {
   const pipeline = async (url: string) => {
-    const metadata = (await import('../../../src/legacy/paper/metadata')) as unknown as {
-      extractFromDocumentPipeline(d: Document, u: string): Record<string, unknown>;
-    };
-    return metadata.extractFromDocumentPipeline(
+    const { extractPaperMetadata } = await import('../../../src/core/extract/paper-document');
+    return extractPaperMetadata(
       doc(
         '<html lang="en"><meta name="citation_title" content="Roman Concrete"><meta name="citation_author" content="Smith, John"></html>',
       ),

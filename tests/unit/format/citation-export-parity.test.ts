@@ -5,14 +5,11 @@ import { describe, expect, it } from 'vitest';
 import { renderPaperBibtex, renderPaperRis } from '../../../src/core/format/paper-export';
 import { renderReportCitation } from '../../../src/core/format/render';
 import { renderFullCitation } from '../../helpers/legacy-paper-citation';
-import * as metadata from '../../../src/legacy/paper/metadata';
+import { extractPaperMetadata } from '../../../src/core/extract/paper-document';
 
 type Meta = Record<string, unknown>;
-const legacyMetadata = metadata as unknown as {
-  extractFromDocumentPipeline(doc: Document, url: string): Meta;
-};
 const extract = (html: string, url: string) =>
-  legacyMetadata.extractFromDocumentPipeline(new DOMParser().parseFromString(html, 'text/html'), url);
+  extractPaperMetadata(new DOMParser().parseFromString(html, 'text/html'), url);
 const fixture = (name: string, url: string) => extract(fs.readFileSync(`e2e/fixtures/${name}.html`, 'utf8'), url);
 const thesis = (degree: string) =>
   extract(

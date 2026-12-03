@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { siteForHost } from '../../../src/core/sites/registry';
 import { isKnownAcademicSite } from '../../../src/core/sites/site-policy';
 import { adapterFromDocument, findAdapter } from '../../../src/core/sites/adapter-match';
-import * as metadata from '../../../src/legacy/paper/metadata';
+import { extractPaperMetadata } from '../../../src/core/extract/paper-document';
 import { BUILTIN_ADAPTERS } from '../../../src/core/sites/adapters';
 
 describe('헤리포 등록', () => {
@@ -32,7 +32,6 @@ describe('등록 사이트의 화면은 다른 사이트로 가는 링크로 출
         '</body></html>',
       'text/html',
     );
-  const legacy = metadata as unknown as { extractFromDocumentPipeline(doc: Document, url: string): { source: string } };
 
   it.each([
     ['https://heripo.app/basecamp?paperSearch=1&kciPaper=ART003324444', 'heripo'],
@@ -40,7 +39,7 @@ describe('등록 사이트의 화면은 다른 사이트로 가는 링크로 출
   ])('%s', (url, id) => {
     expect(adapterFromDocument(kciLinkPage(), url)).toBeUndefined();
     expect(findAdapter(url, kciLinkPage())?.id).toBe(id);
-    expect(legacy.extractFromDocumentPipeline(kciLinkPage(), url).source).not.toBe('KCI');
+    expect(extractPaperMetadata(kciLinkPage(), url).source).not.toBe('KCI');
   });
 
   it('등록하지 않은 주소(불투명 프록시)는 예전처럼 링크로 정한다', () => {

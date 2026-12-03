@@ -9,7 +9,7 @@ import { createPaperBackground } from '../../../src/core/background/paper-backgr
 import * as citation from '../../helpers/legacy-paper-citation';
 import { CONTEXT_TTL_MS } from '../../../src/core/config/timing';
 import * as filename from '../../helpers/legacy-paper-filename';
-import * as metadata from '../../../src/legacy/paper/metadata';
+import { blankMetadata } from '../../../src/core/extract/paper-metadata';
 import { renderPaperBibtex, renderPaperRis } from '../../../src/core/format/paper-export';
 
 void citation;
@@ -235,7 +235,7 @@ it('background ignores blank viewer contexts', () => {
   );
   background.rememberContext(
     {
-      metadata: metadata.blankMetadata('RISS', 'https://viewer.riss.kr'),
+      metadata: blankMetadata('RISS', 'https://viewer.riss.kr'),
       pageUrl: 'https://viewer.riss.kr',
       capturedAt: now + 1000,
     },

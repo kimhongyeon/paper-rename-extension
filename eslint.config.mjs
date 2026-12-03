@@ -55,11 +55,9 @@ export default tseslint.config(
     },
   },
   {
-    // 1단계에서 그대로 옮긴 코드. 2~4단계에서 해소하며 줄여 간다.
-    // 코드를 고치지 않고 옮기는 것이 원칙이라 원본에 있던 문제는 경고로만 남긴다.
-    // tests/helpers/legacy-site-rules: 4.6 전 legacy 사이트 판정을 그대로 얼려 둔 사본.
+    // 1단계에서 그대로 옮긴 테스트와 얼려 둔 legacy 판정 사본(tests/helpers/legacy-*-rules). 원본에 있던 문제는 경고로만 남긴다.
+    // 4.14: src/legacy를 지워 제품 코드에는 이 완화가 없다.
     files: [
-      'src/legacy/**',
       'tests/legacy/**',
       'tests/helpers/legacy-site-rules.ts',
       'tests/helpers/legacy-report-rules.ts',
@@ -76,13 +74,6 @@ export default tseslint.config(
       'prefer-const': 'warn',
       // 파일명에서 제어 문자를 지우는 정규식이 의도적으로 쓴다.
       'no-control-regex': 'off',
-    },
-  },
-  {
-    // 2.19(2단계 완료 기준): 제품 코드에는 빈 catch를 두지 않는다. 비워 둘 때는 이유를 주석으로 적는다.
-    files: ['src/legacy/**'],
-    rules: {
-      'no-empty': ['error', { allowEmptyCatch: false }],
     },
   },
   {

@@ -1,7 +1,7 @@
 // 논문 페이지의 콘텐츠 스크립트 런타임: 켜짐 확인, 페이지 판정, 서지 모으기, 다운로드 클릭 감지와 정보 전송 (PLAN.md 8.1).
 // 원본: legacy-paper/src/content.js → src/legacy/paper/content-core.ts(1단계) → 여기(2.18, 타입을 붙여 옮김).
 // 상태 없는 컨트롤 판정과 상세 페이지 가져오기는 core/capture/paper-capture에 있다. 리스너 등록 순서는 그대로 둔다
-// (켜짐 확인이 클릭 리스너보다 먼저). @ts-nocheck인 legacy 모듈(metadata)은 쓰는 함수의 모양을 적어 쓴다(파일명 규칙은 3.12부터 core).
+// (켜짐 확인이 클릭 리스너보다 먼저). 서지 추출은 core/extract/paper-document·result-rows(4.14에 legacy metadata에서 옮김)를 그대로 가져온다.
 import { scholarListRowFor } from '../extract/sites/scholar-row';
 import { isOutsideDetailPages } from '../sites/adapter-match';
 import {
@@ -18,21 +18,14 @@ import { PAPER_SOURCES } from '../config/sources';
 import { isKnownAcademicSite, looksLikeReportSite, sameUrl } from '../sites/site-policy';
 import { paperFilenameFromUrl } from '../format/file-name-parts';
 import { enabledFrom, gateKeys, touchesGate } from '../config/enabled-gate';
-import {
-  blankMetadata as legacy_blankMetadata,
-  detectSource as legacy_detectSource,
-  extractDcollectionId as legacy_extractDcollectionId,
-  extractFromDocumentPipeline as legacy_extractFromDocumentPipeline,
-  isAcademicListPage as legacy_isAcademicListPage,
-  isUsableTitle as legacy_isUsableTitle,
-  normalizeSpaces as legacy_normalizeSpaces,
-  parseResultText as legacy_parseResultText,
-  parseScholarResultRow as legacy_parseScholarResultRow,
-  pathSignatureSource as legacy_pathSignatureSource,
-} from '../../legacy/paper/metadata';
+import { extractPaperMetadata } from '../extract/paper-document';
+import { blankMetadata, type PaperMetadata as FullPaperMetadata } from '../extract/paper-metadata';
+import { parseResultText, parseScholarResultRow } from '../extract/sites/result-rows';
+import { isUsableTitle, normalizeSpaces } from '../extract/text';
+import { extractDcollectionId } from '../match/paper-match';
+import { detectSource, isAcademicListPage, pathSignatureSource } from '../sites/paper-source';
 import type { ChromeApi } from '../browser/chrome-api';
-import { isScholarlyPage } from '../extract/scholarly';
-import type { StoredMetadata } from '../match/context-store';
+import { isScholarlyPage as isScholarlyDocument } from '../extract/scholarly';
 
 // 2.1: 논문 쪽이 손을 떼는 판단이라 느슨한 판정을 쓴다(PLAN.md S1). 옛 constants.isBlacklistedSite(4.14).
 const isBlacklistedSite = looksLikeReportSite;
@@ -40,32 +33,12 @@ const isBlacklistedSite = looksLikeReportSite;
 // 전역 chrome(테스트에서는 가짜 객체)을 부를 때 읽는다. 타입만 붙인다(2.18).
 declare const chrome: ChromeApi;
 
-/** 이 파일이 다루는 서지(legacy metadata.ts가 만드는 모양) */
-type PaperMetadata = StoredMetadata & {
-  authors?: unknown[];
-  source?: string;
-  journalName?: string;
-  publisher?: string;
-  year?: string;
-};
+/** 이 파일이 다루는 서지. 컨텍스트에는 빈 서지({})도 담는다. */
+type PaperMetadata = Partial<FullPaperMetadata>;
 
 /** 주소의 파일 이름 함수의 모양(core/format/file-name-parts) */
 interface PaperFilenameApi {
   filenameFromUrl(url: unknown): string;
-}
-/** legacy/paper/metadata.ts(@ts-nocheck)에서 쓰는 함수의 모양 */
-interface PaperMetadataApi {
-  blankMetadata(source?: unknown, url?: unknown): PaperMetadata;
-  detectSource(url?: unknown, doc?: unknown): string;
-  extractDcollectionId(url: string): string;
-  extractFromDocument(doc: unknown, url?: unknown, options?: unknown): PaperMetadata;
-  hasScholarlyMetadata(doc?: unknown): boolean;
-  isAcademicListPage(url?: unknown, source?: unknown): boolean;
-  isUsableTitle(title: unknown): boolean;
-  normalizeSpaces(value: unknown): string;
-  parseResultText(text: unknown, source?: unknown, options?: unknown): PaperMetadata;
-  parseScholarResultRow(row: unknown, url?: unknown, rule?: unknown): PaperMetadata;
-  pathSignatureSource(url?: unknown): string;
 }
 // 이름으로 가져와 쓰는 함수만 번들에 남게 한다(모듈 객체를 통째로 넘기면 3.4의 새 엔진까지 콘텐츠 스크립트에 들어간다).
 const filenameModule: PaperFilenameApi = {
@@ -83,21 +56,6 @@ interface PaperContext {
   capturedAt: number;
   [key: string]: unknown;
 }
-const metadataModule: PaperMetadataApi = {
-  blankMetadata: legacy_blankMetadata as unknown as PaperMetadataApi['blankMetadata'],
-  detectSource: legacy_detectSource as unknown as PaperMetadataApi['detectSource'],
-  extractDcollectionId: legacy_extractDcollectionId as unknown as PaperMetadataApi['extractDcollectionId'],
-  // 4.3(PLAN.md 10.1): 추출은 파이프라인(출처 순위 병합)으로 돈다. legacy extractFromDocument는 비교 테스트용으로 4.14까지 남는다.
-  extractFromDocument: legacy_extractFromDocumentPipeline as unknown as PaperMetadataApi['extractFromDocument'],
-  // 4.3: 논문 페이지 판정은 citation_*·Dublin Core 추출기 결과 + JSON-LD ScholarlyArticle(core/extract/scholarly).
-  hasScholarlyMetadata: isScholarlyPage as unknown as PaperMetadataApi['hasScholarlyMetadata'],
-  isAcademicListPage: legacy_isAcademicListPage as unknown as PaperMetadataApi['isAcademicListPage'],
-  isUsableTitle: legacy_isUsableTitle as unknown as PaperMetadataApi['isUsableTitle'],
-  normalizeSpaces: legacy_normalizeSpaces as unknown as PaperMetadataApi['normalizeSpaces'],
-  parseResultText: legacy_parseResultText as unknown as PaperMetadataApi['parseResultText'],
-  parseScholarResultRow: legacy_parseScholarResultRow as unknown as PaperMetadataApi['parseScholarResultRow'],
-  pathSignatureSource: legacy_pathSignatureSource as unknown as PaperMetadataApi['pathSignatureSource'],
-};
 
 export function startPaperContent() {
   // 2.15(PLAN.md S15): 논문 기능이 꺼져 있으면 페이지 정보를 모으지도, 보내지도, 상세 페이지를 가져오지도 않는다.
@@ -174,7 +132,7 @@ export function startPaperContent() {
         (document.body.innerText || '').trim().length < 400);
     return loginPageCache;
   }
-  if (!metadataModule || !filenameModule) {
+  if (!filenameModule) {
     return;
   }
 
@@ -197,9 +155,9 @@ export function startPaperContent() {
     return (
       // 2.10: 사용자가 허용한 일반 사이트는 서지 근거가 있어야 한다(isKnownAcademicSite는 그것을 넣지 않는다).
       isKnownAcademicSite(url) ||
-      metadataModule.hasScholarlyMetadata(document) ||
+      isScholarlyDocument(document) ||
       // 원 주소를 남기지 않는 학교 프록시: 학술 DB 고유의 경로 모양으로 알아본다.
-      Boolean(metadataModule.pathSignatureSource && metadataModule.pathSignatureSource(url)) ||
+      Boolean(pathSignatureSource(url)) ||
       // 같은 출처의 부모 창이 논문 페이지인 뷰어 팝업.
       Boolean(checkIsViewerPage() && openerDocument())
     );
@@ -214,11 +172,7 @@ export function startPaperContent() {
       if (!doc || !doc.documentElement) return null;
       const openerUrl = opener.location.href;
       if (isBlacklistedSite(openerUrl)) return null;
-      if (!(
-        isKnownAcademicSite(openerUrl) ||
-        metadataModule.hasScholarlyMetadata(doc) ||
-        (metadataModule.pathSignatureSource && metadataModule.pathSignatureSource(openerUrl))
-      )) {
+      if (!(isKnownAcademicSite(openerUrl) || isScholarlyDocument(doc) || pathSignatureSource(openerUrl))) {
         return null;
       }
       return { doc, url: openerUrl };
@@ -245,13 +199,9 @@ export function startPaperContent() {
   let lastSentDownloadUrl = '';
   let runtimeInvalidated = false;
 
-  function normalizeSpaces(value: unknown): string {
-    return metadataModule.normalizeSpaces(value);
-  }
-
   // 다운로드 컨트롤 판정과 파일명 읽기(core/capture/paper-capture)
   const { isLikelyDownloadControl, originalFilenameFromControl } = createPaperControlReader({
-    normalizeSpaces: (value) => metadataModule.normalizeSpaces(value),
+    normalizeSpaces: (value) => normalizeSpaces(value),
     filenameFromUrl: (value) => filenameModule.filenameFromUrl(value),
   });
 
@@ -261,18 +211,15 @@ export function startPaperContent() {
       let urlToExtract = pageUrl();
 
       if (isBlacklistedSite(urlToExtract)) {
-        return lastMetadata || metadataModule.blankMetadata(metadataModule.detectSource(urlToExtract), urlToExtract);
+        return lastMetadata || blankMetadata(detectSource(urlToExtract), urlToExtract);
       }
 
-      let extracted = metadataModule.extractFromDocument(docToExtract, urlToExtract);
+      let extracted = extractPaperMetadata(docToExtract, urlToExtract);
       // 뷰어 팝업은 문서 자체에 서지가 없다(제목이 사이트 이름뿐). 부모 창의 논문 정보를 쓴다.
-      if (
-        checkIsViewerPage() &&
-        !(extracted && extracted.titleMain && metadataModule.isUsableTitle(extracted.titleMain))
-      ) {
+      if (checkIsViewerPage() && !(extracted && extracted.titleMain && isUsableTitle(extracted.titleMain))) {
         const opener = openerDocument();
         if (opener) {
-          const fromOpener = metadataModule.extractFromDocument(opener.doc, opener.url);
+          const fromOpener = extractPaperMetadata(opener.doc, opener.url);
           if (fromOpener && fromOpener.titleMain) {
             extracted = fromOpener;
             urlToExtract = opener.url;
@@ -295,7 +242,7 @@ export function startPaperContent() {
         console.warn('[paper-rename] metadata extraction failed', error);
       }
     }
-    return lastMetadata || metadataModule.blankMetadata(metadataModule.detectSource(location.href), location.href);
+    return lastMetadata || blankMetadata(detectSource(location.href), location.href);
   }
 
   function hasUsefulMetadata(metadata: PaperMetadata | null | undefined): boolean {
@@ -319,7 +266,7 @@ export function startPaperContent() {
     return Boolean(
       metadata &&
       metadata.source === PAPER_SOURCES.RISS &&
-      metadataModule.isAcademicListPage(pageUrl(), metadata.source) &&
+      isAcademicListPage(pageUrl(), metadata.source) &&
       !/\/search\/detail\//i.test(location.pathname),
     );
   }
@@ -349,7 +296,7 @@ export function startPaperContent() {
       return false;
     }
     // 버튼 주변에서 읽은 글자에 쓸 만한 제목이 없으면(버튼 문구뿐이면) 쓰지 않는다.
-    if (!scoped.titleMain || !metadataModule.isUsableTitle(scoped.titleMain)) {
+    if (!scoped.titleMain || !isUsableTitle(scoped.titleMain)) {
       return false;
     }
     if (!hasUsefulMetadata(current)) {
@@ -408,7 +355,7 @@ export function startPaperContent() {
     const listRow = scholarListRowFor(location.href);
     if (listRow) {
       const row = safeClosest(control, listRow.row);
-      const parsed = row ? metadataModule.parseScholarResultRow(row, location.href, listRow) : null;
+      const parsed = row ? parseScholarResultRow(row as Element, location.href, listRow) : null;
       if (parsed && parsed.titleMain) return parsed;
     }
     const current = getCurrentMetadata();
@@ -419,11 +366,7 @@ export function startPaperContent() {
     const text = container
       ? (container as ControlLike & { innerText?: string }).innerText || container.textContent || ''
       : '';
-    const scoped = metadataModule.parseResultText(
-      text,
-      current.source || metadataModule.detectSource(location.href),
-      location.href,
-    );
+    const scoped = parseResultText(text, current.source || detectSource(location.href), location.href);
     if (shouldUseScopedMetadata(current, scoped)) {
       return Object.assign(
         {},
@@ -440,7 +383,7 @@ export function startPaperContent() {
     base: PaperMetadata | null | undefined,
     extra: PaperMetadata | null | undefined,
   ): PaperMetadata {
-    const next = Object.assign({}, base || {});
+    const next: PaperMetadata = Object.assign({}, base || {});
     Object.entries(extra || {}).forEach(([key, value]) => {
       if (key === 'authors') {
         if (Array.isArray(value) && value.length) {
@@ -511,7 +454,7 @@ export function startPaperContent() {
     }
     fetchSameOriginDocument(detailUrl).then((doc) => {
       if (!doc) return;
-      const detailMetadata = metadataModule.extractFromDocument(doc, detailUrl);
+      const detailMetadata = extractPaperMetadata(doc, detailUrl);
       if (!hasUsefulMetadata(detailMetadata)) return;
       sendContext(
         Object.assign({}, context, {
@@ -527,13 +470,13 @@ export function startPaperContent() {
   // 원본은 다운로드가 시작된 뒤 서비스 워커가 했다(PLAN.md S3에서 옮김).
   function enrichDcollectionContextFromDetail(context: Partial<PaperContext>, downloadUrl: string): void {
     if (!/dcollection/i.test(location.hostname) || /^viewer\.dcollection\.net$/i.test(location.hostname)) return;
-    const itemId = metadataModule.extractDcollectionId(downloadUrl);
+    const itemId = extractDcollectionId(downloadUrl);
     if (!itemId) return;
     const detailUrl = `${location.origin}/srch/srchDetail/${itemId}`;
     if (sameUrl(detailUrl, location.href)) return; // 상세 페이지에서는 이미 페이지 정보를 보냈다.
     fetchSameOriginDocument(detailUrl).then((doc) => {
       if (!doc) return;
-      const detailMetadata = metadataModule.extractFromDocument(doc, detailUrl);
+      const detailMetadata = extractPaperMetadata(doc, detailUrl);
       if (!hasUsefulMetadata(detailMetadata)) return;
       sendContext(
         Object.assign({}, context as PaperContext, {
@@ -705,7 +648,7 @@ export function startPaperContent() {
     // 목록(검색 결과) 화면은 한 페이지에 논문이 여럿이라 페이지 단위로 담지 않는다(클릭한 행만 담는다).
     // 예전에는 주소에 search/srch가 들어가면 모두 목록으로 봤는데, KCI 상세(ciSereArticleSearch/...)와
     // ScienceON 상세(srch/selectPORSrchArticle.do)까지 걸려 상세페이지 정보가 미리 담기지 않았다.
-    const listPage = metadataModule.isAcademicListPage(pageUrl(), metadata.source);
+    const listPage = isAcademicListPage(pageUrl(), metadata.source);
     if (
       hasUsefulMetadata(metadata) &&
       metadata.titleMain &&

@@ -9,13 +9,12 @@ import {
   pageFrom,
   toPaperMetadata,
 } from '../../../src/core/model/convert';
-import * as metadata from '../../../src/legacy/paper/metadata';
+
 import * as extractors from '../../../src/core/extract/report/page-extractors';
+import { extractPaperMetadata } from '../../../src/core/extract/paper-document';
 
 const extract = (html: string, url: string) =>
-  (
-    metadata as unknown as { extractFromDocumentPipeline(doc: Document, url: string): Record<string, unknown> }
-  ).extractFromDocumentPipeline(new DOMParser().parseFromString(html, 'text/html'), url);
+  extractPaperMetadata(new DOMParser().parseFromString(html, 'text/html'), url);
 const fixture = (name: string) => fs.readFileSync(`e2e/fixtures/${name}.html`, 'utf8');
 
 describe('fromPaperMetadata', () => {

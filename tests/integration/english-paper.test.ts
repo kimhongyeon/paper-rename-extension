@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { renderPaperBibtex } from '../../src/core/format/paper-export';
-import * as legacyMetadata from '../../src/legacy/paper/metadata';
+import { extractPaperMetadata } from '../../src/core/extract/paper-document';
 import { createWorker } from '../legacy/helpers/worker';
 
 type Worker = ReturnType<typeof createWorker>;
@@ -13,15 +13,12 @@ afterEach(() => {
   workers.splice(0).forEach((w) => w.dispose());
 });
 
-const metadata = legacyMetadata as unknown as {
-  extractFromDocumentPipeline(doc: Document, url: string): Record<string, unknown>;
-};
 const PAGE = 'https://www.riss.kr/search/detail/DetailView.do?control_no=A1';
 const DOWNLOAD = 'https://www.riss.kr/search/download/FullTextDownload.do?control_no=A1';
 
 function englishMetadata(): Record<string, unknown> {
   const html = fs.readFileSync('tests/fixtures/standard/en-journal-article.html', 'utf8');
-  return metadata.extractFromDocumentPipeline(
+  return extractPaperMetadata(
     new DOMParser().parseFromString(html, 'text/html'),
     'https://journal.example.org/article/view/1',
   );

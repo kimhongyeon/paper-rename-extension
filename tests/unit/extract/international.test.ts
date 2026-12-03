@@ -3,22 +3,19 @@
 // 등록하지 않은 사이트라 사용자가 허용해야 돌고, 다운로드 이름을 바꾸려면 학술 페이지 판정(isScholarlyPage)이 참이어야 한다.
 import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import * as metadata from '../../../src/legacy/paper/metadata';
+import { extractPaperMetadata } from '../../../src/core/extract/paper-document';
 import { isScholarlyPage } from '../../../src/core/extract/scholarly';
 import { BUILTIN_PAPER_PRESETS } from '../../../src/core/format/presets';
 import { renderPaperPresetText } from '../../../src/core/format/render';
 import type { Template } from '../../../src/core/format/template';
 
-const legacy = metadata as unknown as {
-  extractFromDocumentPipeline(doc: Document, url: string): Record<string, unknown>;
-};
 const URL = 'https://journal.example.org/article/view/1';
 const englishPreset: Template = { ...(BUILTIN_PAPER_PRESETS[0] as Template), locale: 'en' };
 
 function load(name: string) {
   const html = fs.readFileSync(`tests/fixtures/standard/intl-${name}.html`, 'utf8');
   const doc = new DOMParser().parseFromString(html, 'text/html');
-  return { doc, meta: legacy.extractFromDocumentPipeline(doc, URL) };
+  return { doc, meta: extractPaperMetadata(doc, URL) };
 }
 
 describe('대형 출판사(dc·prism·citation·JSON-LD가 함께 있는 화면)', () => {

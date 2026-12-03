@@ -5,7 +5,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import * as metadata from '../../../src/legacy/paper/metadata';
+import { blankMetadata } from '../../../src/core/extract/paper-metadata';
+import { findCitationExportText, parseCitationExport } from '../../../src/core/extract/standard/citation-export';
+import { findDoi } from '../../../src/core/extract/standard/doi';
+import { parseJsonLd } from '../../../src/core/extract/standard/json-ld';
 import { parseUniversalMetaTags, type PaperFields } from '../../../src/core/extract/standard/meta-tags';
 import { extractStandard } from '../../../src/core/extract/standard/extractors';
 import { isScholarlyPage } from '../../../src/core/extract/scholarly';
@@ -13,14 +16,6 @@ import { splitAuthors } from '../../../src/core/locale/ko/text';
 import { isUsableTitle, normalizeSpaces } from '../../../src/core/extract/text';
 import { fromPaperMetadata } from '../../../src/core/model/convert';
 import type { BibItem } from '../../../src/core/model/bib-item';
-
-const legacy = metadata as unknown as {
-  blankMetadata(source: string, url: string): PaperFields;
-  parseJsonLd(doc: Document): PaperFields;
-  parseCitationExport(text: string): PaperFields;
-  findCitationExportText(doc: Document): string;
-  findDoi(doc: Document): string;
-};
 
 // legacy mergePreferExtra와 같다(값이 있는 칸은 덮어쓰고, 저자는 목록이 비지 않을 때만).
 function mergePreferExtra(base: PaperFields, extra: PaperFields): PaperFields {
@@ -71,11 +66,11 @@ function legacyHasScholarlyMetadata(doc: Document): boolean {
 }
 
 function legacyStandard(doc: Document): PaperFields {
-  let meta = legacy.blankMetadata('fixture', '');
-  meta = mergePreferExtra(meta, legacy.parseJsonLd(doc));
+  let meta: PaperFields = blankMetadata('fixture', '');
+  meta = mergePreferExtra(meta, parseJsonLd(doc));
   meta = mergePreferExtra(meta, parseUniversalMetaTags(doc));
-  meta = mergePreferExtra(meta, legacy.parseCitationExport(legacy.findCitationExportText(doc)));
-  if (!meta.doi) meta.doi = legacy.findDoi(doc);
+  meta = mergePreferExtra(meta, parseCitationExport(findCitationExportText(doc)));
+  if (!meta.doi) meta.doi = findDoi(doc);
   return meta;
 }
 

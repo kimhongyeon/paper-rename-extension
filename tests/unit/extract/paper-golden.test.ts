@@ -9,10 +9,9 @@ import { describe, expect, it } from 'vitest';
 import { BUILTIN_PAPER_PRESETS } from '../../../src/core/format/presets';
 import { renderPaperPresetCitation, renderPaperPresetText } from '../../../src/core/format/render';
 import type { Template } from '../../../src/core/format/template';
-import * as metadata from '../../../src/legacy/paper/metadata';
+import { extractPaperMetadata } from '../../../src/core/extract/paper-document';
 
 type Meta = Record<string, unknown>;
-const legacy = metadata as unknown as { extractFromDocumentPipeline(doc: Document, url: string): Meta };
 
 const SITE_URLS: Record<string, string> = {
   riss: 'https://www.riss.kr/search/detail/DetailView.do?p_mat_type=1a0202e37d52c72d&control_no=abc',
@@ -62,7 +61,7 @@ function snapshot(): Record<string, unknown> {
     const urls = SITE_URLS[site] ? [SITE_URLS[site], UNKNOWN_URL] : [UNKNOWN_URL];
     const html = fs.readFileSync(file, 'utf8');
     for (const url of urls) {
-      const meta = legacy.extractFromDocumentPipeline(new DOMParser().parseFromString(html, 'text/html'), url);
+      const meta = extractPaperMetadata(new DOMParser().parseFromString(html, 'text/html'), url);
       out[`${file} @ ${url === UNKNOWN_URL ? 'unknown' : site}`] = {
         metadata: sortKeys(meta),
         filename: Object.fromEntries(

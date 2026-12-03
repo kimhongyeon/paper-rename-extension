@@ -1,7 +1,7 @@
 // 논문 쪽 서비스 워커 런타임: 설정·진단·Crossref 보강·리스너 등록·파일명 결정 흐름·메시지 처리 (PLAN.md 8.1).
 // 원본: legacy-paper/src/background.js → src/legacy/paper/background-core.ts(1단계) → 여기(2.18, 타입을 붙여 옮김).
 // 짝짓기·저장·탭 계보는 core/match의 모듈에 있다. chrome.* 콜백 호출과 hasChromeApi 검사는 6.9대로 그대로 둔다
-// (크롬에서 WXT의 browser는 chrome과 같다). @ts-nocheck인 legacy 모듈(metadata)은 쓰는 함수의 모양을 적어 쓴다(파일명 규칙은 3.12부터 core).
+// (크롬에서 WXT의 browser는 chrome과 같다). 서지 함수는 core/extract·core/match에서 이름으로 가져온다(4.14).
 import { readBoundedText } from '../net/bounded-text';
 import { typeAllowsRename } from '../download/document-type';
 import { capContexts } from '../match/context-cap';
@@ -28,7 +28,6 @@ import { PAPER_SOURCES } from '../config/sources';
 import { CONTEXT_SETTLE_DELAY_MS, CONTEXT_TTL_MS, CROSSREF_FETCH_TIMEOUT_MS } from '../config/timing';
 import { MAX_DOWNLOAD_DIAGNOSTICS, MAX_FILENAME_BYTES } from '../config/limits';
 import { ACTION_STATE } from '../config/app';
-import { CROSSREF_API_BASE } from '../extract/standard/crossref';
 import { KNOWN_HOST_PATTERNS } from '../match/paper-matcher';
 import { isAcademicSite, looksLikeReportSite, sameUrl } from '../sites/site-policy';
 import { actionTitle } from '../config/app';
@@ -36,7 +35,9 @@ import { renderPaperFilename } from '../format/filename';
 import { paperFilenameFromUrl } from '../format/file-name-parts';
 import { defaultRuntimeConfig } from '../config/runtime-settings';
 import type { Template } from '../format/template';
-import * as legacyMetadata from '../../legacy/paper/metadata';
+import { CROSSREF_API_BASE, parseCrossrefWork } from '../extract/standard/crossref';
+import { isUsableTitle } from '../extract/text';
+import { extractDcollectionId } from '../match/paper-match';
 import type { ContextEntry, StoredContext, StoredMetadata } from '../match/context-store';
 import type { DownloadLike } from '../match/paper-match';
 import type { FocusInfo } from '../match/paper-matcher';
@@ -89,13 +90,6 @@ function withPaperSettings(partial: unknown): PaperSettings {
   if (typeof value.useCrossref === 'boolean') next.useCrossref = value.useCrossref;
   return next;
 }
-/** legacy/paper/metadata.ts(@ts-nocheck)에서 쓰는 함수의 모양 */
-interface PaperMetadataApi {
-  isUsableTitle(title: unknown): boolean;
-  extractDcollectionId(url: string): string;
-  parseCrossrefWork(work: unknown, language?: unknown): StoredMetadata;
-}
-const metadataModule = legacyMetadata as unknown as PaperMetadataApi;
 
 interface SenderLike {
   id?: string;
@@ -129,9 +123,8 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
   const matcher = createPaperMatcher(store, {
     hasContextMetadata,
     knownHostPatterns: KNOWN_HOST_PATTERNS || [],
-    isUsableTitle: (title) =>
-      !metadataModule || typeof metadataModule.isUsableTitle !== 'function' || metadataModule.isUsableTitle(title),
-    extractDcollectionId: (urlText) => metadataModule.extractDcollectionId(urlText),
+    isUsableTitle: (title) => isUsableTitle(title),
+    extractDcollectionId: (urlText) => extractDcollectionId(urlText),
     filenameFromUrl: (value) => paperFilenameFromUrl(value),
   });
   const {
@@ -609,11 +602,6 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
     );
   }
 
-  // 2.4: 콘텐츠 스크립트도 쓰도록 metadata.ts로 옮겼다(본문 그대로).
-  function extractDcollectionId(urlText: string): string {
-    return metadataModule.extractDcollectionId(urlText);
-  }
-
   // 2.4(PLAN.md S3): 서비스 워커가 dCollection 상세 페이지를 쿠키를 실어 가져와 정규식으로 파싱하던 마지막 수단을
   // 지웠다. 같은 일을 dCollection 페이지의 콘텐츠 스크립트가 다운로드 버튼을 누를 때 같은 출처로 미리 한다
   // (content-core.ts의 enrichDcollectionContextFromDetail).
@@ -766,13 +754,7 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
     });
     // 사이트 UI 문구(검색 결과, 메뉴 등)가 제목에 섞여 들어오면 파일명을 오염시키므로
     // 저장 시 제목만 무효화한다. 컨텍스트 자체는 탭/호스트 매칭과 RISS 보강 대기에 필요하다.
-    if (
-      next.metadata &&
-      next.metadata.titleMain &&
-      metadataModule &&
-      typeof metadataModule.isUsableTitle === 'function' &&
-      !metadataModule.isUsableTitle(next.metadata.titleMain)
-    ) {
+    if (next.metadata && next.metadata.titleMain && !isUsableTitle(next.metadata.titleMain)) {
       next.metadata = Object.assign({}, next.metadata, { titleMain: '' });
     }
     const entry: ContextEntry = { context: next, tabId: tabId as number, frameId: frameId as number };
@@ -897,7 +879,7 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
       return;
     }
     const metadata = entry && entry.context && entry.context.metadata;
-    if (!contextNeedsCrossref(metadata) || !metadataModule || typeof metadataModule.parseCrossrefWork !== 'function') {
+    if (!contextNeedsCrossref(metadata)) {
       return;
     }
     // contextNeedsCrossref를 통과했으면 metadata와 DOI가 있다.
@@ -934,7 +916,7 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
           return;
         }
         // 4.4: 페이지 글의 언어로 제목을 나눈다(영어 논문의 "A = B: …"를 대등제목으로 자르지 않게).
-        const work = metadataModule.parseCrossrefWork(payload, (metadata as StoredMetadata).language);
+        const work = parseCrossrefWork(payload, (metadata as StoredMetadata).language);
         if (mergeCrossrefIntoMetadata(metadata, work)) {
           persistContexts();
         }

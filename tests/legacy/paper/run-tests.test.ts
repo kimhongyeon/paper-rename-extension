@@ -8,13 +8,52 @@ import * as citation from '../../helpers/legacy-paper-citation';
 import * as sitePolicy from '../../../src/core/sites/site-policy';
 import { MAX_FILENAME_BYTES } from '../../../src/core/config/limits';
 import * as filename from '../../helpers/legacy-paper-filename';
-import * as metadata from '../../../src/legacy/paper/metadata';
+import { applyFactsToMetadata } from '../../../src/core/extract/heuristic/table-labels';
+import { extractPaperMetadata } from '../../../src/core/extract/paper-document';
+import { blankMetadata, normalizeMetadata } from '../../../src/core/extract/paper-metadata';
+import { parseResultText, parseScholarResultRow } from '../../../src/core/extract/sites/result-rows';
+import {
+  findCitationExportText,
+  parseBibtex,
+  parseCitationExport,
+  parseRis,
+} from '../../../src/core/extract/standard/citation-export';
+import { parseCrossrefWork } from '../../../src/core/extract/standard/crossref';
+import { findDoi, normalizeDoi } from '../../../src/core/extract/standard/doi';
+import { parseJsonLd } from '../../../src/core/extract/standard/json-ld';
+import { isUsableTitle } from '../../../src/core/extract/text';
+import { splitAuthors, splitTitle } from '../../../src/core/locale/ko/text';
+import { detectSource, isAcademicListPage, pathSignatureSource } from '../../../src/core/sites/paper-source';
 
 // 4.14: HTML 문자열 하네스(parseFixtureHtml)와 legacy 덮어쓰기 흐름(extractFromDocument)은 테스트에서만 쓰여 지웠다.
 // 같은 글을 런타임처럼 문서로 만들어 런타임 파이프라인에 넣는다.
 const htmlDoc = (html) => new DOMParser().parseFromString(html, 'text/html');
 const parseFixtureHtml = (html, url) => metadata.extractFromDocumentPipeline(htmlDoc(html), url);
 import { renderPaperBibtex, renderPaperRis } from '../../../src/core/format/paper-export';
+
+// 4.14: legacy metadata 모듈을 지웠다. 옮겨 온 테스트가 쓰던 이름을 그대로 둔다.
+const metadata = {
+  applyFactsToMetadata,
+  blankMetadata,
+  detectSource,
+  extractFromDocumentPipeline: extractPaperMetadata,
+  findCitationExportText,
+  findDoi,
+  isAcademicListPage,
+  isUsableTitle,
+  normalizeDoi,
+  normalizeMetadata,
+  parseBibtex,
+  parseCitationExport,
+  parseCrossrefWork,
+  parseJsonLd,
+  parseResultText,
+  parseRis,
+  parseScholarResultRow,
+  pathSignatureSource,
+  splitAuthors,
+  splitTitle,
+};
 
 // 4.14: legacy constants를 지웠다. 테스트가 쓰던 이름을 그대로 둔다(isBlacklistedSite는 느슨한 보고서 판정, PLAN.md S1).
 const constants = {

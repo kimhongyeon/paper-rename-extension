@@ -3,8 +3,15 @@ import assert from 'node:assert/strict';
 import { it as test } from 'vitest';
 import * as citation from '../../helpers/legacy-paper-citation';
 import * as filename from '../../helpers/legacy-paper-filename';
-import * as metadata from '../../../src/legacy/paper/metadata';
+import { extractPaperMetadata } from '../../../src/core/extract/paper-document';
+import { normalizeMetadata } from '../../../src/core/extract/paper-metadata';
 import { renderPaperBibtex, renderPaperRis } from '../../../src/core/format/paper-export';
+
+// 4.14: legacy metadata 모듈을 지웠다. 옮겨 온 테스트가 쓰던 이름을 그대로 둔다.
+const metadata = {
+  extractFromDocumentPipeline: extractPaperMetadata,
+  normalizeMetadata,
+};
 
 // 원본은 linkedom의 parseHTML을 썼다. happy-dom의 DOMParser로 같은 모양을 돌려준다.
 function parseHTML(html) {

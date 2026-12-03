@@ -4,7 +4,7 @@
 // (location.hostname 대신 인수). 정리 단계(normalizeMetadata)는 살아 있는 것을 쓴다: 4.8은 행 읽기만 바꾼다.
 import { cleanValue, isUsableTitle, textOf } from '../../src/core/extract/text';
 import { splitTitle } from '../../src/core/locale/ko/text';
-import { normalizeMetadata } from '../../src/legacy/paper/metadata';
+import { normalizeMetadata } from '../../src/core/extract/paper-metadata';
 
 function blankMetadata(source, pageUrl) {
   return {

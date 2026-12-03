@@ -1,10 +1,10 @@
 // 2.14(PLAN.md S14): BibTeX로 내보낼 때 특수 문자를 이스케이프하고, 가져올 때 되돌린다.
 import { describe, expect, it } from 'vitest';
-import * as metadata from '../../../src/legacy/paper/metadata';
+import { parseBibtex } from '../../../src/core/extract/standard/citation-export';
 import { renderPaperBibtex } from '../../../src/core/format/paper-export';
 
 type Parsed = Record<string, unknown>;
-const parse = (text: string) => metadata.parseBibtex(text) as Parsed;
+const parse = (text: string) => parseBibtex(text) as Parsed;
 
 const tricky = {
   authors: ['Smith_J', '김영희'],

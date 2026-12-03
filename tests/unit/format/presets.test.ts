@@ -12,9 +12,10 @@ import {
 } from '../../../src/core/format/presets';
 import { renderTemplate } from '../../../src/core/format/template';
 import * as paperFilename from '../../helpers/legacy-paper-filename';
-import * as metadata from '../../../src/legacy/paper/metadata';
+
 import { PRESETS } from '../../fixtures/legacy-paper-presets';
 import * as reportFilename from '../../helpers/legacy-report-filename';
+import { extractPaperMetadata } from '../../../src/core/extract/paper-document';
 
 const sep = (value: string) => ({ kind: 'separator', value });
 const fld = (value: string) => ({ kind: 'field', value });
@@ -68,9 +69,7 @@ describe('built-in presets match the legacy definitions', () => {
 
 // 9.3의 대표 자료 4종: 일반 논문, 다인 공저, 학위논문, 보고서
 const extract = (html: string, url: string) =>
-  (
-    metadata as unknown as { extractFromDocumentPipeline(doc: Document, url: string): Record<string, unknown> }
-  ).extractFromDocumentPipeline(new DOMParser().parseFromString(html, 'text/html'), url);
+  extractPaperMetadata(new DOMParser().parseFromString(html, 'text/html'), url);
 const items = {
   일반논문: fromPaperMetadata(
     extract(

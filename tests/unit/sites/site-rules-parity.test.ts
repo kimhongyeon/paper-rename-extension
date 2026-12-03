@@ -8,14 +8,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { extractTitle } from '../../../src/core/extract/heuristic/fallback';
-import * as metadata from '../../../src/legacy/paper/metadata';
+import { detectSource, isAcademicListPage, isAcademicMainPage } from '../../../src/core/sites/paper-source';
 import { frozen } from '../../helpers/legacy-site-rules';
-
-const live = metadata as unknown as {
-  isAcademicMainPage(url: string): boolean;
-  isAcademicListPage(url: string, source?: string): boolean;
-  detectSource(url: string): string;
-};
 
 const HOST_PATHS: Record<string, [string, string[]]> = {
   riss: [
@@ -68,11 +62,11 @@ const KNOWN_SOURCES = [undefined, 'RISS', 'KCI', 'DBpia', 'dCollection', 'unknow
 
 describe('첫 화면·목록 화면·출처 판정이 4.6 전과 같다', () => {
   it.each(URLS)('%s', (url) => {
-    expect(live.isAcademicMainPage(url)).toBe(frozen.isAcademicMainPage(url));
+    expect(isAcademicMainPage(url)).toBe(frozen.isAcademicMainPage(url));
     for (const source of KNOWN_SOURCES) {
-      expect(live.isAcademicListPage(url, source), String(source)).toBe(frozen.isAcademicListPage(url, source));
+      expect(isAcademicListPage(url, source), String(source)).toBe(frozen.isAcademicListPage(url, source));
     }
-    expect(live.detectSource(url)).toBe(frozen.detectSource(url));
+    expect(detectSource(url)).toBe(frozen.detectSource(url));
   });
 });
 

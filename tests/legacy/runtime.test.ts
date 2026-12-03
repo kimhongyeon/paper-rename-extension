@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, it as test } from 'vitest';
 import * as policy from '../../src/core/sites/site-policy';
-import * as metadata from '../../src/legacy/paper/metadata';
+import { detectSource } from '../../src/core/sites/paper-source';
 import { createWorker as createLegacyWorker } from './helpers/worker';
 
 const workers = [];
@@ -45,11 +45,11 @@ test('normalization is shared across source-specific parsers and site classifica
   ];
   const blob = 'blob:https://www-riss-kr-ssl.any-school.edu/id';
   for (const url of proxied) {
-    assert.equal(metadata.detectSource(url), 'KCI');
+    assert.equal(detectSource(url), 'KCI');
     assert.equal(policy.isAcademicSite(url), false, `허용 전: ${url}`);
     assert.equal(policy.looksLikeAcademicSite(url), true);
   }
-  assert.equal(metadata.detectSource('https://krm-or-kr.proxy.any.edu/article'), 'KRM');
+  assert.equal(detectSource('https://krm-or-kr.proxy.any.edu/article'), 'KRM');
   assert.equal(policy.isAcademicSite(blob), false);
   policy.setAllowedSites([
     { origin: 'https://*.proxy.any.edu', kind: 'proxy' },

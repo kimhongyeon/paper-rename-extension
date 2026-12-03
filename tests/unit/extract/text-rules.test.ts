@@ -4,10 +4,8 @@ import { highwireExtractor, openGraphExtractor } from '../../../src/core/extract
 import { genericTextRules, textRulesFor } from '../../../src/core/extract/text-rules';
 import { koTextRules } from '../../../src/core/locale/ko/rules';
 import { fromSourced } from '../../../src/core/model/bib-item';
-import * as metadata from '../../../src/legacy/paper/metadata';
+import { normalizeMetadata } from '../../../src/core/extract/paper-metadata';
 
-const normalizeMetadata = (metadata as unknown as { normalizeMetadata(meta: unknown): Record<string, unknown> })
-  .normalizeMetadata;
 const doc = (html: string) => new DOMParser().parseFromString(html, 'text/html');
 const url = new URL('https://example.org/a');
 

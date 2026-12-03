@@ -6,13 +6,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import * as metadata from '../../../src/legacy/paper/metadata';
+import { extractPaperMetadata } from '../../../src/core/extract/paper-document';
 import oracle from '../../fixtures/legacy-extract-oracle.json';
 
 type Meta = Record<string, unknown>;
-const legacy = metadata as unknown as {
-  extractFromDocumentPipeline(doc: Document, url: string): Meta;
-};
 const frozen = oracle as Record<string, Meta>;
 
 const SITE_URLS: Record<string, string> = {
@@ -118,7 +115,7 @@ describe('논문 추출: 얼린 legacy extractFromDocument 결과와 파이프�
     const before = frozen[`${file} @ ${url}`];
     expect(before, '얼린 legacy 결과가 없다(새 픽스처)').toBeDefined();
     if (!before) return;
-    const after = legacy.extractFromDocumentPipeline(doc(), url);
+    const after = extractPaperMetadata(doc(), url);
     // 4.4: 파이프라인만 페이지 글의 언어(language)를 남긴다. legacy에는 없는 칸이라 견주지 않는다.
     const differing = Object.keys({ ...before, ...after }).filter(
       (key) => key !== 'language' && JSON.stringify(before[key]) !== JSON.stringify(after[key]),

@@ -1,10 +1,12 @@
-// 옵션 페이지의 일반 설정 (PLAN.md 9.4, 9.5, 3.11): 켜짐 두 스위치, 파일명 길이, 논문 저장 폴더, Crossref, 테마.
+// 옵션 페이지의 일반 설정 (PLAN.md 9.4, 9.5, 3.11): 켜짐 두 스위치, 파일명 길이, 논문 저장 폴더, Crossref, 테마,
+// 크롬 내장 AI 모델 상태·내려받기(5.2. LLM 연결 화면 전체는 5.10).
 // 화면 언어(uiLocale)는 보이지 않는다: 화면 언어는 브라우저 언어를 따르고 browser.i18n은 언어를 고를 수 없다(4.12).
 import { useId, useState } from 'react';
 import { MAX_FILENAME_LENGTH, type Settings } from '../../core/config/settings';
 import { cacheTheme, type ThemeSetting } from '../theme';
 import { Switch } from '../popup/parts';
 import { t } from '../i18n';
+import { BuiltinModelSection } from '../llm/BuiltinModelSection';
 
 const THEMES: Array<[ThemeSetting, string]> = [
   ['system', 'options.general.themeSystem'],
@@ -103,6 +105,8 @@ export function GeneralPanel({
           </p>
         </div>
       </section>
+
+      <BuiltinModelSection />
 
       <section className="flex flex-col gap-2">
         <h2 className="text-sm font-semibold text-text">{t('options.general.enrich')}</h2>

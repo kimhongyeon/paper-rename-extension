@@ -138,6 +138,16 @@ options:
     themeSystem: Follow system setting
     themeLight: Light
     themeDark: Dark
+    aiTitle: Chrome built-in AI model
+    aiChecking: Checking…
+    aiNoApi: This version of Chrome can't use the built-in AI model (Chrome 138 or later is required).
+    aiUnavailable: The built-in AI model isn't available on this device. Connecting an external AI model will make AI features available (coming soon).
+    aiDownloadable: The built-in AI model hasn't been downloaded yet.
+    aiDownloadButton: Download model
+    aiDownloading: 'Downloading the model ({percent}%).'
+    aiAvailable: The built-in AI model is available.
+    aiDownloadFailed: The download didn't finish. Try again in a moment.
+    aiHint: The model runs only on this device and sends nothing out. It downloads several GB the first time and needs at least 22 GB free on the disk with your Chrome profile.
   presets:
     saved: Saved.
     deleted: Deleted.

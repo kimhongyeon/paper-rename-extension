@@ -237,7 +237,14 @@ async function launch({ extensions, downloadDir, hostRules, lang = 'ko' }: Launc
   const cdp = await CDP.connect(version.webSocketDebuggerUrl);
   await cdp.send('Target.setDiscoverTargets', { discover: true });
   const b = new Browser(cdp, proc, userDir, downloadDir, entry);
-  if (extensions.length) await b.waitForWorkers(extensions.length);
+  if (extensions.length) {
+    const workers = await b.waitForWorkers(extensions.length);
+    // V31: 프로필이 매번 새것이라 확장도 매번 막 설치된 상태다. 서비스 워커 대상이 보여도 스크립트의 첫 실행이 아직이면
+    // 리스너(메시지·onDeterminingFilename)가 등록되지 않아, 크롬이 그 이벤트를 워커에 보내지도 깨우지도 않는다.
+    // 부하가 있을 때 페이지를 먼저 열면 이름이 바뀌지 않았다(허용 없이 도는 실행에서만: 허용 목록을 넣는 단계가 워커를 먼저 돌렸다).
+    // 실제 사용자는 설치 때 워커가 한 번 돌아 리스너가 남는다. 그 상태를 만들려고 워커 안에서 한 번 실행해 첫 실행을 끝낸다.
+    for (const worker of workers) await b.evalIn(worker.targetId, 'chrome.runtime.id');
+  }
   return b;
 }
 

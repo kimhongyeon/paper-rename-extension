@@ -10,6 +10,7 @@ import { parseUniversalMetaTags, type PaperFields } from '../../../src/core/extr
 import { extractStandard } from '../../../src/core/extract/standard/extractors';
 import { isScholarlyPage } from '../../../src/core/extract/scholarly';
 import { splitAuthors } from '../../../src/core/locale/ko/text';
+import { isUsableTitle, normalizeSpaces } from '../../../src/core/extract/text';
 import { fromPaperMetadata } from '../../../src/core/model/convert';
 import type { BibItem } from '../../../src/core/model/bib-item';
 
@@ -19,7 +20,6 @@ const legacy = metadata as unknown as {
   parseCitationExport(text: string): PaperFields;
   findCitationExportText(doc: Document): string;
   findDoi(doc: Document): string;
-  hasScholarlyMetadata(doc: Document): boolean;
 };
 
 // legacy mergePreferExtra와 같다(값이 있는 칸은 덮어쓰고, 저자는 목록이 비지 않을 때만).
@@ -34,6 +34,40 @@ function mergePreferExtra(base: PaperFields, extra: PaperFields): PaperFields {
     if (value) next[key] = value;
   }
   return next;
+}
+
+// legacy hasScholarlyMetadata와 같다(4.14에 legacy를 지우며 여기로 옮겼다, 본문 그대로).
+function legacyHasScholarlyMetadata(doc: Document): boolean {
+  const content = (selectors: string) => {
+    const element = doc.querySelector(selectors);
+    return element && normalizeSpaces(element.getAttribute('content') || element.textContent);
+  };
+  const title = content('meta[name="citation_title" i], meta[name="dc.title" i], meta[name="dcterms.title" i]');
+  const author = content('meta[name="citation_author" i], meta[name="dc.creator" i], meta[name="dcterms.creator" i]');
+  const identity = content(
+    'meta[name="citation_journal_title" i], meta[name="citation_doi" i], meta[name="citation_publication_date" i], meta[name="citation_date" i], meta[name="dc.date" i], meta[name="dcterms.issued" i]',
+  );
+  if (title && author && identity && isUsableTitle(title)) return true;
+  const scholarly = (node: unknown): boolean => {
+    if (!node || typeof node !== 'object') return false;
+    if (Array.isArray(node)) return node.some(scholarly);
+    const record = node as Record<string, unknown>;
+    const types = ([] as unknown[]).concat(record['@type'] || []);
+    if (
+      types.some((type) => /(?:^|\/)ScholarlyArticle$/i.test(String(type))) &&
+      (record.headline || record.name) &&
+      record.author
+    )
+      return true;
+    return Array.isArray(record['@graph']) && record['@graph'].some(scholarly);
+  };
+  return Array.from(doc.querySelectorAll('script[type="application/ld+json"]')).some((script) => {
+    try {
+      return scholarly(JSON.parse(script.textContent || ''));
+    } catch {
+      return false;
+    }
+  });
 }
 
 function legacyStandard(doc: Document): PaperFields {
@@ -154,7 +188,7 @@ describe('표준 출처: legacy 흐름과 새 파이프라인', () => {
     const differing = FIELDS.filter((field) => before[field] !== after[field]);
     expect(differing).toEqual(EXPECTED[file]?.fields ?? []);
     const scholarly = {
-      legacy: legacy.hasScholarlyMetadata(doc),
+      legacy: legacyHasScholarlyMetadata(doc),
       next: isScholarlyPage(doc),
     };
     const expectedScholarly = SCHOLARLY_EXPECTED[file];

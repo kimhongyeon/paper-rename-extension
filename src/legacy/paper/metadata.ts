@@ -2,7 +2,6 @@
 // 원본: legacy-paper/src/metadata.js. 1단계 이식: 본문 로직은 그대로 두고 모듈 형식만 바꿨다.
 import * as constants from './constants';
 import {
-  cleanLabel,
   cleanValue,
   fixTypography,
   isControlLabel,
@@ -13,7 +12,6 @@ import {
   parsePages,
   parseVolumeIssue,
   parseYear,
-  textOf,
   uniqueValues,
 } from '../../core/extract/text';
 import {
@@ -22,21 +20,13 @@ import {
   removeNonKoreanParen,
   splitAuthors,
   splitTitle,
-  stripParallelTitle,
 } from '../../core/locale/ko/text';
+import { parseJsonLd } from '../../core/extract/standard/json-ld';
 import {
-  parseHighwireMetaTags as parseGoogleScholarMetaTags,
-  parseUniversalMetaTags,
-} from '../../core/extract/standard/meta-tags';
-import { extractFromJsonLdObject, hasJsonLdFields, parseJsonLd } from '../../core/extract/standard/json-ld';
-import {
-  BIBTEX_ENTRY_PATTERN,
   findCitationExportText,
   parseBibtex,
   parseCitationExport,
   parseRis,
-  RIS_ENTRY_PATTERN,
-  sliceBibtexEntry,
 } from '../../core/extract/standard/citation-export';
 import { findDoi, normalizeDoi } from '../../core/extract/standard/doi';
 import { parseCrossrefWork } from '../../core/extract/standard/crossref';
@@ -55,19 +45,8 @@ import { extractPaper } from '../../core/extract/paper';
 import { readScholarRow, scholarRowLanguage } from '../../core/extract/sites/scholar-row';
 import { isScholarlyPage } from '../../core/extract/scholarly';
 import { toPaperMetadata } from '../../core/model/convert';
-import {
-  applyFactsToMetadata,
-  collectFactsFromDocument,
-  FACTS_MAX_VALUE_LENGTH,
-} from '../../core/extract/heuristic/table-labels';
-import { bodyYear, extractAuthorsBySelector, extractTitle } from '../../core/extract/heuristic/fallback';
-import {
-  parseDcollectionDom,
-  parseDcollectionVolumeLine,
-  parseKciCitationText,
-  parseKciDom,
-  parseKciVolumeText,
-} from '../../core/extract/sites/modules';
+import { applyFactsToMetadata, collectFactsFromDocument } from '../../core/extract/heuristic/table-labels';
+import { parseDcollectionVolumeLine, parseKciCitationText } from '../../core/extract/sites/modules';
 
 const SOURCES = constants.SOURCES || {};
 
@@ -80,222 +59,6 @@ function isThesis(meta) {
       normalizeSpaces(meta.thesisDegree) ||
       /학위\s*논문/.test(normalizeSpaces(meta.publisher))),
   );
-}
-
-function parseGoogleScholarMetaTagsFromHtml(html) {
-  const out = {};
-  const title = firstHtmlText(html, [
-    /<meta[^>]+(?:name|property)=["']citation_title["'][^>]+content=["']([^"']+)["']/i,
-    /<meta[^>]+content=["']([^"']+)["'][^>]+(?:name|property)=["']citation_title["']/i,
-  ]);
-  if (title && isUsableTitle(title)) {
-    Object.assign(out, splitTitle(title));
-  }
-  const authorPattern = /<meta[^>]+(?:name|property)=["']citation_author["'][^>]+content=["']([^"']+)["']/gi;
-  const authorPatternAlt = /<meta[^>]+content=["']([^"']+)["'][^>]+(?:name|property)=["']citation_author["']/gi;
-  const authors = [];
-  let match;
-  while ((match = authorPattern.exec(html))) {
-    authors.push(cleanValue(match[1]));
-  }
-  authorPatternAlt.lastIndex = 0;
-  while ((match = authorPatternAlt.exec(html))) {
-    authors.push(cleanValue(match[1]));
-  }
-  if (authors.length) {
-    out.authors = splitAuthors(authors.join(';'));
-  }
-  const journal = firstHtmlText(html, [
-    /<meta[^>]+(?:name|property)=["']citation_journal_title["'][^>]+content=["']([^"']+)["']/i,
-    /<meta[^>]+content=["']([^"']+)["'][^>]+(?:name|property)=["']citation_journal_title["']/i,
-  ]);
-  if (journal) {
-    out.journalName = removeNonKoreanParen(journal);
-  }
-  const publisher = firstHtmlText(html, [
-    /<meta[^>]+(?:name|property)=["']citation_publisher["'][^>]+content=["']([^"']+)["']/i,
-    /<meta[^>]+content=["']([^"']+)["'][^>]+(?:name|property)=["']citation_publisher["']/i,
-  ]);
-  if (publisher) {
-    out.publisher = removeNonKoreanParen(publisher);
-  }
-  const date = firstHtmlText(html, [
-    /<meta[^>]+(?:name|property)=["'](?:citation_publication_date|citation_date)["'][^>]+content=["']([^"']+)["']/i,
-    /<meta[^>]+content=["']([^"']+)["'][^>]+(?:name|property)=["'](?:citation_publication_date|citation_date)["']/i,
-  ]);
-  if (date) {
-    const year = parseYear(date);
-    if (year) {
-      out.year = year;
-    }
-  }
-  const volume = firstHtmlText(html, [
-    /<meta[^>]+(?:name|property)=["']citation_volume["'][^>]+content=["']([^"']+)["']/i,
-    /<meta[^>]+content=["']([^"']+)["'][^>]+(?:name|property)=["']citation_volume["']/i,
-  ]);
-  if (volume) {
-    out.volume = volume;
-  }
-  const issue = firstHtmlText(html, [
-    /<meta[^>]+(?:name|property)=["']citation_issue["'][^>]+content=["']([^"']+)["']/i,
-    /<meta[^>]+content=["']([^"']+)["'][^>]+(?:name|property)=["']citation_issue["']/i,
-  ]);
-  if (issue) {
-    out.issue = issue;
-  }
-  const firstpage = firstHtmlText(html, [
-    /<meta[^>]+(?:name|property)=["']citation_firstpage["'][^>]+content=["']([^"']+)["']/i,
-    /<meta[^>]+content=["']([^"']+)["'][^>]+(?:name|property)=["']citation_firstpage["']/i,
-  ]);
-  if (firstpage) {
-    out.pageFirst = firstpage;
-  }
-  const lastpage = firstHtmlText(html, [
-    /<meta[^>]+(?:name|property)=["']citation_lastpage["'][^>]+content=["']([^"']+)["']/i,
-    /<meta[^>]+content=["']([^"']+)["'][^>]+(?:name|property)=["']citation_lastpage["']/i,
-  ]);
-  if (lastpage) {
-    out.pageLast = lastpage;
-  }
-  return out;
-}
-
-function parseJsonLdFromHtml(html) {
-  const pattern = /<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi;
-  let match;
-  while ((match = pattern.exec(html))) {
-    try {
-      const parsed = JSON.parse(match[1]);
-      const meta = extractFromJsonLdObject(parsed);
-      if (hasJsonLdFields(meta)) {
-        return meta;
-      }
-    } catch (_e) {
-      // ignore
-    }
-  }
-  return {};
-}
-
-function parseUniversalMetaTagsFromHtml(html) {
-  const out = {};
-  const scholar = parseGoogleScholarMetaTagsFromHtml(html);
-  Object.assign(out, scholar);
-
-  const dcTitle = firstHtmlText(html, [
-    /<meta[^>]+(?:name|property)=["'](?:DC\.title|dc\.title|DC\.Title)["'][^>]+content=["']([^"']+)["']/i,
-    /<meta[^>]+content=["']([^"']+)["'][^>]+(?:name|property)=["'](?:DC\.title|dc\.title|DC\.Title)["']/i,
-  ]);
-  if (dcTitle && !out.titleMain) {
-    Object.assign(out, splitTitle(dcTitle));
-  }
-  const dcAuthorPattern =
-    /<meta[^>]+(?:name|property)=["'](?:DC\.creator|dc\.creator|DC\.Creator|DC\.author|dc\.author)["'][^>]+content=["']([^"']+)["']/gi;
-  const dcAuthorPatternAlt =
-    /<meta[^>]+content=["']([^"']+)["'][^>]+(?:name|property)=["'](?:DC\.creator|dc\.creator|DC\.Creator|DC\.author|dc\.author)["']/gi;
-  const dcAuthors = [];
-  let match;
-  while ((match = dcAuthorPattern.exec(html))) {
-    dcAuthors.push(cleanValue(match[1]));
-  }
-  dcAuthorPatternAlt.lastIndex = 0;
-  while ((match = dcAuthorPatternAlt.exec(html))) {
-    dcAuthors.push(cleanValue(match[1]));
-  }
-  if (dcAuthors.length && (!out.authors || out.authors.length === 0)) {
-    out.authors = splitAuthors(dcAuthors.join(';'));
-  }
-  const dcPublisher = firstHtmlText(html, [
-    /<meta[^>]+(?:name|property)=["'](?:DC\.publisher|dc\.publisher|DC\.Publisher)["'][^>]+content=["']([^"']+)["']/i,
-    /<meta[^>]+content=["']([^"']+)["'][^>]+(?:name|property)=["'](?:DC\.publisher|dc\.publisher|DC\.Publisher)["']/i,
-  ]);
-  if (dcPublisher && !out.publisher) {
-    out.publisher = removeNonKoreanParen(dcPublisher);
-  }
-  const dcDate = firstHtmlText(html, [
-    /<meta[^>]+(?:name|property)=["'](?:DC\.date|dc\.date|DC\.Date|DC\.issued|dc\.issued)["'][^>]+content=["']([^"']+)["']/i,
-    /<meta[^>]+content=["']([^"']+)["'][^>]+(?:name|property)=["'](?:DC\.date|dc\.date|DC\.Date|DC\.issued|dc\.issued)["']/i,
-  ]);
-  if (dcDate && !out.year) {
-    const year = parseYear(dcDate);
-    if (year) {
-      out.year = year;
-    }
-  }
-  const dcJournal = firstHtmlText(html, [
-    /<meta[^>]+(?:name|property)=["'](?:DC\.relation|dc\.relation)["'][^>]+content=["']([^"']+)["']/i,
-    /<meta[^>]+content=["']([^"']+)["'][^>]+(?:name|property)=["'](?:DC\.relation|dc\.relation)["']/i,
-  ]);
-  if (dcJournal && !out.journalName) {
-    out.journalName = removeNonKoreanParen(dcJournal);
-  }
-
-  const ogTitle = firstHtmlText(html, [
-    /<meta[^>]+(?:name|property)=["'](?:og:title|twitter:title)["'][^>]+content=["']([^"']+)["']/i,
-    /<meta[^>]+content=["']([^"']+)["'][^>]+(?:name|property)=["'](?:og:title|twitter:title)["']/i,
-  ]);
-  if (ogTitle && !out.titleMain && isUsableTitle(ogTitle)) {
-    Object.assign(out, splitTitle(ogTitle));
-  }
-  const ogSiteName = firstHtmlText(html, [
-    /<meta[^>]+(?:name|property)=["'](?:og:site_name|citation_journal_title)["'][^>]+content=["']([^"']+)["']/i,
-    /<meta[^>]+content=["']([^"']+)["'][^>]+(?:name|property)=["'](?:og:site_name|citation_journal_title)["']/i,
-  ]);
-  if (ogSiteName && !out.journalName) {
-    out.journalName = removeNonKoreanParen(ogSiteName);
-  }
-  const ogPublisher = firstHtmlText(html, [
-    /<meta[^>]+(?:name|property)=["'](?:article:publisher|og:publisher)["'][^>]+content=["']([^"']+)["']/i,
-    /<meta[^>]+content=["']([^"']+)["'][^>]+(?:name|property)=["'](?:article:publisher|og:publisher)["']/i,
-  ]);
-  if (ogPublisher && !out.publisher) {
-    out.publisher = removeNonKoreanParen(ogPublisher);
-  }
-  const ogAuthor = firstHtmlText(html, [
-    /<meta[^>]+(?:name|property)=["'](?:article:author|author|og:author)["'][^>]+content=["']([^"']+)["']/i,
-    /<meta[^>]+content=["']([^"']+)["'][^>]+(?:name|property)=["'](?:article:author|author|og:author)["']/i,
-  ]);
-  if (ogAuthor && (!out.authors || out.authors.length === 0)) {
-    out.authors = splitAuthors(ogAuthor);
-  }
-  const ogDate = firstHtmlText(html, [
-    /<meta[^>]+(?:name|property)=["'](?:article:published_time|article:modified_time|pubdate|publish_date)["'][^>]+content=["']([^"']+)["']/i,
-    /<meta[^>]+content=["']([^"']+)["'][^>]+(?:name|property)=["'](?:article:published_time|article:modified_time|pubdate|publish_date)["']/i,
-  ]);
-  if (ogDate && !out.year) {
-    const year = parseYear(ogDate);
-    if (year) {
-      out.year = year;
-    }
-  }
-
-  // 일반 SEO 메타 태그 폴백 추가 (HTML, copyright는 기관명이 저자로 오인되므로 제외)
-  const stdAuthor = firstHtmlText(html, [
-    /<meta[^>]+(?:name|property)=["'](?:author|creator)["'][^>]+content=["']([^"']+)["']/i,
-    /<meta[^>]+content=["']([^"']+)["'][^>]+(?:name|property)=["'](?:author|creator)["']/i,
-  ]);
-  if (stdAuthor && (!out.authors || out.authors.length === 0)) {
-    out.authors = splitAuthors(stdAuthor);
-  }
-  const stdPublisher = firstHtmlText(html, [
-    /<meta[^>]+(?:name|property)=["'](?:publisher)["'][^>]+content=["']([^"']+)["']/i,
-    /<meta[^>]+content=["']([^"']+)["'][^>]+(?:name|property)=["'](?:publisher)["']/i,
-  ]);
-  if (stdPublisher && !out.publisher) {
-    out.publisher = removeNonKoreanParen(stdPublisher);
-  }
-  const stdDate = firstHtmlText(html, [
-    /<meta[^>]+(?:name|property)=["'](?:pubdate|publish_date|date)["'][^>]+content=["']([^"']+)["']/i,
-    /<meta[^>]+content=["']([^"']+)["'][^>]+(?:name|property)=["'](?:pubdate|publish_date|date)["']/i,
-  ]);
-  if (stdDate && !out.year) {
-    const year = parseYear(stdDate);
-    if (year) {
-      out.year = year;
-    }
-  }
-
-  return out;
 }
 
 function blankMetadata(source, pageUrl) {
@@ -373,23 +136,6 @@ function detectSourceFromDocument(doc, url) {
 function detectSource(url) {
   const pageUrl = url || (globalThis.location && globalThis.location.href) || '';
   return legacySourceOf(matchAdapter(pageUrl, null, legacySourceAdapters()));
-}
-
-function mergePreferExtra(base, extra) {
-  const next = Object.assign({}, base || {});
-  Object.entries(extra || {}).forEach(([key, value]) => {
-    if (key === 'authors') {
-      const authors = Array.isArray(value) ? value : splitAuthors(value);
-      if (authors.length) {
-        next.authors = authors;
-      }
-      return;
-    }
-    if (value) {
-      next[key] = value;
-    }
-  });
-  return next;
 }
 
 // 4.8: 행 읽기는 사이트 어댑터의 코드 모듈(core/extract/sites/scholar-row)로 옮겼다. 여기서는 언어를 정하고 제목을 나누고 정리만 한다.
@@ -592,38 +338,6 @@ function parseResultText(text, source, pageUrl) {
   return normalizeMetadata(out);
 }
 
-// Positive scholarly evidence for publishers/proxies with an unknown hostname.
-// A normal page title, OpenGraph tags or a DOI link alone are insufficient.
-function hasScholarlyMetadata(doc) {
-  if (!doc || typeof doc.querySelector !== 'function') return false;
-  const content = (selectors) => {
-    const element = doc.querySelector(selectors);
-    return element && normalizeSpaces(element.getAttribute('content') || element.textContent);
-  };
-  const title = content('meta[name="citation_title" i], meta[name="dc.title" i], meta[name="dcterms.title" i]');
-  const author = content('meta[name="citation_author" i], meta[name="dc.creator" i], meta[name="dcterms.creator" i]');
-  const identity = content(
-    'meta[name="citation_journal_title" i], meta[name="citation_doi" i], meta[name="citation_publication_date" i], meta[name="citation_date" i], meta[name="dc.date" i], meta[name="dcterms.issued" i]',
-  );
-  if (title && author && identity && isUsableTitle(title)) return true;
-  if (typeof doc.querySelectorAll !== 'function') return false;
-  const scholarly = (node) => {
-    if (!node || typeof node !== 'object') return false;
-    if (Array.isArray(node)) return node.some(scholarly);
-    const types = [].concat(node['@type'] || []);
-    if (types.some((type) => /(?:^|\/)ScholarlyArticle$/i.test(type)) && (node.headline || node.name) && node.author)
-      return true;
-    return Array.isArray(node['@graph']) && node['@graph'].some(scholarly);
-  };
-  return Array.from(doc.querySelectorAll('script[type="application/ld+json"]')).some((script) => {
-    try {
-      return scholarly(JSON.parse(script.textContent || ''));
-    } catch (_error) {
-      return false;
-    }
-  });
-}
-
 // dCollection 주소에서 항목 번호를 뽑는다. 원본: legacy-paper/src/background.js(2.4에서 옮김, 본문 그대로).
 function extractDcollectionId(urlText) {
   if (!urlText) {
@@ -650,76 +364,6 @@ function extractDcollectionId(urlText) {
     return inlineMatch[1];
   }
   return '';
-}
-
-function extractFromDocument(doc, url) {
-  const pageUrl = url || (globalThis.location && globalThis.location.href) || '';
-  let source = detectSource(pageUrl);
-  if (source === (SOURCES.UNKNOWN || 'unknown') && doc) {
-    source = detectSourceFromDocument(doc, pageUrl);
-  }
-  let meta = blankMetadata(source, pageUrl);
-  if (!doc) {
-    return meta;
-  }
-  if ((isAcademicMainPage(pageUrl) && !hasScholarlyMetadata(doc)) || isAcademicListPage(pageUrl, source)) {
-    return meta;
-  }
-
-  const jsonLdMeta = parseJsonLd(doc);
-  meta = mergePreferExtra(meta, jsonLdMeta);
-
-  const universalMeta = parseUniversalMetaTags(doc);
-  meta = mergePreferExtra(meta, universalMeta);
-
-  const facts = collectFactsFromDocument(doc);
-  meta = applyFactsToMetadata(meta, facts);
-  if (source === SOURCES.KCI) {
-    meta = mergePreferExtra(meta, parseKciDom(doc));
-    meta = mergePreferExtra(meta, parseKciCitationText(textOf(doc.body || doc.documentElement || doc)));
-  }
-  if (source === SOURCES.DCOLLECTION) {
-    meta = mergePreferExtra(meta, parseDcollectionDom(doc));
-  }
-  // 사이트가 "인용하기/내보내기"로 제공하는 BibTeX·RIS 블록이 페이지에 있으면
-  // 가장 신뢰한다. 사이트가 스스로 만든 정규 서지 데이터라 마크업이 바뀌어도
-  // 잘 깨지지 않는다. 값이 있는 필드만 덮으므로 빈 값으로 지워지지 않는다.
-  meta = mergePreferExtra(meta, parseCitationExport(findCitationExportText(doc)));
-  if (!meta.doi) {
-    meta.doi = findDoi(doc);
-  }
-  // citation_* 메타 태그를 제공하는 사이트(KCI, KoreaScience, eArticle 등)는
-  // 휴리스틱이 비운 칸만 출판사 제공 값으로 메운다. 덮어쓰지 않는다.
-  const citationMeta = parseGoogleScholarMetaTags(doc);
-  ['journalName', 'publisher', 'volume', 'issue', 'pageFirst', 'pageLast'].forEach((key) => {
-    if (!meta[key] && citationMeta[key]) {
-      meta[key] = citationMeta[key];
-    }
-  });
-  if (
-    (!Array.isArray(meta.authors) || !meta.authors.length) &&
-    Array.isArray(citationMeta.authors) &&
-    citationMeta.authors.length
-  ) {
-    meta.authors = citationMeta.authors;
-  }
-  if (!meta.titleMain) {
-    Object.assign(meta, extractTitle(doc, source));
-  }
-  if (!meta.titleMain) {
-    const docTitle = cleanValue(doc.title);
-    if (isUsableTitle(docTitle)) {
-      Object.assign(meta, splitTitle(docTitle));
-    }
-  }
-  if (!meta.authors.length) {
-    meta.authors = extractAuthorsBySelector(doc);
-  }
-  if (!meta.year) {
-    // 본문에서 아무 4자리 숫자나 잡는 폴백보다 citation_publication_date가 우선.
-    meta.year = bodyYear(doc);
-  }
-  return normalizeMetadata(meta);
 }
 
 // 4.3(PLAN.md 10.1): 추출 파이프라인(core/extract/paper)으로 돈다. 출처 판정·첫 화면/목록 화면 거르기·빈 메타데이터·정리(normalizeMetadata)는
@@ -812,242 +456,13 @@ function applyAdapterDefaults(next) {
   });
 }
 
-function stripTags(html) {
-  return cleanValue(
-    String(html || '')
-      .replace(/<script[\s\S]*?<\/script>/gi, ' ')
-      .replace(/<style[\s\S]*?<\/style>/gi, ' ')
-      .replace(/<[^>]+>/g, ' '),
-  );
-}
-
-function decodeHtml(value) {
-  return String(value || '')
-    .replace(/&nbsp;/gi, ' ')
-    .replace(/&amp;/gi, '&')
-    .replace(/&lt;/gi, '<')
-    .replace(/&gt;/gi, '>')
-    .replace(/&quot;/gi, '"')
-    .replace(/&#39;|&apos;/gi, "'")
-    .replace(/&#x([0-9a-f]+);/gi, (_, hex) => {
-      const code = parseInt(hex, 16);
-      return Number.isFinite(code) && code > 0 ? String.fromCodePoint(code) : _;
-    })
-    .replace(/&#(\d+);/g, (_, dec) => {
-      const code = parseInt(dec, 10);
-      return Number.isFinite(code) && code > 0 ? String.fromCodePoint(code) : _;
-    });
-}
-
-function collectFactsFromHtml(html) {
-  const facts = {};
-  const pairs = [
-    /<tr[^>]*>\s*<(?:th|td)[^>]*>([\s\S]*?)<\/(?:th|td)>\s*<td[^>]*>([\s\S]*?)<\/td>/gi,
-    /<dt[^>]*>([\s\S]*?)<\/dt>\s*<dd[^>]*>([\s\S]*?)<\/dd>/gi,
-    /<li[^>]*>\s*<(?:span|strong|b|em)[^>]*>([\s\S]*?)<\/(?:span|strong|b|em)>([\s\S]*?)<\/li>/gi,
-    /<li[^>]*>[\s\S]*?<(?:span|strong|b|em)[^>]*>([\s\S]*?)<\/(?:span|strong|b|em)>\s*<(?:span|strong|b|em|p|div)[^>]*>([\s\S]*?)<\/(?:span|strong|b|em|p|div)>[\s\S]*?<\/li>/gi,
-  ];
-  pairs.forEach((pattern) => {
-    let match;
-    while ((match = pattern.exec(html))) {
-      const label = cleanLabel(stripTags(decodeHtml(match[1])));
-      const value = cleanValue(stripTags(decodeHtml(match[2])));
-      if (label && value && value.length <= FACTS_MAX_VALUE_LENGTH && !facts[label]) {
-        facts[label] = value;
-      }
-    }
-  });
-  return facts;
-}
-
-function titleFromHtml(html) {
-  const source = String(html || '');
-  const patterns = [
-    /<[^>]+class=["'][^"']*(?:title|article-title|thesis__tit|articleTitle)[^"']*["'][^>]*>([\s\S]*?)<\/[^>]+>/gi,
-    /<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["'][^>]*>/gi,
-    /<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:title["'][^>]*>/gi,
-    /<h[1-3][^>]*>([\s\S]*?)<\/h[1-3]>/gi,
-    /<title[^>]*>([\s\S]*?)<\/title>/gi,
-  ];
-  for (const pattern of patterns) {
-    let match;
-    while ((match = pattern.exec(source))) {
-      const candidate = stripTags(decodeHtml(match[1]))
-        .replace(/\s*[-:]\s*(한국학술지인용색인|Korea Citation Index|한국연구재단)\s*.*$/i, '')
-        .replace(/\s*-\s*(RISS|KCI|KISS|DBpia|eArticle|교보문고|스콜라|KoreaScience|ScienceON|KRM).*$/i, '')
-        .trim();
-      if (isUsableTitle(candidate)) {
-        return candidate;
-      }
-    }
-  }
-  return '';
-}
-
-function firstHtmlText(html, patterns) {
-  for (const pattern of patterns) {
-    const match = String(html || '').match(pattern);
-    if (match && match[1]) {
-      return stripTags(decodeHtml(match[1]));
-    }
-  }
-  return '';
-}
-
-function parseKciHtml(html) {
-  const out = {};
-  const title = firstHtmlText(html, [
-    /<[^>]+id=["']artiTitle["'][^>]*>([\s\S]*?)<\/[^>]+>/i,
-    /<[^>]+class=["'][^"']*article-title[^"']*["'][^>]*>([\s\S]*?)<\/[^>]+>/i,
-  ]);
-  if (isUsableTitle(title)) {
-    Object.assign(out, splitTitle(title));
-  }
-
-  const authorBlocks = [];
-  const authorPattern = /<[^>]+class=["'][^"']*author[^"']*["'][^>]*>([\s\S]*?)<\/[^>]+>/gi;
-  let authorMatch;
-  while ((authorMatch = authorPattern.exec(String(html || '')))) {
-    const rawAuthor = stripTags(decodeHtml(authorMatch[1]));
-    const slashParts = String(rawAuthor || '').split(/\s*\/\s*/);
-    if (slashParts.length > 1 && /[가-힣]/.test(slashParts[0]) && /^[A-Za-z\s.,'-]+$/.test(slashParts[1] || '')) {
-      authorBlocks.push(slashParts[0]);
-    } else {
-      authorBlocks.push(rawAuthor);
-    }
-  }
-  const authors = splitAuthors(authorBlocks.join(';'));
-  if (authors.length) {
-    out.authors = authors;
-  }
-
-  const journal = firstHtmlText(html, [
-    /<[^>]+class=["'][^"']*jounal[^"']*["'][^>]*>[\s\S]*?<a[^>]*>([\s\S]*?)<\/a>/i,
-    /<[^>]+class=["'][^"']*journal[^"']*["'][^>]*>[\s\S]*?<a[^>]*>([\s\S]*?)<\/a>/i,
-  ]);
-  if (journal) {
-    out.journalName = removeNonKoreanParen(journal);
-  }
-
-  const volText = firstHtmlText(html, [/<[^>]+class=["'][^"']*vol[^"']*["'][^>]*>([\s\S]*?)<\/[^>]+>/i]);
-  Object.assign(out, parseKciVolumeText(volText));
-
-  const publisher = firstHtmlText(html, [/<[^>]+class=["'][^"']*pub[^"']*["'][^>]*>[\s\S]*?<a[^>]*>([\s\S]*?)<\/a>/i]);
-  if (publisher) {
-    out.publisher = removeNonKoreanParen(publisher);
-  }
-
-  return out;
-}
-
-function parseDcollectionHtml(html) {
-  const out = { source: SOURCES.DCOLLECTION };
-  const title = firstHtmlText(html, [/<[^>]+class=["'][^"']*bookTit[^"']*["'][^>]*>([\s\S]*?)<\/[^>]+>/i]);
-  if (isUsableTitle(title)) {
-    Object.assign(out, splitTitle(title));
-  }
-
-  const authorText = firstHtmlText(html, [/<li[^>]+class=["'][^"']*writer[^"']*["'][^>]*>([\s\S]*?)<\/li>/i]);
-  const authors = splitAuthors(authorText);
-  if (authors.length) {
-    out.authors = authors;
-  }
-
-  Object.assign(
-    out,
-    parseDcollectionVolumeLine(
-      firstHtmlText(html, [/<li[^>]+class=["'][^"']*volume[^"']*["'][^>]*>([\s\S]*?)<\/li>/i]),
-    ),
-  );
-
-  const facts = {};
-  const factPattern =
-    /<span[^>]+class=["'][^"']*eleName[^"']*["'][^>]*>([\s\S]*?)<\/span>[\s\S]*?<span[^>]+class=["'][^"']*eleMeta[^"']*["'][^>]*>([\s\S]*?)<\/span>/gi;
-  let match;
-  while ((match = factPattern.exec(String(html || '')))) {
-    const label = cleanLabel(stripTags(decodeHtml(match[1])));
-    const value = cleanValue(stripTags(decodeHtml(match[2])));
-    if (label && value && value.length <= FACTS_MAX_VALUE_LENGTH && !facts[label]) {
-      facts[label] = value;
-    }
-  }
-  return applyFactsToMetadata(out, facts);
-}
-
-function parseFixtureHtml(html, url) {
-  const source = detectSource(url);
-  let meta = blankMetadata(source, url);
-  if (isAcademicMainPage(url) || isAcademicListPage(url)) {
-    return meta;
-  }
-
-  const jsonLdMeta = parseJsonLdFromHtml(html);
-  meta = mergePreferExtra(meta, jsonLdMeta);
-
-  const universalMeta = parseUniversalMetaTagsFromHtml(html);
-  meta = mergePreferExtra(meta, universalMeta);
-  meta = applyFactsToMetadata(meta, collectFactsFromHtml(html));
-  if (source === SOURCES.KCI) {
-    meta = mergePreferExtra(meta, parseKciHtml(html));
-    meta = mergePreferExtra(meta, parseKciCitationText(stripTags(html)));
-  }
-  if (source === SOURCES.DCOLLECTION) {
-    meta = mergePreferExtra(meta, parseDcollectionHtml(html));
-  }
-  meta = mergePreferExtra(meta, parseCitationExport(findCitationExportTextInHtml(html)));
-  if (!meta.doi) {
-    meta.doi = findDoiInHtml(html);
-  }
-  if (!meta.titleMain) {
-    const htmlTitle = titleFromHtml(html);
-    if (isUsableTitle(htmlTitle)) {
-      Object.assign(meta, splitTitle(htmlTitle));
-    }
-  }
-  if (!meta.year) {
-    meta.year = parseYear(stripTags(html));
-  }
-  return normalizeMetadata(meta);
-}
-
 // ── 서지 내보내기 형식(BibTeX / RIS) 파싱 ──
 //
 // 학술 DB 대부분은 "인용하기 / 내보내기"에 BibTeX·RIS를 제공한다. 사이트가
 // 스스로 만들어 주는 정규 서지 데이터라, 마크업이 바뀌어도 잘 깨지지 않는다.
 // 전용 셀렉터보다 이쪽을 우선 신뢰한다.
 
-// 알려진 엔트리 타입만 받는다. @[A-Za-z]+ 로 열어두면 페이지의 <style> 안에 있는
-// @media / @import / @font-face 블록까지 BibTeX로 오인해, 진짜 서지 블록을 놓친다.
-function findCitationExportTextInHtml(html) {
-  const source = String(html || '');
-  const bibStart = source.search(BIBTEX_ENTRY_PATTERN);
-  if (bibStart >= 0) {
-    const entry = sliceBibtexEntry(source, bibStart);
-    if (entry) {
-      return decodeHtml(entry);
-    }
-  }
-  const ris = source.match(/TY\s{2}-\s*\w[\s\S]{0,4000}?ER\s{2}-/);
-  if (ris) {
-    return decodeHtml(ris[0]);
-  }
-  return '';
-}
-
 // ── DOI ──
-
-function findDoiInHtml(html) {
-  const source = String(html || '');
-  const meta = source.match(/<meta[^>]+(?:citation_doi|DC\.Identifier\.DOI)[^>]*>/i);
-  if (meta) {
-    const content = meta[0].match(/content\s*=\s*["']([^"']+)["']/i);
-    const fromMeta = normalizeDoi(content && content[1]);
-    if (fromMeta) {
-      return fromMeta;
-    }
-  }
-  return normalizeDoi((source.match(/doi\.org\/(10\.\d{4,9}\/[^\s"'<>]+)/i) || [])[0] || '');
-}
 
 // ── 서지 내보내기 형식 생성 (팝업의 .bib/.ris 내보내기) ──
 
@@ -1065,9 +480,7 @@ export {
   applyFactsToMetadata,
   blankMetadata,
   findCitationExportText,
-  findCitationExportTextInHtml,
   findDoi,
-  findDoiInHtml,
   normalizeDoi,
   parseBibtex,
   parseCitationExport,
@@ -1076,25 +489,19 @@ export {
   cleanValue,
   cleanAuthorName,
   collectFactsFromDocument,
-  collectFactsFromHtml,
   detectSource,
   detectSourceFromDocument,
   pathSignatureSource,
   isSiteNameTitle,
-  extractFromDocument,
   extractFromDocumentPipeline,
-  hasScholarlyMetadata,
   fixTypography,
   isAcademicListPage,
   isAcademicMainPage,
   isUsableTitle,
   normalizeMetadata,
   normalizeSpaces,
-  parseFixtureHtml,
   parseJsonLd,
-  parseJsonLdFromHtml,
   parseKciCitationText,
-  parseDcollectionHtml,
   parseDcollectionVolumeLine,
   parsePages,
   parseResultText,
@@ -1105,5 +512,4 @@ export {
   removeNonKoreanParen,
   splitAuthors,
   splitTitle,
-  stripTags,
 };

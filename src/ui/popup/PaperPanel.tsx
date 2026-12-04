@@ -30,6 +30,7 @@ import {
   type PaperMeta,
 } from './format';
 import { LearnSite } from './LearnSite';
+import { NormalizeTools } from './NormalizeTools';
 import { Notice, OutputField, PresetSelect, SourceBadge, Switch, TruncatedBadge, useStatus } from './parts';
 import { t } from '../i18n';
 
@@ -319,6 +320,24 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
         value={citation}
         onCopy={() => void copy(citation, t('common.citation'))}
         rows={2}
+      />
+      <NormalizeTools
+        meta={meta}
+        preset={preset}
+        onApply={(changes) => {
+          // 5.7: 받아들인 정리는 고친 값으로 넣는다(칸마다 되돌리기가 된다)
+          const next = { ...edits } as UserEdits;
+          for (const change of changes) next[change.field] = change.after;
+          setEdits(next);
+          setTexts((previous) => {
+            const updated = { ...previous };
+            for (const change of changes) updated[change.field] = change.after;
+            return updated;
+          });
+          send(next);
+        }}
+        onCopy={(text, what) => void copy(text, what)}
+        showStatus={showStatus}
       />
       <div className="flex flex-wrap gap-1.5">
         <Button size="sm" onClick={() => void copy(paperExport(meta, 'bibtex'), 'BibTeX')}>

@@ -58,6 +58,16 @@ popup:
     copyRis: RIS 복사
     saveBib: '.bib 저장'
     saveRis: '.ris 저장'
+  normalize:
+    title: 표기 정리
+    tidy: 표기 정리
+    nothing: 정리할 표기가 없습니다.
+    apply: 적용
+    cancel: 취소
+    applied: 정리한 값을 넣었습니다. 칸마다 되돌릴 수 있습니다.
+    english: 영어 인용문
+    englishLabel: 영어 인용문
+    englishAuthors: 로마자 이름을 모르는 저자가 있어 영어 인용문을 만들 수 없습니다.
   learn:
     title: 이 사이트 학습
     learn: 이 사이트 학습

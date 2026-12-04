@@ -53,6 +53,16 @@ popup:
     copyRis: Copy RIS
     saveBib: Save .bib
     saveRis: Save .ris
+  normalize:
+    title: Tidy notation
+    tidy: Tidy notation
+    nothing: Nothing to tidy.
+    apply: Apply
+    cancel: Cancel
+    applied: Applied the tidied values. You can restore each field.
+    english: English citation
+    englishLabel: English citation
+    englishAuthors: Can't make an English citation because some authors have no romanized name on the page.
   learn:
     title: Learn this site
     learn: Learn this site

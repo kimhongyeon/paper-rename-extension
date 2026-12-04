@@ -176,7 +176,75 @@ options:
   tabPresets: 양식
   tabGeneral: 일반
   tabSites: 사이트
+  tabAi: AI
   intro: 다운로드 이름의 양식을 고르거나 만들고, 자동 이름 바꾸기와 허용 사이트를 정합니다.
+  ai:
+    externalTitle: 외부 AI 모델 연결
+    dedicatedKey: 사용 한도를 걸어 둔 이 확장 전용 API 키를 새로 발급해 쓰세요. 키는 이 기기 안에 잠금 암호로 암호화해 두고, 고른 제공자 주소로만 보냅니다.
+    provider: 제공자
+    providerNone: 쓰지 않음
+    providerOpenai: OpenAI
+    providerAnthropic: Anthropic
+    providerGoogle: Google
+    providerCompatible: OpenAI 호환(직접 운영하는 서버·Ollama 등)
+    model: 모델 ID
+    baseUrl: 서버 주소
+    baseUrlHint: https 주소이거나, 이 기기(localhost·127.0.0.1)의 http 주소만 됩니다. 주소를 바꾸면 키를 다시 넣어야 합니다.
+    apiKey: API 키
+    keyHint: 저장하면 이 칸은 비워집니다.
+    keyOptional: 키가 필요 없는 서버라면 비워 두세요.
+    storedKey: '저장된 키: ••••{last4} ({origin})'
+    setupLegend: 잠금 암호 정하기(처음 한 번)
+    password: 잠금 암호
+    passwordConfirm: 잠금 암호 확인
+    passwordHint: '{min}자 이상. 잊으면 되찾을 수 없고 보관소를 초기화한 뒤 키를 다시 넣어야 합니다.'
+    connect: 저장하고 연결
+    test: 연결 시험
+    testHint: 연결 시험은 아주 짧은 요청을 한 번 보냅니다(제공자 요금이 조금 들 수 있습니다).
+    testOk: 연결됐습니다.
+    connected: 연결 설정을 저장했습니다.
+    removeKey: 키 지우기
+    keyRemoved: 키를 지웠습니다.
+    vaultTitle: 키 보관소
+    unlocked: 잠금이 풀려 있습니다.
+    locked: 잠겨 있습니다. 외부 AI 모델을 쓰려면 잠금을 푸세요.
+    lock: 지금 잠그기
+    lockedNow: 잠갔습니다.
+    unlock: 잠금 풀기
+    unlockedNow: 잠금을 풀었습니다.
+    changePassword: 잠금 암호 바꾸기
+    oldPassword: 지금 암호
+    newPassword: 새 암호
+    passwordChanged: 잠금 암호를 바꿨습니다.
+    save: 저장
+    saved: 저장했습니다.
+    autoLock: 쓰지 않으면 자동으로 잠그기
+    autoLockOff: 끄기
+    minutes: '{minutes}분 뒤'
+    reset: 보관소 초기화
+    resetConfirmText: 저장한 키와 잠금 암호를 모두 지웁니다. 되돌릴 수 없습니다.
+    resetConfirm: 지우기
+    resetDone: 보관소를 초기화했습니다.
+    cancel: 취소
+    autoTitle: 자동 실행
+    autoEnrich: 제목·저자를 읽지 못한 논문 페이지를 외부 AI 모델로 자동 보강하기
+    autoEnrichHint: '기본은 꺼져 있습니다(켜면 요금이 듭니다). 자동 실행은 시간당 외부 {external}회, 내장 {builtin}회까지만 합니다.'
+    sendTitle: 외부 AI 모델로 보내는 것
+    sendExtract: 'AI로 서지 추정: 페이지 글 앞부분({chars}자까지)과 주소'
+    sendLearn: '이 사이트 학습: 페이지의 요소 개요(태그·클래스·글자 앞부분)와 주소'
+    sendPreset: '문장으로 만들기: 문장에서 양식을 읽지 못했을 때만 그 문장'
+    sendAuto: 자동 실행은 자동 보강을 켰을 때만 외부로 보냅니다. 끄면 기기 안의 내장 모델만 씁니다.
+    reasonWrongPassword: 잠금 암호가 맞지 않습니다.
+    reasonWeakPassword: 잠금 암호가 너무 짧습니다.
+    reasonPasswordMismatch: 두 잠금 암호가 다릅니다.
+    reasonBadKey: API 키 모양이 올바르지 않습니다(공백 없이 8자 이상).
+    reasonBadOrigin: 서버 주소는 https이거나 이 기기의 http 주소여야 합니다.
+    reasonBadModel: 모델 ID를 확인해 주세요.
+    reasonLocked: 키 보관소가 잠겨 있습니다. 아래에서 잠금을 먼저 풀어 주세요.
+    reasonStorageExposed: 이 크롬에서는 키를 안전하게 보관할 수 없습니다(크롬을 최신으로 올려 주세요).
+    reasonCorrupt: 보관소가 손상됐습니다. 초기화한 뒤 키를 다시 넣어 주세요.
+    reasonNoPermission: 제공자 주소에 접근할 권한을 받지 못했습니다.
+    reasonNoKey: API 키를 넣어 주세요.
   nlPreset:
     title: 문장으로 만들기
     label: 원하는 양식을 문장으로 적기
@@ -222,7 +290,7 @@ options:
     aiTitle: 크롬 내장 AI 모델
     aiChecking: 확인하는 중…
     aiNoApi: 이 크롬에서는 내장 AI 모델을 쓸 수 없습니다(크롬 138 이상이 필요합니다).
-    aiUnavailable: 이 기기에서는 내장 AI 모델을 쓸 수 없습니다. 외부 AI 모델을 연결하면 AI 기능을 쓸 수 있습니다(준비 중).
+    aiUnavailable: 이 기기에서는 내장 AI 모델을 쓸 수 없습니다. 외부 AI 모델을 연결하면 AI 기능을 쓸 수 있습니다.
     aiDownloadable: 내장 AI 모델을 아직 내려받지 않았습니다.
     aiDownloadButton: 모델 내려받기
     aiDownloading: '모델을 내려받는 중입니다({percent}%).'
@@ -344,7 +412,7 @@ llm:
   reason:
     unsupported: 이 기기나 크롬에서는 내장 AI 모델을 쓸 수 없습니다.
     unsupportedLanguage: 내장 AI 모델이 아직 한국어를 지원하지 않습니다. 외부 AI 모델을 연결하면 사용할 수 있습니다.
-    needsDownload: 내장 AI 모델을 먼저 내려받아야 합니다(설정의 일반 탭).
+    needsDownload: 내장 AI 모델을 먼저 내려받아야 합니다(설정의 AI 탭).
     downloading: 내장 AI 모델을 내려받는 중입니다. 끝나면 다시 시도해 주세요.
     locked: 외부 AI 모델의 열쇠 보관소가 잠겨 있습니다. 잠금을 풀고 다시 시도해 주세요.
     notConfigured: 쓸 수 있는 AI 모델이 없습니다.
@@ -355,7 +423,7 @@ llm:
     aborted: 취소했습니다.
     unknownTask: 지원하지 않는 AI 작업입니다.
     invalidInput: AI 작업에 넣을 내용이 올바르지 않습니다.
-    noPermission: 외부 AI 모델 주소에 접근할 권한이 없습니다. 설정의 AI 연결에서 다시 연결해 주세요.
+    noPermission: 외부 AI 모델 주소에 접근할 권한이 없습니다. 설정의 AI 탭에서 다시 연결해 주세요.
     authFailed: 외부 AI 모델이 API 키를 받아들이지 않았습니다. 키를 확인해 주세요.
     rateLimited: 외부 AI 모델의 사용 한도에 걸렸습니다. 잠시 뒤 다시 시도해 주세요.
     timeout: 외부 AI 모델이 제때 답하지 않았습니다. 다시 시도해 주세요.

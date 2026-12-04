@@ -168,7 +168,75 @@ options:
   tabPresets: Formats
   tabGeneral: General
   tabSites: Sites
+  tabAi: AI
   intro: Choose or create formats for download names, and set automatic renaming and allowed sites.
+  ai:
+    externalTitle: Connect an external AI model
+    dedicatedKey: Create a new API key just for this extension, with a usage limit. The key stays on this device, encrypted with a lock password, and is sent only to the provider you choose.
+    provider: Provider
+    providerNone: Don't use
+    providerOpenai: OpenAI
+    providerAnthropic: Anthropic
+    providerGoogle: Google
+    providerCompatible: OpenAI-compatible (your own server, Ollama, …)
+    model: Model ID
+    baseUrl: Server address
+    baseUrlHint: Only https addresses, or http on this device (localhost, 127.0.0.1). Changing the address requires entering the key again.
+    apiKey: API key
+    keyHint: This field is cleared after saving.
+    keyOptional: Leave empty if the server needs no key.
+    storedKey: 'Saved key: ••••{last4} ({origin})'
+    setupLegend: Set a lock password (first time only)
+    password: Lock password
+    passwordConfirm: Confirm lock password
+    passwordHint: "{min} characters or more. It can't be recovered; if you forget it, reset the vault and enter the keys again."
+    connect: Save and connect
+    test: Test connection
+    testHint: The test sends one very short request (the provider may charge a little).
+    testOk: Connected.
+    connected: Saved the connection settings.
+    removeKey: Remove key
+    keyRemoved: Removed the key.
+    vaultTitle: Key vault
+    unlocked: Unlocked.
+    locked: Locked. Unlock to use external AI models.
+    lock: Lock now
+    lockedNow: Locked.
+    unlock: Unlock
+    unlockedNow: Unlocked.
+    changePassword: Change lock password
+    oldPassword: Current password
+    newPassword: New password
+    passwordChanged: Changed the lock password.
+    save: Save
+    saved: Saved.
+    autoLock: Lock automatically when unused
+    autoLockOff: Off
+    minutes: 'After {minutes} minutes'
+    reset: Reset vault
+    resetConfirmText: This deletes all saved keys and the lock password. It can't be undone.
+    resetConfirm: Delete
+    resetDone: Reset the vault.
+    cancel: Cancel
+    autoTitle: Automatic runs
+    autoEnrich: Automatically fill paper pages whose title or authors couldn't be read, using the external AI model
+    autoEnrichHint: 'Off by default (it costs money when on). Automatic runs are limited to {external} external and {builtin} built-in runs per hour.'
+    sendTitle: What is sent to the external AI model
+    sendExtract: 'Estimate with AI: the start of the page text (up to {chars} characters) and the address'
+    sendLearn: 'Learn this site: an outline of the page elements (tags, classes, text starts) and the address'
+    sendPreset: "Make from a sentence: the sentence, only when it couldn't be read without AI"
+    sendAuto: Automatic runs send to the external model only when automatic filling is on. Otherwise only the built-in model on this device is used.
+    reasonWrongPassword: The lock password is wrong.
+    reasonWeakPassword: The lock password is too short.
+    reasonPasswordMismatch: The two lock passwords differ.
+    reasonBadKey: The API key doesn't look right (8 or more characters, no spaces).
+    reasonBadOrigin: The server address must be https, or http on this device.
+    reasonBadModel: Check the model ID.
+    reasonLocked: The key vault is locked. Unlock it below first.
+    reasonStorageExposed: Keys can't be stored safely in this Chrome (update Chrome).
+    reasonCorrupt: The vault is damaged. Reset it and enter the keys again.
+    reasonNoPermission: Permission to reach the provider's address wasn't granted.
+    reasonNoKey: Enter the API key.
   nlPreset:
     title: Make from a sentence
     label: Describe the format you want
@@ -214,7 +282,7 @@ options:
     aiTitle: Chrome built-in AI model
     aiChecking: Checking…
     aiNoApi: This version of Chrome can't use the built-in AI model (Chrome 138 or later is required).
-    aiUnavailable: The built-in AI model isn't available on this device. Connecting an external AI model will make AI features available (coming soon).
+    aiUnavailable: The built-in AI model isn't available on this device. Connecting an external AI model will make AI features available.
     aiDownloadable: The built-in AI model hasn't been downloaded yet.
     aiDownloadButton: Download model
     aiDownloading: 'Downloading the model ({percent}%).'
@@ -334,7 +402,7 @@ llm:
   reason:
     unsupported: The built-in AI model isn't available on this device or in this version of Chrome.
     unsupportedLanguage: The built-in AI model doesn't support Korean yet. Connecting an external AI model will make this available.
-    needsDownload: Download the built-in AI model first (General tab in settings).
+    needsDownload: Download the built-in AI model first (AI tab in settings).
     downloading: The built-in AI model is downloading. Try again when it finishes.
     locked: The key vault for external AI models is locked. Unlock it and try again.
     notConfigured: No AI model is available.
@@ -345,7 +413,7 @@ llm:
     aborted: Cancelled.
     unknownTask: This AI task isn't supported.
     invalidInput: The input for this AI task isn't valid.
-    noPermission: No permission to reach the external AI model's address. Reconnect it under AI connection in Settings.
+    noPermission: No permission to reach the external AI model's address. Reconnect it on the AI tab in Settings.
     authFailed: The external AI model didn't accept the API key. Check the key.
     rateLimited: The external AI model's usage limit was reached. Try again shortly.
     timeout: The external AI model didn't answer in time. Try again.

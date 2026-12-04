@@ -102,7 +102,7 @@ describe('문장으로 만들기(5.6, D16: 문장 읽기가 먼저)', () => {
     await make('식별자만 남겨 줘');
     expect(
       await screen.findByText(
-        '문장에서 양식에 넣을 항목(저자·연도·제목 등)을 찾지 못했습니다. 내장 AI 모델을 먼저 내려받아야 합니다(설정의 일반 탭).',
+        '문장에서 양식에 넣을 항목(저자·연도·제목 등)을 찾지 못했습니다. 내장 AI 모델을 먼저 내려받아야 합니다(설정의 AI 탭).',
       ),
     ).toBeTruthy();
     expect(off.run).not.toHaveBeenCalled();

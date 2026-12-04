@@ -1,5 +1,5 @@
 // 옵션 페이지 (PLAN.md 9.5, 3.11): 양식(프리셋 편집기)·일반·사이트 세 탭. legacy 보고서 설정 화면을 대신한다.
-// LLM·폴더 정리 탭은 그 기능이 생길 때(5·6단계) 더한다.
+// 5.10: AI 탭(내장·외부 모델, 키 보관소). 폴더 정리 탭은 6단계에서 더한다.
 import { useCallback, useEffect, useState } from 'react';
 import { settingsItem, type Settings } from '../../core/config/settings';
 import { Tabs } from '../components/Tabs';
@@ -10,14 +10,21 @@ import { LearnedSites } from './LearnedSites';
 import { useTheme } from '../theme';
 import { t } from '../i18n';
 import { GeneralPanel } from './GeneralPanel';
+import { AiPanel } from './AiPanel';
 import { PresetEditor } from './PresetEditor';
 
-type TabId = 'presets' | 'general' | 'sites';
+type TabId = 'presets' | 'general' | 'ai' | 'sites';
 
 function Ready() {
   const { value: settings, ready, setValue } = useStorageItem(settingsItem);
   const [tab, setTab] = useState<TabId>(() =>
-    location.hash === '#sites' ? 'sites' : location.hash === '#general' ? 'general' : 'presets',
+    location.hash === '#sites'
+      ? 'sites'
+      : location.hash === '#general'
+        ? 'general'
+        : location.hash === '#ai'
+          ? 'ai'
+          : 'presets',
   );
   const change = useCallback((next: Settings) => void setValue(next), [setValue]);
   if (!ready) return null;
@@ -44,6 +51,8 @@ function Ready() {
             />
           ),
         },
+        // 5.10: 내장 모델·외부 모델 연결·키 보관소(일반 탭에 있던 내장 모델 칸을 옮겼다)
+        { id: 'ai', label: t('options.tabAi'), panel: <AiPanel /> },
         {
           id: 'sites',
           label: t('options.tabSites'),

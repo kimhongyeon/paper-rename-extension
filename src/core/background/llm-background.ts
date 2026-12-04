@@ -37,12 +37,8 @@ export interface LlmBackgroundOptions {
   testConnection?: () => Promise<{ ok: true } | { ok: false; reason: string }>;
 }
 
-/**
- * 자동 실행의 시간당 상한(11.8, 사용자 결정: 5.9에서). 내장 모델은 기기 자원만 쓰고, 외부 자동 보강을 켜면 과금이 되므로 낮게.
- * 논문 열쇠마다 한 번이지만 열쇠에 주소 쿼리가 들어가 쿼리를 바꿔 가며 다시 불러오면 매번 새로 돈다. 그래서 전역으로 센다.
- * 넘으면 다음 시간(정시)까지 자동 실행을 멈춘다. 실패한 시도도 센다.
- */
-export const AUTO_RUN_CAPS = { builtin: 30, external: 10 } as const;
+export { AUTO_RUN_CAPS } from '../llm/llm-config';
+import { AUTO_RUN_CAPS } from '../llm/llm-config';
 export const AUTO_RUNS_SESSION_KEY = 'llmAutoRuns';
 
 /**

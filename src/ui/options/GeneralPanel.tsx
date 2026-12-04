@@ -6,7 +6,6 @@ import { MAX_FILENAME_LENGTH, type Settings } from '../../core/config/settings';
 import { cacheTheme, type ThemeSetting } from '../theme';
 import { Switch } from '../popup/parts';
 import { t } from '../i18n';
-import { BuiltinModelSection } from '../llm/BuiltinModelSection';
 
 const THEMES: Array<[ThemeSetting, string]> = [
   ['system', 'options.general.themeSystem'],
@@ -105,8 +104,6 @@ export function GeneralPanel({
           </p>
         </div>
       </section>
-
-      <BuiltinModelSection />
 
       <section className="flex flex-col gap-2">
         <h2 className="text-sm font-semibold text-text">{t('options.general.enrich')}</h2>

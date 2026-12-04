@@ -207,7 +207,7 @@ async function main() {
         options,
         `chrome.storage.sync.get('settings').then((r) => chrome.storage.sync.set({ settings: { ...r.settings, theme: '${theme}' } })).then(() => true)`,
       );
-    check((await optionTabs()).join() === '양식,일반,사이트', '옵션 페이지에 세 탭이 있다');
+    check((await optionTabs()).join() === '양식,일반,AI,사이트', '옵션 페이지에 네 탭이 있다(5.10: AI)');
     const optionText = () => b.evalPage(options, 'document.body.innerText');
     check(
       (await optionText()).includes('기본 확장 양식') && (await optionText()).includes('미리보기'),
@@ -236,6 +236,14 @@ async function main() {
     await sleep(300);
     check((await optionText()).includes('파일 이름 최대 길이'), '일반 탭');
     await shootBoth(options, 'options-general');
+    // 5.10: AI 탭(내장 모델 칸·외부 모델 연결). 보관소가 없으면 키 보관소 칸은 아직 없다
+    await clickOption('AI');
+    await sleep(500);
+    check(
+      (await optionText()).includes('크롬 내장 AI 모델') && (await optionText()).includes('외부 AI 모델 연결'),
+      'AI 탭: 내장 모델·외부 모델 연결',
+    );
+    await shootBoth(options, 'options-ai');
     await clickOption('사이트');
     await sleep(300);
     check(
@@ -297,7 +305,7 @@ async function checkEnglish(check: (ok: unknown, message: string) => void) {
     const optionsTitle = await b.evalPage(page, 'document.title');
     check(optionsTitle === 'Citation-Style PDF Names Settings', `영어 설정 화면 제목 (${optionsTitle})`);
     texts.push(await textOf());
-    for (const tab of ['General', 'Sites']) {
+    for (const tab of ['General', 'AI', 'Sites']) {
       await clickTab(tab);
       await sleep(400);
       texts.push(await textOf());

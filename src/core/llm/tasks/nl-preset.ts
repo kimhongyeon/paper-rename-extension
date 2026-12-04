@@ -147,3 +147,8 @@ export const nlPreset = defineTask<NlPresetInput, NlPresetOutput>({
   // 쓸 수 있는 토큰이 하나도 나오지 않으면 쓸 수 없는 출력이다(재시도 대상이 아니라 결과).
   postProcess: (value, input) => (presetFromOutput(value, input.side) ? value : null),
 });
+
+/** 문장에 대조한 양식(5.6). 지금은 모델 출력만 쓴다(문장 읽기는 다음 커밋) */
+export function groundedPreset(_text: string, side: 'paper' | 'report', value: NlPresetOutput | null): NlPreset | null {
+  return value ? presetFromOutput(value, side) : null;
+}

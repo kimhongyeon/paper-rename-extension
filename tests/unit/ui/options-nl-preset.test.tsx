@@ -53,11 +53,13 @@ describe('문장으로 만들기(5.6)', () => {
     renderEditor(api);
     await make('저자 연도 제목, 연도는 괄호');
     expect(api.run).toHaveBeenCalledWith('저자 연도 제목, 연도는 괄호', 'paper');
-    expect(((await screen.findByLabelText('이름')) as HTMLInputElement).value).toBe('연도 괄호 양식');
-    expect(preview('일반 논문')).toBe('김영희·박철수 (2025), 「근대 문학의 매체성과 독자: 잡지 문화를 중심으로」.pdf');
+    expect(((await screen.findByLabelText('이름')) as HTMLInputElement).value).toBe('저자 연도 제목, 연도는 괄호');
+    expect(preview('일반 논문')).toBe('김영희·박철수, (2025), 「근대 문학의 매체성과 독자: 잡지 문화를 중심으로」.pdf');
     expect(await listUserPresets()).toEqual([]);
     await userEvent.click(screen.getByRole('button', { name: '저장' }));
-    await waitFor(async () => expect((await listUserPresets()).map((p) => p.name)).toEqual(['연도 괄호 양식']));
+    await waitFor(async () =>
+      expect((await listUserPresets()).map((p) => p.name)).toEqual(['저자 연도 제목, 연도는 괄호']),
+    );
   });
 
   it('저장하지 않은 초안에서 다른 양식을 고르면 먼저 묻는다', async () => {
@@ -82,5 +84,12 @@ describe('문장으로 만들기(5.6)', () => {
     expect(await screen.findByText('내장 AI 모델을 먼저 내려받아야 합니다(설정의 일반 탭).')).toBeTruthy();
     await userEvent.type(screen.getByLabelText('원하는 양식을 문장으로 적기'), '제목만');
     expect((screen.getByRole('button', { name: '문장으로 만들기' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('모델 답을 쓸 수 없어도 문장에서 읽히면 초안을 연다(문장이 정한다)', async () => {
+    renderEditor(fakeApi({ run: vi.fn(async () => ({ ok: false as const, reason: 'invalid-output' as const })) }));
+    await make('연도_제목');
+    expect(((await screen.findByLabelText('이름')) as HTMLInputElement).value).toBe('연도_제목');
+    expect(preview('일반 논문')).toBe('2025_「근대 문학의 매체성과 독자: 잡지 문화를 중심으로」.pdf');
   });
 });

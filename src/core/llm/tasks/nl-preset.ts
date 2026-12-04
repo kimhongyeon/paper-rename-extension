@@ -9,6 +9,7 @@ import { FIELD_KEYS, type FieldKey, type Token } from '../../format/template';
 import { PRESET_NAME_MAX_CHARS, tokenSchema } from '../../format/template-schema';
 import type { OutputLocaleId } from '../../locale/output';
 import { untrusted } from '../prompt';
+import { scanSentence } from './nl-preset-scan';
 import { defineTask } from './task';
 
 export const NL_PRESET_TEXT_MAX = 300;
@@ -93,6 +94,8 @@ const SYSTEM = [
 
 // eslint-disable-next-line no-control-regex
 const CONTROL = /[\u0000-\u001f\u007f-\u009f]/;
+// eslint-disable-next-line no-control-regex
+const CONTROL_ALL = /[\u0000-\u001f\u007f-\u009f]/g;
 
 export interface NlPreset {
   name: string;
@@ -148,7 +151,18 @@ export const nlPreset = defineTask<NlPresetInput, NlPresetOutput>({
   postProcess: (value, input) => (presetFromOutput(value, input.side) ? value : null),
 });
 
-/** 문장에 대조한 양식(5.6). 지금은 모델 출력만 쓴다(문장 읽기는 다음 커밋) */
-export function groundedPreset(_text: string, side: 'paper' | 'report', value: NlPresetOutput | null): NlPreset | null {
-  return value ? presetFromOutput(value, side) : null;
+/**
+ * 문장에 대조한 양식(5.6). 문장에서 필드를 찾으면 문장이 정한다(필드·순서·괄호·구분자·저자 수·언어, nl-preset-scan).
+ * 문장에서 필드를 하나도 못 찾을 때만 모델 출력을 쓴다(쪽 제한·저장 스키마는 presetFromOutput이 본다).
+ * 이름은 늘 문장 앞부분이다(모델은 프롬프트의 말을 베껴 "papers" 같은 이름을 냈다).
+ */
+export function groundedPreset(text: string, side: 'paper' | 'report', value: NlPresetOutput | null): NlPreset | null {
+  const name = text.replace(CONTROL_ALL, ' ').replace(/\s+/g, ' ').trim().slice(0, PRESET_NAME_MAX_CHARS);
+  const scanned = scanSentence(text, side);
+  if (scanned) {
+    const tokens = scanned.tokens.filter((token) => tokenSchema.safeParse(token).success).slice(0, MAX_TOKENS);
+    if (tokens.some((token) => token.kind === 'field')) return { name, locale: scanned.locale, tokens };
+  }
+  const fromModel = value ? presetFromOutput(value, side) : null;
+  return fromModel ? { ...fromModel, name } : null;
 }

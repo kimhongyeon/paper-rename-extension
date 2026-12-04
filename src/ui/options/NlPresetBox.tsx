@@ -3,12 +3,7 @@
 import { useEffect, useId, useState } from 'react';
 import { browser } from 'wxt/browser';
 import type { LlmRunReason } from '../../core/llm/run-task';
-import {
-  NL_PRESET_TEXT_MAX,
-  presetFromOutput,
-  type NlPreset,
-  type NlPresetOutput,
-} from '../../core/llm/tasks/nl-preset';
+import { NL_PRESET_TEXT_MAX, groundedPreset, type NlPreset, type NlPresetOutput } from '../../core/llm/tasks/nl-preset';
 import { LLM_MESSAGES } from '../../core/messaging/messages';
 import { Button } from '../components/Button';
 import { t } from '../i18n';
@@ -81,13 +76,10 @@ export function NlPresetBox({
     setMessage('');
     const result = await api.run(sentence, side);
     setRunning(false);
-    if (!result.ok) {
-      setMessage(llmReasonMessage(result.reason));
-      return;
-    }
-    const preset = presetFromOutput(result.value, side);
+    // 문장에 대조한다: 문장에서 필드를 찾으면 문장이 정하고, 못 찾을 때만 모델 출력을 쓴다(core/llm/tasks/nl-preset).
+    const preset = groundedPreset(sentence, side, result.ok ? result.value : null);
     if (!preset) {
-      setMessage(llmReasonMessage('invalid-output'));
+      setMessage(llmReasonMessage(result.ok ? 'invalid-output' : result.reason));
       return;
     }
     setMessage(t('options.nlPreset.opened'));

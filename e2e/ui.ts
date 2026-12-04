@@ -236,6 +236,13 @@ async function main() {
     await sleep(300);
     check((await optionText()).includes('파일 이름 최대 길이'), '일반 탭');
     await shootBoth(options, 'options-general');
+    // 5.12: 이 e2e는 LLM을 전부 끈 상태다(크롬 테스트판에는 내장 모델이 없고, 외부 모델을 연결하지 않았다).
+    // 결정론적 기능(다운로드 이름·사이트)은 이 상태에서 돈다.
+    const llmStatus = await b.evalPage(options, "chrome.runtime.sendMessage({ type: 'llm-status' })");
+    check(
+      llmStatus && llmStatus.available === false && llmStatus.externalAvailable === false,
+      `LLM을 전부 끈 상태다(llm-status: ${JSON.stringify(llmStatus && { available: llmStatus.available, reason: llmStatus.reason })})`,
+    );
     // 5.10: AI 탭(내장 모델 칸·외부 모델 연결). 보관소가 없으면 키 보관소 칸은 아직 없다
     await clickOption('AI');
     await sleep(500);

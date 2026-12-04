@@ -355,5 +355,9 @@ llm:
     aborted: 취소했습니다.
     unknownTask: 지원하지 않는 AI 작업입니다.
     invalidInput: AI 작업에 넣을 내용이 올바르지 않습니다.
+    noPermission: 외부 AI 모델 주소에 접근할 권한이 없습니다. 설정의 AI 연결에서 다시 연결해 주세요.
+    authFailed: 외부 AI 모델이 API 키를 받아들이지 않았습니다. 키를 확인해 주세요.
+    rateLimited: 외부 AI 모델의 사용 한도에 걸렸습니다. 잠시 뒤 다시 시도해 주세요.
+    timeout: 외부 AI 모델이 제때 답하지 않았습니다. 다시 시도해 주세요.
 importedPaperPreset: 가져온 프리셋
 importedReportPreset: 가져온 보고서 프리셋

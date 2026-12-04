@@ -17,6 +17,10 @@ const KEYS = {
   aborted: 'llm.reason.aborted',
   'unknown-task': 'llm.reason.unknownTask',
   'invalid-input': 'llm.reason.invalidInput',
+  'no-permission': 'llm.reason.noPermission',
+  'auth-failed': 'llm.reason.authFailed',
+  'rate-limited': 'llm.reason.rateLimited',
+  timeout: 'llm.reason.timeout',
 } as const satisfies Record<LlmRunReason, string>;
 
 export function llmReasonMessage(reason: LlmRunReason): string {

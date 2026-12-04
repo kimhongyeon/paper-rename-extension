@@ -7,7 +7,18 @@ export type LlmProviderId = 'chrome-builtin' | 'openai' | 'anthropic' | 'google'
 
 /** 쓸 수 없는 이유(상태). 화면이 이유마다 안내를 보인다(5.10) */
 export type LlmUnavailableReason =
-  'unsupported' | 'unsupported-language' | 'needs-download' | 'downloading' | 'locked' | 'not-configured' | 'error';
+  | 'unsupported'
+  | 'unsupported-language'
+  | 'needs-download'
+  | 'downloading'
+  | 'locked'
+  | 'not-configured'
+  | 'error'
+  // 5.9 외부 제공자: 호스트 권한이 없다·키가 거부됐다·요청 한도·시간 초과
+  | 'no-permission'
+  | 'auth-failed'
+  | 'rate-limited'
+  | 'timeout';
 
 export interface LlmCapabilities {
   vision: boolean;

@@ -7,7 +7,8 @@
 import { LLM_MESSAGES } from '../messaging/messages';
 import { createVault, VAULT_PROVIDERS, type Area, type VaultProvider } from '../vault/vault';
 
-export const LLM_CONFIG_STORAGE_KEY = 'llmConfig';
+export { LLM_CONFIG_STORAGE_KEY } from '../llm/llm-config';
+import { LLM_CONFIG_STORAGE_KEY } from '../llm/llm-config';
 export const AUTO_LOCK_ALARM = 'vault-auto-lock';
 export const AUTO_LOCK_MAX_MINUTES = 24 * 60;
 

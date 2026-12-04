@@ -345,5 +345,9 @@ llm:
     aborted: Cancelled.
     unknownTask: This AI task isn't supported.
     invalidInput: The input for this AI task isn't valid.
+    noPermission: No permission to reach the external AI model's address. Reconnect it under AI connection in Settings.
+    authFailed: The external AI model didn't accept the API key. Check the key.
+    rateLimited: The external AI model's usage limit was reached. Try again shortly.
+    timeout: The external AI model didn't answer in time. Try again.
 importedPaperPreset: Imported format
 importedReportPreset: Imported report format

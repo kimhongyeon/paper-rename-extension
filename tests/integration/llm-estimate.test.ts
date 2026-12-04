@@ -150,4 +150,27 @@ describe('AI 추정 서지(5.4)', () => {
     expect(after.metadata).toMatchObject({ titleMain: '페이지 제목', authors: ['AI 저자'] });
     expect(after.sources).toMatchObject({ titleMain: 'page', authors: 'llm' });
   });
+
+  it('5.11: 추정을 만든 쪽을 저장해 탭 정보·추정 응답에 싣는다(모르는 값은 버린다)', () => {
+    const w = worker();
+    capture(w, { titleMain: '페이지 제목', authors: [] });
+    const info = send(w, { type: 'paper-rename-get-tab-page-info', tabId: 22 });
+    send(w, {
+      type: 'paper-rename-set-llm-estimate',
+      target: { paperKey: info.paperKey },
+      fields: { authors: ['AI 저자'] },
+      provider: 'builtin',
+    });
+    expect(send(w, { type: 'paper-rename-get-tab-page-info', tabId: 22 }).estimateProvider).toBe('builtin');
+    expect(send(w, { type: 'paper-rename-get-llm-estimate', target: { paperKey: info.paperKey } }).provider).toBe(
+      'builtin',
+    );
+    send(w, {
+      type: 'paper-rename-set-llm-estimate',
+      target: { paperKey: info.paperKey },
+      fields: { authors: ['AI 저자'] },
+      provider: 'evil',
+    });
+    expect(send(w, { type: 'paper-rename-get-tab-page-info', tabId: 22 }).estimateProvider).toBeUndefined();
+  });
 });

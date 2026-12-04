@@ -17,6 +17,8 @@ export type { LlmCapabilities, LlmImage, LlmProviderId, LlmUnavailableReason } f
 
 export interface LlmStatus {
   available: boolean;
+  /** 5.11: 외부 모델을 쓸 수 있는가("외부 모델로 다시 시도"를 보일지) */
+  externalAvailable: boolean;
   provider: LlmProviderId | null;
   reason?: LlmUnavailableReason;
   capabilities: LlmCapabilities;
@@ -169,9 +171,18 @@ export function createLlmClient(options: LlmClientOptions): LlmClient {
     async status() {
       const { builtin, external } = await candidates();
       const choice = chooseProvider({ trigger: 'user' }, builtin, external, false);
-      if (!choice.ok) return { available: false, provider: null, reason: choice.reason, capabilities: NO_CAPABILITIES };
+      const externalAvailable = Boolean(external?.status.available);
+      if (!choice.ok)
+        return {
+          available: false,
+          externalAvailable,
+          provider: null,
+          reason: choice.reason,
+          capabilities: NO_CAPABILITIES,
+        };
       return {
         available: true,
+        externalAvailable,
         provider: choice.primary.provider.id,
         capabilities: choice.primary.status.capabilities,
       };

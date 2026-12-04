@@ -16,16 +16,37 @@ import {
 export const LLM_ESTIMATES_STORAGE_KEY = 'paperRenameLlmEstimates';
 
 export type LlmEstimates = UserEdits;
-export type LlmEstimatesMap = UserEditsMap;
+/** 5.11: 어느 쪽 모델이 만든 추정인가(내장이면 팝업이 "외부 모델로 다시 시도"를 보인다) */
+export type EstimateProvider = 'builtin' | 'external';
+export type LlmEstimatesMap = Record<string, UserEditsMap[string] & { provider?: EstimateProvider }>;
+
+export const isEstimateProvider = (value: unknown): value is EstimateProvider =>
+  value === 'builtin' || value === 'external';
 
 export const parseLlmEstimates: (value: unknown) => LlmEstimates | null = parseUserEdits;
-export const parseLlmEstimatesMap: (value: unknown) => LlmEstimatesMap = parseUserEditsMap;
-export const putLlmEstimate: (
+
+/** 저장소에서 읽은 묶음. 고친 값과 같은 검사에 만든 쪽(provider)을 더한다 */
+export function parseLlmEstimatesMap(value: unknown): LlmEstimatesMap {
+  const map: LlmEstimatesMap = parseUserEditsMap(value);
+  const raw = value && typeof value === 'object' ? (value as Record<string, { provider?: unknown }>) : {};
+  for (const key of Object.keys(map)) {
+    const provider = raw[key]?.provider;
+    if (isEstimateProvider(provider)) (map[key] as LlmEstimatesMap[string]).provider = provider;
+  }
+  return map;
+}
+
+export function putLlmEstimate(
   map: LlmEstimatesMap,
   key: string,
   estimate: LlmEstimates,
   now: number,
-) => LlmEstimatesMap = putUserEdits;
+  provider?: EstimateProvider,
+): LlmEstimatesMap {
+  const next: LlmEstimatesMap = putUserEdits(map, key, estimate, now);
+  if (next[key] && provider) next[key] = { ...(next[key] as LlmEstimatesMap[string]), provider };
+  return next;
+}
 
 type MetadataLike = Record<string, unknown>;
 

@@ -32,7 +32,7 @@ function setup(providers: { builtin?: LlmProvider; external?: LlmProvider }) {
       keyFor: (pageUrl, doi, title) =>
         paperKeyOf({ pageUrl, metadata: { doi, titleMain: title } }, ref.w!.paper.extractPaperId),
       has: (key, cb) => ref.w!.paper.hasLlmEstimate(key, cb),
-      save: (key, fields, cb) => ref.w!.paper.saveLlmEstimate(key, fields, cb),
+      save: (key, fields, cb, provider) => ref.w!.paper.saveLlmEstimate(key, fields, cb, provider),
     },
     onAutoExtractDone: (key, saved) => {
       done.push({ key, saved });
@@ -79,6 +79,8 @@ describe('자동 실행(5.4)', () => {
     autoExtract(w);
     await finished;
     expect(done).toEqual([{ key: expect.stringMatching(/^id:www\.kci\.go\.kr:/), saved: true }]);
+    // 5.11: 자동 실행(내장 모델)이 만든 추정은 builtin으로 적힌다(팝업이 "외부 모델로 다시 시도"를 보인다)
+    expect(w.data.paperRenameLlmEstimates[done[0]!.key].provider).toBe('builtin');
     captureClick(w);
     const [result] = await w.download({
       id: 1,

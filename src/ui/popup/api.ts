@@ -2,7 +2,13 @@
 import { browser } from 'wxt/browser';
 import { fieldSources, type DisplaySource, type EditablePaperField, type UserEdits } from '../../core/match/user-edits';
 import { LLM_MESSAGES, PAPER_MESSAGES, REPORT_MESSAGES } from '../../core/messaging/messages';
-import { applyLlmEstimates, parseLlmEstimates, type LlmEstimates } from '../../core/match/llm-estimates';
+import {
+  applyLlmEstimates,
+  isEstimateProvider,
+  parseLlmEstimates,
+  type EstimateProvider,
+  type LlmEstimates,
+} from '../../core/match/llm-estimates';
 import type { LlmRunReason } from '../../core/llm/run-task';
 import { estimateFieldsOf, type ExtractBibResult } from '../../core/llm/tasks/extract-bib';
 import { injectContentScript, ONE_SHOT_RETRIES, ONE_SHOT_RETRY_MS, type ScriptingApi } from '../../core/ui/one-shot';
@@ -29,6 +35,8 @@ export interface PaperInfo {
   paperKey?: string;
   /** 학술 페이지로 판정했는가(아니면 직접 입력 안내) */
   academic: boolean;
+  /** 5.11: AI 추정을 만든 쪽(내장이면 "외부 모델로 다시 시도"를 보인다) */
+  estimateProvider?: EstimateProvider;
 }
 
 /** 고친 값을 보낼 논문 */
@@ -43,10 +51,13 @@ export interface EditTarget {
 export interface LlmAvailability {
   available: boolean;
   reason?: LlmRunReason;
+  /** 5.11: 외부 모델을 쓸 수 있는가 */
+  externalAvailable?: boolean;
 }
 
 /** "AI로 서지 추정" 결과: 저장할 칸(논문 메타데이터 이름) 또는 이유. no-text는 페이지 글을 읽지 못함 */
-export type EstimateResult = { ok: true; fields: LlmEstimates } | { ok: false; reason: LlmRunReason | 'no-text' };
+export type EstimateResult =
+  { ok: true; fields: LlmEstimates; provider: EstimateProvider } | { ok: false; reason: LlmRunReason | 'no-text' };
 
 /** "이 사이트 학습"을 할 수 있는가(5.5): 등록·허용 사이트만. learned는 이미 학습한 규칙이 있는지 */
 export interface LearnState {
@@ -64,8 +75,9 @@ export interface PopupApi {
   paperInfo(tab: ActiveTab): Promise<PaperInfo>;
   saveEdits(target: EditTarget, edits: UserEdits): Promise<boolean>;
   llmStatus(): Promise<LlmAvailability>;
-  estimateBib(tab: ActiveTab): Promise<EstimateResult>;
-  saveEstimate(target: EditTarget, fields: LlmEstimates): Promise<boolean>;
+  /** prefer 'external'(5.11): 외부 모델로만 */
+  estimateBib(tab: ActiveTab, prefer?: 'external'): Promise<EstimateResult>;
+  saveEstimate(target: EditTarget, fields: LlmEstimates, provider?: EstimateProvider): Promise<boolean>;
   learnState(tab: ActiveTab): Promise<LearnState>;
   learnSite(tab: ActiveTab): Promise<LearnResult>;
   /** 학습한 규칙을 저장한다(null이면 지운다). 저장하면 페이지의 콘텐츠 스크립트가 다시 받는다 */
@@ -128,6 +140,7 @@ async function paperInfo(tab: ActiveTab): Promise<PaperInfo> {
       sources?: PaperInfo['sources'];
       pageUrl?: string;
       paperKey?: string;
+      estimateProvider?: unknown;
     } | null;
     if (stored && stored.success) {
       const original = stored.original || stored.metadata || EMPTY;
@@ -138,6 +151,7 @@ async function paperInfo(tab: ActiveTab): Promise<PaperInfo> {
         pageUrl: stored.pageUrl || String(original.pageUrl || url),
         paperKey: stored.paperKey,
         academic: true,
+        ...(isEstimateProvider(stored.estimateProvider) ? { estimateProvider: stored.estimateProvider } : {}),
       };
     }
   } catch {
@@ -155,23 +169,31 @@ async function paperInfo(tab: ActiveTab): Promise<PaperInfo> {
     doi: typeof page.metadata.doi === 'string' ? page.metadata.doi : undefined,
     title: typeof page.metadata.titleMain === 'string' ? page.metadata.titleMain : '',
   });
-  const layered = applyLlmEstimates(page.metadata, estimate);
+  const layered = applyLlmEstimates(page.metadata, estimate?.fields);
   return {
     original: layered.metadata,
     edits: {},
     sources: fieldSources(layered.metadata, {}, layered.filled),
     pageUrl,
     academic: true,
+    ...(layered.filled.length && estimate?.provider ? { estimateProvider: estimate.provider } : {}),
   };
 }
 
-async function storedEstimate(target: EditTarget): Promise<LlmEstimates | null> {
+async function storedEstimate(
+  target: EditTarget,
+): Promise<{ fields: LlmEstimates | null; provider?: EstimateProvider } | null> {
   try {
     const response = (await browser.runtime.sendMessage({ type: PAPER_MESSAGES.GET_LLM_ESTIMATE, target })) as {
       success?: boolean;
       fields?: unknown;
+      provider?: unknown;
     } | null;
-    return response?.success ? parseLlmEstimates(response.fields) : null;
+    if (!response?.success) return null;
+    return {
+      fields: parseLlmEstimates(response.fields),
+      ...(isEstimateProvider(response.provider) ? { provider: response.provider } : {}),
+    };
   } catch {
     return null;
   }
@@ -181,7 +203,11 @@ async function llmStatus(): Promise<LlmAvailability> {
   try {
     const status = (await browser.runtime.sendMessage({ type: LLM_MESSAGES.STATUS })) as LlmAvailability | null;
     return status
-      ? { available: Boolean(status.available), ...(status.reason ? { reason: status.reason } : {}) }
+      ? {
+          available: Boolean(status.available),
+          ...(status.reason ? { reason: status.reason } : {}),
+          externalAvailable: Boolean(status.externalAvailable),
+        }
       : { available: false, reason: 'error' };
   } catch {
     return { available: false, reason: 'error' };
@@ -189,7 +215,7 @@ async function llmStatus(): Promise<LlmAvailability> {
 }
 
 /** 페이지 글(맨 위 프레임) → llm-run(서지 추출) → 저장할 칸. 모델은 백그라운드가 부른다(사용자 실행) */
-async function estimateBib(tab: ActiveTab): Promise<EstimateResult> {
+async function estimateBib(tab: ActiveTab, prefer?: 'external'): Promise<EstimateResult> {
   if (!Number.isInteger(tab.id)) return { ok: false, reason: 'no-text' };
   let text: string;
   try {
@@ -211,18 +237,27 @@ async function estimateBib(tab: ActiveTab): Promise<EstimateResult> {
       type: LLM_MESSAGES.RUN,
       task: 'extract-bib',
       input: { text, ...(tab.url ? { url: tab.url } : {}) },
-    })) as { ok?: boolean; value?: unknown; reason?: LlmRunReason } | null;
+      ...(prefer ? { prefer } : {}),
+    })) as { ok?: boolean; value?: unknown; reason?: LlmRunReason; provider?: string } | null;
     if (!result?.ok) return { ok: false, reason: result?.reason ?? 'error' };
     const fields = parseLlmEstimates(estimateFieldsOf(result.value as ExtractBibResult));
-    return fields && Object.keys(fields).length ? { ok: true, fields } : { ok: false, reason: 'invalid-output' };
+    const provider: EstimateProvider = result.provider === 'chrome-builtin' ? 'builtin' : 'external';
+    return fields && Object.keys(fields).length
+      ? { ok: true, fields, provider }
+      : { ok: false, reason: 'invalid-output' };
   } catch {
     return { ok: false, reason: 'error' };
   }
 }
 
-async function saveEstimate(target: EditTarget, fields: LlmEstimates): Promise<boolean> {
+async function saveEstimate(target: EditTarget, fields: LlmEstimates, provider?: EstimateProvider): Promise<boolean> {
   try {
-    const response = (await browser.runtime.sendMessage({ type: PAPER_MESSAGES.SET_LLM_ESTIMATE, target, fields })) as {
+    const response = (await browser.runtime.sendMessage({
+      type: PAPER_MESSAGES.SET_LLM_ESTIMATE,
+      target,
+      fields,
+      ...(provider ? { provider } : {}),
+    })) as {
       success?: boolean;
     } | null;
     return Boolean(response?.success);

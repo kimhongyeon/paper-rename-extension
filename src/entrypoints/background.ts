@@ -44,7 +44,7 @@ export default defineBackground(() => {
       keyFor: (pageUrl, doi, title) =>
         paperKeyOf({ pageUrl, metadata: { doi, titleMain: title } }, paper.extractPaperId),
       has: paper.hasLlmEstimate,
-      save: paper.saveLlmEstimate,
+      save: (key, fields, callback, provider) => paper.saveLlmEstimate(key, fields, callback, provider),
     },
   });
   startBackground(api, { paper, report, llm });

@@ -21,6 +21,7 @@ function spyClient(reply: Awaited<ReturnType<LlmClient['generateObject']>>) {
   const client: LlmClient = {
     status: async () => ({
       available: true,
+      externalAvailable: false,
       provider: 'chrome-builtin',
       capabilities: { vision: false, maxInputTokens: 1 },
     }),

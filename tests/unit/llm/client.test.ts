@@ -110,6 +110,7 @@ describe('createLlmClient', () => {
     const client = createLlmClient({ providers: {} });
     expect(await client.status()).toEqual({
       available: false,
+      externalAvailable: false,
       provider: null,
       reason: 'not-configured',
       capabilities: { vision: false, maxInputTokens: 0 },

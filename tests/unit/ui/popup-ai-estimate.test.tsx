@@ -28,7 +28,11 @@ function fakeApi(overrides: Partial<PopupApi> = {}) {
     paperInfo: vi.fn(async () => structuredClone(NO_TITLE)),
     saveEdits: vi.fn(async () => true),
     llmStatus: vi.fn(async () => ({ available: true })),
-    estimateBib: vi.fn(async () => ({ ok: true as const, fields: { titleMain: 'AI 제목', authors: ['다른 사람'] } })),
+    estimateBib: vi.fn(async () => ({
+      ok: true as const,
+      fields: { titleMain: 'AI 제목', authors: ['다른 사람'] },
+      provider: 'external' as const,
+    })),
     saveEstimate: vi.fn(async () => true),
     learnState: vi.fn(async () => ({ access: 'unsupported' as const, learned: false })),
     learnSite: vi.fn(async () => ({ ok: false as const, reason: 'error' as const })),
@@ -53,10 +57,11 @@ describe('AI로 서지 추정(5.4)', () => {
     expect((screen.getByLabelText('저자') as HTMLInputElement).value).toBe('홍길동');
     const titleRow = screen.getByLabelText('제목').parentElement as HTMLElement;
     expect(within(titleRow).getByText('AI 추정')).toBeTruthy();
-    expect(api.saveEstimate).toHaveBeenCalledWith(expect.objectContaining({ paperKey: NO_TITLE.paperKey }), {
-      titleMain: 'AI 제목',
-      authors: ['다른 사람'],
-    });
+    expect(api.saveEstimate).toHaveBeenCalledWith(
+      expect.objectContaining({ paperKey: NO_TITLE.paperKey }),
+      { titleMain: 'AI 제목', authors: ['다른 사람'] },
+      'external',
+    );
     expect(screen.getByText('AI가 추정한 값을 빈 칸에 채웠습니다. 맞는지 확인해 주세요.')).toBeTruthy();
     expect((screen.getByLabelText('다운로드 이름') as HTMLTextAreaElement).value).toContain('AI 제목');
   });
@@ -91,5 +96,52 @@ describe('AI로 서지 추정(5.4)', () => {
     expect(await screen.findByText(/내장 AI 모델이 아직 한국어를 지원하지 않습니다/)).toBeTruthy();
     expect((screen.getByLabelText('제목') as HTMLInputElement).value).toBe('');
     expect(api.saveEstimate).not.toHaveBeenCalled();
+  });
+
+  it('5.11: 내장 모델이 만든 AI 추정이 있고 외부 모델을 쓸 수 있으면 "외부 모델로 다시 시도" — AI 추정 칸만 바꾸고 외부로 저장', async () => {
+    const BUILTIN: PaperInfo = {
+      ...NO_TITLE,
+      original: { ...NO_TITLE.original, titleMain: '내장 모델 제목' },
+      sources: { ...NO_TITLE.sources, titleMain: 'llm' },
+      estimateProvider: 'builtin',
+    };
+    const api = fakeApi({
+      paperInfo: vi.fn(async () => structuredClone(BUILTIN)),
+      llmStatus: vi.fn(async () => ({ available: true, externalAvailable: true })),
+      estimateBib: vi.fn(async () => ({
+        ok: true as const,
+        fields: { titleMain: '외부 모델 제목', authors: ['다른 사람'] },
+        provider: 'external' as const,
+      })),
+    });
+    renderPaper(api);
+    await userEvent.click(await screen.findByRole('button', { name: '외부 모델로 다시 시도' }));
+    expect(api.estimateBib).toHaveBeenCalledWith(TAB, 'external');
+    await waitFor(() => expect((screen.getByLabelText('제목') as HTMLInputElement).value).toBe('외부 모델 제목'));
+    // 페이지에서 읽은 저자는 그대로(AI 추정 칸만 바꾼다)
+    expect((screen.getByLabelText('저자') as HTMLInputElement).value).toBe('홍길동');
+    expect(api.saveEstimate).toHaveBeenCalledWith(expect.anything(), expect.anything(), 'external');
+    expect(screen.queryByRole('button', { name: '외부 모델로 다시 시도' })).toBeNull();
+  });
+
+  it('5.11: 외부 모델을 쓸 수 없거나 외부 모델이 만든 추정이면 단추가 없다', async () => {
+    const BUILTIN: PaperInfo = {
+      ...NO_TITLE,
+      original: { ...NO_TITLE.original, titleMain: '내장 모델 제목' },
+      sources: { ...NO_TITLE.sources, titleMain: 'llm' },
+      estimateProvider: 'builtin',
+    };
+    renderPaper(fakeApi({ paperInfo: vi.fn(async () => structuredClone(BUILTIN)) }));
+    await screen.findByLabelText('제목');
+    expect(screen.queryByRole('button', { name: '외부 모델로 다시 시도' })).toBeNull();
+    cleanup();
+    renderPaper(
+      fakeApi({
+        paperInfo: vi.fn(async () => ({ ...structuredClone(BUILTIN), estimateProvider: 'external' as const })),
+        llmStatus: vi.fn(async () => ({ available: true, externalAvailable: true })),
+      }),
+    );
+    await screen.findByLabelText('제목');
+    expect(screen.queryByRole('button', { name: '외부 모델로 다시 시도' })).toBeNull();
   });
 });

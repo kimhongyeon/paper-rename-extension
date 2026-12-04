@@ -111,8 +111,11 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
   const missingIdentity =
     current !== null &&
     (!String(current.titleMain ?? '').trim() || !(Array.isArray(current.authors) && current.authors.length > 0));
+  // 5.11: 내장 모델이 만든 AI 추정이 보이면 "외부 모델로 다시 시도"를 보일 수 있다(외부 모델을 쓸 수 있을 때)
+  const builtinEstimate =
+    info?.estimateProvider === 'builtin' && Object.values(info.sources).some((source) => source === 'llm');
   useEffect(() => {
-    if (!missingIdentity || llm) return;
+    if ((!missingIdentity && !builtinEstimate) || llm) return;
     let active = true;
     void api.llmStatus().then((status) => {
       if (active) setLlm(status);
@@ -120,7 +123,7 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
     return () => {
       active = false;
     };
-  }, [api, missingIdentity, llm]);
+  }, [api, missingIdentity, builtinEstimate, llm]);
 
   const target: EditTarget | null =
     info && info.academic && info.pageUrl
@@ -162,24 +165,31 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
     send(next);
   };
 
-  const estimate = async () => {
+  const estimate = async (prefer?: 'external') => {
     if (!info) return;
     setEstimating(true);
-    const result = await api.estimateBib(tab);
+    const result = await api.estimateBib(tab, prefer);
     setEstimating(false);
     if (!result.ok) {
       showStatus(result.reason === 'no-text' ? t('popup.paper.aiNoText') : llmReasonMessage(result.reason));
       return;
     }
     // 빈 칸만 채운다(페이지 값을 덮지 않는다). 고친 칸은 고친 값이 그대로 보인다.
-    const layered = applyLlmEstimates(info.original, result.fields);
+    // 5.11: 외부 모델로 다시 할 때는 앞선 AI 추정 칸만 비우고 다시 채운다(페이지 값·고친 값은 그대로).
+    const base: PaperMeta = { ...info.original };
+    if (prefer === 'external')
+      for (const [field, source] of Object.entries(info.sources))
+        if (source === 'llm') (base as Record<string, unknown>)[field] = field === 'authors' ? [] : '';
+    const layered = applyLlmEstimates(base, result.fields);
     if (!layered.filled.length) {
       showStatus(t('popup.paper.aiNothing'));
       return;
     }
     const sources = { ...info.sources };
+    if (prefer === 'external')
+      for (const [field, source] of Object.entries(sources)) if (source === 'llm') delete sources[field as never];
     for (const field of layered.filled) sources[field] = 'llm';
-    setInfo({ ...info, original: layered.metadata, sources });
+    setInfo({ ...info, original: layered.metadata, sources, estimateProvider: result.provider });
     setTexts((previous) => {
       const next = { ...previous };
       for (const field of layered.filled)
@@ -187,7 +197,7 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
       return next;
     });
     // 백그라운드에 저장해 이 논문의 다운로드 이름에도 쓰이게 한다(페이지 정보가 있는 논문). 없으면 화면·복사·내보내기에만 쓴다.
-    if (target) await api.saveEstimate(target, result.fields);
+    if (target) await api.saveEstimate(target, result.fields, result.provider);
     showStatus(t('popup.paper.aiDone'));
   };
 
@@ -298,6 +308,17 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
           ) : (
             <p className="text-xs text-text-muted">{t('popup.paper.aiHint')}</p>
           )}
+        </div>
+      ) : null}
+
+      {builtinEstimate && llm?.externalAvailable ? (
+        <div className="flex flex-col gap-1">
+          <div>
+            <Button size="sm" onClick={() => void estimate('external')} disabled={estimating}>
+              {estimating ? t('popup.paper.aiEstimating') : t('popup.paper.aiRetryExternal')}
+            </Button>
+          </div>
+          <p className="text-xs text-text-muted">{t('popup.paper.aiRetryExternalHint')}</p>
         </div>
       ) : null}
 

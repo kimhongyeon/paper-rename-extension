@@ -19,7 +19,8 @@ export interface EstimateStore {
   /** 자동 실행이 넘긴 주소·DOI·제목으로 만든 논문 열쇠(다운로드 때 컨텍스트와 같은 규칙) */
   keyFor(pageUrl: string, doi: string, title: string): string;
   has(key: string, callback: (has: boolean) => void): void;
-  save(key: string, fields: unknown, callback?: (ok: boolean) => void): void;
+  /** provider(5.11): 만든 쪽. 내장이면 팝업이 "외부 모델로 다시 시도"를 보인다 */
+  save(key: string, fields: unknown, callback?: (ok: boolean) => void, provider?: 'builtin' | 'external'): void;
 }
 
 export interface LlmBackgroundOptions {
@@ -95,7 +96,7 @@ export function createLlmBackground({
           if (!result.ok) return done(false);
           const fields = estimateFieldsOf(result.value as ExtractBibResult);
           if (!Object.keys(fields).length) return done(false);
-          target.save(key, fields, (ok) => done(ok));
+          target.save(key, fields, (ok) => done(ok), result.provider === 'chrome-builtin' ? 'builtin' : 'external');
         })
         .catch(() => done(false));
     };

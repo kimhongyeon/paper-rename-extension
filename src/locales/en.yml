@@ -40,6 +40,8 @@ popup:
     aiDone: AI filled the empty fields. Please check that they are right.
     aiNothing: AI found nothing to fill in the empty fields.
     aiNoText: This page's text can't be read.
+    aiRetryExternal: Retry with external model
+    aiRetryExternalHint: 'The "AI estimate" fields were filled by the built-in model on this device. You can refill them with the connected external model (the page text is sent out).'
     saveEditsFailed: Could not save your edits
     revertLabel: 'Restore original {field}'
     revert: Restore

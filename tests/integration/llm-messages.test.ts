@@ -40,6 +40,7 @@ describe('LLM 메시지', () => {
     });
     expect(await ask({ type: 'llm-status' }, POPUP)).toEqual({
       available: false,
+      externalAvailable: false,
       provider: null,
       reason: 'not-configured',
       capabilities: { vision: false, maxInputTokens: 0 },

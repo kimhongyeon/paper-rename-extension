@@ -185,7 +185,12 @@ export function guardMessage(message: unknown, sender: SenderLike, runtimeId: st
       if (!isPlainObject(target) || !hasSaneFields(target, ['pageUrl']) || !isPlainObject(message.fields))
         return { ok: false, reason: 'bad-payload' };
       if (!hasSaneFields(message.fields, [])) return { ok: false, reason: 'bad-payload' };
-      return { ok: true, message: { type: message.type, target, fields: message.fields } };
+      // 5.11: 만든 쪽(builtin·external)만 받는다
+      const provider = message.provider === 'builtin' || message.provider === 'external' ? message.provider : undefined;
+      return {
+        ok: true,
+        message: { type: message.type, target, fields: message.fields, ...(provider ? { provider } : {}) },
+      };
     }
     case PAPER_MESSAGES.GET_LLM_ESTIMATE:
       if (!isPlainObject(message.target) || !hasSaneFields(message.target, ['pageUrl']))

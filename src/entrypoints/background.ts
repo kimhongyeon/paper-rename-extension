@@ -7,7 +7,7 @@ import { startAllowedRegistration, type RegistrationApi } from '../core/sites/al
 import { migrateLegacySettings } from '../core/config/migrate-legacy';
 import { createLlmBackground } from '../core/background/llm-background';
 import { createVaultBackground, promiseArea, type VaultBackgroundApi } from '../core/background/vault-background';
-import { LLM_CONFIG_STORAGE_KEY, parseLlmConfig } from '../core/llm/llm-config';
+import { LLM_CONFIG_STORAGE_KEY, llmPermissionPatterns, parseLlmConfig } from '../core/llm/llm-config';
 import { createExternalProvider } from '../core/llm/providers/external/provider';
 import { createLlmClient } from '../core/llm/client';
 import { createChromeBuiltinProvider } from '../core/llm/providers/chrome-builtin';
@@ -30,7 +30,8 @@ export default defineBackground(() => {
   const external = createExternalProvider({
     vault: vault.vault,
     config: readConfig,
-    hasPermission: (origin) => browser.permissions.contains({ origins: [`${origin}/*`] }).catch(() => false),
+    hasPermission: (origin) =>
+      browser.permissions.contains({ origins: llmPermissionPatterns(origin) }).catch(() => false),
   });
   const autoExternal = async () => (await readConfig()).autoEnrichExternal;
   const llm = createLlmBackground({

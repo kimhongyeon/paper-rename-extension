@@ -5,7 +5,8 @@
 // - 자동 잠금(선택, 분): chrome.alarms로 시간이 되면 세션의 복호화 키를 지운다(다음에 키를 읽을 때까지 남겨 두지 않는다).
 //   설정은 local:llmConfig.autoLockMinutes(0이면 끔).
 import { LLM_MESSAGES } from '../messaging/messages';
-import { createVault, VAULT_PROVIDERS, type Area, type VaultProvider } from '../vault/vault';
+import { createVault, originFor, VAULT_PROVIDERS, type Area, type VaultProvider } from '../vault/vault';
+import { isModelId, parseLlmConfig } from '../llm/llm-config';
 
 export { LLM_CONFIG_STORAGE_KEY } from '../llm/llm-config';
 import { LLM_CONFIG_STORAGE_KEY } from '../llm/llm-config';
@@ -110,8 +111,28 @@ export function createVaultBackground(api: VaultBackgroundApi, options: { iterat
 
   async function handle(message: Record<string, unknown>): Promise<unknown> {
     switch (message.type) {
-      case LLM_MESSAGES.VAULT_STATUS:
-        return { ok: true, status: await vault.status(), autoLockMinutes: await autoLockMinutes() };
+      case LLM_MESSAGES.VAULT_STATUS: {
+        const config = parseLlmConfig((await local.get(LLM_CONFIG_STORAGE_KEY))[LLM_CONFIG_STORAGE_KEY]);
+        return { ok: true, status: await vault.status(), autoLockMinutes: config.autoLockMinutes, config };
+      }
+      case LLM_MESSAGES.SAVE_CONFIG: {
+        const current = ((await local.get(LLM_CONFIG_STORAGE_KEY))[LLM_CONFIG_STORAGE_KEY] ?? {}) as Items;
+        const next: Items = { ...current };
+        if (message.activeExternal !== undefined) next.activeExternal = message.activeExternal;
+        if (message.model && typeof message.model === 'object') {
+          const { provider, id } = message.model as { provider: string; id: string };
+          if (!isModelId(id) || !isProvider(provider)) return { ok: false, reason: 'bad-model' };
+          next.models = { ...((current.models as Items) ?? {}), [provider]: id };
+        }
+        if (typeof message.compatibleBaseUrl === 'string') {
+          if (!originFor('openai_compatible', message.compatibleBaseUrl)) return { ok: false, reason: 'bad-origin' };
+          next.compatibleBaseUrl = message.compatibleBaseUrl;
+        }
+        if (typeof message.autoEnrichExternal === 'boolean') next.autoEnrichExternal = message.autoEnrichExternal;
+        // 검사한 모양으로만 저장한다(모르는 칸·잘못된 값은 버린다)
+        await local.set({ [LLM_CONFIG_STORAGE_KEY]: parseLlmConfig(next) });
+        return { ok: true };
+      }
       case LLM_MESSAGES.VAULT_SETUP:
         return vault.setup(String(message.password ?? ''));
       case LLM_MESSAGES.VAULT_UNLOCK:

@@ -139,6 +139,41 @@ describe('키 보관소 메시지(5.8)', () => {
   });
 });
 
+describe('연결 설정 저장(5.10)', () => {
+  it('한곳에서 합쳐 검사한다: 자동 잠금 분을 덮지 않고, 잘못된 모델·주소는 거부하고, 웹 페이지는 못 보낸다', async () => {
+    const w = worker();
+    await send(w, { type: 'llm-vault-set-auto-lock', minutes: 15 });
+    expect(
+      await send(w, {
+        type: 'llm-vault-save-config',
+        activeExternal: 'openai_compatible',
+        model: { provider: 'openai_compatible', id: 'llama3' },
+        compatibleBaseUrl: 'http://localhost:11434/v1',
+        autoEnrichExternal: true,
+      }),
+    ).toEqual({ ok: true });
+    const status = await send(w, { type: 'llm-vault-status' });
+    expect(status.config).toMatchObject({
+      activeExternal: 'openai_compatible',
+      models: { openai_compatible: 'llama3' },
+      compatibleBaseUrl: 'http://localhost:11434/v1',
+      autoEnrichExternal: true,
+      autoLockMinutes: 15,
+    });
+    expect(await send(w, { type: 'llm-vault-save-config', compatibleBaseUrl: 'http://evil.example/v1' })).toEqual({
+      ok: false,
+      reason: 'bad-origin',
+    });
+    expect(await send(w, { type: 'llm-vault-save-config', model: { provider: 'openai', id: '../x' } })).toEqual({
+      ok: false,
+      reason: 'bad-model',
+    });
+    const page = { id: w.chrome.runtime.id, url: 'https://www.riss.kr/x', tab: { id: 3 }, frameId: 0 };
+    expect(await send(w, { type: 'llm-vault-save-config', autoEnrichExternal: false }, page)).toBeUndefined();
+    expect((await send(w, { type: 'llm-vault-status' })).config.autoEnrichExternal).toBe(true);
+  });
+});
+
 describe('저장소를 통째로 읽지 않는다(11.7)', () => {
   it('src에 storage.session.get(null)·인수 없는 session.get()이 없다', () => {
     const files = (fs.readdirSync('src', { recursive: true }) as string[])

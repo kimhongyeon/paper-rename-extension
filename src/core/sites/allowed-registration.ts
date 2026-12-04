@@ -12,6 +12,7 @@
 //    (화면에는 "이 기기에서 허용 필요"로 보인다).
 import { ALLOWED_SITES_KEY } from './allowed-sites';
 import { registeredMatchPatterns } from './registry';
+import { LLM_FIXED_ORIGINS, LLM_PERMISSION_INTENT_KEY, llmPermissionPatterns } from './llm-permission';
 import {
   allowedSitePatterns,
   normalizeAllowedSites,
@@ -216,11 +217,27 @@ export async function applyAllowGrant(
   }
 }
 
+/** 허용 사이트로 적지 않을 LLM 권한 패턴: 고정 제공자 + 연결 화면이 적은 의도(5분 안) */
+async function llmPatterns(api: RegistrationApi): Promise<Set<string>> {
+  const patterns = new Set(LLM_FIXED_ORIGINS.flatMap((origin) => llmPermissionPatterns(origin)));
+  try {
+    const items = await api.storage.session.get(LLM_PERMISSION_INTENT_KEY);
+    const intent = items?.[LLM_PERMISSION_INTENT_KEY] as { origin?: unknown; at?: unknown } | undefined;
+    if (intent && typeof intent.origin === 'string' && Date.now() - Number(intent.at) <= ALLOW_INTENT_TTL_MS)
+      for (const pattern of llmPermissionPatterns(intent.origin)) patterns.add(pattern);
+  } catch {
+    // 세션을 못 읽으면 고정 제공자만 거른다
+  }
+  return patterns;
+}
+
 export async function handlePermissionsAdded(api: RegistrationApi, permissions: Permissions): Promise<void> {
   // 등록 사이트의 패턴은 필수 권한이다. 사용자가 크롬에서 사이트 액세스를 "클릭 시"로 했다가 되돌리면
   // 필수 권한이 다시 들어오며 onAdded가 올 수 있다. 이것을 허용 사이트로 적지 않는다.
   const registered = new Set(registeredMatchPatterns());
-  const granted = (permissions?.origins ?? []).filter((pattern) => !registered.has(pattern));
+  // 5.10: LLM 제공자 권한(고정 제공자, 또는 LLM 연결 화면이 의도를 적은 호환 서버)은 허용 사이트가 아니다
+  const llm = await llmPatterns(api);
+  const granted = (permissions?.origins ?? []).filter((pattern) => !registered.has(pattern) && !llm.has(pattern));
   if (!granted.length) return;
   const intent = await readIntent(api);
   if (intent && allowedSitePatterns(intent.origin).every((p) => granted.includes(p))) {

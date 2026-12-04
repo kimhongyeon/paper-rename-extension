@@ -106,6 +106,11 @@ export const LLM_MESSAGES = {
   VAULT_RESET: 'llm-vault-reset',
   /** 5.9: 외부 모델 연결 시험(아주 짧은 답, 다시 부르지 않음). → `{ ok } | { ok: false, reason }` */
   TEST_CONNECTION: 'llm-test-connection',
+  /**
+   * 5.10: 연결 설정(비밀 아님) 저장. `{ activeExternal?, model?: { provider, id }, compatibleBaseUrl?, autoEnrichExternal? }`.
+   * 백그라운드가 한곳에서 합쳐 검사한다(자동 잠금 분과 같은 저장 값을 덮지 않게). → `{ ok } | { ok: false, reason }`
+   */
+  SAVE_CONFIG: 'llm-vault-save-config',
   /** `{ minutes }`(0이면 자동 잠금 끔) */
   VAULT_SET_AUTO_LOCK: 'llm-vault-set-auto-lock',
 } as const;

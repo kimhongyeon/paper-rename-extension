@@ -3,6 +3,7 @@
 import { VAULT_PROVIDERS, type VaultProvider } from '../vault/vault';
 
 export const LLM_CONFIG_STORAGE_KEY = 'llmConfig';
+export { LLM_FIXED_ORIGINS, LLM_PERMISSION_INTENT_KEY, llmPermissionPatterns } from '../sites/llm-permission';
 /** 모델 ID: 제공자의 모델 이름(예: gpt-…, claude-…, gemini-…). 주소에 들어가므로 글자를 좁힌다 */
 const MODEL_ID = /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,99}$/;
 

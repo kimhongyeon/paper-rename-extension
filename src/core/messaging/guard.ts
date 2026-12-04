@@ -60,6 +60,7 @@ const ACCEPTED: Record<string, Sender> = {
   [LLM_MESSAGES.VAULT_CHANGE_PASSWORD]: 'extension-page',
   [LLM_MESSAGES.VAULT_RESET]: 'extension-page',
   [LLM_MESSAGES.VAULT_SET_AUTO_LOCK]: 'extension-page',
+  [LLM_MESSAGES.SAVE_CONFIG]: 'extension-page',
 };
 
 /** 보고서 쪽 콘텐츠 메시지: 보고서 프레임에서 온 것만 받는다(보고서 콘텐츠 스크립트는 거기서만 돈다). */
@@ -248,6 +249,30 @@ export function guardMessage(message: unknown, sender: SenderLike, runtimeId: st
       if (message.minutes !== undefined) {
         if (typeof message.minutes !== 'number') return { ok: false, reason: 'bad-payload' };
         out.minutes = message.minutes;
+      }
+      return { ok: true, message: out };
+    }
+    case LLM_MESSAGES.SAVE_CONFIG: {
+      const { activeExternal, model, compatibleBaseUrl, autoEnrichExternal } = message;
+      const out: Record<string, unknown> = { type: message.type };
+      if (activeExternal !== undefined) {
+        if (activeExternal !== null && typeof activeExternal !== 'string') return { ok: false, reason: 'bad-payload' };
+        out.activeExternal = activeExternal;
+      }
+      if (model !== undefined) {
+        if (!isPlainObject(model) || typeof model.provider !== 'string' || typeof model.id !== 'string')
+          return { ok: false, reason: 'bad-payload' };
+        if (model.id.length > 200) return { ok: false, reason: 'bad-payload' };
+        out.model = { provider: model.provider, id: model.id };
+      }
+      if (compatibleBaseUrl !== undefined) {
+        if (typeof compatibleBaseUrl !== 'string' || compatibleBaseUrl.length > PAYLOAD_LIMITS.URL)
+          return { ok: false, reason: 'bad-payload' };
+        out.compatibleBaseUrl = compatibleBaseUrl;
+      }
+      if (autoEnrichExternal !== undefined) {
+        if (typeof autoEnrichExternal !== 'boolean') return { ok: false, reason: 'bad-payload' };
+        out.autoEnrichExternal = autoEnrichExternal;
       }
       return { ok: true, message: out };
     }

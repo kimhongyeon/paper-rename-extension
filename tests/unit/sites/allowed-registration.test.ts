@@ -14,6 +14,7 @@ import {
   type RegistrationApi,
 } from '../../../src/core/sites/allowed-registration';
 import { registeredMatchPatterns } from '../../../src/core/sites/registry';
+import { LLM_PERMISSION_INTENT_KEY } from '../../../src/core/llm/llm-config';
 import { allowedSitePatterns, parseAllowedOrigin } from '../../../src/core/sites/site-policy';
 import { fakePermissions, fakeScripting } from '../../helpers/fake-extras';
 
@@ -109,6 +110,20 @@ describe('허용 흐름', () => {
   it('의도 없이 들어온 구체적인 출처는 site로, 모든 사이트 권한은 무시한다', async () => {
     await handlePermissionsAdded(api(), { origins: ['https://*/*', 'http://*/*'] });
     expect(await allowedSites()).toBeUndefined();
+    await handlePermissionsAdded(api(), { origins: ['https://lib.x.ac.kr/*'] });
+    expect(await allowedSites()).toEqual([{ origin: 'https://lib.x.ac.kr', kind: 'site' }]);
+    expect(fakeScripting().executeScript).not.toHaveBeenCalled();
+  });
+
+  it('LLM 제공자 권한(고정 제공자, 연결 화면이 의도를 적은 호환 서버)은 허용 사이트로 적지 않는다(5.10)', async () => {
+    await handlePermissionsAdded(api(), { origins: ['https://api.openai.com/*', 'https://api.anthropic.com/*'] });
+    expect(await allowedSites()).toBeUndefined();
+    await fakeBrowser.storage.session.set({
+      [LLM_PERMISSION_INTENT_KEY]: { origin: 'http://localhost:11434', at: Date.now() },
+    });
+    await handlePermissionsAdded(api(), { origins: ['http://localhost:11434/*'] });
+    expect(await allowedSites()).toBeUndefined();
+    // 의도가 없는 다른 주소는 전처럼 허용 사이트로
     await handlePermissionsAdded(api(), { origins: ['https://lib.x.ac.kr/*'] });
     expect(await allowedSites()).toEqual([{ origin: 'https://lib.x.ac.kr', kind: 'site' }]);
     expect(fakeScripting().executeScript).not.toHaveBeenCalled();

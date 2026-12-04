@@ -17,7 +17,7 @@ const worker = (vault: NonNullable<NonNullable<Parameters<typeof createWorker>[0
 };
 
 const KEY = 'sk-LEAKCHECK-7f3a9c2e1b4d6a8f0e5c';
-const PASSWORD = 'correct horse battery';
+const PASSWORD = 'Correct-Horse-9-Battery';
 
 function send(w: Worker, payload: Loose, sender?: Loose): Promise<Loose> {
   return new Promise((resolve) => {
@@ -88,7 +88,7 @@ describe('키 보관소 메시지(5.8)', () => {
     expect(JSON.stringify(w.stores.session)).not.toContain(KEY);
     await call({ type: 'llm-vault-unlock', password: 'wrong password!' });
     await call({ type: 'llm-vault-unlock', password: PASSWORD });
-    await call({ type: 'llm-vault-change-password', oldPassword: PASSWORD, newPassword: 'another password 1' });
+    await call({ type: 'llm-vault-change-password', oldPassword: PASSWORD, newPassword: 'Another-Password-1' });
     await call({ type: 'llm-vault-change-password', oldPassword: KEY, newPassword: KEY });
     await call({ type: 'llm-vault-set-auto-lock', minutes: 5 });
     await call({ type: 'paper-rename-get-download-diagnostics' });
@@ -120,6 +120,26 @@ describe('키 보관소 메시지(5.8)', () => {
     await vi.waitFor(() => expect(JSON.stringify(w.stores.session)).not.toContain(KEY));
     expect((await send(w, { type: 'llm-vault-status' })).status.unlocked).toBe(false);
     expect(w.alarms.has('vault-auto-lock')).toBe(false);
+  });
+
+  it('자동 잠금 기본값은 60분이고, 0으로 정하면 끈다', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const w = worker();
+    await send(w, { type: 'llm-vault-setup', password: PASSWORD });
+    expect(w.alarms.get('vault-auto-lock')).toEqual({ delayInMinutes: 60 });
+    expect((await send(w, { type: 'llm-vault-status' })).config.autoLockMinutes).toBe(60);
+    await send(w, { type: 'llm-vault-set-key', provider: 'openai', apiKey: KEY });
+    vi.setSystemTime(Date.now() + 59 * 60_000);
+    expect((await send(w, { type: 'llm-vault-status' })).status.unlocked).toBe(true);
+    vi.setSystemTime(Date.now() + 2 * 60_000);
+    w.fireAlarm('vault-auto-lock');
+    await vi.waitFor(() => expect(JSON.stringify(w.stores.session)).not.toContain(KEY));
+    const off = worker();
+    await send(off, { type: 'llm-vault-set-auto-lock', minutes: 0 });
+    await send(off, { type: 'llm-vault-setup', password: PASSWORD });
+    expect((await send(off, { type: 'llm-vault-status' })).config.autoLockMinutes).toBe(0);
+    vi.setSystemTime(Date.now() + 24 * 60 * 60_000);
+    expect((await send(off, { type: 'llm-vault-status' })).status.unlocked).toBe(true);
   });
 
   it('워커가 다시 떠도 잠금 해제는 세션에 남고, local에는 평문이 없다', async () => {

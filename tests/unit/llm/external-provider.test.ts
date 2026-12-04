@@ -65,7 +65,7 @@ async function setup(
     storageReady: async () => true,
     iterations: 1000,
   });
-  await vault.setup('correct horse battery');
+  await vault.setup('Correct-Horse-9-Battery');
   await vault.setKey(provider, KEY, provider === 'openai_compatible' ? BASE : undefined);
   if (options.lock) await vault.lock();
   const calls: Call[] = [];

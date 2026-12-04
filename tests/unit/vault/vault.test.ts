@@ -2,7 +2,15 @@
 // 암호 변경(전부 풀어 본 뒤에만), 자동 잠금, 초기화.
 import { describe, expect, it } from 'vitest';
 import { PBKDF2_ITERATIONS } from '../../../src/core/vault/crypto';
-import { createVault, originFor, VAULT_SESSION_KEY, VAULT_STORAGE_KEY, type Area } from '../../../src/core/vault/vault';
+import {
+  createVault,
+  isStrongPassword,
+  originFor,
+  PASSWORD_MAX,
+  VAULT_SESSION_KEY,
+  VAULT_STORAGE_KEY,
+  type Area,
+} from '../../../src/core/vault/vault';
 
 function memoryArea(): Area & { data: Record<string, unknown> } {
   const data: Record<string, unknown> = {};
@@ -21,7 +29,7 @@ function memoryArea(): Area & { data: Record<string, unknown> } {
 }
 
 const KEY = 'sk-test-SECRET-1234567890abcd';
-const PASSWORD = 'correct horse battery';
+const PASSWORD = 'Correct-Horse-9-Battery';
 
 function setup(options: { ready?: boolean | (() => boolean); minutes?: number } = {}) {
   const local = memoryArea();
@@ -108,7 +116,7 @@ describe('키 보관소', () => {
     await later.vault.setup(PASSWORD);
     ready = false;
     expect(await later.vault.setKey('openai', KEY)).toEqual({ ok: false, reason: 'storage-exposed' });
-    expect(await later.vault.changePassword(PASSWORD, 'new password 123')).toEqual({
+    expect(await later.vault.changePassword(PASSWORD, 'New-Password-123')).toEqual({
       ok: false,
       reason: 'storage-exposed',
     });
@@ -119,15 +127,15 @@ describe('키 보관소', () => {
     await vault.setup(PASSWORD);
     await vault.setKey('google', KEY);
     const before = JSON.stringify(local.data);
-    expect(await vault.changePassword('not the password', 'new password 123')).toEqual({
+    expect(await vault.changePassword('not the password', 'New-Password-123')).toEqual({
       ok: false,
       reason: 'wrong-password',
     });
     expect(JSON.stringify(local.data)).toBe(before);
-    expect(await vault.changePassword(PASSWORD, 'new password 123')).toEqual({ ok: true });
+    expect(await vault.changePassword(PASSWORD, 'New-Password-123')).toEqual({ ok: true });
     await vault.lock();
     expect(await vault.unlock(PASSWORD)).toEqual({ ok: false, reason: 'wrong-password' });
-    expect(await vault.unlock('new password 123')).toEqual({ ok: true });
+    expect(await vault.unlock('New-Password-123')).toEqual({ ok: true });
     expect(await vault.getKey('google', 'https://generativelanguage.googleapis.com/v1beta/models')).toEqual({
       ok: true,
       key: KEY,
@@ -166,7 +174,10 @@ describe('키 보관소', () => {
   it('약한 암호·이미 있는 보관소·잘못된 키는 거부하고, 초기화하면 다 지운다', async () => {
     const { vault, local, session } = setup();
     expect(await vault.setup('short')).toEqual({ ok: false, reason: 'weak-password' });
+    expect(await vault.setup('no-upper-case-1')).toEqual({ ok: false, reason: 'weak-password' });
+    expect(local.data[VAULT_STORAGE_KEY]).toBeUndefined();
     await vault.setup(PASSWORD);
+    expect(await vault.changePassword(PASSWORD, 'NoSymbolHere123')).toEqual({ ok: false, reason: 'weak-password' });
     expect(await vault.setup(PASSWORD)).toEqual({ ok: false, reason: 'exists' });
     expect(await vault.setKey('openai', 'has space inside key')).toEqual({ ok: false, reason: 'bad-key' });
     expect(await vault.reset()).toEqual({ ok: true });
@@ -177,5 +188,22 @@ describe('키 보관소', () => {
 
   it('운영 반복 횟수는 600,000이다(시험만 낮춘다)', () => {
     expect(PBKDF2_ITERATIONS).toBe(600_000);
+  });
+});
+
+describe('잠금 암호 기준(12자 이상, 소문자·대문자·숫자·특수문자)', () => {
+  it.each([
+    ['Ab1!Ab1!Ab1!', true],
+    ['Correct-Horse-9-Battery', true],
+    ['Ab1!Ab1!Ab1', false], // 11자
+    ['ab1!ab1!ab1!', false], // 대문자 없음
+    ['AB1!AB1!AB1!', false], // 소문자 없음
+    ['Abc!Abc!Abc!', false], // 숫자 없음
+    ['Abc1Abc1Abc1', false], // 특수문자 없음
+    ['Abc1 Abc1 Abc1', false], // 빈칸은 특수문자로 치지 않는다
+    ['Abc1가나다Abc1Abc1', false], // 한글은 특수문자로 치지 않는다
+    [`Ab1!${'a'.repeat(PASSWORD_MAX)}`, false], // 너무 김
+  ])('%s → %s', (password, strong) => {
+    expect(isStrongPassword(password)).toBe(strong);
   });
 });

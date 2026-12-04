@@ -31,7 +31,7 @@ function fakeApi(initial: Partial<VaultStatus> = {}, overrides: Partial<AiApi> =
     }),
     unlock: vi.fn(async (password: string) => {
       order.push('unlock');
-      if (password !== 'correct horse') return { ok: false as const, reason: 'wrong-password' };
+      if (password !== 'Correct-Horse-9') return { ok: false as const, reason: 'wrong-password' };
       vault = { ...vault, unlocked: true };
       return { ok: true as const };
     }),
@@ -83,8 +83,8 @@ describe('AI 탭(5.10)', () => {
     expect(key.type).toBe('password');
     expect(key.autocomplete).toBe('new-password');
     await userEvent.type(key, KEY);
-    await userEvent.type(screen.getByLabelText('잠금 암호'), 'correct horse');
-    await userEvent.type(screen.getByLabelText('잠금 암호 확인'), 'correct horse');
+    await userEvent.type(screen.getByLabelText('잠금 암호'), 'Correct-Horse-9');
+    await userEvent.type(screen.getByLabelText('잠금 암호 확인'), 'Correct-Horse-9');
     await userEvent.click(screen.getByRole('button', { name: '저장하고 연결' }));
     expect(await screen.findByText('연결 설정을 저장했습니다.')).toBeTruthy();
     expect(order).toEqual(['permission:https://api.openai.com', 'setup', 'setKey:openai', 'saveConfig']);
@@ -100,21 +100,30 @@ describe('AI 탭(5.10)', () => {
     render(<AiPanel api={api} />);
     await chooseOpenai();
     await userEvent.type(screen.getByLabelText(/^API 키/), KEY);
-    await userEvent.type(screen.getByLabelText('잠금 암호'), 'correct horse');
-    await userEvent.type(screen.getByLabelText('잠금 암호 확인'), 'correct horse');
+    await userEvent.type(screen.getByLabelText('잠금 암호'), 'Correct-Horse-9');
+    await userEvent.type(screen.getByLabelText('잠금 암호 확인'), 'Correct-Horse-9');
     fireEvent.click(screen.getByRole('button', { name: '저장하고 연결' }));
     expect(api.requestPermission).toHaveBeenCalledTimes(1);
   });
 
-  it('입력이 틀리면 권한을 묻지 않는다: 약한·다른 암호, 키 없음, 호환 서버의 http 주소', async () => {
+  it('입력이 틀리면 권한을 묻지 않는다: 기준에 못 미치는·다른 암호, 키 없음, 호환 서버의 http 주소', async () => {
     const { api } = fakeApi();
     render(<AiPanel api={api} />);
     await chooseOpenai();
     await userEvent.type(screen.getByLabelText(/^API 키/), KEY);
     await userEvent.type(screen.getByLabelText('잠금 암호'), 'short');
     await userEvent.click(screen.getByRole('button', { name: '저장하고 연결' }));
-    expect(await screen.findByText('잠금 암호가 너무 짧습니다.')).toBeTruthy();
-    await userEvent.type(screen.getByLabelText('잠금 암호'), ' long enough');
+    const weakText = '잠금 암호는 12자 이상이고 영문 소문자·대문자·숫자·특수문자를 모두 넣어야 합니다.';
+    expect(await screen.findByText(weakText)).toBeTruthy();
+    // 길어도 대문자가 없으면 거부(확인 칸까지 같아도 권한을 묻지 않는다: 마지막 검사)
+    await userEvent.clear(screen.getByLabelText('잠금 암호'));
+    await userEvent.type(screen.getByLabelText('잠금 암호'), 'long-enough-no-upper-1');
+    await userEvent.type(screen.getByLabelText('잠금 암호 확인'), 'long-enough-no-upper-1');
+    await userEvent.click(screen.getByRole('button', { name: '저장하고 연결' }));
+    expect(await screen.findByText(weakText)).toBeTruthy();
+    await userEvent.clear(screen.getByLabelText('잠금 암호'));
+    await userEvent.clear(screen.getByLabelText('잠금 암호 확인'));
+    await userEvent.type(screen.getByLabelText('잠금 암호'), 'Long-Enough-123');
     await userEvent.type(screen.getByLabelText('잠금 암호 확인'), 'different one');
     await userEvent.click(screen.getByRole('button', { name: '저장하고 연결' }));
     expect(await screen.findByText('두 잠금 암호가 다릅니다.')).toBeTruthy();
@@ -133,7 +142,7 @@ describe('AI 탭(5.10)', () => {
     await userEvent.click(screen.getByRole('button', { name: '잠금 풀기' }));
     expect(await screen.findByText('잠금 암호가 맞지 않습니다.')).toBeTruthy();
     await userEvent.clear(screen.getByLabelText('잠금 암호'));
-    await userEvent.type(screen.getByLabelText('잠금 암호'), 'correct horse');
+    await userEvent.type(screen.getByLabelText('잠금 암호'), 'Correct-Horse-9');
     await userEvent.click(screen.getByRole('button', { name: '잠금 풀기' }));
     expect(await screen.findByText('잠금이 풀려 있습니다.')).toBeTruthy();
   });

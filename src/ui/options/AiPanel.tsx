@@ -3,9 +3,9 @@
 // - "저장하고 연결"은 호스트 권한을 클릭 처리의 맨 처음에 받는다(크롬은 첫 await에서 사용자 동작을 잃는다).
 // - 보관소 초기화는 페이지 안의 두 단계 확인으로만(되돌릴 수 없다).
 import { useCallback, useEffect, useId, useState } from 'react';
-import { AUTO_RUN_CAPS, isModelId } from '../../core/llm/llm-config';
+import { AUTO_RUN_CAPS, DEFAULT_LLM_CONFIG, isModelId } from '../../core/llm/llm-config';
 import { LLM_PAGE_TEXT_MAX_CHARS } from '../../core/messaging/messages';
-import { originFor, PASSWORD_MIN, VAULT_PROVIDERS, type VaultProvider } from '../../core/vault/vault';
+import { isStrongPassword, originFor, PASSWORD_MIN, VAULT_PROVIDERS, type VaultProvider } from '../../core/vault/vault';
 import { Button } from '../components/Button';
 import { t } from '../i18n';
 import { BuiltinModelSection } from '../llm/BuiltinModelSection';
@@ -119,7 +119,7 @@ export function AiPanel({ api = browserAiApi }: { api?: AiApi }) {
     const sameOriginKey = stored && stored.origin === origin;
     if (!typedKey && !sameOriginKey && provider !== 'openai_compatible') return fail('no-key');
     if (vault && !vault.exists) {
-      if (password.length < PASSWORD_MIN) return fail('weak-password');
+      if (!isStrongPassword(password)) return fail('weak-password');
       if (password !== password2) return fail('password-mismatch');
     } else if (vault && !vault.unlocked) return fail('locked');
     const granted = api.requestPermission(origin);
@@ -363,6 +363,7 @@ export function AiPanel({ api = browserAiApi }: { api?: AiApi }) {
                   className={inputClass}
                 />
               </label>
+              <span className="text-xs text-text-muted">{t('options.ai.passwordHint', { min: PASSWORD_MIN })}</span>
               <Button
                 disabled={busy}
                 onClick={() =>
@@ -383,7 +384,7 @@ export function AiPanel({ api = browserAiApi }: { api?: AiApi }) {
           <label className="flex items-center gap-2 text-sm text-text">
             {t('options.ai.autoLock')}
             <select
-              value={state?.config.autoLockMinutes ?? 0}
+              value={state?.config.autoLockMinutes ?? DEFAULT_LLM_CONFIG.autoLockMinutes}
               onChange={(event) => void run(() => api.setAutoLock(Number(event.target.value)), t('options.ai.saved'))}
               className={inputClass}
             >

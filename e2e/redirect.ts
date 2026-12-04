@@ -67,7 +67,7 @@ async function main() {
       page,
       `chrome.storage.local.set({ llmConfig: { activeExternal: 'openai_compatible', models: { openai_compatible: 'test-model' }, compatibleBaseUrl: 'https://journal.example.org:${PORT}/v1' } })`,
     );
-    check((await ask({ type: 'llm-vault-setup', password: 'redirect probe 123' }))?.ok === true, '보관소를 만든다');
+    check((await ask({ type: 'llm-vault-setup', password: 'Redirect-Probe-123' }))?.ok === true, '보관소를 만든다');
     check(
       (
         await ask({

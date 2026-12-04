@@ -191,7 +191,7 @@ options:
     setupLegend: Set a lock password (first time only)
     password: Lock password
     passwordConfirm: Confirm lock password
-    passwordHint: "{min} characters or more. It can't be recovered; if you forget it, reset the vault and enter the keys again."
+    passwordHint: "{min} characters or more, with a lowercase letter, an uppercase letter, a digit and a symbol. It can't be recovered; if you forget it, reset the vault and enter the keys again."
     connect: Save and connect
     test: Test connection
     testHint: The test sends one very short request (the provider may charge a little).
@@ -229,7 +229,7 @@ options:
     sendPreset: "Make from a sentence: the sentence, only when it couldn't be read without AI"
     sendAuto: Automatic runs send to the external model only when automatic filling is on. Otherwise only the built-in model on this device is used.
     reasonWrongPassword: The lock password is wrong.
-    reasonWeakPassword: The lock password is too short.
+    reasonWeakPassword: 'The lock password needs 12 or more characters, with a lowercase letter, an uppercase letter, a digit and a symbol.'
     reasonPasswordMismatch: The two lock passwords differ.
     reasonBadKey: The API key doesn't look right (8 or more characters, no spaces).
     reasonBadOrigin: The server address must be https, or http on this device.

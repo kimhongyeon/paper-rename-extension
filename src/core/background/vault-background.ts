@@ -3,15 +3,14 @@
 // - 시작할 때마다 storage.local을 확장 화면 전용(TRUSTED_CONTEXTS)으로 막는다. 끝나기 전·실패하면 키를 쓰지 않는다
 //   (보관소 쓰기가 이 약속을 기다린다, advisor).
 // - 자동 잠금(선택, 분): chrome.alarms로 시간이 되면 세션의 복호화 키를 지운다(다음에 키를 읽을 때까지 남겨 두지 않는다).
-//   설정은 local:llmConfig.autoLockMinutes(0이면 끔).
+//   설정은 local:llmConfig.autoLockMinutes(0이면 끔, 저장된 값이 없으면 기본 60분).
 import { LLM_MESSAGES } from '../messaging/messages';
 import { createVault, originFor, VAULT_PROVIDERS, type Area, type VaultProvider } from '../vault/vault';
-import { isModelId, parseLlmConfig } from '../llm/llm-config';
+import { AUTO_LOCK_MAX_MINUTES, isModelId, parseLlmConfig } from '../llm/llm-config';
 
 export { LLM_CONFIG_STORAGE_KEY } from '../llm/llm-config';
 import { LLM_CONFIG_STORAGE_KEY } from '../llm/llm-config';
 export const AUTO_LOCK_ALARM = 'vault-auto-lock';
-export const AUTO_LOCK_MAX_MINUTES = 24 * 60;
 
 type SendResponse = (response?: unknown) => void;
 type Items = Record<string, unknown>;
@@ -82,10 +81,7 @@ export function createVaultBackground(api: VaultBackgroundApi, options: { iterat
   const ready = restrictLocalStorage(api.storage.local);
 
   async function autoLockMinutes(): Promise<number> {
-    const config = (await local.get(LLM_CONFIG_STORAGE_KEY))[LLM_CONFIG_STORAGE_KEY] as
-      { autoLockMinutes?: unknown } | undefined;
-    const minutes = Number(config?.autoLockMinutes ?? 0);
-    return Number.isInteger(minutes) && minutes > 0 && minutes <= AUTO_LOCK_MAX_MINUTES ? minutes : 0;
+    return parseLlmConfig((await local.get(LLM_CONFIG_STORAGE_KEY))[LLM_CONFIG_STORAGE_KEY]).autoLockMinutes;
   }
 
   const vault = createVault({

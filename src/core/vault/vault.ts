@@ -33,8 +33,24 @@ export const PROVIDER_ORIGINS: Record<Exclude<VaultProvider, 'openai_compatible'
   google: 'https://generativelanguage.googleapis.com',
 };
 
-export const PASSWORD_MIN = 8;
+export const PASSWORD_MIN = 12;
 export const PASSWORD_MAX = 256;
+
+/**
+ * 잠금 암호 기준(사용자 결정): 12자 이상, 영문 소문자·대문자·숫자·특수문자(ASCII 기호)를 모두 넣는다.
+ * 파일을 훔친 사람의 오프라인 대입을 늦추는 것은 PBKDF2 반복보다 암호의 길이·다양성이 크다. 잠금 풀기는 기준을 보지 않는다.
+ */
+export function isStrongPassword(password: unknown): password is string {
+  return (
+    typeof password === 'string' &&
+    password.length >= PASSWORD_MIN &&
+    password.length <= PASSWORD_MAX &&
+    /[a-z]/.test(password) &&
+    /[A-Z]/.test(password) &&
+    /[0-9]/.test(password) &&
+    /[!-/:-@[-`{-~]/.test(password)
+  );
+}
 export const API_KEY_MAX = 500;
 const CHECK_TEXT = 'paper-rename-vault-check';
 
@@ -157,8 +173,7 @@ export function createVault(deps: VaultDeps) {
     return { exists: Boolean(vault), unlocked, items };
   }
 
-  const weak = (password: unknown) =>
-    typeof password !== 'string' || password.length < PASSWORD_MIN || password.length > PASSWORD_MAX;
+  const weak = (password: unknown) => !isStrongPassword(password);
 
   async function setup(password: string): Promise<VaultResult> {
     if (!(await deps.storageReady())) return { ok: false, reason: 'storage-exposed' };

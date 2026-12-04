@@ -6,20 +6,18 @@ import { LLM_TASKS } from '../../../src/core/llm/tasks';
 import { nlPreset, presetFromOutput, type NlPresetOutput } from '../../../src/core/llm/tasks/nl-preset';
 import type { BibItem } from '../../../src/core/model/bib-item';
 
-type Part = NlPresetOutput['parts'][number];
-const field = (name: string, extra: Partial<Part> = {}): Part => ({
-  type: 'field',
+type Item = NlPresetOutput['fields'][number];
+const field = (name: string, extra: Partial<Item> = {}): Item => ({
   field: name,
-  text: '',
   wrap: 'default',
   maxAuthors: 0,
+  separator: ', ',
   ...extra,
 });
-const text = (value: string): Part => ({ type: 'text', field: 'none', text: value, wrap: 'default', maxAuthors: 0 });
-const out = (parts: Part[], extra: Partial<NlPresetOutput> = {}): NlPresetOutput => ({
+const out = (fields: Item[], extra: Partial<NlPresetOutput> = {}): NlPresetOutput => ({
   name: '내 양식',
   locale: 'default',
-  parts,
+  fields,
   ...extra,
 });
 
@@ -32,11 +30,8 @@ const ARTICLE: BibItem = {
 };
 
 describe('presetFromOutput', () => {
-  it('괄호를 말하지 않은 칸(default)은 옵션을 넣지 않아 기본 괄호(제목 「」)가 남는다', () => {
-    const preset = presetFromOutput(
-      out([field('authors'), text(', '), field('year'), text(', '), field('title')]),
-      'paper',
-    );
+  it('괄호를 말하지 않은 칸(default)은 옵션을 넣지 않아 기본 괄호(제목 「」)가 남고, 마지막 구분자는 빠진다', () => {
+    const preset = presetFromOutput(out([field('authors'), field('year'), field('title')]), 'paper');
     expect(preset?.tokens).toEqual([
       { kind: 'field', field: 'authors' },
       { kind: 'text', text: ', ' },
@@ -51,11 +46,9 @@ describe('presetFromOutput', () => {
   it('none·parens·저자 수는 옵션으로 넣는다', () => {
     const preset = presetFromOutput(
       out([
-        field('authors', { maxAuthors: 1 }),
-        text(' '),
-        field('year', { wrap: 'parens' }),
-        text(' '),
-        field('title', { wrap: 'none' }),
+        field('authors', { maxAuthors: 1, separator: ' ' }),
+        field('year', { wrap: 'parens', separator: ' ' }),
+        field('title', { wrap: 'none', separator: '' }),
       ]),
       'paper',
     );
@@ -64,18 +57,13 @@ describe('presetFromOutput', () => {
     );
   });
 
-  it('이어진 구분자는 마지막 것만, 앞뒤 구분자는 빼고, 그쪽에 없는 필드·제어 문자·긴 구분자는 버린다', () => {
+  it('그쪽에 없는 필드는 그 뒤 구분자와 함께 버리고, 제어 문자·긴 구분자는 버린다', () => {
     const preset = presetFromOutput(
       out([
-        text('_'),
-        field('authors'),
-        text(', '),
-        text(' - '),
-        field('siteName'),
-        field('year'),
-        text('x'.repeat(21)),
-        text('\u0007'),
-        text('.'),
+        field('authors', { separator: ' - ' }),
+        field('siteName', { separator: ', ' }),
+        field('year', { separator: '\u0007' }),
+        field('title', { separator: 'x'.repeat(21) }),
       ]),
       'paper',
     );
@@ -83,21 +71,16 @@ describe('presetFromOutput', () => {
       { kind: 'field', field: 'authors' },
       { kind: 'text', text: ' - ' },
       { kind: 'field', field: 'year' },
+      { kind: 'field', field: 'title' },
     ]);
   });
 
-  it('literal은 늘 있는 글자로, 필드가 없으면 쓸 수 없다(null)', () => {
-    expect(
-      presetFromOutput(
-        out([{ type: 'literal', field: 'none', text: ' 보고서 ', wrap: 'default', maxAuthors: 0 }, field('title')]),
-        'report',
-      )?.tokens,
-    ).toEqual([
-      { kind: 'literal', text: '보고서' },
-      { kind: 'field', field: 'title' },
-    ]);
-    expect(presetFromOutput(out([text(', ')]), 'paper')).toBeNull();
+  it('필드가 없으면 쓸 수 없다(null)', () => {
+    expect(presetFromOutput(out([]), 'paper')).toBeNull();
     expect(presetFromOutput(out([field('journal')]), 'report')).toBeNull();
+    expect(presetFromOutput(out([field('siteName')]), 'report')?.tokens).toEqual([
+      { kind: 'field', field: 'siteName' },
+    ]);
   });
 
   it('이름은 40자까지, 제어 문자 없이. 언어는 말했을 때만', () => {

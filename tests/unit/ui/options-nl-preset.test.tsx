@@ -11,23 +11,16 @@ import { PresetEditor } from '../../../src/ui/options/PresetEditor';
 
 afterEach(cleanup);
 
-const part = (type: 'field' | 'text', value: string, wrap: NlPresetOutput['parts'][number]['wrap'] = 'default') => ({
-  type,
-  field: type === 'field' ? value : 'none',
-  text: type === 'text' ? value : '',
+const item = (field: string, wrap: NlPresetOutput['fields'][number]['wrap'] = 'default', separator = ', ') => ({
+  field,
   wrap,
   maxAuthors: 0,
+  separator,
 });
 const OUTPUT: NlPresetOutput = {
   name: '연도 괄호 양식',
   locale: 'default',
-  parts: [
-    part('field', 'authors'),
-    part('text', ' '),
-    part('field', 'year', 'parens'),
-    part('text', ', '),
-    part('field', 'title'),
-  ],
+  fields: [item('authors', 'default', ' '), item('year', 'parens'), item('title', 'default', '')],
 };
 
 function fakeApi(overrides: Partial<NlPresetApi> = {}) {
@@ -78,7 +71,7 @@ describe('문장으로 만들기(5.6)', () => {
   it('쓸 수 있는 토큰이 없으면 초안을 열지 않고, 모델을 쓸 수 없으면 단추는 비활성이고 이유를 보인다', async () => {
     renderEditor(
       fakeApi({
-        run: vi.fn(async () => ({ ok: true as const, value: { ...OUTPUT, parts: [part('field', 'siteName')] } })),
+        run: vi.fn(async () => ({ ok: true as const, value: { ...OUTPUT, fields: [item('siteName')] } })),
       }),
     );
     await make('발굴 유적 이름');

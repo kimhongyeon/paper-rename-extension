@@ -47,13 +47,13 @@ async function make(sentence: string) {
   await userEvent.click(screen.getByRole('button', { name: '문장으로 만들기' }));
 }
 
-describe('문장으로 만들기(5.6)', () => {
-  it('초안으로 열어 미리보기를 보이고, 저장해야 내 양식이 된다', async () => {
+describe('문장으로 만들기(5.6, D16: 문장 읽기가 먼저)', () => {
+  it('문장에서 읽히면 모델을 부르지 않고 초안으로 열어 미리보기를 보이며, 저장해야 내 양식이 된다', async () => {
     const api = fakeApi();
     renderEditor(api);
     await make('저자 연도 제목, 연도는 괄호');
-    expect(api.run).toHaveBeenCalledWith('저자 연도 제목, 연도는 괄호', 'paper');
     expect(((await screen.findByLabelText('이름')) as HTMLInputElement).value).toBe('저자 연도 제목, 연도는 괄호');
+    expect(api.run).not.toHaveBeenCalled();
     expect(preview('일반 논문')).toBe('김영희·박철수, (2025), 「근대 문학의 매체성과 독자: 잡지 문화를 중심으로」.pdf');
     expect(await listUserPresets()).toEqual([]);
     await userEvent.click(screen.getByRole('button', { name: '저장' }));
@@ -70,26 +70,41 @@ describe('문장으로 만들기(5.6)', () => {
     expect(screen.getByText('저장하지 않은 변경이 있습니다.')).toBeTruthy();
   });
 
-  it('쓸 수 있는 토큰이 없으면 초안을 열지 않고, 모델을 쓸 수 없으면 단추는 비활성이고 이유를 보인다', async () => {
-    renderEditor(
-      fakeApi({
-        run: vi.fn(async () => ({ ok: true as const, value: { ...OUTPUT, fields: [item('siteName')] } })),
-      }),
-    );
-    await make('발굴 유적 이름');
-    expect(await screen.findByText('AI 모델의 답을 쓸 수 없었습니다. 다시 시도해 주세요.')).toBeTruthy();
-    expect(screen.queryByLabelText('이름')).toBeNull();
-    cleanup();
-    renderEditor(fakeApi({ status: vi.fn(async () => ({ available: false, reason: 'needs-download' as const })) }));
-    expect(await screen.findByText('내장 AI 모델을 먼저 내려받아야 합니다(설정의 일반 탭).')).toBeTruthy();
-    await userEvent.type(screen.getByLabelText('원하는 양식을 문장으로 적기'), '제목만');
-    expect((screen.getByRole('button', { name: '문장으로 만들기' }) as HTMLButtonElement).disabled).toBe(true);
-  });
-
-  it('모델 답을 쓸 수 없어도 문장에서 읽히면 초안을 연다(문장이 정한다)', async () => {
-    renderEditor(fakeApi({ run: vi.fn(async () => ({ ok: false as const, reason: 'invalid-output' as const })) }));
+  it('모델이 없어도 단추는 켜져 있고, 문장에서 읽히면 초안을 연다', async () => {
+    const api = fakeApi({ status: vi.fn(async () => ({ available: false, reason: 'needs-download' as const })) });
+    renderEditor(api);
+    expect(await screen.findByText(/\(AI 없이\)/)).toBeTruthy();
     await make('연도_제목');
     expect(((await screen.findByLabelText('이름')) as HTMLInputElement).value).toBe('연도_제목');
     expect(preview('일반 논문')).toBe('2025_「근대 문학의 매체성과 독자: 잡지 문화를 중심으로」.pdf');
+    expect(api.run).not.toHaveBeenCalled();
+  });
+
+  it('문장에서 못 찾으면 모델에 묻고(답도 대조), 모델이 없으면 못 찾았다는 말과 이유를 보인다', async () => {
+    const api = fakeApi({
+      run: vi.fn(async () => ({ ok: true as const, value: { ...OUTPUT, fields: [item('doi', 'default', '')] } })),
+    });
+    renderEditor(api);
+    await make('식별자만 남겨 줘');
+    expect(((await screen.findByLabelText('이름')) as HTMLInputElement).value).toBe('식별자만 남겨 줘');
+    expect(api.run).toHaveBeenCalledWith('식별자만 남겨 줘', 'paper');
+    cleanup();
+    const bad = fakeApi({
+      run: vi.fn(async () => ({ ok: true as const, value: { ...OUTPUT, fields: [item('siteName')] } })),
+    });
+    renderEditor(bad);
+    await make('발굴 유적 이름');
+    expect(await screen.findByText('문장에서 양식에 넣을 항목(저자·연도·제목 등)을 찾지 못했습니다.')).toBeTruthy();
+    expect(screen.queryByLabelText('이름')).toBeNull();
+    cleanup();
+    const off = fakeApi({ status: vi.fn(async () => ({ available: false, reason: 'needs-download' as const })) });
+    renderEditor(off);
+    await make('식별자만 남겨 줘');
+    expect(
+      await screen.findByText(
+        '문장에서 양식에 넣을 항목(저자·연도·제목 등)을 찾지 못했습니다. 내장 AI 모델을 먼저 내려받아야 합니다(설정의 일반 탭).',
+      ),
+    ).toBeTruthy();
+    expect(off.run).not.toHaveBeenCalled();
   });
 });

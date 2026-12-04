@@ -1,5 +1,5 @@
 // 옵션 양식 화면의 "문장으로 만들기"(PLAN.md 11.6의 3, 5.6). 문장을 모델에 보내 토큰을 받고, 저장하지 않은 초안으로 연다.
-// 저장은 편집기의 "저장" 단추로만 한다(견본 미리보기를 본 뒤). 모델을 쓸 수 없으면 단추를 숨기지 않고 이유를 보인다(11.6).
+// 저장은 편집기의 "저장" 단추로만 한다(견본 미리보기를 본 뒤). D16: 문장 읽기가 먼저라 모델이 없어도 단추를 켠다.
 import { useEffect, useId, useState } from 'react';
 import { browser } from 'wxt/browser';
 import type { LlmRunReason } from '../../core/llm/run-task';
@@ -72,15 +72,23 @@ export function NlPresetBox({
   const make = async () => {
     const sentence = text.trim();
     if (!sentence) return;
-    setRunning(true);
     setMessage('');
-    const result = await api.run(sentence, side);
-    setRunning(false);
-    // 문장에 대조한다: 문장에서 필드를 찾으면 문장이 정하고, 못 찾을 때만 모델 출력을 쓴다(core/llm/tasks/nl-preset).
-    const preset = groundedPreset(sentence, side, result.ok ? result.value : null);
+    // D16(사용자 결정): 문장 읽기를 먼저 한다. 문장에서 필드를 찾으면 모델을 부르지 않는다(모델이 없어도 쓴다).
+    // 못 찾을 때만, 모델을 쓸 수 있으면 모델에 묻고 그 답도 문장에 대조한다(core/llm/tasks/nl-preset).
+    let preset = groundedPreset(sentence, side, null);
     if (!preset) {
-      setMessage(llmReasonMessage(result.ok ? 'invalid-output' : result.reason));
-      return;
+      if (!status?.available) {
+        setMessage(`${t('options.nlPreset.notFound')} ${llmReasonMessage(status?.reason ?? 'not-configured')}`);
+        return;
+      }
+      setRunning(true);
+      const result = await api.run(sentence, side);
+      setRunning(false);
+      preset = groundedPreset(sentence, side, result.ok ? result.value : null);
+      if (!preset) {
+        setMessage(result.ok ? t('options.nlPreset.notFound') : llmReasonMessage(result.reason));
+        return;
+      }
     }
     setMessage(t('options.nlPreset.opened'));
     onDraft(preset, side, sentence);
@@ -112,16 +120,12 @@ export function NlPresetBox({
           <option value="paper">{t('options.nlPreset.sidePaper')}</option>
           <option value="report">{t('options.nlPreset.sideReport')}</option>
         </select>
-        <Button
-          size="sm"
-          onClick={() => void make()}
-          disabled={running || !text.trim() || status === null || unavailable}
-        >
+        <Button size="sm" onClick={() => void make()} disabled={running || !text.trim()}>
           {running ? t('options.nlPreset.making') : t('options.nlPreset.make')}
         </Button>
       </div>
       <p className="text-xs text-text-muted" role="status">
-        {message || (unavailable ? llmReasonMessage(status.reason ?? 'not-configured') : t('options.nlPreset.hint'))}
+        {message || (unavailable ? t('options.nlPreset.hintNoModel') : t('options.nlPreset.hint'))}
       </p>
     </section>
   );

@@ -168,7 +168,9 @@ options:
     sideReport: Reports
     make: Make from sentence
     making: Making…
-    hint: AI turns the sentence into a format and opens it as an unsaved draft. Check the sample preview, then save.
+    hint: Reads words like author, year and title, their order and brackets from the sentence and opens an unsaved draft. AI helps with sentences it can't read. Check the sample preview, then save.
+    hintNoModel: Reads words like author, year and title, their order and brackets from the sentence and opens an unsaved draft (without AI). Check the sample preview, then save.
+    notFound: Couldn't find any fields (author, year, title …) in the sentence.
     opened: Opened a draft. Check the sample preview, then save.
   learned:
     title: Learned sites

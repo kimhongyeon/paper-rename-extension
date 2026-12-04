@@ -34,7 +34,8 @@ export default defineConfig({
     default_locale: 'ko',
     name: '__MSG_extName__',
     description: '__MSG_extDescription__',
-    permissions: ['downloads', 'storage', 'activeTab', 'scripting'],
+    // alarms(5.8): 키 보관소 자동 잠금. 설치 경고가 없다.
+    permissions: ['downloads', 'storage', 'activeTab', 'scripting', 'alarms'],
     host_permissions: [...registeredMatchPatterns(), ...(E2E ? E2E_TEST_HOST_PATTERNS : [])],
     // HTTP는 HTTP 학교 프록시와 로컬 LLM 주소(11.8) 때문이다.
     optional_host_permissions: ['https://*/*', 'http://*/*'],

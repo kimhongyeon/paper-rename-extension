@@ -6,6 +6,7 @@ import { createReportBackground } from '../core/background/report-background';
 import { startAllowedRegistration, type RegistrationApi } from '../core/sites/allowed-registration';
 import { migrateLegacySettings } from '../core/config/migrate-legacy';
 import { createLlmBackground } from '../core/background/llm-background';
+import { createVaultBackground, type VaultBackgroundApi } from '../core/background/vault-background';
 import { createLlmClient } from '../core/llm/client';
 import { createChromeBuiltinProvider } from '../core/llm/providers/chrome-builtin';
 import { LLM_TASKS } from '../core/llm/tasks';
@@ -21,6 +22,8 @@ export default defineBackground(() => {
   const llm = createLlmBackground({
     client: createLlmClient({ providers: { builtin: createChromeBuiltinProvider() } }),
     tasks: LLM_TASKS,
+    // 5.8: 키 보관소. 시작할 때마다 storage.local을 확장 화면 전용으로 막는다(vault-background).
+    vault: createVaultBackground(browser as unknown as VaultBackgroundApi),
     estimates: {
       keyFor: (pageUrl, doi, title) =>
         paperKeyOf({ pageUrl, metadata: { doi, titleMain: title } }, paper.extractPaperId),

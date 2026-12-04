@@ -7,6 +7,7 @@
 // - 타이머는 전역 setTimeout을 잠시 바꿔 추적하고 dispose에서 모두 지운다
 import { vi } from 'vitest';
 import { createActionState, startBackground } from '../../src/core/background/start';
+import { createVaultBackground, type VaultBackgroundApi } from '../../src/core/background/vault-background';
 import { createPaperBackground } from '../../src/core/background/paper-background';
 import { createReportBackground } from '../../src/core/background/report-background';
 import type { MessageSide } from '../../src/core/background/start';
@@ -32,6 +33,11 @@ export interface WorkerOptions {
   fastTimeouts?: boolean;
   /** 5.1: LLM 쪽(llm-status·llm-run)을 넣는다. 없으면 엔트리포인트처럼 받지 않는다 */
   llm?: MessageSide;
+  /**
+   * 5.8: 키 보관소(llm-vault-*)를 넣는다. accessLevel: storage.local.setAccessLevel이 성공(ok)·실패(fail)·없음(missing).
+   * iterations: PBKDF2 반복 횟수(시험용으로 낮춘다)
+   */
+  vault?: { accessLevel?: 'ok' | 'fail' | 'missing'; iterations?: number };
 }
 
 const realSetTimeout = globalThis.setTimeout;
@@ -52,6 +58,8 @@ const SESSION_KEYS = new Set([
   'archReportDownloadState',
   'paperRenameUserEdits',
   'paperRenameLlmEstimates',
+  // 5.8: 복호화한 키(세션 전용). 재시작 흉내에서 local로 가지 않게
+  'vaultUnlocked',
 ]);
 function areaFor(key: string): AreaName {
   if (SYNC_KEYS.has(key) || String(key).startsWith('preset:')) return 'sync';
@@ -93,6 +101,10 @@ export function createWorker(options: WorkerOptions = {}) {
   const timers = new Set<ReturnType<typeof setTimeout>>();
   // storage.set 호출마다 쓴 키 목록(2.12 디바운스 확인용)
   const setCalls: string[][] = [];
+  // 5.8: setAccessLevel 호출·알람
+  const accessLevelCalls: Loose[] = [];
+  const alarms = new Map<string, Loose>();
+  const alarmListeners: Array<(alarm: { name: string }) => void> = [];
 
   const makeArea = (store: Store, name?: AreaName) => ({
     get(key: string | string[] | null | undefined, cb: Callback) {
@@ -136,9 +148,32 @@ export function createWorker(options: WorkerOptions = {}) {
         external.push(args);
       },
     },
+    alarms: {
+      create(name: string, info: Loose) {
+        alarms.set(name, info);
+      },
+      clear(name: string, cb?: (cleared: boolean) => void) {
+        const had = alarms.delete(name);
+        cb?.(had);
+        return Promise.resolve(had);
+      },
+      onAlarm: { addListener: (fn: (alarm: { name: string }) => void) => alarmListeners.push(fn) },
+    },
     storage: {
       sync: makeArea(stores.sync),
-      local: makeArea(stores.local),
+      local: {
+        ...makeArea(stores.local),
+        ...(options.vault && options.vault.accessLevel !== 'missing'
+          ? {
+              setAccessLevel: (value: Loose) => {
+                accessLevelCalls.push(value);
+                return options.vault?.accessLevel === 'fail'
+                  ? Promise.reject(new Error('unsupported'))
+                  : Promise.resolve();
+              },
+            }
+          : {}),
+      },
       // options.noSession: storage.session이 없는 환경(2.12에서 local 폴백을 지웠는지 확인한다)
       ...(options.noSession ? {} : { session: makeArea(stores.session, 'session') }),
       onChanged: event(),
@@ -195,7 +230,17 @@ export function createWorker(options: WorkerOptions = {}) {
   const actionState = createActionState(chrome);
   const paper = createPaperBackground({ onEnabledChange: (enabled) => actionState.report('paper', enabled) });
   const report = createReportBackground({ onEnabledChange: (enabled) => actionState.report('report', enabled) });
-  startBackground(chrome, { paper, report, ...(options.llm ? { llm: options.llm } : {}) });
+  const vaultSide = options.vault
+    ? createVaultBackground(chrome as unknown as VaultBackgroundApi, { iterations: options.vault.iterations ?? 1000 })
+    : undefined;
+  const llmSide: MessageSide | undefined =
+    options.llm ??
+    (vaultSide
+      ? {
+          onMessage: (m: unknown, _s: unknown, r: (v?: unknown) => void) => vaultSide.onMessage(m as Loose, r) === true,
+        }
+      : undefined);
+  startBackground(chrome, { paper, report, ...(llmSide ? { llm: llmSide } : {}) });
 
   // 실제 크롬의 발신자 모양을 채운다(PLAN.md S9의 관문이 본다).
   // - 콘텐츠 메시지: 같은 확장 ID, 탭, 그리고 프레임 주소 = 페이로드가 밝힌 페이지 주소(콘텐츠 스크립트는 자기 위치를 보낸다)
@@ -219,7 +264,9 @@ export function createWorker(options: WorkerOptions = {}) {
         (payload.metadata && payload.metadata.url))) ||
     undefined;
   const fillSender = (payload: Loose, sender: Loose) => {
-    if (payload && EXTENSION_PAGE_TYPES.has(payload.type) && (!sender || !sender.tab)) {
+    const extensionPage =
+      payload && (EXTENSION_PAGE_TYPES.has(payload.type) || String(payload.type).startsWith('llm-vault-'));
+    if (extensionPage && (!sender || !sender.tab)) {
       return {
         id: chrome.runtime.id,
         url: `chrome-extension://${chrome.runtime.id}/popup.html`,
@@ -281,6 +328,11 @@ export function createWorker(options: WorkerOptions = {}) {
     data,
     warnings,
     badges,
+    // 5.8
+    vault: vaultSide,
+    accessLevelCalls,
+    alarms,
+    fireAlarm: (name: string) => alarmListeners.forEach((fn) => fn({ name })),
     external,
     paper,
     report,

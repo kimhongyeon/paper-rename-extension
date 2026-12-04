@@ -49,6 +49,16 @@ const ACCEPTED: Record<string, Sender> = {
   [LLM_MESSAGES.RUN]: 'extension-page',
   // 5.4: 자동 실행용 페이지 글은 콘텐츠 스크립트가 넘긴다(LLM을 부르는 것은 백그라운드다).
   [LLM_MESSAGES.AUTO_EXTRACT]: 'content',
+  // 5.8: 키 보관소는 확장 화면(옵션의 LLM 연결 화면, 5.10)에서만
+  [LLM_MESSAGES.VAULT_STATUS]: 'extension-page',
+  [LLM_MESSAGES.VAULT_SETUP]: 'extension-page',
+  [LLM_MESSAGES.VAULT_UNLOCK]: 'extension-page',
+  [LLM_MESSAGES.VAULT_LOCK]: 'extension-page',
+  [LLM_MESSAGES.VAULT_SET_KEY]: 'extension-page',
+  [LLM_MESSAGES.VAULT_REMOVE_KEY]: 'extension-page',
+  [LLM_MESSAGES.VAULT_CHANGE_PASSWORD]: 'extension-page',
+  [LLM_MESSAGES.VAULT_RESET]: 'extension-page',
+  [LLM_MESSAGES.VAULT_SET_AUTO_LOCK]: 'extension-page',
 };
 
 /** 보고서 쪽 콘텐츠 메시지: 보고서 프레임에서 온 것만 받는다(보고서 콘텐츠 스크립트는 거기서만 돈다). */
@@ -219,6 +229,31 @@ export function guardMessage(message: unknown, sender: SenderLike, runtimeId: st
         },
       };
     }
+    case LLM_MESSAGES.VAULT_SETUP:
+    case LLM_MESSAGES.VAULT_UNLOCK:
+    case LLM_MESSAGES.VAULT_CHANGE_PASSWORD:
+    case LLM_MESSAGES.VAULT_SET_KEY:
+    case LLM_MESSAGES.VAULT_REMOVE_KEY:
+    case LLM_MESSAGES.VAULT_SET_AUTO_LOCK: {
+      // 5.8: 문자열 칸의 크기만 막는다(값은 보관소가 다시 본다). 아는 칸만 넘긴다.
+      const KEYS = ['password', 'oldPassword', 'newPassword', 'provider', 'apiKey', 'baseUrl'];
+      const out: Record<string, unknown> = { type: message.type };
+      for (const key of KEYS) {
+        const value = message[key];
+        if (value === undefined) continue;
+        if (typeof value !== 'string' || value.length > PAYLOAD_LIMITS.URL) return { ok: false, reason: 'bad-payload' };
+        out[key] = value;
+      }
+      if (message.minutes !== undefined) {
+        if (typeof message.minutes !== 'number') return { ok: false, reason: 'bad-payload' };
+        out.minutes = message.minutes;
+      }
+      return { ok: true, message: out };
+    }
+    case LLM_MESSAGES.VAULT_STATUS:
+    case LLM_MESSAGES.VAULT_LOCK:
+    case LLM_MESSAGES.VAULT_RESET:
+      return { ok: true, message: { type: message.type } };
     case PAPER_MESSAGES.GET_TAB_PAGE_INFO:
       if (!Number.isInteger(message.tabId)) return { ok: false, reason: 'bad-payload' };
       return { ok: true, message };

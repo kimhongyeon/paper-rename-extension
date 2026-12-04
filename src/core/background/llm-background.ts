@@ -7,6 +7,7 @@ import { runLlmTask, type LlmRunPayload } from '../llm/run-task';
 import { estimateFieldsOf, type ExtractBibResult } from '../llm/tasks/extract-bib';
 import type { LlmTask } from '../llm/tasks/task';
 import { LLM_MESSAGES } from '../messaging/messages';
+import type { VaultBackground } from './vault-background';
 import { isAcademicListPage, isAcademicMainPage } from '../sites/paper-source';
 import { isAcademicSite } from '../sites/site-policy';
 
@@ -27,6 +28,8 @@ export interface LlmBackgroundOptions {
   estimates?: EstimateStore;
   /** 자동 실행이 끝났을 때(시험용) */
   onAutoExtractDone?: (key: string, saved: boolean) => void;
+  /** 5.8 키 보관소(llm-vault-* 메시지) */
+  vault?: VaultBackground;
 }
 
 /**
@@ -37,7 +40,7 @@ export function isAutoExtractPage(pageUrl: string): boolean {
   return Boolean(pageUrl) && isAcademicSite(pageUrl) && !isAcademicMainPage(pageUrl) && !isAcademicListPage(pageUrl);
 }
 
-export function createLlmBackground({ client, tasks, estimates, onAutoExtractDone }: LlmBackgroundOptions) {
+export function createLlmBackground({ client, tasks, estimates, onAutoExtractDone, vault }: LlmBackgroundOptions) {
   // 한 세션에 논문마다 한 번, 한 번에 하나만(내장 모델은 첫 호출이 30초쯤 걸린다, 5.2).
   const attempted = new Set<string>();
   let running = false;
@@ -71,6 +74,10 @@ export function createLlmBackground({ client, tasks, estimates, onAutoExtractDon
   return {
     onMessage(message: unknown, _sender: unknown, sendResponse: SendResponse): boolean {
       const type = (message as { type?: unknown }).type;
+      if (vault) {
+        const handled = vault.onMessage(message as Record<string, unknown>, sendResponse);
+        if (handled !== null) return handled;
+      }
       if (type === LLM_MESSAGES.STATUS) {
         client.status().then(sendResponse, () => sendResponse({ available: false, provider: null, reason: 'error' }));
         return true;

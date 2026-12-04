@@ -88,6 +88,24 @@ export const LLM_MESSAGES = {
    * `{ pageUrl, doi?, title?, text }`. 콘텐츠 스크립트는 LLM을 부르지 않는다: 조건은 모두 백그라운드가 다시 본다. 응답 없음
    */
   AUTO_EXTRACT: 'llm-auto-extract',
+  // 5.8 키 보관소(PLAN.md 11.7). 확장 화면 → 백그라운드만. 응답은 이유 코드·상태(last4·출처)뿐이고 키를 돌려주지 않는다.
+  /** → `{ ok, status: { exists, unlocked, items: { [제공자]: { last4, origin } } }, autoLockMinutes }` */
+  VAULT_STATUS: 'llm-vault-status',
+  /** `{ password }` → `{ ok } | { ok: false, reason }` */
+  VAULT_SETUP: 'llm-vault-setup',
+  /** `{ password }` */
+  VAULT_UNLOCK: 'llm-vault-unlock',
+  VAULT_LOCK: 'llm-vault-lock',
+  /** `{ provider, apiKey, baseUrl? }`(baseUrl은 openai_compatible만) */
+  VAULT_SET_KEY: 'llm-vault-set-key',
+  /** `{ provider }` */
+  VAULT_REMOVE_KEY: 'llm-vault-remove-key',
+  /** `{ oldPassword, newPassword }` */
+  VAULT_CHANGE_PASSWORD: 'llm-vault-change-password',
+  /** 보관소를 지운다(암호를 잊었을 때, 되돌릴 수 없다) */
+  VAULT_RESET: 'llm-vault-reset',
+  /** `{ minutes }`(0이면 자동 잠금 끔) */
+  VAULT_SET_AUTO_LOCK: 'llm-vault-set-auto-lock',
 } as const;
 
 /** 자동 실행에 넘기는 페이지 글의 최대 글자 수(서지 추출 작업이 프롬프트에 넣는 만큼) */

@@ -93,7 +93,19 @@ export async function launchEvalChrome(chromePath: string, profile: string, exte
   const first = await openOptions();
   await send('Runtime.evaluate', { expression: 'chrome.runtime.reload()' }, first, 5_000).catch(() => undefined);
   await sleep(1500);
-  const sessionId = await openOptions();
+  // 새 빌드를 처음 올린 프로필에서는 다시 읽힌 직후 옵션 페이지에 chrome.runtime이 아직 없을 때가 있었다(5.6). 생길 때까지 다시 연다.
+  let sessionId = await openOptions();
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const probe = await send(
+      'Runtime.evaluate',
+      { expression: 'typeof chrome !== "undefined" && typeof chrome.runtime?.sendMessage', returnByValue: true },
+      sessionId,
+      5_000,
+    ).catch(() => undefined);
+    if (probe?.result?.result?.value === 'function') break;
+    await sleep(2000);
+    sessionId = await openOptions();
+  }
   return {
     version: version.Browser,
     async evaluate(expression) {

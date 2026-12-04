@@ -81,6 +81,13 @@ check(
   '필수 호스트 권한과 콘텐츠 스크립트 matches에 모든 사이트 패턴이 없다',
 );
 
+// 5.9(5.12 기준): LLM 제공자 주소는 필수 호스트 권한에 없다(연결할 때 선택 권한으로 받는다)
+const LLM_HOSTS = ['api.openai.com', 'api.anthropic.com', 'generativelanguage.googleapis.com'];
+check(
+  !(manifest.host_permissions || []).some((pattern) => LLM_HOSTS.some((host) => pattern.includes(host))),
+  'host_permissions에 LLM 제공자 주소가 없다(선택 권한으로만)',
+);
+
 const contentScripts = manifest.content_scripts || [];
 const matches = contentScripts.flatMap((script) => script.matches || []);
 check(

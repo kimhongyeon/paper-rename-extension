@@ -8,6 +8,7 @@ import { estimateFieldsOf, type ExtractBibResult } from '../llm/tasks/extract-bi
 import type { LlmTask } from '../llm/tasks/task';
 import { LLM_MESSAGES } from '../messaging/messages';
 import type { VaultBackground } from './vault-background';
+import type { Area } from '../vault/vault';
 import { isAcademicListPage, isAcademicMainPage } from '../sites/paper-source';
 import { isAcademicSite } from '../sites/site-policy';
 
@@ -30,7 +31,19 @@ export interface LlmBackgroundOptions {
   onAutoExtractDone?: (key: string, saved: boolean) => void;
   /** 5.8 키 보관소(llm-vault-* 메시지) */
   vault?: VaultBackground;
+  /** 5.9 자동 실행 전역 상한: 시간당 횟수를 세는 세션 저장소, 외부 자동 보강이 켜졌는지 */
+  autoRuns?: { session: Area; autoExternal: () => Promise<boolean>; now?: () => number };
+  /** 5.9 연결 시험(외부 제공자의 ping, 5.10 화면) */
+  testConnection?: () => Promise<{ ok: true } | { ok: false; reason: string }>;
 }
+
+/**
+ * 자동 실행의 시간당 상한(11.8, 사용자 결정: 5.9에서). 내장 모델은 기기 자원만 쓰고, 외부 자동 보강을 켜면 과금이 되므로 낮게.
+ * 논문 열쇠마다 한 번이지만 열쇠에 주소 쿼리가 들어가 쿼리를 바꿔 가며 다시 불러오면 매번 새로 돈다. 그래서 전역으로 센다.
+ * 넘으면 다음 시간(정시)까지 자동 실행을 멈춘다. 실패한 시도도 센다.
+ */
+export const AUTO_RUN_CAPS = { builtin: 30, external: 10 } as const;
+export const AUTO_RUNS_SESSION_KEY = 'llmAutoRuns';
 
 /**
  * 자동 실행할 페이지인가(11.2): 등록 사이트 또는 사용자가 허용한 사이트의, 첫 화면·목록 화면이 아닌 페이지.
@@ -40,16 +53,38 @@ export function isAutoExtractPage(pageUrl: string): boolean {
   return Boolean(pageUrl) && isAcademicSite(pageUrl) && !isAcademicMainPage(pageUrl) && !isAcademicListPage(pageUrl);
 }
 
-export function createLlmBackground({ client, tasks, estimates, onAutoExtractDone, vault }: LlmBackgroundOptions) {
+export function createLlmBackground({
+  client,
+  tasks,
+  estimates,
+  onAutoExtractDone,
+  vault,
+  autoRuns,
+  testConnection,
+}: LlmBackgroundOptions) {
+  /** 상한 안이면 한 번을 세고 true. 세는 곳이 없으면(시험·옛 배선) 늘 true */
+  async function takeAutoSlot(): Promise<boolean> {
+    if (!autoRuns) return true;
+    const kind = (await autoRuns.autoExternal()) ? 'external' : 'builtin';
+    const hour = Math.floor((autoRuns.now ?? Date.now)() / 3_600_000);
+    const stored = (await autoRuns.session.get(AUTO_RUNS_SESSION_KEY))[AUTO_RUNS_SESSION_KEY] as
+      { hour?: unknown; count?: unknown } | undefined;
+    const count = stored && stored.hour === hour ? Number(stored.count) || 0 : 0;
+    if (count >= AUTO_RUN_CAPS[kind]) return false;
+    await autoRuns.session.set({ [AUTO_RUNS_SESSION_KEY]: { hour, count: count + 1 } });
+    return true;
+  }
+
   // 한 세션에 논문마다 한 번, 한 번에 하나만(내장 모델은 첫 호출이 30초쯤 걸린다, 5.2).
   const attempted = new Set<string>();
   let running = false;
 
   function autoExtract(message: { pageUrl?: unknown; doi?: unknown; title?: unknown; text?: unknown }) {
-    if (!estimates || running) return;
+    const store = estimates;
+    if (!store || running) return;
     const pageUrl = String(message.pageUrl ?? '');
     if (!isAutoExtractPage(pageUrl)) return;
-    const key = estimates.keyFor(pageUrl, String(message.doi ?? ''), String(message.title ?? ''));
+    const key = store.keyFor(pageUrl, String(message.doi ?? ''), String(message.title ?? ''));
     if (!key || attempted.has(key)) return;
     attempted.add(key);
     running = true;
@@ -57,17 +92,23 @@ export function createLlmBackground({ client, tasks, estimates, onAutoExtractDon
       running = false;
       onAutoExtractDone?.(key, saved);
     };
-    estimates.has(key, (has) => {
-      if (has) return done(false);
-      // 자동 실행: 내장 모델만(외부 자동 보강은 기본 꺼짐), 내려받기 전이면 그 이유로 끝난다(내려받기를 시작하지 않는다).
+    const run = (target: EstimateStore) => {
+      // 자동 실행: 내장 모델(외부 자동 보강을 켰을 때만 외부, 5.9), 내려받기 전이면 그 이유로 끝난다(내려받기를 시작하지 않는다).
       runLlmTask(client, tasks, { task: 'extract-bib', input: { text: message.text, url: pageUrl } }, undefined, 'auto')
         .then((result) => {
           if (!result.ok) return done(false);
           const fields = estimateFieldsOf(result.value as ExtractBibResult);
           if (!Object.keys(fields).length) return done(false);
-          estimates.save(key, fields, (ok) => done(ok));
+          target.save(key, fields, (ok) => done(ok));
         })
         .catch(() => done(false));
+    };
+    store.has(key, (has) => {
+      if (has) return done(false);
+      void takeAutoSlot().then(
+        (allowed) => (allowed ? run(store) : done(false)),
+        () => done(false),
+      );
     });
   }
 
@@ -86,6 +127,14 @@ export function createLlmBackground({ client, tasks, estimates, onAutoExtractDon
         runLlmTask(client, tasks, message as LlmRunPayload).then(sendResponse, () =>
           sendResponse({ ok: false, reason: 'error' }),
         );
+        return true;
+      }
+      if (type === LLM_MESSAGES.TEST_CONNECTION) {
+        if (!testConnection) {
+          sendResponse({ ok: false, reason: 'not-configured' });
+          return false;
+        }
+        testConnection().then(sendResponse, () => sendResponse({ ok: false, reason: 'error' }));
         return true;
       }
       if (type === LLM_MESSAGES.AUTO_EXTRACT) {

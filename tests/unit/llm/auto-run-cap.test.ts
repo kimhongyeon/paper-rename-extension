@@ -1,0 +1,84 @@
+// 5.9(PLAN.md 11.8): 자동 실행 전역 상한. 시간당 내장 30회·외부 자동 보강 10회, 넘으면 모델을 부르지 않고, 정시가 지나면 다시 센다.
+// 실패한 시도도 센다. 세는 값은 세션에 둔다(워커가 다시 떠도 남는다).
+import { describe, expect, it } from 'vitest';
+import { AUTO_RUN_CAPS, AUTO_RUNS_SESSION_KEY, createLlmBackground } from '../../../src/core/background/llm-background';
+import { createLlmClient } from '../../../src/core/llm/client';
+import { LLM_TASKS } from '../../../src/core/llm/tasks';
+import type { Area } from '../../../src/core/vault/vault';
+import { fakeProvider } from '../../helpers/fake-llm';
+
+const PAGE = (n: number) =>
+  `https://www.kci.go.kr/kciportal/ci/sereArticleSearch/ciSereArtiView.kci?sereArticleSearchBean.artiId=ART${n}`;
+const REPLY = '{"title":"백제 한성기 몽촌토성의 축조 목적과 기능","authors":["김영희"]}';
+
+function memoryArea(): Area & { data: Record<string, unknown> } {
+  const data: Record<string, unknown> = {};
+  return {
+    data,
+    async get(key) {
+      return { [key]: structuredClone(data[key]) };
+    },
+    async set(items) {
+      Object.assign(data, structuredClone(items));
+    },
+    async remove(key) {
+      delete data[key];
+    },
+  };
+}
+
+function setup(options: { autoExternal?: boolean; session?: ReturnType<typeof memoryArea> } = {}) {
+  const builtin = fakeProvider({ replies: [REPLY] });
+  const external = fakeProvider({ kind: 'external', replies: [REPLY] });
+  const session = options.session ?? memoryArea();
+  let clock = Date.UTC(2026, 11, 4, 10, 5);
+  const finished: boolean[] = [];
+  let resolveNext: (() => void) | undefined;
+  const llm = createLlmBackground({
+    client: createLlmClient({ providers: { builtin, external }, autoExternal: () => options.autoExternal ?? false }),
+    tasks: LLM_TASKS,
+    estimates: { keyFor: (url) => url, has: (_key, cb) => cb(false), save: (_key, _fields, cb) => cb?.(true) },
+    autoRuns: { session, autoExternal: async () => options.autoExternal ?? false, now: () => clock },
+    onAutoExtractDone: (_key, saved) => {
+      finished.push(saved);
+      resolveNext?.();
+    },
+  });
+  let n = 0;
+  async function autoRun() {
+    n += 1;
+    const next = new Promise<void>((resolve) => (resolveNext = resolve));
+    llm.onMessage({ type: 'llm-auto-extract', pageUrl: PAGE(n), text: '본문 글', doi: '', title: '' }, {}, () => {});
+    await next;
+  }
+  return { builtin, external, session, finished, autoRun, setClock: (ms: number) => (clock = ms), clock: () => clock };
+}
+
+describe('자동 실행 전역 상한(5.9)', () => {
+  it(`내장: 시간당 ${AUTO_RUN_CAPS.builtin}회까지, 넘으면 모델을 부르지 않는다, 정시가 지나면 다시 센다`, async () => {
+    const t = setup();
+    for (let i = 0; i < AUTO_RUN_CAPS.builtin; i++) await t.autoRun();
+    expect(t.builtin.calls).toHaveLength(AUTO_RUN_CAPS.builtin);
+    await t.autoRun();
+    expect(t.builtin.calls).toHaveLength(AUTO_RUN_CAPS.builtin);
+    expect(t.finished.at(-1)).toBe(false);
+    t.setClock(Date.UTC(2026, 11, 4, 11, 0));
+    await t.autoRun();
+    expect(t.builtin.calls).toHaveLength(AUTO_RUN_CAPS.builtin + 1);
+  });
+
+  it(`외부 자동 보강을 켜면 더 낮게(${AUTO_RUN_CAPS.external}회)`, async () => {
+    const t = setup({ autoExternal: true });
+    for (let i = 0; i < AUTO_RUN_CAPS.external + 2; i++) await t.autoRun();
+    expect(t.external.calls.length + t.builtin.calls.length).toBe(AUTO_RUN_CAPS.external);
+  });
+
+  it('세는 값은 세션에 있어 워커가 다시 떠도 이어 센다', async () => {
+    const first = setup();
+    for (let i = 0; i < AUTO_RUN_CAPS.builtin; i++) await first.autoRun();
+    expect(first.session.data[AUTO_RUNS_SESSION_KEY]).toMatchObject({ count: AUTO_RUN_CAPS.builtin });
+    const restarted = setup({ session: first.session });
+    await restarted.autoRun();
+    expect(restarted.builtin.calls).toHaveLength(0);
+  });
+});

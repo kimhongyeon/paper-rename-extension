@@ -104,6 +104,8 @@ export const LLM_MESSAGES = {
   VAULT_CHANGE_PASSWORD: 'llm-vault-change-password',
   /** 보관소를 지운다(암호를 잊었을 때, 되돌릴 수 없다) */
   VAULT_RESET: 'llm-vault-reset',
+  /** 5.9: 외부 모델 연결 시험(아주 짧은 답, 다시 부르지 않음). → `{ ok } | { ok: false, reason }` */
+  TEST_CONNECTION: 'llm-test-connection',
   /** `{ minutes }`(0이면 자동 잠금 끔) */
   VAULT_SET_AUTO_LOCK: 'llm-vault-set-auto-lock',
 } as const;

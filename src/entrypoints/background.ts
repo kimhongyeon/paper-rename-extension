@@ -6,7 +6,9 @@ import { createReportBackground } from '../core/background/report-background';
 import { startAllowedRegistration, type RegistrationApi } from '../core/sites/allowed-registration';
 import { migrateLegacySettings } from '../core/config/migrate-legacy';
 import { createLlmBackground } from '../core/background/llm-background';
-import { createVaultBackground, type VaultBackgroundApi } from '../core/background/vault-background';
+import { createVaultBackground, promiseArea, type VaultBackgroundApi } from '../core/background/vault-background';
+import { LLM_CONFIG_STORAGE_KEY, parseLlmConfig } from '../core/llm/llm-config';
+import { createExternalProvider } from '../core/llm/providers/external/provider';
 import { createLlmClient } from '../core/llm/client';
 import { createChromeBuiltinProvider } from '../core/llm/providers/chrome-builtin';
 import { LLM_TASKS } from '../core/llm/tasks';
@@ -17,13 +19,26 @@ export default defineBackground(() => {
   const action = createActionState(api);
   const paper = createPaperBackground({ onEnabledChange: (enabled: boolean) => action.report('paper', enabled) });
   const report = createReportBackground({ onEnabledChange: (enabled: boolean) => action.report('report', enabled) });
-  // 5.1(PLAN.md 11.3): LLM 래퍼와 메시지 경로. 5.2: 크롬 내장 모델(서비스 워커에서 바로 쓴다). 외부 모델은 5.9에서 더한다.
+  // 5.1(PLAN.md 11.3): LLM 래퍼와 메시지 경로. 5.2: 크롬 내장 모델(서비스 워커에서 바로 쓴다). 5.9: 외부 모델.
   // 5.4: 자동 실행의 AI 추정은 논문 쪽 저장소에 넣는다(논문 쪽은 core/llm을 모른다).
+  // 5.8: 키 보관소. 시작할 때마다 storage.local을 확장 화면 전용으로 막는다(vault-background).
+  const vault = createVaultBackground(browser as unknown as VaultBackgroundApi);
+  // 5.9: 외부 제공자(활성 제공자 하나, 설정은 local:llmConfig, 키는 보관소, 호스트 권한은 연결할 때 화면이 받는다)
+  const local = promiseArea((browser as unknown as VaultBackgroundApi).storage.local);
+  const session = promiseArea((browser as unknown as VaultBackgroundApi).storage.session);
+  const readConfig = async () => parseLlmConfig((await local.get(LLM_CONFIG_STORAGE_KEY))[LLM_CONFIG_STORAGE_KEY]);
+  const external = createExternalProvider({
+    vault: vault.vault,
+    config: readConfig,
+    hasPermission: (origin) => browser.permissions.contains({ origins: [`${origin}/*`] }).catch(() => false),
+  });
+  const autoExternal = async () => (await readConfig()).autoEnrichExternal;
   const llm = createLlmBackground({
-    client: createLlmClient({ providers: { builtin: createChromeBuiltinProvider() } }),
+    client: createLlmClient({ providers: { builtin: createChromeBuiltinProvider(), external }, autoExternal }),
     tasks: LLM_TASKS,
-    // 5.8: 키 보관소. 시작할 때마다 storage.local을 확장 화면 전용으로 막는다(vault-background).
-    vault: createVaultBackground(browser as unknown as VaultBackgroundApi),
+    vault,
+    autoRuns: { session, autoExternal },
+    testConnection: () => external.ping(),
     estimates: {
       keyFor: (pageUrl, doi, title) =>
         paperKeyOf({ pageUrl, metadata: { doi, titleMain: title } }, paper.extractPaperId),

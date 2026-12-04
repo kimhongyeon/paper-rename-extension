@@ -27,6 +27,7 @@ import { t } from '../i18n';
 import { presetDisplayName } from '../preset-names';
 import { SAMPLES, saveFailureMessage, tokenLabel } from './labels';
 import { TokenEditor } from './TokenEditor';
+import { NlPresetBox, type NlPresetApi } from './NlPresetBox';
 
 const BUILTINS = [...BUILTIN_PAPER_PRESETS, ...BUILTIN_REPORT_PRESETS];
 const isBuiltin = (id: string) => BUILTINS.some((preset) => preset.id === id);
@@ -49,6 +50,8 @@ export interface PresetEditorProps {
   onSettingsChange: (next: Settings) => void;
   /** 내보낸 JSON을 파일로 받게 한다(테스트에서 바꾼다) */
   downloadFile?: (filename: string, text: string) => void;
+  /** 5.6 "문장으로 만들기"의 모델 호출(테스트에서 바꾼다) */
+  nlApi?: NlPresetApi;
 }
 
 function downloadWithAnchor(filename: string, text: string): void {
@@ -62,7 +65,12 @@ function downloadWithAnchor(filename: string, text: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
 
-export function PresetEditor({ settings, onSettingsChange, downloadFile = downloadWithAnchor }: PresetEditorProps) {
+export function PresetEditor({
+  settings,
+  onSettingsChange,
+  downloadFile = downloadWithAnchor,
+  nlApi,
+}: PresetEditorProps) {
   const [userPresets, setUserPresets] = useState<Template[]>([]);
   const [selectedId, setSelectedId] = useState<string>(settings.activePreset.paper);
   const [draft, setDraft] = useState<Template | null>(null);
@@ -301,6 +309,19 @@ export function PresetEditor({ settings, onSettingsChange, downloadFile = downlo
             />
           </div>
         </section>
+        <NlPresetBox
+          {...(nlApi ? { api: nlApi } : {})}
+          onDraft={(preset, presetSideChoice, sentence) => {
+            // 5.6: 문장으로 만든 양식은 저장하지 않은 초안으로 연다(견본 미리보기를 보고 "저장"해야 남는다).
+            const base = (
+              presetSideChoice === 'report' ? BUILTIN_REPORT_PRESETS[0] : BUILTIN_PAPER_PRESETS[0]
+            ) as Template;
+            startDraft(
+              { ...base, locale: preset.locale ?? base.locale, byType: { default: preset.tokens } },
+              preset.name || sentence.slice(0, 40),
+            );
+          }}
+        />
       </nav>
 
       <div className="flex min-w-0 flex-col gap-3">

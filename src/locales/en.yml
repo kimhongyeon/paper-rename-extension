@@ -159,6 +159,17 @@ options:
   tabGeneral: General
   tabSites: Sites
   intro: Choose or create formats for download names, and set automatic renaming and allowed sites.
+  nlPreset:
+    title: Make from a sentence
+    label: Describe the format you want
+    placeholder: 'e.g. authors, year, title. Year in parentheses, at most 2 authors'
+    side: Format for
+    sidePaper: Papers
+    sideReport: Reports
+    make: Make from sentence
+    making: Making…
+    hint: AI turns the sentence into a format and opens it as an unsaved draft. Check the sample preview, then save.
+    opened: Opened a draft. Check the sample preview, then save.
   learned:
     title: Learned sites
     hint: Reading rules made with "Learn this site" in the popup. They run without AI and fill only the fields the page didn't give. To add a site, learn it from the popup on one of its paper pages.

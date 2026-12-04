@@ -116,9 +116,11 @@ describe('논문 추출: 얼린 legacy extractFromDocument 결과와 파이프�
     expect(before, '얼린 legacy 결과가 없다(새 픽스처)').toBeDefined();
     if (!before) return;
     const after = extractPaperMetadata(doc(), url);
-    // 4.4: 파이프라인만 페이지 글의 언어(language)를 남긴다. legacy에는 없는 칸이라 견주지 않는다.
+    // 4.4: 파이프라인만 페이지 글의 언어(language)를 남긴다. 5.7: 영어 병기(titleEn·journalEn·authorsEn)도 새 칸이다.
+    // legacy에는 없는 칸이라 견주지 않는다.
+    const NEW_KEYS = ['language', 'titleEn', 'journalEn', 'authorsEn'];
     const differing = Object.keys({ ...before, ...after }).filter(
-      (key) => key !== 'language' && JSON.stringify(before[key]) !== JSON.stringify(after[key]),
+      (key) => !NEW_KEYS.includes(key) && JSON.stringify(before[key]) !== JSON.stringify(after[key]),
     );
     expect(differing).toEqual(EXPECTED[file]?.fields ?? []);
   });

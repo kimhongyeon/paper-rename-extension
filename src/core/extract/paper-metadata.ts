@@ -28,6 +28,10 @@ export interface PaperMetadata extends PaperMetadataFields {
   doi: string;
   /** 4.8: 구글 스칼라가 줄여 보인 칸(팝업이 "일부만"으로 보인다) */
   truncatedFields?: string[];
+  /** 5.7: 페이지에 함께 적힌 영어 제목·학술지명·저자별 로마자 이름(core/extract/english-parallel, 영어 인용문용) */
+  titleEn?: string;
+  journalEn?: string;
+  authorsEn?: string[];
   [key: string]: unknown;
 }
 

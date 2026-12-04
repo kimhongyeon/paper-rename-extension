@@ -6,6 +6,7 @@ import { findAdapter } from '../sites/adapter-match';
 import { builtinAdapters } from '../sites/adapters';
 import { pageUserAdapter } from '../sites/user-adapter-store';
 import { detectSource, detectSourceFromDocument, isAcademicListPage, isAcademicMainPage } from '../sites/paper-source';
+import { englishParallel } from './english-parallel';
 import { extractPaper } from './paper';
 import { blankMetadata, normalizeMetadata, type PaperMetadata } from './paper-metadata';
 import { isScholarlyPage } from './scholarly';
@@ -41,5 +42,7 @@ export function extractPaperMetadata(doc: Document | null | undefined, url?: str
     { document: doc, url: parsedUrl, adapter: adapter && adapter.spec, ...(userAdapter ? { userAdapter } : {}) },
     source,
   );
-  return normalizeMetadata(Object.assign(meta, toPaperMetadata(result.item)));
+  const normalized = normalizeMetadata(Object.assign(meta, toPaperMetadata(result.item)));
+  // 5.7: 한국어 논문에 함께 적힌 영어 서지(영어 인용문용, 다운로드 이름에는 쓰지 않는다)
+  return Object.assign(normalized, englishParallel(doc, normalized));
 }

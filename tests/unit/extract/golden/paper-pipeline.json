@@ -1669,8 +1669,13 @@
         "김철수",
         "이영희"
       ],
+      "authorsEn": [
+        "",
+        "Lee Younghee"
+      ],
       "doi": "",
       "issue": "",
+      "journalEn": "Journal of Korean Fortress Studies",
       "journalName": "한국성곽학보",
       "language": "ko",
       "originalFilename": "",
@@ -1682,6 +1687,7 @@
       "thesisDegree": "",
       "thesisDept": "",
       "thesisInstitution": "",
+      "titleEn": "A Study on Construction Techniques of Ancient Korean Fortresses",
       "titleMain": "한국 고대 성곽의 축조 기법",
       "titleSub": "",
       "volume": "12",

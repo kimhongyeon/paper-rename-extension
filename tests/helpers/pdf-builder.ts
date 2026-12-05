@@ -10,8 +10,9 @@ export interface PdfText {
   /**
    * latin: Helvetica(WinAnsi). unicode: Type0 + ToUnicode(한글 등). pua: 개인 영역 문자로 매핑한 ToUnicode(깨진 글자 층).
    * predefined: Type0 + UniKS-UCS2-H(ToUnicode 없음, 크롬 확장에서는 cMap 자원이 필요하다).
+   * raw: Type0 Identity-H, ToUnicode도 넣은 글꼴도 없음(한국 PDF에 흔한 깨진 글자 층: pdf.js가 글자 코드를 제어 문자로 준다).
    */
-  font?: 'latin' | 'unicode' | 'pua' | 'predefined';
+  font?: 'latin' | 'unicode' | 'pua' | 'predefined' | 'raw';
 }
 
 export interface PdfPageSpec {
@@ -54,10 +55,14 @@ export function buildPdf(spec: PdfSpec): Uint8Array {
   const reserve = () => add('');
 
   // Type0 글꼴: 글자마다 2바이트 코드를 순서대로 준다.
-  const codeMaps: Record<'unicode' | 'pua', Map<string, number>> = { unicode: new Map(), pua: new Map() };
+  const codeMaps: Record<'unicode' | 'pua' | 'raw', Map<string, number>> = {
+    unicode: new Map(),
+    pua: new Map(),
+    raw: new Map(),
+  };
   for (const page of spec.pages)
     for (const t of page.texts ?? [])
-      if (t.font === 'unicode' || t.font === 'pua')
+      if (t.font === 'unicode' || t.font === 'pua' || t.font === 'raw')
         for (const ch of t.text) {
           const map = codeMaps[t.font];
           if (!map.has(ch)) map.set(ch, map.size + 1);
@@ -89,8 +94,9 @@ export function buildPdf(spec: PdfSpec): Uint8Array {
     unicode: type0('Identity-H', 'Identity', toUnicode(codeMaps.unicode, false)),
     pua: type0('Identity-H', 'Identity', toUnicode(codeMaps.pua, true)),
     predefined: type0('UniKS-UCS2-H', 'Korea1'),
+    raw: type0('Identity-H', 'Identity'),
   };
-  const fontKey = { latin: 'F1', unicode: 'F2', pua: 'F3', predefined: 'F4' } as const;
+  const fontKey = { latin: 'F1', unicode: 'F2', pua: 'F3', predefined: 'F4', raw: 'F5' } as const;
   const encode = (t: PdfText) => {
     const font = t.font ?? 'latin';
     if (font === 'latin') return pdfString(t.text);

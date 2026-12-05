@@ -117,6 +117,23 @@ describe('PDF 읽기(6.3)', () => {
       { pdfjs },
     );
     expect(pua).toMatchObject({ ok: true, textStatus: 'garbled' });
+    // 한국 PDF에 흔한 경우: Identity-H 글꼴에 ToUnicode가 없으면 pdf.js가 글자 코드를 제어 문자로 준다
+    const raw = await readPdf(
+      buildPdf({
+        pages: [
+          {
+            texts: Array.from({ length: 4 }, (_, i) => ({
+              text: '조선 후기 궁궐 의례의 공간 구성 연구',
+              x: 72,
+              y: 780 - i * 14,
+              font: 'raw' as const,
+            })),
+          },
+        ],
+      }),
+      { pdfjs, cMapUrl },
+    );
+    expect(raw).toMatchObject({ ok: true, textStatus: 'garbled', doi: '' });
   });
 
   it('암호가 걸린 문서는 묻지 않고 끝내고, 깨진 파일·빈 파일·상한을 넘는 파일은 이유를 돌려준다', async () => {

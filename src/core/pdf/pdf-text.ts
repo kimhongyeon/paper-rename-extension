@@ -146,7 +146,9 @@ export const MIN_MEANINGFUL_CHARS = 40;
 export function textStatus(pages: readonly PageText[]): TextStatus {
   const text = pages.map((p) => p.text).join('\n');
   const meaningful = meaningfulChars(text);
-  const odd = (text.match(/[-�]/g) ?? []).length;
+  // 개인 영역·U+FFFD, 그리고 ToUnicode 없는 Type0 글꼴에서 pdf.js가 글자 코드를 그대로 내놓는 제어 문자(U+0001 등)
+  // eslint-disable-next-line no-control-regex
+  const odd = (text.match(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uE000-\uF8FF\uFFFD]/g) ?? []).length;
   const unreadable = pages.reduce((sum, p) => sum + p.unreadableWidth, 0);
   const readable = pages.reduce((sum, p) => sum + p.readableWidth, 0);
   const mostlyUnreadable = unreadable > readable || odd > meaningful;

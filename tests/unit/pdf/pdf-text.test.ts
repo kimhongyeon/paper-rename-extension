@@ -97,12 +97,13 @@ describe('글자 층 상태(6.3)', () => {
 
   it('유니코드를 모르는 글리프(빈 조각)나 개인 영역·U+FFFD가 더 많으면 깨진 글자 층', () => {
     expect(textStatus([page('', 500, 0)])).toBe('garbled');
-    expect(textStatus([page('�')])).toBe('garbled');
+    expect(textStatus([page('\uE001\uE002\uFFFD')])).toBe('garbled');
     expect(textStatus([page(enough, 1000, 40)])).toBe('garbled');
-    expect(textStatus([page(enough + ''.repeat(41))])).toBe('garbled');
+    expect(textStatus([page(enough + '\uE000'.repeat(41))])).toBe('garbled');
+    expect(textStatus([page('\u0001\u0002\u0003 \u0004')])).toBe('garbled');
   });
 
   it('뜻 있는 글자는 한글·라틴·한자·가나·숫자만 센다', () => {
-    expect(meaningfulChars('가a漢かカ1 -.,')).toBe(6);
+    expect(meaningfulChars('가a漢かカ1 -.,\uE000')).toBe(6);
   });
 });

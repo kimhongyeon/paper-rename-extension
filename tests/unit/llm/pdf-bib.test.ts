@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { LLM_IMAGE_TASKS, PAYLOAD_LIMITS } from '../../../src/core/messaging/guard';
 import { LLM_TASKS } from '../../../src/core/llm/tasks';
+import { groundExtraction } from '../../../src/core/llm/tasks/extract-bib';
 import { cleanOcr, OCR_IMAGE_MAX_CHARS, ocrBib, OcrBibInput, pdfBib } from '../../../src/core/llm/tasks/pdf-bib';
 
 const TEXT = '한국고고학보 제120집\\n백제 한성기 토기의 편년 연구\\n김연구·이조사\\n2021';
@@ -27,6 +28,18 @@ describe('pdf-bib', () => {
     expect(pdfBib.buildPrompt({ text: TEXT })).toContain('백제 한성기 토기의 편년 연구');
     expect(pdfBib.provider).toBeUndefined();
     expect(pdfBib.images).toBeUndefined();
+  });
+
+  it('자간을 벌린 표지(pdf.js가 글자마다 띄움)에서도 띄어쓰기를 빼고 맞춘다. 웹 페이지 추출(extract-bib)은 그대로', () => {
+    const spaced = '백 제 한 성 기 토 기 의 편 년 연 구\n김 연 구';
+    expect(
+      pdfBib.postProcess?.({ title: '백제 한성기 토기의 편년 연구', authors: ['김연구'] }, { text: spaced }),
+    ).toMatchObject({
+      title: '백제 한성기 토기의 편년 연구',
+      authors: ['김연구'],
+      ungrounded: [],
+    });
+    expect(groundExtraction({ title: '백제 한성기 토기의 편년 연구', authors: [] }, spaced)).toBeNull();
   });
 
   it('글에 없는 제목·저자뿐이면 쓸 수 없는 출력(null)', () => {

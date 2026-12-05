@@ -125,6 +125,31 @@ describe('PDF 서지 결정 사슬(실제 pdf.js, 6.4)', () => {
     expect(builtin.calls[0]?.prompt).toContain('백제 한성기 토기의 편년 연구');
   });
 
+  it('자간을 벌린 한글 표지(글자마다 조각)도 모델이 붙여 쓴 제목을 버리지 않는다', async () => {
+    const title = '백제 한성기 토기의 편년 연구';
+    const bytes = buildPdf({
+      pages: [
+        {
+          texts: [
+            ...[...title].map((ch, i) => ({ text: ch, x: 72 + i * 24, y: 780, font: 'unicode' as const, size: 14 })),
+            ...lines(Array(4).fill('본문 내용 문장입니다 계속'), 'unicode').map((t) => ({ ...t, y: t.y - 80 })),
+          ],
+        },
+      ],
+    });
+    const read = await readPdf(bytes, { pdfjs });
+    expect(read.ok && read.pages[0]?.split('\n')[0]).toBe('백 제 한 성 기 토 기 의 편 년 연 구');
+    const builtin = fakeProvider({ replies: [JSON.stringify({ title, authors: [] })] });
+    expect(
+      await resolveBib(read, {
+        crossrefConsent: 'denied',
+        crossref: async () => ({ ok: false, reason: 'error' }),
+        runTask: model({ builtin }),
+        renderFirstPage: async () => null,
+      }),
+    ).toMatchObject({ status: 'resolved', via: 'text', fields: { titleMain: title } });
+  });
+
   it('스캔본은 첫 쪽 그림으로 외부 모델 OCR. 외부가 없으면 내장이 이미지를 받아도 "외부 모델 필요"', async () => {
     const read = await readPdf(buildPdf({ pages: [{ image: true }, { image: true }] }), { pdfjs });
     expect(read).toMatchObject({ ok: true, textStatus: 'scanned' });

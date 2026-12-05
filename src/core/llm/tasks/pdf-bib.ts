@@ -34,7 +34,7 @@ export const pdfBib = defineTask<PdfBibInput, ExtractBibOutput>({
   system: PDF_SYSTEM,
   buildPrompt: (input) => ['PDF text (first pages):', untrusted(input.text.slice(0, EXTRACT_BIB_MAX_CHARS))].join('\n'),
   postProcess: (value, input) => {
-    const grounded = groundExtraction(value, input.text.slice(0, EXTRACT_BIB_MAX_CHARS));
+    const grounded = groundExtraction(value, input.text.slice(0, EXTRACT_BIB_MAX_CHARS), { ignoreSpaces: true });
     return grounded ? refineExtraction(grounded) : null;
   },
 });

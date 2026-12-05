@@ -62,10 +62,21 @@ function clean(value: string | undefined): string {
   return (value ?? '').replace(/\s+/g, ' ').trim();
 }
 
-/** 출력 칸을 정리하고 입력 글에 없는 값은 버린다. 남는 것이 없으면 null(쓸 수 없는 출력) */
-export function groundExtraction(value: ExtractBibOutput, sourceText: string): ExtractBibResult | null {
-  const haystack = groundingForm(sourceText);
-  const grounded = (candidate: string) => candidate !== '' && haystack.includes(groundingForm(candidate));
+/**
+ * 출력 칸을 정리하고 입력 글에 없는 값은 버린다. 남는 것이 없으면 null(쓸 수 없는 출력).
+ * ignoreSpaces(6.4, PDF 글): 띄어쓰기를 빼고 맞춘다. 한국 학회지 표지는 자간을 벌려 pdf.js가 "백 제 한 성 기"처럼 글자마다 띄운다.
+ */
+export function groundExtraction(
+  value: ExtractBibOutput,
+  sourceText: string,
+  options: { ignoreSpaces?: boolean } = {},
+): ExtractBibResult | null {
+  const form = (text: string) => {
+    const normalized = groundingForm(text);
+    return options.ignoreSpaces ? normalized.replace(/ /g, '') : normalized;
+  };
+  const haystack = form(sourceText);
+  const grounded = (candidate: string) => candidate !== '' && haystack.includes(form(candidate));
   const ungrounded: string[] = [];
   const keep = (field: string, candidate: string | undefined) => {
     const cleaned = clean(candidate);

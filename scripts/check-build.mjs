@@ -111,7 +111,7 @@ for (const file of contentScripts.flatMap((script) => script.js || [])) {
   }
 }
 
-// 6.3(PLAN.md 12.2): pdf.js는 확장 화면에서만 쓴다. 서비스 워커에는 Worker가 없고 import()가 막혀 있어 넣지 않는다(V35).
+// 6.3(PLAN.md 12.2): pdf.js는 확장 화면에서만 쓴다. 서비스 워커에는 Worker가 없고 import()가 막혀 있어 넣지 않는다(V32).
 // 미리 정의된 CJK CMap(한글 글꼴)과 라이선스가 있고, e2e 전용 확인 화면은 운영 빌드에 없다. wasm 디코더는 쓰지 않는다.
 const backgroundCode = fs.readFileSync(path.join(OUT, manifest.background?.service_worker || 'background.js'), 'utf8');
 for (const marker of ['pdfjsLib', 'PDFWorker', 'GlobalWorkerOptions'])

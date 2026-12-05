@@ -12,6 +12,8 @@ export interface LlmRunPayload {
   task: string;
   input: unknown;
   prefer?: 'default' | 'external';
+  /** 6.4: llm-cancel로 멈출 때 쓰는 ID */
+  runId?: string;
 }
 
 export async function runLlmTask(

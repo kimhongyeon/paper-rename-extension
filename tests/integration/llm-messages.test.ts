@@ -116,6 +116,32 @@ describe('LLM 메시지', () => {
     expect(builtin.calls).toHaveLength(0);
   });
 
+  it('6.4: runId를 붙인 실행은 llm-cancel로 멈추고(제공자 호출에 중단 신호가 간다), 이상한 runId는 받지 않는다', async () => {
+    let seen: AbortSignal | undefined;
+    const hanging = {
+      ...fakeProvider(),
+      async generate(_request: unknown, signal?: AbortSignal) {
+        seen = signal;
+        return new Promise<string>((_resolve, reject) =>
+          signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError'))),
+        );
+      },
+    };
+    worker = createWorker({
+      llm: createLlmBackground({ client: createLlmClient({ providers: { builtin: hanging } }), tasks: [title] }),
+    });
+    const pending = ask({ type: 'llm-run', task: 'title', input: { text: 'x' }, runId: 'run-1' }, POPUP);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(seen?.aborted).toBe(false);
+    expect(await ask({ type: 'llm-cancel', runId: 'run-1' }, POPUP)).toEqual({ ok: true, cancelled: true });
+    expect(await pending).toEqual({ ok: false, reason: 'aborted' });
+    expect(seen?.aborted).toBe(true);
+    expect(await ask({ type: 'llm-cancel', runId: 'run-1' }, POPUP)).toEqual({ ok: true, cancelled: false });
+    expect(await ask({ type: 'llm-cancel', runId: 'run 1; x' }, POPUP)).toBe(NO_RESPONSE);
+    expect(await ask({ type: 'llm-cancel', runId: 'run-1' }, CONTENT)).toBe(NO_RESPONSE);
+    expect(await ask({ type: 'llm-run', task: 'title', input: { text: 'x' }, runId: 7 }, POPUP)).toBe(NO_RESPONSE);
+  });
+
   it('LLM 쪽을 넣지 않으면 LLM 메시지에 아무도 답하지 않는다(다른 메시지는 그대로)', async () => {
     worker = createWorker();
     expect(await ask({ type: 'llm-status' }, POPUP)).toBe(NO_RESPONSE);

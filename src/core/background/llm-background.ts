@@ -109,6 +109,9 @@ export function createLlmBackground({
     });
   }
 
+  /** 6.4: 멈출 수 있는 실행(runId → 중단 신호) */
+  const cancellable = new Map<string, AbortController>();
+
   return {
     onMessage(message: unknown, _sender: unknown, sendResponse: SendResponse): boolean {
       const type = (message as { type?: unknown }).type;
@@ -121,10 +124,28 @@ export function createLlmBackground({
         return true;
       }
       if (type === LLM_MESSAGES.RUN) {
-        runLlmTask(client, tasks, message as LlmRunPayload).then(sendResponse, () =>
-          sendResponse({ ok: false, reason: 'error' }),
-        );
+        const payload = message as LlmRunPayload;
+        // 6.4: runId가 있으면 llm-cancel로 멈출 수 있게 둔다. 같은 ID가 이미 돌고 있으면 앞의 것을 멈춘다
+        const controller = new AbortController();
+        const runId = payload.runId;
+        if (runId) {
+          cancellable.get(runId)?.abort();
+          cancellable.set(runId, controller);
+        }
+        runLlmTask(client, tasks, payload, controller.signal)
+          .then(sendResponse, () => sendResponse({ ok: false, reason: 'error' }))
+          .finally(() => {
+            if (runId && cancellable.get(runId) === controller) cancellable.delete(runId);
+          });
         return true;
+      }
+      if (type === LLM_MESSAGES.CANCEL) {
+        const runId = (message as { runId: string }).runId;
+        const controller = cancellable.get(runId);
+        controller?.abort();
+        cancellable.delete(runId);
+        sendResponse({ ok: true, cancelled: Boolean(controller) });
+        return false;
       }
       if (type === LLM_MESSAGES.TEST_CONNECTION) {
         if (!testConnection) {

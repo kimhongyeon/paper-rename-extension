@@ -16,6 +16,9 @@ import { LLM_MESSAGES, LLM_PAGE_TEXT_MAX_CHARS, PAPER_MESSAGES, REPORT_MESSAGES 
 /** 6.4: 이미지를 받는 LLM 작업 이름(입력 상한이 LLM_IMAGE_INPUT). 작업 정의(core/llm/tasks/pdf-bib)와 맞춘다(시험) */
 export const LLM_IMAGE_TASKS: ReadonlySet<string> = new Set(['ocr-bib']);
 
+/** 6.4: llm-run을 멈출 때 쓰는 실행 ID(화면이 만든다) */
+const isRunId = (value: unknown): value is string => typeof value === 'string' && /^[A-Za-z0-9-]{1,64}$/.test(value);
+
 /** 페이로드 크기 상한. 정상 페이지에서는 나올 수 없는 크기만 거른다. */
 export const PAYLOAD_LIMITS = {
   URL: 4096,
@@ -52,6 +55,7 @@ const ACCEPTED: Record<string, Sender> = {
   // 5.1: LLM은 확장 페이지(팝업·옵션)의 버튼으로만 부른다. 콘텐츠 스크립트는 부르지 못한다(11.3).
   [LLM_MESSAGES.STATUS]: 'extension-page',
   [LLM_MESSAGES.RUN]: 'extension-page',
+  [LLM_MESSAGES.CANCEL]: 'extension-page',
   // 5.4: 자동 실행용 페이지 글은 콘텐츠 스크립트가 넘긴다(LLM을 부르는 것은 백그라운드다).
   [LLM_MESSAGES.AUTO_EXTRACT]: 'content',
   // 5.8: 키 보관소는 확장 화면(옵션의 LLM 연결 화면, 5.10)에서만
@@ -170,8 +174,9 @@ export function guardMessage(message: unknown, sender: SenderLike, runtimeId: st
     case LLM_MESSAGES.STATUS:
       return { ok: true, message: { type: message.type } };
     case LLM_MESSAGES.RUN: {
-      const { task, input, prefer } = message;
+      const { task, input, prefer, runId } = message;
       if (typeof task !== 'string' || !/^[a-z0-9-]{1,64}$/.test(task)) return { ok: false, reason: 'bad-payload' };
+      if (runId !== undefined && !isRunId(runId)) return { ok: false, reason: 'bad-payload' };
       if (prefer !== undefined && prefer !== 'default' && prefer !== 'external')
         return { ok: false, reason: 'bad-payload' };
       let size: number;
@@ -183,7 +188,14 @@ export function guardMessage(message: unknown, sender: SenderLike, runtimeId: st
       if (size > (LLM_IMAGE_TASKS.has(task) ? PAYLOAD_LIMITS.LLM_IMAGE_INPUT : PAYLOAD_LIMITS.LLM_INPUT))
         return { ok: false, reason: 'bad-payload' };
       // 실행 계기(trigger)는 받지 않는다. 처리하는 쪽이 늘 사용자 실행으로 부른다.
-      return { ok: true, message: { type: message.type, task, input, ...(prefer ? { prefer } : {}) } };
+      return {
+        ok: true,
+        message: { type: message.type, task, input, ...(prefer ? { prefer } : {}), ...(runId ? { runId } : {}) },
+      };
+    }
+    case LLM_MESSAGES.CANCEL: {
+      if (!isRunId(message.runId)) return { ok: false, reason: 'bad-payload' };
+      return { ok: true, message: { type: message.type, runId: message.runId } };
     }
     case PAPER_MESSAGES.SET_LLM_ESTIMATE: {
       // 값의 모양은 백그라운드가 스키마로 본다(core/match/llm-estimates). 여기서는 크기만 막는다.

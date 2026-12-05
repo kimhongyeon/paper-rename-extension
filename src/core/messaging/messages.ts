@@ -81,8 +81,13 @@ export const REPORT_MESSAGES = {
 export const LLM_MESSAGES = {
   /** 쓸 수 있는지. 응답 LlmStatus */
   STATUS: 'llm-status',
-  /** 작업 실행. `{ task, input, prefer? }` → `{ ok: true, value, provider } | { ok: false, reason }` */
+  /** 작업 실행. `{ task, input, prefer?, runId? }` → `{ ok: true, value, provider } | { ok: false, reason }` */
   RUN: 'llm-run',
+  /**
+   * 6.4: 실행 중인 llm-run 멈추기. `{ runId }` → `{ ok: true, cancelled: boolean }`. llm-run에 runId를 붙여 보낸 것만 멈출 수 있다
+   * (화면의 취소가 이미 나간 외부 모델 호출을 끊는다. 과금 보호)
+   */
+  CANCEL: 'llm-cancel',
   /**
    * 콘텐츠 → 백그라운드(5.4 자동 실행): 결정론적으로 제목이나 저자를 얻지 못한 상세 페이지의 글을 넘긴다.
    * `{ pageUrl, doi?, title?, text }`. 콘텐츠 스크립트는 LLM을 부르지 않는다: 조건은 모두 백그라운드가 다시 본다. 응답 없음

@@ -15,4 +15,22 @@ Object.assign(globalThis, {
       reader.dispose();
     }
   },
+  // 워커 하나로 차례로 읽는다(6.5의 폴더 읽기). 실패한 문서(암호·깨짐·도중 취소) 뒤에도 같은 워커로 다음 파일을 읽는지 본다.
+  // abortMs가 있는 항목은 그 시간 뒤 취소한다(시간 상한과 같은 정리 경로).
+  pdfSequence: async (items: { base64: string; abortMs?: number }[]) => {
+    const reader = await createBrowserPdfReader();
+    try {
+      const results = [];
+      for (const item of items)
+        results.push(
+          await reader.read(
+            decode(item.base64),
+            item.abortMs === undefined ? undefined : AbortSignal.timeout(item.abortMs),
+          ),
+        );
+      return results;
+    } finally {
+      reader.dispose();
+    }
+  },
 });

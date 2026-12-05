@@ -365,6 +365,23 @@ async function checkPdf(b: Browser, extId: string, check: (ok: unknown, message:
     text?.image?.type === 'image/jpeg' && text.image.size > 1000,
     `PDF 읽기: 첫 쪽 그림 ${JSON.stringify(text?.image)}`,
   );
+  const good = buildPdf({ pages: [{ texts: [{ text: 'DOI: 10.5555/after.fail', x: 72, y: 780 }, ...lines(760)] }] });
+  const big = buildPdf({ pages: Array.from({ length: 300 }, () => ({ texts: lines(780) })) });
+  const b64 = (bytes: Uint8Array) => Buffer.from(bytes).toString('base64');
+  const sequence = await b.evalPage(
+    page,
+    `pdfSequence(${JSON.stringify([
+      { base64: b64(buildPdf({ encrypted: true, pages: [{ texts: lines(780) }] })) },
+      { base64: b64(new TextEncoder().encode('not a pdf at all')) },
+      { base64: b64(big), abortMs: 1 },
+      { base64: b64(good) },
+    ])})`,
+  );
+  check(
+    JSON.stringify(sequence?.map((r: Json) => r.reason ?? r.doi)) ===
+      JSON.stringify(['encrypted', 'invalid', 'aborted', '10.5555/after.fail']),
+    `PDF 읽기: 같은 워커로 암호·깨진 파일·도중 취소 뒤에도 다음 파일을 읽는다 ${JSON.stringify(sequence?.map((r: Json) => r.reason ?? r.doi))}`,
+  );
   const scan = await run(buildPdf({ pages: [{ image: true }] }));
   check(
     scan?.read?.ok && scan.read.textStatus === 'scanned',

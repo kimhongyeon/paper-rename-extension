@@ -55,7 +55,9 @@ describe('폴더 정리 탭(6.2)', () => {
     await userEvent.click(await screen.findByRole('button', { name: '폴더 고르기' }));
     expect(await screen.findByText("'논문' 폴더를 연결했습니다.")).toBeTruthy();
     expect(screen.getByText('논문 — 지금은 쓸 수 있습니다.')).toBeTruthy();
-    expect(screen.getByText(/'방문할 때마다 허용'을 고르면 계속 유지됩니다/)).toBeTruthy();
+    expect(
+      screen.getByText(/다른 확장 화면보다 먼저 이 화면에서 권한을 다시 허용하면 '방문할 때마다 허용'을 고를 수 있고/),
+    ).toBeTruthy();
   });
 
   it('선택 창을 닫으면(취소) 아무 말도 하지 않고, 지원하지 않거나 실패하면 이유를 보인다', async () => {

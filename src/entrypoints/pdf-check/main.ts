@@ -1,5 +1,8 @@
 // 6.3: e2e가 부르는 확인 함수. base64로 받은 PDF를 읽고(앞 두 쪽 글·DOI·상태), 첫 쪽 그림의 크기를 돌려준다.
+// 6.4: 서지 결정 사슬을 실제 메시지 경로로 돌린다(스캔본 첫 쪽 그림이 llm-run 관문을 지나 백그라운드까지 가는지).
+import { createBrowserBibResolver } from '../../core/pdf/browser-bib';
 import { createBrowserPdfReader } from '../../core/pdf/browser-pdf';
+import type { CrossrefConsent } from '../../core/pdf/resolve-bib';
 
 const decode = (base64: string) => Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
 
@@ -11,6 +14,14 @@ Object.assign(globalThis, {
       const read = await reader.read(bytes);
       const image = await reader.renderFirstPage(bytes, 800);
       return { read, image: image ? { type: image.type, size: image.size } : null };
+    } finally {
+      reader.dispose();
+    }
+  },
+  pdfResolve: async (base64: string, crossrefConsent: CrossrefConsent) => {
+    const reader = await createBrowserPdfReader();
+    try {
+      return await createBrowserBibResolver({ reader, crossrefConsent }).resolve(decode(base64));
     } finally {
       reader.dispose();
     }

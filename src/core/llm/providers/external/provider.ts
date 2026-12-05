@@ -150,9 +150,10 @@ export function createExternalProvider(
                   role: 'user' as const,
                   content: [
                     { type: 'text' as const, text: request.prompt },
+                    // ai 7: 이미지 조각(type 'image')은 낡은 모양이라 파일 조각에 이미지 형식(mediaType)을 단다
                     ...images.map((image) => ({
-                      type: 'image' as const,
-                      image: image.base64,
+                      type: 'file' as const,
+                      data: image.base64,
                       mediaType: image.mediaType,
                     })),
                   ],

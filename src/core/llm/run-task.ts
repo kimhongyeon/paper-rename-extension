@@ -26,13 +26,16 @@ export async function runLlmTask(
   if (!task) return { ok: false, reason: 'unknown-task' };
   const input = task.input.safeParse(payload.input);
   if (!input.success) return { ok: false, reason: 'invalid-input' };
+  const images = task.images?.(input.data) ?? [];
+  const prefer = task.provider === 'external' ? 'external' : payload.prefer;
   const result = await client.generateObject({
     task: task.name,
     trigger,
     schema: task.output,
     system: task.system,
     prompt: task.buildPrompt(input.data),
-    ...(payload.prefer ? { prefer: payload.prefer } : {}),
+    ...(images.length ? { images } : {}),
+    ...(prefer ? { prefer } : {}),
     ...(signal ? { signal } : {}),
   });
   if (!result.ok) return result;

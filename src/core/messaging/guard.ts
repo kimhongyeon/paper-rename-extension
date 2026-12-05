@@ -13,6 +13,9 @@ import {
 import { isReportFrameUrl } from '../sites/report-frame';
 import { LLM_MESSAGES, LLM_PAGE_TEXT_MAX_CHARS, PAPER_MESSAGES, REPORT_MESSAGES } from './messages';
 
+/** 6.4: 이미지를 받는 LLM 작업 이름(입력 상한이 LLM_IMAGE_INPUT). 작업 정의(core/llm/tasks/pdf-bib)와 맞춘다(시험) */
+export const LLM_IMAGE_TASKS: ReadonlySet<string> = new Set(['ocr-bib']);
+
 /** 페이로드 크기 상한. 정상 페이지에서는 나올 수 없는 크기만 거른다. */
 export const PAYLOAD_LIMITS = {
   URL: 4096,
@@ -22,6 +25,8 @@ export const PAYLOAD_LIMITS = {
   USER_ADAPTER: 20_000,
   /** llm-run의 입력(JSON 글자 수). 작업이 자기 스키마로 다시 본다(5.1) */
   LLM_INPUT: 50_000,
+  /** 6.4: 이미지를 받는 작업(스캔본 첫 쪽 OCR)의 입력. base64 그림 상한(4백만 자)에 여유를 둔다. 그 작업만 이만큼 받는다 */
+  LLM_IMAGE_INPUT: 4_001_000,
 } as const;
 
 type Sender = 'content' | 'extension-page';
@@ -175,7 +180,8 @@ export function guardMessage(message: unknown, sender: SenderLike, runtimeId: st
       } catch {
         return { ok: false, reason: 'bad-payload' };
       }
-      if (size > PAYLOAD_LIMITS.LLM_INPUT) return { ok: false, reason: 'bad-payload' };
+      if (size > (LLM_IMAGE_TASKS.has(task) ? PAYLOAD_LIMITS.LLM_IMAGE_INPUT : PAYLOAD_LIMITS.LLM_INPUT))
+        return { ok: false, reason: 'bad-payload' };
       // 실행 계기(trigger)는 받지 않는다. 처리하는 쪽이 늘 사용자 실행으로 부른다.
       return { ok: true, message: { type: message.type, task, input, ...(prefer ? { prefer } : {}) } };
     }

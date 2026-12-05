@@ -1,0 +1,70 @@
+// 6.4(PLAN.md 12.3): PDF 서지 작업(pdf-bib)과 스캔본 첫 쪽 OCR 작업(ocr-bib).
+import { describe, expect, it } from 'vitest';
+import { LLM_IMAGE_TASKS, PAYLOAD_LIMITS } from '../../../src/core/messaging/guard';
+import { LLM_TASKS } from '../../../src/core/llm/tasks';
+import { cleanOcr, OCR_IMAGE_MAX_CHARS, ocrBib, OcrBibInput, pdfBib } from '../../../src/core/llm/tasks/pdf-bib';
+
+const TEXT = '한국고고학보 제120집\\n백제 한성기 토기의 편년 연구\\n김연구·이조사\\n2021';
+
+describe('pdf-bib', () => {
+  it('PDF 글에 있는 값만 남기고(대조), 프롬프트에 글을 구분자 안에 넣는다', () => {
+    const value = pdfBib.postProcess?.(
+      {
+        title: '백제 한성기 토기의 편년 연구',
+        authors: ['김연구', '지어낸이'],
+        year: '2021',
+        containerTitle: '한국고고학보',
+      },
+      { text: TEXT },
+    );
+    expect(value).toMatchObject({
+      title: '백제 한성기 토기의 편년 연구',
+      authors: ['김연구'],
+      year: '2021',
+      containerTitle: '한국고고학보',
+      ungrounded: ['authors'],
+    });
+    expect(pdfBib.buildPrompt({ text: TEXT })).toContain('백제 한성기 토기의 편년 연구');
+    expect(pdfBib.provider).toBeUndefined();
+    expect(pdfBib.images).toBeUndefined();
+  });
+
+  it('글에 없는 제목·저자뿐이면 쓸 수 없는 출력(null)', () => {
+    expect(pdfBib.postProcess?.({ title: '지어낸 제목', authors: ['홍길동'] }, { text: TEXT })).toBeNull();
+  });
+});
+
+describe('ocr-bib', () => {
+  const image = { mediaType: 'image/jpeg' as const, base64: '/9j/4AAQSkZJRg==' };
+
+  it('외부 모델만 쓰고, 그림을 이미지로 넘기며, 프롬프트에는 그림을 넣지 않는다', () => {
+    expect(ocrBib.provider).toBe('external');
+    expect(ocrBib.images?.({ image })).toEqual([image]);
+    expect(ocrBib.buildPrompt({ image })).not.toContain(image.base64);
+  });
+
+  it('입력은 JPEG·PNG의 base64만, 상한까지', () => {
+    expect(OcrBibInput.safeParse({ image }).success).toBe(true);
+    expect(OcrBibInput.safeParse({ image: { ...image, mediaType: 'image/gif' } }).success).toBe(false);
+    expect(OcrBibInput.safeParse({ image: { ...image, base64: 'data:image/jpeg;base64,AAAA' } }).success).toBe(false);
+    expect(OcrBibInput.safeParse({ image: { ...image, base64: 'A'.repeat(OCR_IMAGE_MAX_CHARS + 1) } }).success).toBe(
+      false,
+    );
+  });
+
+  it('메시지 관문은 이미지 작업에만 큰 입력을 받고, 그 상한은 그림 상한을 담는다', () => {
+    const imageTasks = LLM_TASKS.filter((task) => task.images).map((task) => task.name);
+    expect([...LLM_IMAGE_TASKS]).toEqual(imageTasks);
+    const largest = JSON.stringify({ image: { mediaType: 'image/jpeg', base64: 'A'.repeat(OCR_IMAGE_MAX_CHARS) } });
+    expect(largest.length).toBeLessThanOrEqual(PAYLOAD_LIMITS.LLM_IMAGE_INPUT);
+    expect(PAYLOAD_LIMITS.LLM_INPUT).toBeLessThan(PAYLOAD_LIMITS.LLM_IMAGE_INPUT);
+  });
+
+  it('결과 정리: 공백을 줄이고 연도 모양만 남기며, 제목·저자가 없으면 null', () => {
+    expect(
+      cleanOcr({ title: '  조선 후기  궁궐 의례 ', authors: [' 김연구 ', ''], year: '2019년 3월', publisher: '' }),
+    ).toEqual({ title: '조선 후기 궁궐 의례', authors: ['김연구'], year: '2019', ungrounded: [] });
+    expect(cleanOcr({ title: '', authors: [], year: '2019' })).toBeNull();
+    expect(cleanOcr({ title: '삼국시대 고분의 연구', authors: [], year: 'unknown' })).not.toHaveProperty('year');
+  });
+});

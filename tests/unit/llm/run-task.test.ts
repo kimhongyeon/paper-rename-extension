@@ -31,8 +31,35 @@ function spyClient(reply: Awaited<ReturnType<LlmClient['generateObject']>>) {
 }
 
 describe('runLlmTask', () => {
-  it('등록된 작업(5.3: 서지 추출, 5.5: 어댑터 학습, 5.6: 자연어 프리셋)', () => {
-    expect(LLM_TASKS.map((task) => task.name)).toEqual(['extract-bib', 'learn-adapter', 'nl-preset']);
+  it('등록된 작업(5.3: 서지 추출, 5.5: 어댑터 학습, 5.6: 자연어 프리셋, 6.4: PDF 서지·스캔본 OCR)', () => {
+    expect(LLM_TASKS.map((task) => task.name)).toEqual([
+      'extract-bib',
+      'learn-adapter',
+      'nl-preset',
+      'pdf-bib',
+      'ocr-bib',
+    ]);
+  });
+
+  it('6.4: 작업의 이미지를 넘기고, 외부 전용 작업은 메시지의 prefer와 상관없이 외부로 보낸다', async () => {
+    const image = defineTask({
+      name: 'image-title',
+      input: z.object({ base64: z.string() }),
+      output: z.object({ title: z.string() }),
+      system: 'Read the title.',
+      provider: 'external',
+      buildPrompt: () => 'Read it.',
+      images: (input) => [{ mediaType: 'image/png', base64: input.base64 }],
+    });
+    const { client, generateObject } = spyClient({ ok: true, value: { title: 'x' }, provider: 'openai' });
+    await runLlmTask(client, [image], { task: 'image-title', input: { base64: 'AAAA' }, prefer: 'default' });
+    expect(generateObject.mock.calls[0]?.[0]).toMatchObject({
+      images: [{ mediaType: 'image/png', base64: 'AAAA' }],
+      prefer: 'external',
+    });
+    await runLlmTask(client, [echo], { task: 'echo-title', input: { text: 'x' } });
+    expect(generateObject.mock.calls[1]?.[0]).not.toHaveProperty('images');
+    expect(generateObject.mock.calls[1]?.[0]).not.toHaveProperty('prefer');
   });
 
   it('모르는 작업·맞지 않는 입력은 모델을 부르지 않는다', async () => {

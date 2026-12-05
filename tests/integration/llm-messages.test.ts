@@ -93,6 +93,29 @@ describe('LLM 메시지', () => {
     expect(builtin.calls).toHaveLength(0);
   });
 
+  it('6.4: 이미지 작업(ocr-bib)만 큰 입력을 받고, 늘 외부 모델로 보낸다(외부가 없으면 not-configured)', async () => {
+    const builtin = fakeProvider({ vision: true, replies: ['{"title":"x","authors":[]}'] });
+    worker = createWorker({
+      llm: createLlmBackground({ client: createLlmClient({ providers: { builtin } }), tasks: LLM_TASKS }),
+    });
+    const base64 = 'A'.repeat(1_000_000);
+    expect(
+      await ask({ type: 'llm-run', task: 'ocr-bib', input: { image: { mediaType: 'image/jpeg', base64 } } }, POPUP),
+    ).toEqual({ ok: false, reason: 'not-configured' });
+    expect(await ask({ type: 'llm-run', task: 'pdf-bib', input: { text: base64 } }, POPUP)).toBe(NO_RESPONSE);
+    expect(
+      await ask(
+        {
+          type: 'llm-run',
+          task: 'ocr-bib',
+          input: { image: { mediaType: 'image/jpeg', base64: 'A'.repeat(4_001_001) } },
+        },
+        POPUP,
+      ),
+    ).toBe(NO_RESPONSE);
+    expect(builtin.calls).toHaveLength(0);
+  });
+
   it('LLM 쪽을 넣지 않으면 LLM 메시지에 아무도 답하지 않는다(다른 메시지는 그대로)', async () => {
     worker = createWorker();
     expect(await ask({ type: 'llm-status' }, POPUP)).toBe(NO_RESPONSE);

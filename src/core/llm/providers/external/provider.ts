@@ -26,6 +26,17 @@ const MAX_OUTPUT_TOKENS = 4096;
 /** 입력 상한(토큰). 요즘 모델은 이보다 크다. 글자 수로 어림한다(한국어는 대략 한 글자 한 토큰) */
 const MAX_INPUT_TOKENS = 100_000;
 const CAPABILITIES: LlmCapabilities = { vision: false, maxInputTokens: MAX_INPUT_TOKENS };
+/**
+ * 6.4: 이미지 입력(스캔본 첫 쪽 OCR). OpenAI·Anthropic·Google은 SDK가 이미지 조각을 각 API 모양으로 바꾼다.
+ * OpenAI 호환 서버는 모델이 이미지를 받는지 알 수 없어 받지 않는 것으로 둔다(보내면 서버 오류가 난다).
+ */
+export const VISION: Readonly<Record<VaultProvider, boolean>> = {
+  openai: true,
+  anthropic: true,
+  google: true,
+  openai_compatible: false,
+};
+const capabilitiesFor = (provider: VaultProvider): LlmCapabilities => ({ ...CAPABILITIES, vision: VISION[provider] });
 const UNAVAILABLE = (reason: ProviderStatus['reason']): ProviderStatus => ({
   available: false,
   reason,
@@ -115,7 +126,7 @@ export function createExternalProvider(
   }
 
   async function call(
-    request: Pick<ProviderRequest, 'system' | 'prompt' | 'jsonSchema'>,
+    request: Pick<ProviderRequest, 'system' | 'prompt' | 'jsonSchema' | 'images'>,
     signal?: AbortSignal,
   ): Promise<string> {
     const resolved = await resolveActive();
@@ -123,12 +134,32 @@ export function createExternalProvider(
     const { active } = resolved;
     const key = await deps.vault.getKey(active.provider, `${active.origin}/`);
     if (!key.ok) throw new LlmProviderError(key.reason === 'locked' ? 'locked' : 'not-configured');
+    const images = request.images ?? [];
+    // 이미지를 받지 않는 제공자에 이미지를 보내지 않는다(래퍼가 먼저 no-vision으로 막는다. 여기는 한 번 더)
+    if (images.length && !VISION[active.provider]) throw new LlmProviderError('error', 'no-vision');
     const model = modelFor(active, key.key, secureFetch(active.origin, deps.fetch, deps.timeoutMs));
     try {
       const result = await generateText({
         model,
         system: request.system,
-        prompt: request.prompt,
+        // 이미지가 있으면 사용자 메시지 하나에 글과 이미지 조각을 같이 넣는다(SDK가 제공자마다 모양을 바꾼다)
+        ...(images.length
+          ? {
+              messages: [
+                {
+                  role: 'user' as const,
+                  content: [
+                    { type: 'text' as const, text: request.prompt },
+                    ...images.map((image) => ({
+                      type: 'image' as const,
+                      image: image.base64,
+                      mediaType: image.mediaType,
+                    })),
+                  ],
+                },
+              ],
+            }
+          : { prompt: request.prompt }),
         output: Output.object({ schema: jsonSchema(request.jsonSchema) }),
         maxOutputTokens: MAX_OUTPUT_TOKENS,
         maxRetries: 0,
@@ -149,7 +180,9 @@ export function createExternalProvider(
     kind: 'external',
     async status() {
       const resolved = await resolveActive();
-      return resolved.ok ? { available: true, capabilities: CAPABILITIES } : resolved.status;
+      return resolved.ok
+        ? { available: true, capabilities: capabilitiesFor(resolved.active.provider) }
+        : resolved.status;
     },
     async countTokens(system, prompt) {
       return Math.ceil((system.length + prompt.length) / 2);

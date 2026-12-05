@@ -129,6 +129,38 @@ describe('외부 제공자(AI SDK, 5.9)', () => {
     },
   );
 
+  // 6.4: 스캔본 첫 쪽 OCR. 이미지가 실제로 요청 본문에 들어가는지(제공자마다 모양은 SDK가 정한다)
+  const IMAGE = { mediaType: 'image/jpeg', base64: '/9j/4AAQSkZJRgABAQAAAQABAAD' };
+  it.each([
+    ['openai', (body: string) => body.includes(`data:image/jpeg;base64,${IMAGE.base64}`)],
+    [
+      'anthropic',
+      (body: string) => /"media_type":"image\/jpeg"/.test(body) && body.includes(`"data":"${IMAGE.base64}"`),
+    ],
+    ['google', (body: string) => /"mimeType":"image\/jpeg"/.test(body) && body.includes(`"data":"${IMAGE.base64}"`)],
+  ] as const)('%s: 이미지를 받고(vision), 글과 이미지를 한 요청에 담는다', async (provider, hasImage) => {
+    const { external, calls } = await setup(provider);
+    expect((await external.status()).capabilities.vision).toBe(true);
+    await expect(external.generate({ ...REQUEST, images: [IMAGE] })).rejects.toMatchObject({ reason: 'auth-failed' });
+    expect(calls).toHaveLength(1);
+    const body = calls[0]?.body ?? '';
+    expect(hasImage(body)).toBe(true);
+    expect(body).toContain('page text');
+  });
+
+  it('이미지가 없으면 이미지 조각을 넣지 않는다', async () => {
+    const { external, calls } = await setup('anthropic');
+    await external.generate(REQUEST).catch(() => undefined);
+    expect(calls[0]?.body).not.toContain('"type":"image"');
+  });
+
+  it('OpenAI 호환 서버는 이미지를 받지 않는 것으로 보고, 이미지가 오면 보내지 않는다', async () => {
+    const { external, calls } = await setup('openai_compatible');
+    expect((await external.status()).capabilities.vision).toBe(false);
+    await expect(external.generate({ ...REQUEST, images: [IMAGE] })).rejects.toMatchObject({ reason: 'error' });
+    expect(calls).toHaveLength(0);
+  });
+
   it('Anthropic은 브라우저 직접 호출 헤더를 보낸다', async () => {
     const { external, calls } = await setup('anthropic');
     await external.generate(REQUEST).catch(() => undefined);

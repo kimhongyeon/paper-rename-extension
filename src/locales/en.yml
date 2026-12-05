@@ -183,7 +183,7 @@ options:
     statusNeedsPermission: '{name} — allow access again.'
     statusUnusable: "{name} — this folder can't be used (moved, deleted or access denied). Pick it again."
     sessionHint: "This access ends when all extension pages are closed. After you reopen the browser and allow access again here, choose 'Allow on every visit' to keep it (checked the next time the browser starts)."
-    everyVisitHint: "If the prompt offers 'Allow on every visit', choose it so you won't be asked again."
+    everyVisitHint: "If the prompt offers 'Allow on every visit', choose it so you won't be asked again. If it only offers 'Allow', access lasts for this session, and you can choose it the next time you reopen the browser and allow access again."
     pick: Pick a folder
     pickOther: Pick another folder
     request: Allow access again

@@ -18,7 +18,7 @@ export const PDF_CMAP_DIR = '/pdfjs/cmaps/';
 export interface BrowserPdfReader {
   read(bytes: Uint8Array, signal?: AbortSignal): Promise<PdfReadResult>;
   /** 첫 쪽을 그림(JPEG)으로. 긴 변을 maxSide 픽셀 이하로 줄인다. 스캔본을 시각 모델에 보낼 때 쓴다. */
-  renderFirstPage(bytes: Uint8Array, maxSide?: number): Promise<Blob | null>;
+  renderFirstPage(bytes: Uint8Array, maxSide?: number, signal?: AbortSignal): Promise<Blob | null>;
   /** 같이 쓰던 워커를 닫는다 */
   dispose(): void;
 }
@@ -36,12 +36,16 @@ export async function createBrowserPdfReader(
   const base = { ...options, pdfjs: pdfjs as unknown as PdfJsLike, cMapUrl, worker };
   return {
     read: (bytes, signal) => readPdf(bytes, base, signal),
-    async renderFirstPage(bytes, maxSide = 1600) {
+    async renderFirstPage(bytes, maxSide = 1600, signal) {
       if (bytes.byteLength === 0 || bytes.byteLength > (options.maxBytes ?? PDF_MAX_BYTES)) return null;
+      if (signal?.aborted) return null;
       const task = pdfjs.getDocument({ ...documentParams(bytes, base), disableFontFace: false });
       task.onPassword = () => void task.destroy().catch(() => undefined);
       // 읽기와 같은 시간 상한. 넘으면 문서를 닫아 그리기를 멈춘다.
       const timer = setTimeout(() => void task.destroy().catch(() => undefined), options.timeoutMs ?? PDF_TIMEOUT_MS);
+      // 6.4: 취소하면 문서를 닫아 그리기를 멈춘다(시간 상한까지 기다리지 않는다)
+      const onAbort = () => void task.destroy().catch(() => undefined);
+      signal?.addEventListener('abort', onAbort, { once: true });
       try {
         const page = await (await task.promise).getPage(1);
         const unit = page.getViewport({ scale: 1 });
@@ -56,6 +60,7 @@ export async function createBrowserPdfReader(
         return null;
       } finally {
         clearTimeout(timer);
+        signal?.removeEventListener('abort', onAbort);
         await task.destroy().catch(() => undefined);
       }
     },

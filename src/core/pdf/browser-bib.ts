@@ -79,8 +79,8 @@ export function createBrowserBibResolver(options: BrowserBibResolverOptions) {
           crossrefConsent: options.crossrefConsent,
           crossref,
           runTask,
-          async renderFirstPage() {
-            const blob = await options.reader.renderFirstPage(bytes);
+          async renderFirstPage(renderSignal) {
+            const blob = await options.reader.renderFirstPage(bytes, undefined, renderSignal);
             return blob ? { mediaType: 'image/jpeg', base64: await blobToBase64(blob) } : null;
           },
         },

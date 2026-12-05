@@ -77,18 +77,23 @@ describe('messageRunTask', () => {
 });
 
 describe('createBrowserBibResolver', () => {
-  it('스캔본은 첫 쪽 그림을 JPEG base64로 ocr-bib에 넘긴다', async () => {
+  it('스캔본은 첫 쪽 그림을 JPEG base64로 ocr-bib에 넘기고, 그리기에 취소 신호를 넘긴다', async () => {
     const send = vi.fn(async () => ({ ok: false, reason: 'not-configured' }));
+    const renderSignals: (AbortSignal | undefined)[] = [];
     const resolver = createBrowserBibResolver({
       reader: {
         read: async () => SCANNED,
-        renderFirstPage: async () => new Blob([new Uint8Array([0xff, 0xd8, 0xff])], { type: 'image/jpeg' }),
+        renderFirstPage: async (_bytes, _maxSide, signal) => {
+          renderSignals.push(signal);
+          return new Blob([new Uint8Array([0xff, 0xd8, 0xff])], { type: 'image/jpeg' });
+        },
       },
       crossrefConsent: 'granted',
       send,
       newRunId: () => 'run-d',
     });
-    expect(await resolver.resolve(new Uint8Array([1]))).toEqual({
+    const controller = new AbortController();
+    expect(await resolver.resolve(new Uint8Array([1]), controller.signal)).toEqual({
       status: 'needs-external-model',
       reason: 'not-configured',
     });
@@ -98,6 +103,7 @@ describe('createBrowserBibResolver', () => {
       input: { image: { mediaType: 'image/jpeg', base64: '/9j/' } },
       runId: 'run-d',
     });
+    expect(renderSignals).toEqual([controller.signal]);
   });
 
   it('blobToBase64는 큰 그림도 조각으로 바꾼다', async () => {

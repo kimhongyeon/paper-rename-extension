@@ -2,7 +2,6 @@
 // 원본: legacy-paper/src/background.js → src/legacy/paper/background-core.ts(1단계) → 여기(2.18, 타입을 붙여 옮김).
 // 짝짓기·저장·탭 계보는 core/match의 모듈에 있다. chrome.* 콜백 호출과 hasChromeApi 검사는 6.9대로 그대로 둔다
 // (크롬에서 WXT의 browser는 chrome과 같다). 서지 함수는 core/extract·core/match에서 이름으로 가져온다(4.14).
-import { readBoundedText } from '../net/bounded-text';
 import { typeAllowsRename } from '../download/document-type';
 import { capContexts } from '../match/context-cap';
 import { isRuntimeSettingsKey, loadRuntimeConfig, type RuntimeConfig } from '../config/runtime-settings';
@@ -46,7 +45,8 @@ import { renderPaperFilename } from '../format/filename';
 import { paperFilenameFromUrl } from '../format/file-name-parts';
 import { defaultRuntimeConfig } from '../config/runtime-settings';
 import type { Template } from '../format/template';
-import { CROSSREF_API_BASE, parseCrossrefWork } from '../extract/standard/crossref';
+import { parseCrossrefWork } from '../extract/standard/crossref';
+import { fetchCrossrefWork } from '../net/crossref-fetch';
 import { isUsableTitle } from '../extract/text';
 import { extractDcollectionId } from '../match/paper-match';
 import type { ContextEntry, StoredContext, StoredMetadata } from '../match/context-store';
@@ -943,7 +943,6 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
   // 공개 API에 대한 예의이자 낭비 방지 차원에서 최근 조회한 DOI는 건너뛴다.
   const crossrefQueriedDois = new Map<unknown, number>();
   const CROSSREF_REQUERY_INTERVAL_MS = 10 * 60 * 1000;
-  const CROSSREF_RESPONSE_MAX_BYTES = 1_000_000;
 
   function shouldQueryCrossref(doi: unknown, now?: unknown): boolean {
     const at = crossrefQueriedDois.get(doi);
@@ -970,43 +969,19 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
     if (!shouldQueryCrossref(doi, Date.now())) {
       return;
     }
-    const controller = typeof AbortController === 'function' ? new AbortController() : null;
-    const timeoutId = controller ? setTimeout(() => controller.abort(), CROSSREF_FETCH_TIMEOUT_MS) : null;
-    const clearFetchTimeout = () => {
-      if (timeoutId) {
-        clearTimeout(timeoutId);
-      }
-    };
-    // credentials를 보내지 않는다. 요청에 담기는 건 DOI뿐이다.
-    fetch(`${CROSSREF_API_BASE}${encodeURIComponent(doi)}`, {
-      credentials: 'omit',
-      headers: { Accept: 'application/json' },
-      signal: controller ? controller.signal : undefined,
-    })
-      // 2.11: 응답 크기 상한(1MB)을 두고 읽는다. Crossref 작업 하나는 수십 KB다.
-      .then((response) => (response && response.ok ? readBoundedText(response, CROSSREF_RESPONSE_MAX_BYTES) : null))
-      .then((text) => {
-        if (!text) return null;
-        try {
-          return JSON.parse(text);
-        } catch (_error) {
-          return null;
-        }
-      })
-      .then((payload) => {
-        clearFetchTimeout();
-        if (!payload) {
+    // 요청에 담기는 건 DOI뿐이다(쿠키 없음, 응답 1MB 상한, 시간 제한: core/net/crossref-fetch).
+    fetchCrossrefWork(doi, { timeoutMs: CROSSREF_FETCH_TIMEOUT_MS })
+      .then((result) => {
+        if (!result.ok) {
           return;
         }
         // 4.4: 페이지 글의 언어로 제목을 나눈다(영어 논문의 "A = B: …"를 대등제목으로 자르지 않게).
-        const work = parseCrossrefWork(payload, (metadata as StoredMetadata).language);
+        const work = parseCrossrefWork(result.payload, (metadata as StoredMetadata).language);
         if (mergeCrossrefIntoMetadata(metadata, work)) {
           persistContexts();
         }
       })
-      .catch(() => {
-        clearFetchTimeout();
-      });
+      .catch(() => undefined);
   }
 
   // 닫힌 탭의 컨텍스트는 더 매칭될 이유가 없다. TTL(30분)을 기다리는 동안

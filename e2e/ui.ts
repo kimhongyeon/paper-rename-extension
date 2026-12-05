@@ -387,6 +387,21 @@ async function checkPdf(b: Browser, extId: string, check: (ok: unknown, message:
     scan?.read?.ok && scan.read.textStatus === 'scanned',
     `PDF 읽기: 그림만 있는 쪽은 스캔본 (${scan?.read?.textStatus})`,
   );
+  // 6.4: 서지 결정 사슬. 스캔본은 첫 쪽 그림을 ocr-bib로 보낸다. 잡음 그림이라 base64가 llm-run의 보통 상한(5만 자)을 넘는다. 관문이 큰 입력을 받아 백그라운드까지 가면
+  // 외부 모델이 없어 not-configured가 온다(관문이 막았으면 응답이 없어 llm-failed가 된다). DOI가 있으면 허락을 묻는 상태(네트워크 없음).
+  const scanOutcome = await b.evalPage(
+    page,
+    `pdfResolve(${JSON.stringify(b64(buildPdf({ pages: [{ image: 'noise' }] })))}, 'granted')`,
+  );
+  check(
+    scanOutcome?.status === 'needs-external-model' && scanOutcome.reason === 'not-configured',
+    `PDF 서지: 스캔본 첫 쪽 그림이 메시지 관문을 지나 외부 모델 필요로 끝난다 ${JSON.stringify(scanOutcome)}`,
+  );
+  const consentOutcome = await b.evalPage(page, `pdfResolve(${JSON.stringify(b64(good))}, 'unknown')`);
+  check(
+    consentOutcome?.status === 'needs-crossref-consent' && consentOutcome.doi === '10.5555/after.fail',
+    `PDF 서지: DOI가 있고 Crossref 허락 전이면 묻는다 ${JSON.stringify(consentOutcome)}`,
+  );
   const outside = requests.filter(
     (url) => !url.startsWith(`chrome-extension://${extId}/`) && !url.startsWith('blob:') && !url.startsWith('data:'),
   );

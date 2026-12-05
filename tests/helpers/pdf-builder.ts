@@ -17,8 +17,11 @@ export interface PdfText {
 
 export interface PdfPageSpec {
   texts?: PdfText[];
-  /** 글자 없이 그림만 있는 쪽(스캔본 흉내). 회색 사각형 이미지 하나를 그린다. */
-  image?: boolean;
+  /**
+   * 글자 없이 그림만 있는 쪽(스캔본 흉내). true면 회색 사각형 이미지 하나, 'noise'면 잡음 그림(400×560, 정해진 씨앗)이라
+   * 첫 쪽 그림(JPEG)이 커진다(6.4: 메시지 관문의 큰 입력 상한을 실제로 넘기는지 보려고).
+   */
+  image?: boolean | 'noise';
 }
 
 export interface PdfSpec {
@@ -106,6 +109,18 @@ export function buildPdf(spec: PdfSpec): Uint8Array {
   const image = add(
     `<< /Type /XObject /Subtype /Image /Width 2 /Height 2 /ColorSpace /DeviceGray /BitsPerComponent 8 /Length 4 >>\nstream\n\x80\x80\x80\x80\nendstream`,
   );
+  let noise = 0;
+  if (spec.pages.some((page) => page.image === 'noise')) {
+    let seed = 42;
+    let pixels = '';
+    for (let i = 0; i < 400 * 560; i++) {
+      seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+      pixels += String.fromCharCode(seed >> 23);
+    }
+    noise = add(
+      `<< /Type /XObject /Subtype /Image /Width 400 /Height 560 /ColorSpace /DeviceGray /BitsPerComponent 8 /Length ${pixels.length} >>\nstream\n${pixels}\nendstream`,
+    );
+  }
 
   const pagesId = reserve();
   const pageIds: number[] = [];
@@ -113,14 +128,14 @@ export function buildPdf(spec: PdfSpec): Uint8Array {
     let content = '';
     for (const t of page.texts ?? [])
       content += `BT /${fontKey[t.font ?? 'latin']} ${t.size ?? 10} Tf ${t.x} ${t.y} Td ${encode(t)} Tj ET\n`;
-    if (page.image) content += 'q 500 0 0 700 50 50 cm /Im1 Do Q\n';
+    if (page.image) content += `q 500 0 0 700 50 50 cm /${page.image === 'noise' ? 'Im2' : 'Im1'} Do Q\n`;
     const contentId = add(`<< /Length ${content.length} >>\nstream\n${content}endstream`);
     const fontDict = Object.entries(fontKey)
       .map(([name, key]) => `/${key} ${fonts[name]} 0 R`)
       .join(' ');
     pageIds.push(
       add(
-        `<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 595 842] /Resources << /Font << ${fontDict} >> /XObject << /Im1 ${image} 0 R >> >> /Contents ${contentId} 0 R >>`,
+        `<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 595 842] /Resources << /Font << ${fontDict} >> /XObject << /Im1 ${image} 0 R${noise ? ` /Im2 ${noise} 0 R` : ''} >> >> /Contents ${contentId} 0 R >>`,
       ),
     );
   }

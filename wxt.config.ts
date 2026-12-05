@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'wxt';
 import { registeredMatchPatterns } from './src/core/sites/registry';
@@ -11,6 +13,17 @@ import { registeredMatchPatterns } from './src/core/sites/registry';
 // 콘텐츠 스크립트 matches에는 넣지 않는다. 결과는 .output-e2e에 따로 두어 운영 zip에 섞이지 않게 한다.
 // check:build가 운영 빌드에 이 호스트가 없는지 확인한다.
 const E2E = process.env.WXT_E2E === '1';
+// 6.3(PLAN.md 12.2): e2e 빌드에만 넣는 확인용 화면(번들한 pdf.js를 실제 확장 화면에서 돌려 본다). 운영 빌드에는 없다(check:build).
+const E2E_ONLY_ENTRYPOINTS = ['pdf-check'];
+// pdf.js의 미리 정의된 CJK CMap(ToUnicode 없는 한글 글꼴을 읽는 데 필요)과 그 라이선스를 /pdfjs/로 복사한다.
+const PDFJS_DIR = path.resolve('node_modules/pdfjs-dist');
+const pdfjsAssets = () => [
+  ...fs.readdirSync(path.join(PDFJS_DIR, 'cmaps')).map((name) => ({
+    absoluteSrc: path.join(PDFJS_DIR, 'cmaps', name),
+    relativeDest: `pdfjs/cmaps/${name}`,
+  })),
+  { absoluteSrc: path.join(PDFJS_DIR, 'LICENSE'), relativeDest: 'pdfjs/LICENSE' },
+];
 const E2E_TEST_HOST_PATTERNS = [
   'https://openlib.uos.ac.kr/*',
   'https://*.openlib.uos.ac.kr/*',
@@ -30,6 +43,16 @@ export default defineConfig({
   modules: ['@wxt-dev/module-react', '@wxt-dev/i18n/module'],
   // Tailwind CSS v4: tailwindcss를 import하는 CSS(src/ui/styles/app.css)만 처리한다. 콘텐츠 스크립트에는 CSS를 넣지 않는다.
   vite: () => ({ plugins: [tailwindcss()] }),
+  hooks: {
+    'entrypoints:resolved': (_wxt, entrypoints) => {
+      if (E2E) return;
+      for (let i = entrypoints.length - 1; i >= 0; i--)
+        if (E2E_ONLY_ENTRYPOINTS.includes(entrypoints[i]?.name ?? '')) entrypoints.splice(i, 1);
+    },
+    'build:publicAssets': (_wxt, files) => {
+      files.push(...pdfjsAssets());
+    },
+  },
   manifest: {
     default_locale: 'ko',
     name: '__MSG_extName__',

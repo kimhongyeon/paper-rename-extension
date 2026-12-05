@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { launch, sleep, type Browser, type Json, type Page } from './harness.ts';
+import { buildPdf, type PdfText } from '../tests/helpers/pdf-builder.ts';
 
 const argv = process.argv.slice(2);
 const arg = (k: string, d: string): string => {
@@ -312,6 +313,7 @@ async function main() {
     await sleep(300);
     await shootBoth(options, 'options-sites');
     check(optionErrors.length === 0, `옵션 페이지에 콘솔 오류가 없다 ${JSON.stringify(optionErrors)}`);
+    await checkPdf(b, extId as string, check);
   } catch (error) {
     check(false, (error as Error).message);
   }
@@ -321,6 +323,60 @@ async function main() {
   console.log(`\n${failures.length ? 'FAIL' : 'PASS'}: 화면 확인 ${failures.length}건 실패`);
   process.exit(failures.length ? 1 : 0);
 }
+// 6.3: 번들한 pdf.js(워커·CMap 자원)가 확장 화면에서 도는지 e2e 빌드 전용 화면(pdf-check.html)에서 본다.
+// 글·DOI·스캔본 판정, 미리 정의된 CMap 한글(자원을 확장에서 읽어야 나온다), 첫 쪽 그림, 콘솔·CSP 오류, 확장 밖 요청이 없는지.
+async function checkPdf(b: Browser, extId: string, check: (ok: unknown, message: string) => void) {
+  const page = await b.newPage('about:blank');
+  const errors = collectErrors(b, page.sessionId);
+  const requests: string[] = [];
+  b.cdp.on((msg: Json) => {
+    if (msg.sessionId === page.sessionId && msg.method === 'Network.requestWillBeSent')
+      requests.push(msg.params.request.url);
+  });
+  await b.cdp.send('Network.enable', {}, page.sessionId);
+  await b.goto(page, `chrome-extension://${extId}/pdf-check.html`);
+  await sleep(500);
+  const lines = (y: number): PdfText[] =>
+    Array.from({ length: 5 }, (_, i) => ({ text: 'Coastal sediment transport modelling', x: 72, y: y - i * 14 }));
+  const run = async (bytes: Uint8Array) =>
+    b.evalPage(page, `pdfCheck(${JSON.stringify(Buffer.from(bytes).toString('base64'))})`);
+  const text = await run(
+    buildPdf({
+      pages: [
+        {
+          texts: [
+            { text: 'DOI: 10.1234/cel.2025.001', x: 72, y: 780 },
+            { text: '한국고고학보', x: 72, y: 760, font: 'predefined' },
+            ...lines(740),
+          ],
+        },
+      ],
+    }),
+  );
+  check(
+    text?.read?.ok && text.read.doi === '10.1234/cel.2025.001' && text.read.textStatus === 'text',
+    `PDF 읽기: 글·DOI (${JSON.stringify(text?.read?.doi)}, ${text?.read?.textStatus})`,
+  );
+  check(
+    text?.read?.pages?.[0]?.includes('한국고고학보'),
+    'PDF 읽기: 미리 정의된 CMap 한글을 확장 자원(/pdfjs/cmaps/)으로 읽는다',
+  );
+  check(
+    text?.image?.type === 'image/jpeg' && text.image.size > 1000,
+    `PDF 읽기: 첫 쪽 그림 ${JSON.stringify(text?.image)}`,
+  );
+  const scan = await run(buildPdf({ pages: [{ image: true }] }));
+  check(
+    scan?.read?.ok && scan.read.textStatus === 'scanned',
+    `PDF 읽기: 그림만 있는 쪽은 스캔본 (${scan?.read?.textStatus})`,
+  );
+  const outside = requests.filter(
+    (url) => !url.startsWith(`chrome-extension://${extId}/`) && !url.startsWith('blob:') && !url.startsWith('data:'),
+  );
+  check(outside.length === 0, `PDF 읽기: 확장 밖으로 요청하지 않는다 ${JSON.stringify(outside)}`);
+  check(errors.length === 0, `PDF 읽기 화면에 콘솔 오류가 없다 ${JSON.stringify(errors)}`);
+}
+
 // 4.12: 브라우저 언어가 영어면 팝업·설정 화면이 영어이고 한글이 없다(빌드한 _locales/en을 실제 크롬이 읽는지 본다).
 // 팝업은 웹 페이지가 아닌 탭에서 열려 서지가 없다. 설정의 양식 미리보기 견본 서지는 한국어 데이터라 뺀다.
 async function checkEnglish(check: (ok: unknown, message: string) => void) {

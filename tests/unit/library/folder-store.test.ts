@@ -14,6 +14,7 @@ import {
   LIBRARY_STARTUP_ACCESS_KEY,
   parseStartupAccess,
   recordStartupAccess,
+  recordStartupAccessOnce,
   type StartupAccess,
 } from '../../../src/core/library/startup-access';
 
@@ -107,6 +108,22 @@ describe('브라우저 시작 때 권한 기록', () => {
     local.data[LIBRARY_STARTUP_ACCESS_KEY] = { pickedAt: 1, access: 'granted', at: 1 };
     await recordStartupAccess({ load: () => Promise.reject(new Error('idb')) }, local);
     expect(local.data).not.toHaveProperty(LIBRARY_STARTUP_ACCESS_KEY);
+  });
+
+  it('세션마다 워커가 처음 뜰 때 한 번만 기록한다(깨어날 때마다 다시 보지 않는다)', async () => {
+    const local = area();
+    const sessionData: Record<string, unknown> = {};
+    const session = {
+      get: async (key: string) => ({ [key]: sessionData[key] }),
+      set: async (items: Record<string, unknown>) => void Object.assign(sessionData, items),
+    };
+    const load = vi.fn(async () => folder(handle('granted')));
+    expect(await recordStartupAccessOnce({ load }, local, session, 7)).toMatchObject({ access: 'granted', at: 7 });
+    expect(await recordStartupAccessOnce({ load: async () => folder(handle('prompt')) }, local, session, 8)).toBe(
+      'skipped',
+    );
+    expect(local.data[LIBRARY_STARTUP_ACCESS_KEY]).toMatchObject({ access: 'granted', at: 7 });
+    expect(load).toHaveBeenCalledTimes(1);
   });
 
   it('기록 읽기는 모양이 맞을 때만', () => {

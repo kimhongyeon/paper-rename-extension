@@ -14,7 +14,7 @@ import { createChromeBuiltinProvider } from '../core/llm/providers/chrome-builti
 import { LLM_TASKS } from '../core/llm/tasks';
 import { paperKeyOf } from '../core/match/user-edits';
 import { createFolderStore } from '../core/library/folder-store';
-import { recordStartupAccess } from '../core/library/startup-access';
+import { recordStartupAccessOnce } from '../core/library/startup-access';
 
 export default defineBackground(() => {
   const api = browser as unknown as ExtensionApi;
@@ -56,7 +56,7 @@ export default defineBackground(() => {
   // 2.10(PLAN.md S8.3): 허용 사이트의 권한·콘텐츠 스크립트 등록을 맞춘다.
   startAllowedRegistration(browser as unknown as RegistrationApi);
   // 6.2(PLAN.md 12.1 결과): 브라우저를 다시 열었을 때 고른 폴더의 권한이 남았는지(방문할 때마다 허용) 적어 둔다.
-  browser.runtime.onStartup.addListener(() => {
-    void recordStartupAccess(createFolderStore(), local).catch(() => undefined);
-  });
+  // runtime.onStartup은 명령줄로 올린 확장 등에서 오지 않아, 세션마다 워커가 처음 뜰 때 한 번 본다(세션 저장소는 브라우저를
+  // 닫거나 확장을 다시 올리면 비워진다. 그때 이번 세션 권한은 이미 풀려 있다).
+  void recordStartupAccessOnce(createFolderStore(), local, session).catch(() => undefined);
 });

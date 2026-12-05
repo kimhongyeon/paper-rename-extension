@@ -5,6 +5,7 @@
 // 그런 상태는 서지 대신 그 상태를 돌려준다.
 import { parseCrossrefWork } from '../extract/standard/crossref';
 import type { PaperFields } from '../extract/standard/meta-tags';
+import { LLM_PAGE_TEXT_MAX_CHARS } from '../messaging/messages';
 import type { CrossrefFetchResult } from '../net/crossref-fetch';
 import type { DoiCandidate } from './pdf-text';
 import type { PdfReadFailure, PdfReadResult } from './reader';
@@ -149,7 +150,8 @@ export async function resolveBib(
   if (stop) return stop;
   const doi = read.doi ? { doi: read.doi } : {};
   if (hasText) {
-    const response = await deps.runTask('pdf-bib', { text }, signal);
+    // 작업이 프롬프트에 넣는 만큼만 보낸다(글이 아주 많은 쪽이면 메시지 관문의 입력 상한을 넘어 답이 오지 않는다)
+    const response = await deps.runTask('pdf-bib', { text: text.slice(0, LLM_PAGE_TEXT_MAX_CHARS) }, signal);
     if (!response.ok) return failure(response.reason);
     const fields = fieldsFromTask(response.value);
     if (!fields.titleMain && !fields.authors) return { status: 'unresolved', reason: 'no-result' };

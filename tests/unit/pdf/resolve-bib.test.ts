@@ -1,5 +1,6 @@
 // 6.4(PLAN.md 12.3): PDF 서지 결정 사슬의 갈래. Crossref·모델·첫 쪽 그림은 가짜로 넣는다.
 import { describe, expect, it, vi } from 'vitest';
+import { LLM_PAGE_TEXT_MAX_CHARS } from '../../../src/core/messaging/messages';
 import type { CrossrefFetchResult } from '../../../src/core/net/crossref-fetch';
 import type { DoiCandidate } from '../../../src/core/pdf/pdf-text';
 import type { PdfReadResult } from '../../../src/core/pdf/reader';
@@ -217,6 +218,13 @@ describe('resolveBib: 모델', () => {
       provider: 'openai',
       fields: { titleMain: LLM_VALUE.title, authors: ['Hong Gil-dong'], year: '2024' },
     });
+  });
+
+  it('글이 아주 많으면 작업이 쓰는 만큼(LLM_PAGE_TEXT_MAX_CHARS)만 보낸다', async () => {
+    const { d, runTask } = deps({ crossrefConsent: 'denied' });
+    await resolveBib(read({ pages: ['가'.repeat(30_000), '나'.repeat(30_000)], doiCandidates: [] }), d);
+    const input = runTask.mock.calls[0]?.[1] as { text: string };
+    expect(input.text).toHaveLength(LLM_PAGE_TEXT_MAX_CHARS);
   });
 
   it.each(['scanned', 'garbled'] as const)('%s이면 첫 쪽 그림으로 ocr-bib(확인 안 됨)', async (textStatus) => {

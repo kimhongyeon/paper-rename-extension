@@ -42,6 +42,7 @@ const FORBIDDEN_IN_CONTENT = [
   // 5.8: 키 보관소는 백그라운드에만 있고, 콘텐츠 스크립트는 storage.local을 읽지 않는다(local은 확장 화면 전용으로 막는다)
   ['키 보관소', 'vault-v1|'],
   ['키 보관소', 'PBKDF2'],
+  ['폴더 정리(6.2)', 'paper-rename-library'],
   ['storage.local 읽기', 'storage.local'],
 ];
 

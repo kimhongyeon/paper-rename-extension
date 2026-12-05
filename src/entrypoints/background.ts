@@ -13,6 +13,8 @@ import { createLlmClient } from '../core/llm/client';
 import { createChromeBuiltinProvider } from '../core/llm/providers/chrome-builtin';
 import { LLM_TASKS } from '../core/llm/tasks';
 import { paperKeyOf } from '../core/match/user-edits';
+import { createFolderStore } from '../core/library/folder-store';
+import { recordStartupAccess } from '../core/library/startup-access';
 
 export default defineBackground(() => {
   const api = browser as unknown as ExtensionApi;
@@ -53,4 +55,8 @@ export default defineBackground(() => {
   void migrateLegacySettings().catch(() => undefined);
   // 2.10(PLAN.md S8.3): 허용 사이트의 권한·콘텐츠 스크립트 등록을 맞춘다.
   startAllowedRegistration(browser as unknown as RegistrationApi);
+  // 6.2(PLAN.md 12.1 결과): 브라우저를 다시 열었을 때 고른 폴더의 권한이 남았는지(방문할 때마다 허용) 적어 둔다.
+  browser.runtime.onStartup.addListener(() => {
+    void recordStartupAccess(createFolderStore(), local).catch(() => undefined);
+  });
 });

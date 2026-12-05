@@ -207,7 +207,10 @@ async function main() {
         options,
         `chrome.storage.sync.get('settings').then((r) => chrome.storage.sync.set({ settings: { ...r.settings, theme: '${theme}' } })).then(() => true)`,
       );
-    check((await optionTabs()).join() === '양식,일반,AI,사이트', '옵션 페이지에 네 탭이 있다(5.10: AI)');
+    check(
+      (await optionTabs()).join() === '양식,일반,AI,폴더 정리,사이트',
+      '옵션 페이지에 다섯 탭이 있다(5.10: AI, 6.2: 폴더 정리)',
+    );
     const optionText = () => b.evalPage(options, 'document.body.innerText');
     check(
       (await optionText()).includes('기본 확장 양식') && (await optionText()).includes('미리보기'),
@@ -251,6 +254,54 @@ async function main() {
       'AI 탭: 내장 모델·외부 모델 연결',
     );
     await shootBoth(options, 'options-ai');
+    // 6.2: 폴더 정리 탭. 선택 창은 자동화할 수 없어(12.1 결과) 실제 핸들(OPFS)을 같은 IndexedDB에 넣어 상태를 본다.
+    // 실제 크롬에서 핸들이 IndexedDB를 거쳐도 쓸 수 있는지, 서비스 워커가 같은 DB에서 읽는지도 본다.
+    await clickOption('폴더 정리');
+    await sleep(500);
+    check((await optionText()).includes('아직 고른 폴더가 없습니다.'), '폴더 정리 탭: 고른 폴더 없음');
+    const seeded = await b.evalPage(
+      options,
+      `(async () => {
+        const root = await navigator.storage.getDirectory();
+        const handle = await root.getDirectoryHandle('e2e-library', { create: true });
+        const db = await new Promise((ok, no) => { const r = indexedDB.open('paper-rename-library', 1); r.onupgradeneeded = () => r.result.createObjectStore('folders'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+        await new Promise((ok) => { const tx = db.transaction('folders', 'readwrite'); tx.objectStore('folders').put({ handle, name: handle.name, pickedAt: 1000 }, 'root'); tx.oncomplete = ok; });
+        db.close();
+        return true;
+      })()`,
+    );
+    check(seeded === true, '폴더 정리: 실제 핸들을 저장소에 넣는다');
+    const swRead = await b.evalExt(
+      extId as string,
+      `new Promise((ok) => { const r = indexedDB.open('paper-rename-library', 1); r.onsuccess = () => { const g = r.result.transaction('folders').objectStore('folders').get('root'); g.onsuccess = async () => { const h = g.result && g.result.handle; ok(h ? h.kind + ':' + h.name + ':' + (await h.queryPermission({ mode: 'readwrite' })) : 'none'); r.result.close(); }; }; })`,
+    );
+    check(
+      swRead === 'directory:e2e-library:granted',
+      `폴더 정리: 서비스 워커가 같은 DB에서 핸들을 읽고 쓴다 (${swRead})`,
+    );
+    await clickOption('양식');
+    await clickOption('폴더 정리');
+    await sleep(500);
+    check((await optionText()).includes('e2e-library — 지금은 쓸 수 있습니다.'), '폴더 정리: 연결된 폴더(이번 세션)');
+    await b.evalPage(
+      options,
+      "chrome.storage.local.set({ libraryStartupAccess: { pickedAt: 1000, access: 'granted', at: 1 } }).then(() => true)",
+    );
+    await clickOption('양식');
+    await clickOption('폴더 정리');
+    await sleep(500);
+    check(
+      (await optionText()).includes('e2e-library — 브라우저를 다시 열어도 권한이 유지됩니다.'),
+      '폴더 정리: 시작 때도 권한이 있던 폴더는 유지됨',
+    );
+    await shootBoth(options, 'options-library');
+    await b.evalPage(
+      options,
+      "[...document.querySelectorAll('button')].find((e) => e.textContent === '연결 끊기').click()",
+    );
+    await sleep(500);
+    check((await optionText()).includes('아직 고른 폴더가 없습니다.'), '폴더 정리: 연결 끊기');
+    await b.evalPage(options, "chrome.storage.local.remove('libraryStartupAccess').then(() => true)");
     await clickOption('사이트');
     await sleep(300);
     check(

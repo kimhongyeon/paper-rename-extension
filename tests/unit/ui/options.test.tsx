@@ -241,13 +241,13 @@ describe('일반 설정', () => {
 });
 
 describe('옵션 페이지 전체', () => {
-  it('네 탭(5.10: AI)이 있고, 일반 탭의 변경이 통합 설정에 저장된다', async () => {
+  it('다섯 탭(5.10: AI, 6.2: 폴더 정리)이 있고, 일반 탭의 변경이 통합 설정에 저장된다', async () => {
     render(<OptionsApp />);
     expect(
       within(await screen.findByRole('tablist', { name: '설정' }))
         .getAllByRole('tab')
         .map((tab) => tab.textContent),
-    ).toEqual(['양식', '일반', 'AI', '사이트']);
+    ).toEqual(['양식', '일반', 'AI', '폴더 정리', '사이트']);
     await userEvent.click(screen.getByRole('tab', { name: '일반' }));
     await userEvent.click(screen.getByLabelText(/Crossref에서 빠진 서지를 채우기/));
     await waitFor(async () => expect((await readSettings()).useCrossref).toBe(true));

@@ -1,0 +1,133 @@
+// 옵션의 "폴더 정리" 탭(PLAN.md 12.4, 6.2): 정리할 폴더 고르기·권한·연결 끊기. 스캔·분석·분류는 6.3~6.8에서 더한다.
+// - 폴더 선택 창과 권한 요청은 클릭 처리의 맨 처음에 부른다(크롬은 첫 await에서 사용자 동작을 잃는다).
+// - 다운로드·문서·데스크톱·홈 폴더 자체는 크롬이 막으므로 하위 폴더를 고르게 안내한다(12.1 결과).
+// - "지금 허용"이 지속 권한인지는 브라우저 시작 때의 기록으로만 안다(startup-access).
+import { useCallback, useEffect, useState } from 'react';
+import { folderStatus, type FolderStatus } from '../../core/library/folder-status';
+import type { FolderAccess, StoredFolder } from '../../core/library/folder-store';
+import type { StartupAccess } from '../../core/library/startup-access';
+import { Button } from '../components/Button';
+import { t } from '../i18n';
+import { createBrowserLibraryApi, type LibraryApi } from './library-api';
+
+const STATUS_KEYS = {
+  persistent: 'options.library.statusPersistent',
+  session: 'options.library.statusSession',
+  'needs-permission': 'options.library.statusNeedsPermission',
+  unusable: 'options.library.statusUnusable',
+} as const satisfies Record<Exclude<FolderStatus, 'none'>, string>;
+
+interface State {
+  folder: StoredFolder | null;
+  access: FolderAccess | null;
+  startup: StartupAccess | null;
+}
+
+let defaultApi: LibraryApi | null = null;
+
+export function LibraryPanel({ api }: { api?: LibraryApi }) {
+  const [lib] = useState(() => api ?? (defaultApi ??= createBrowserLibraryApi()));
+  const [state, setState] = useState<State | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
+
+  const reload = useCallback(async () => {
+    const folder = await lib.load();
+    const [access, startup] = await Promise.all([folder ? lib.access(folder.handle) : null, lib.startup()]);
+    setState({ folder, access, startup });
+  }, [lib]);
+
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      const folder = await lib.load();
+      const [access, startup] = await Promise.all([folder ? lib.access(folder.handle) : null, lib.startup()]);
+      if (active) setState({ folder, access, startup });
+    })();
+    return () => {
+      active = false;
+    };
+  }, [lib]);
+
+  const pick = () => {
+    const picking = lib.pick();
+    setBusy(true);
+    void picking.then(async (result) => {
+      setBusy(false);
+      if (result.ok) setMessage({ tone: 'ok', text: t('options.library.picked', { name: result.folder.name }) });
+      else if (result.reason === 'unsupported') setMessage({ tone: 'error', text: t('options.library.unsupported') });
+      else if (result.reason === 'error') setMessage({ tone: 'error', text: t('options.library.pickFailed') });
+      await reload();
+    });
+  };
+
+  const request = () => {
+    if (!state?.folder) return;
+    const asking = lib.request(state.folder.handle);
+    setBusy(true);
+    void asking.then(async (access) => {
+      setBusy(false);
+      setMessage(
+        access === 'granted'
+          ? { tone: 'ok', text: t('options.library.granted') }
+          : { tone: 'error', text: t('options.library.notGranted') },
+      );
+      await reload();
+    });
+  };
+
+  const clear = async () => {
+    setBusy(true);
+    await lib.clear().catch(() => undefined);
+    setBusy(false);
+    setMessage({ tone: 'ok', text: t('options.library.cleared') });
+    await reload();
+  };
+
+  if (!state) return <p className="text-sm text-text-muted">{t('common.loading')}</p>;
+  const status = folderStatus(state.folder, state.access, state.startup);
+  const name = state.folder?.name ?? '';
+
+  return (
+    <div className="flex flex-col gap-6">
+      <section className="flex flex-col gap-3" aria-labelledby="library-folder-title">
+        <h2 id="library-folder-title" className="text-sm font-semibold text-text">
+          {t('options.library.folderTitle')}
+        </h2>
+        <p className="text-xs text-text-muted">{t('options.library.intro')}</p>
+        <p className="text-xs text-text-muted">{t('options.library.pickHint')}</p>
+        <p className="text-sm text-text" data-status={status}>
+          {status === 'none' ? t('options.library.statusNone') : t(STATUS_KEYS[status], { name })}
+        </p>
+        {status === 'session' ? <p className="text-xs text-text-muted">{t('options.library.sessionHint')}</p> : null}
+        {status === 'needs-permission' ? (
+          <p className="text-xs text-text-muted">{t('options.library.everyVisitHint')}</p>
+        ) : null}
+        <div className="flex flex-wrap gap-2">
+          {status === 'needs-permission' ? (
+            <Button variant="primary" disabled={busy} onClick={request}>
+              {t('options.library.request')}
+            </Button>
+          ) : null}
+          <Button
+            variant={status === 'none' || status === 'unusable' ? 'primary' : 'secondary'}
+            disabled={busy}
+            onClick={pick}
+          >
+            {status === 'none' ? t('options.library.pick') : t('options.library.pickOther')}
+          </Button>
+          {state.folder ? (
+            <Button disabled={busy} onClick={() => void clear()}>
+              {t('options.library.clear')}
+            </Button>
+          ) : null}
+        </div>
+        {message ? (
+          <p role="status" className={`text-sm ${message.tone === 'error' ? 'text-danger' : 'text-text'}`}>
+            {message.text}
+          </p>
+        ) : null}
+      </section>
+    </div>
+  );
+}

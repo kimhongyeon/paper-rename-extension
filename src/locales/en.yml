@@ -171,7 +171,29 @@ options:
   tabGeneral: General
   tabSites: Sites
   tabAi: AI
+  tabLibrary: Folder
   intro: Choose or create formats for download names, and set automatic renaming and allowed sites.
+  library:
+    folderTitle: Folder to organize
+    intro: Pick the folder where your PDFs are. The extension reads, renames and sorts files only inside that folder and never looks at other folders.
+    pickHint: "Chrome doesn't let you pick the Downloads, Documents, Desktop or home folder itself. Pick a folder inside it (for example, a 'Papers' folder in Downloads)."
+    statusNone: No folder picked yet.
+    statusPersistent: '{name} — access stays after you reopen the browser.'
+    statusSession: '{name} — available now.'
+    statusNeedsPermission: '{name} — allow access again.'
+    statusUnusable: "{name} — this folder can't be used (moved, deleted or access denied). Pick it again."
+    sessionHint: "This access ends when all extension pages are closed. After you reopen the browser and allow access again here, choose 'Allow on every visit' to keep it (checked the next time the browser starts)."
+    everyVisitHint: "If the prompt offers 'Allow on every visit', choose it so you won't be asked again."
+    pick: Pick a folder
+    pickOther: Pick another folder
+    request: Allow access again
+    clear: Disconnect
+    picked: "Connected the folder '{name}'."
+    granted: Access allowed.
+    notGranted: Access wasn't allowed.
+    cleared: Disconnected. Chrome's saved folder access can be removed in Chrome's site settings.
+    unsupported: This browser can't pick folders.
+    pickFailed: Couldn't connect the folder.
   ai:
     externalTitle: Connect an external AI model
     dedicatedKey: Create a new API key just for this extension, with a usage limit. The key stays on this device, encrypted with a lock password, and is sent only to the provider you choose.

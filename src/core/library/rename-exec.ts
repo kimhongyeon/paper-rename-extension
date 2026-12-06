@@ -1,7 +1,7 @@
 // 폴더 정리의 이름 바꾸기 실행(PLAN.md 12.1 결과·12.4 안전장치, 6.5).
 // - 덮어쓰지 않는다: 바꾸기 직전에 폴더를 다시 읽어 NFC + 대소문자 무시로 같은 이름이 있으면 ` (2)`…(move()·create:true는
 //   같은 이름을 경고 없이 덮어쓴다). 그 사이 다른 프로그램이 같은 이름을 만들 틈은 남는다(기록).
-// - 기본은 move(). 없거나 실패하면 복사 → 크기·SHA-256 확인 → 원본 제거. 확인에 실패하거나 원본을 지우지 못하면 복사본을
+// - 기본은 move(). 없거나 실패하면(권한·없음·막힌 이름·사용 중 말고) 복사 → 크기·SHA-256 확인 → 원본 제거. 확인에 실패하거나 원본을 지우지 못하면 복사본을
 //   지우고 원본은 그대로 둔다(삭제하지 않는다).
 // - 새 이름은 폴더를 다시 읽어 디스크 이름으로 돌려준다(handle.name은 넘긴 문자열 그대로라 쓰지 않는다).
 // - 묶음: 파일마다 권한을 보고, 바꾸기 전에 기록(pending)을 적는다. 권한을 잃거나 기록을 못 적으면 멈춘다. 파일 하나의 실패
@@ -76,6 +76,8 @@ export async function renameEntry(
       // 실패했지만 실제로는 옮겨졌을 수 있다
       const to = await landed(dir, current, target).catch(() => null);
       if (to) return { ok: true, from: current, to, method: 'move', counter: target !== desired };
+      // 다른 프로그램이 연 파일이면 복사해도 원본을 지우지 못하고, 그 사이 백신 검사 등으로 복사본 정리도 실패해 사본이 남을 수 있다
+      if (reason === 'busy') return fail('busy');
     }
   }
   return copyThenRemove(dir, file, current, desired, limits);

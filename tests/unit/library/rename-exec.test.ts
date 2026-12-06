@@ -139,6 +139,20 @@ describe('renameEntry', () => {
       expect(fake.list()).toEqual(['b.pdf']);
     });
 
+    it('move가 사용 중 오류면 복사하지 않는다(사본이 남을 틈을 만들지 않는다)', async () => {
+      const copies: string[] = [];
+      const { fake, root } = fs({ moveError: () => domError('NoModificationAllowedError') });
+      fake.put('a.pdf', 'A');
+      const spy = root.getFileHandle.bind(root);
+      root.getFileHandle = async (name, options) => {
+        if (options?.create) copies.push(name);
+        return spy(name, options);
+      };
+      expect(await renameEntry(root, 'a.pdf', 'b.pdf', LIMITS)).toEqual({ ok: false, reason: 'busy' });
+      expect(copies).toEqual([]);
+      expect(fake.list()).toEqual(['a.pdf']);
+    });
+
     it('move가 권한 오류면 복사하지 않는다', async () => {
       const { fake, root } = fs({ moveError: () => domError('NotAllowedError') });
       fake.put('a.pdf', 'A');

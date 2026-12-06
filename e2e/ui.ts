@@ -557,6 +557,25 @@ async function checkFolderRename(
     (await b.evalPage(options, 'document.querySelector(\'[data-row="report-doi.pdf"] select\')?.value')) === '',
     '옮기기: 맞는 폴더가 없는 보고서는 그대로',
   );
+  // 6.7: 주제 폴더(scans) 분류 단추와 단추 앞 전송 알림. 이 e2e는 LLM을 끈 상태라 누르면 "외부 모델 필요"로 멈추고 제안은 그대로다
+  check(
+    await b.evalPage(
+      options,
+      "document.querySelector('[data-notice=topic]')?.textContent.includes('PDF 이름 몇 개와 논문 제목·학술지·연도')",
+    ),
+    '주제 분류: 단추 앞에 전송 알림(폴더 안 PDF 이름 표본 포함)',
+  );
+  check(await clickButton('주제 폴더로 분류(AI)'), '주제 분류: 단추');
+  await until(
+    // 테스트판 크롬의 내장 모델은 내려받는 중(downloading)이고 외부 모델은 연결하지 않았다
+    "[...document.querySelectorAll('[role=status]')].some((e) => e.textContent.startsWith('주제 분류를 멈췄습니다.') && !e.textContent.includes('downloading'))",
+    '주제 분류: 쓸 수 있는 모델이 없으면 이유를 글로 알리고 멈춘다',
+  );
+  check(
+    (await b.evalPage(options, 'document.querySelector(\'[data-row="paper-doi.pdf"] select\')?.value')) ===
+      'f:논문/2024',
+    '주제 분류: 멈춰도 규칙 제안은 그대로',
+  );
   const reportName = (await b.evalPage(
     options,
     'document.querySelector(\'[data-row="report-doi.pdf"] input[aria-label$="새 이름"]\')?.value',

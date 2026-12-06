@@ -522,7 +522,7 @@ export function FolderRename({ folder, api }: { folder: StoredFolder; api?: Rena
                 </th>
                 <th className="p-1">{t('options.library.rename.colCurrent')}</th>
                 <th className="p-1">{t('options.library.rename.colNew')}</th>
-                <th className="p-1">{t('options.library.rename.colFolder')}</th>
+                <th className="p-1 whitespace-nowrap">{t('options.library.rename.colFolder')}</th>
                 <th className="p-1">{t('options.library.rename.colSource')}</th>
               </tr>
             </thead>

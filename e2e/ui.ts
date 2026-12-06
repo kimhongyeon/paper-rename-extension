@@ -328,6 +328,8 @@ async function main() {
 // 이 화면의 요청을 가로채 가짜 답을 준다(실제 api.crossref.org를 부르지 않는다. 보낸 주소에 DOI만 있는지 본다). 모델은 없다.
 // 찾기(하위 폴더) → 분석 → Crossref 허락을 한 번 묻기 → 외부 모델 필요 알림 → 미리보기 → 미리보기 뒤에 같은 이름(대소문자 다름)을
 // 만들어 두고 실행 → 덮어쓰지 않고 (2) → OPFS에서 결과를 읽는다.
+// 6.6: 논문(Crossref type journal-article, 2024)은 `논문/2024/`로 옮기기를 제안하고(근거 Crossref), 옮길 폴더 쪽에 미리보기 뒤 같은 이름을
+// 만들어 두어 (2)를 본다. 맞는 폴더가 없는 보고서는 그 자리에서 이름만 바꾼다(6.5의 같은 폴더 겹침).
 async function checkFolderRename(
   b: Browser,
   options: Page,
@@ -337,14 +339,23 @@ async function checkFolderRename(
   const crossrefUrls: string[] = [];
   b.cdp.on((msg: Json) => {
     if (msg.sessionId !== options.sessionId || msg.method !== 'Fetch.requestPaused') return;
-    crossrefUrls.push(msg.params.request.url);
+    const url: string = msg.params.request.url;
+    crossrefUrls.push(url);
     const body = JSON.stringify({
-      message: {
-        title: ['Sediment transport on the west coast of Korea'],
-        author: [{ given: 'Gil-dong', family: 'Hong' }],
-        'container-title': ['Journal of Coastal Studies'],
-        issued: { 'date-parts': [[2024]] },
-      },
+      message: url.endsWith('e2e.report')
+        ? {
+            type: 'report',
+            title: ['Coastal survey report'],
+            author: [{ given: 'Chul-su', family: 'Kim' }],
+            issued: { 'date-parts': [[2019]] },
+          }
+        : {
+            type: 'journal-article',
+            title: ['Sediment transport on the west coast of Korea'],
+            author: [{ given: 'Gil-dong', family: 'Hong' }],
+            'container-title': ['Journal of Coastal Studies'],
+            issued: { 'date-parts': [[2024]] },
+          },
     });
     void b.cdp.send(
       'Fetch.fulfillRequest',
@@ -381,7 +392,22 @@ async function checkFolderRename(
         ],
       }),
     ).toString('base64'),
+    'report-doi.pdf': Buffer.from(
+      buildPdf({
+        pages: [
+          {
+            texts: [
+              { text: 'Coastal Survey Report', x: 72, y: 780 },
+              { text: 'DOI: 10.5555/e2e.report', x: 72, y: 748 },
+              ...filler,
+            ],
+          },
+        ],
+      }),
+    ).toString('base64'),
     'scans/scan.pdf': Buffer.from(buildPdf({ pages: [{ image: true }] })).toString('base64'),
+    // 연도·자료 유형 폴더(PDF가 아닌 파일만 있어도 폴더 구조로 잡힌다)
+    '논문/2024/note.txt': Buffer.from('note').toString('base64'),
   };
   const seeded = await b.evalPage(
     options,
@@ -427,7 +453,7 @@ async function checkFolderRename(
   check(
     await b.evalPage(
       options,
-      "document.querySelector('[data-ask=crossref]').textContent.includes('DOI가 있는 파일이 1개') && document.querySelectorAll('[data-ask=crossref]').length === 1",
+      "document.querySelector('[data-ask=crossref]').textContent.includes('DOI가 있는 파일이 2개') && document.querySelectorAll('[data-ask=crossref]').length === 1",
     ),
     '이름 바꾸기: 허락은 한 번(파일 수와 함께)',
   );
@@ -446,13 +472,17 @@ async function checkFolderRename(
   await clickButton('Crossref 쓰기');
   if (
     !(await until(
-      "[...document.querySelectorAll('button')].some((e) => e.textContent === '고른 1개 바꾸기')",
+      "[...document.querySelectorAll('button')].some((e) => e.textContent === '고른 2개 바꾸기')",
       '미리보기',
     ))
   )
     return;
   check(
-    crossrefUrls.length === 1 && crossrefUrls[0] === 'https://api.crossref.org/works/10.5555%2Fe2e.rename',
+    JSON.stringify([...crossrefUrls].sort()) ===
+      JSON.stringify([
+        'https://api.crossref.org/works/10.5555%2Fe2e.rename',
+        'https://api.crossref.org/works/10.5555%2Fe2e.report',
+      ]),
     `이름 바꾸기: Crossref에는 DOI만 보냈다 ${JSON.stringify(crossrefUrls)}`,
   );
   const proposed = (await b.evalPage(
@@ -470,38 +500,87 @@ async function checkFolderRename(
     ),
     '이름 바꾸기: 근거 Crossref(DOI)',
   );
+  // 6.6: 옮길 폴더 제안과 근거
+  check(
+    (await b.evalPage(options, 'document.querySelector(\'[data-row="paper-doi.pdf"] select\')?.value')) ===
+      'f:논문/2024' &&
+      (await b.evalPage(
+        options,
+        "document.querySelector('[data-row=\"paper-doi.pdf\"] [data-reason]')?.textContent === '연도 2024 · 논문(Crossref)'",
+      )),
+    '옮기기: 논문(Crossref)·2024는 논문/2024/로 제안',
+  );
+  check(
+    (await b.evalPage(options, 'document.querySelector(\'[data-row="report-doi.pdf"] select\')?.value')) === '',
+    '옮기기: 맞는 폴더가 없는 보고서는 그대로',
+  );
+  const reportName = (await b.evalPage(
+    options,
+    'document.querySelector(\'[data-row="report-doi.pdf"] input[aria-label$="새 이름"]\')?.value',
+  )) as string;
   await shoot(options, 'options-library-rename-preview');
-  // 미리보기 뒤에 같은 이름(대문자)이 생겼다: 실행 직전에 다시 읽어 덮어쓰지 않아야 한다
+  // 미리보기 뒤에 같은 이름(대문자)이 생겼다: 실행 직전에 다시 읽어 덮어쓰지 않아야 한다. 논문은 옮길 폴더에, 보고서는 그 자리에
   const clash = proposed.toUpperCase().replace(/\.PDF$/, '.pdf');
+  const reportClash = reportName.toUpperCase().replace(/\.PDF$/, '.pdf');
   await b.evalPage(
     options,
-    `(async () => { const root = await (await navigator.storage.getDirectory()).getDirectoryHandle('e2e-library'); const w = await (await root.getFileHandle(${JSON.stringify(clash)}, { create: true })).createWritable(); await w.write('KEEP'); await w.close(); return true; })()`,
+    `(async () => {
+      const root = await (await navigator.storage.getDirectory()).getDirectoryHandle('e2e-library');
+      const dest = await (await root.getDirectoryHandle('논문')).getDirectoryHandle('2024');
+      for (const [dir, name] of [[dest, ${JSON.stringify(clash)}], [root, ${JSON.stringify(reportClash)}]]) {
+        const w = await (await dir.getFileHandle(name, { create: true })).createWritable();
+        await w.write('KEEP');
+        await w.close();
+      }
+      return true;
+    })()`,
   );
-  await clickButton('고른 1개 바꾸기');
+  await clickButton('고른 2개 바꾸기');
   if (!(await until("!!document.querySelector('[data-summary]')", '실행 결과'))) return;
   await shoot(options, 'options-library-rename-done');
   const listing = (await b.evalPage(
     options,
     `(async () => {
       const root = await (await navigator.storage.getDirectory()).getDirectoryHandle('e2e-library');
-      const names = [];
-      for await (const [name] of root.entries()) names.push(name);
-      const keep = await (await (await root.getFileHandle(${JSON.stringify(clash)})).getFile()).text();
-      return { names: names.sort(), keep };
+      const dest = await (await root.getDirectoryHandle('논문')).getDirectoryHandle('2024');
+      const list = async (dir) => { const names = []; for await (const [name] of dir.entries()) names.push(name); return names.sort(); };
+      const read = async (dir, name) => (await (await dir.getFileHandle(name)).getFile()).text();
+      return {
+        names: await list(root),
+        dest: await list(dest),
+        keep: await read(dest, ${JSON.stringify(clash)}),
+        keepReport: await read(root, ${JSON.stringify(reportClash)}),
+      };
     })()`,
-  )) as { names: string[]; keep: string };
+  )) as { names: string[]; dest: string[]; keep: string; keepReport: string };
   // OPFS는 대소문자를 가린다(APFS와 다르다): 대문자 이름과 겹치지 않아도 우리 규칙은 같은 이름으로 보고 (2)를 붙인다
   const expected = proposed.replace(/\.pdf$/, ' (2).pdf');
+  const expectedReport = reportName.replace(/\.pdf$/, ' (2).pdf');
   check(
-    listing.keep === 'KEEP' && listing.names.includes(expected) && !listing.names.includes('paper-doi.pdf'),
+    listing.keepReport === 'KEEP' &&
+      listing.names.includes(expectedReport) &&
+      !listing.names.includes('report-doi.pdf'),
     `이름 바꾸기: 덮어쓰지 않고 (2), 원래 이름은 없다 ${JSON.stringify(listing)}`,
+  );
+  check(
+    listing.keep === 'KEEP' &&
+      listing.dest.includes(expected) &&
+      !listing.names.includes('paper-doi.pdf') &&
+      !listing.names.includes(expected),
+    `옮기기: 옮길 폴더의 같은 이름을 덮어쓰지 않고 (2), 고른 폴더에는 남지 않는다 ${JSON.stringify(listing)}`,
   );
   const journal = await b.evalPage(
     options,
-    "new Promise((ok) => { const r = indexedDB.open('paper-rename-library'); r.onsuccess = () => { const g = r.result.transaction('journal').objectStore('journal').getAll(); g.onsuccess = () => { ok(g.result.map((e) => [e.state, e.from, e.to])); r.result.close(); }; }; })",
+    "new Promise((ok) => { const r = indexedDB.open('paper-rename-library'); r.onsuccess = () => { const g = r.result.transaction('journal').objectStore('journal').getAll(); g.onsuccess = () => { ok(g.result.map((e) => [e.state, e.from, e.to, e.toDir ?? null]).sort()); r.result.close(); }; }; })",
   );
   check(
-    JSON.stringify(journal) === JSON.stringify([['done', 'paper-doi.pdf', expected]]),
+    JSON.stringify(journal) ===
+      JSON.stringify(
+        [
+          ['done', 'paper-doi.pdf', expected, ['논문', '2024']],
+          ['done', 'report-doi.pdf', expectedReport, null],
+        ].sort(),
+      ),
     `이름 바꾸기: 기록(되돌리기용) ${JSON.stringify(journal)}`,
   );
   await b.cdp.send('Fetch.disable', {}, options.sessionId);

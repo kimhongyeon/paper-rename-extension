@@ -196,7 +196,7 @@ options:
     pickFailed: Couldn't connect the folder.
     rename:
       title: Rename
-      intro: Finds the bibliography of PDFs in the folder and its subfolders (up to 4 levels) and names them with the same template as downloads. Files are renamed in place only; nothing is moved, deleted or overwritten.
+      intro: 'Finds the bibliography of PDFs in the folder and its subfolders (up to 4 levels) and names them with the same template as downloads. If there are year or document-type folders (such as 2024 or Papers), it suggests moving files into the matching one. Nothing is deleted or overwritten.'
       noticeBuiltin: 'Analyzing sends only the DOI of files that have one to api.crossref.org to get the bibliography (if you allow it). For files without one, the built-in AI model on this device reads the text of the first two pages. Scanned PDFs need an external AI model.'
       noticeExternal: 'Analyzing sends only the DOI of files that have one to api.crossref.org to get the bibliography (if you allow it). For files without one, the text of the first two pages, or the first-page image of scanned PDFs, is sent to the external AI model ({provider}).'
       provider:
@@ -227,6 +227,24 @@ options:
       colCurrent: Current name
       colNew: New name
       colSource: Source
+      colFolder: Move to
+      folderStay: Keep here
+      folderRoot: (chosen folder)
+      folderNew: 'New folder {path}'
+      createFolders: 'Create a year folder if the matching one is missing (only where year folders are already used; this analysis only)'
+      suggestTopic: 'Suggested: {path} (not selected because the file is in a topic folder)'
+      suggestAmbiguous: 'Several folders match: {paths}'
+      reasonYear: 'Year {year}'
+      reasonKind: '{kind} ({source})'
+      kindSourceCrossref: Crossref
+      kindSourceAi: AI estimate
+      kind:
+        article: Article
+        thesis: Thesis
+        report: Report
+        book: Book
+        other: Other
+      doneMoved: 'Moved → {path}{name}'
       pending: Waiting
       viaDoi: Crossref (DOI)
       viaText: AI estimate (PDF text)
@@ -244,7 +262,7 @@ options:
       counter: (numbered because the name exists)
       unchanged: No change
       invalidName: This name can't be used.
-      execute: 'Rename {count} selected'
+      execute: 'Apply {count} selected'
       noPermission: "Folder access wasn't allowed, so nothing was renamed."
       done: 'Renamed → {name}'
       failed:
@@ -255,7 +273,7 @@ options:
         busy: In use by another program (original kept)
         permission: No access
         error: "Couldn't rename"
-      summary: 'Renamed {done} (numbered {counted}). Failed {failed}.'
+      summary: 'Changed {done} (moved {moved}, numbered {counted}). Failed {failed}.'
       stopped:
         permission: Folder access ended, so the rest weren't renamed.
         journal: "Stopped because the rename record couldn't be saved."

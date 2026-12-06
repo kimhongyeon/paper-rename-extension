@@ -117,7 +117,7 @@ describe('폴더 정리: 이름 바꾸기(6.5)', () => {
             : { status: 'unresolved', reason: 'no-result' },
     });
     await userEvent.click(await screen.findByRole('button', { name: 'PDF 찾고 분석하기' }));
-    await screen.findByRole('button', { name: '고른 2개 이름 바꾸기' });
+    await screen.findByRole('button', { name: '고른 2개 바꾸기' });
     expect(calls.map((c) => c.path).sort()).toEqual(['Target Paper.pdf', 'a.pdf', 'sub/b.pdf']);
     expect(within(row('a.pdf')).getByText(/→ target paper \(2\)\.pdf/)).toBeTruthy();
     expect(within(row('a.pdf')).getByText(/같은 이름이 있어 번호를 붙임/)).toBeTruthy();
@@ -135,14 +135,15 @@ describe('폴더 정리: 이름 바꾸기(6.5)', () => {
     });
     const request = vi.spyOn(folder.handle, 'requestPermission');
     await userEvent.click(await screen.findByRole('button', { name: 'PDF 찾고 분석하기' }));
-    const execute = await screen.findByRole('button', { name: '고른 1개 이름 바꾸기' });
+    const execute = await screen.findByRole('button', { name: '고른 1개 바꾸기' });
     fireEvent.click(execute);
     expect(request).toHaveBeenCalledTimes(1);
-    expect(await screen.findByText('1개를 바꿨습니다(그중 번호를 붙인 것 1개). 실패 0개.')).toBeTruthy();
+    expect(await screen.findByText('1개를 바꿨습니다(그중 옮긴 것 0개, 번호를 붙인 것 1개). 실패 0개.')).toBeTruthy();
     expect(fake.list()).toEqual(['Target Paper.pdf', 'target paper (2).pdf']);
     expect(fake.read('Target Paper.pdf')).toBe('Target Paper.pdf');
     expect(begun).toEqual([
-      { runId: 'run-1', pickedAt: 42, dir: [], from: 'a.pdf', to: 'target paper (2).pdf', at: expect.any(Number) },
+      // 하려던 이름(번호는 실행이 폴더를 다시 읽어 붙인다). done에는 디스크 이름이 적힌다
+      { runId: 'run-1', pickedAt: 42, dir: [], from: 'a.pdf', to: 'target paper.pdf', at: expect.any(Number) },
     ]);
     expect(within(row('a.pdf')).getByText('바꿈 → target paper (2).pdf')).toBeTruthy();
   });
@@ -150,7 +151,7 @@ describe('폴더 정리: 이름 바꾸기(6.5)', () => {
   it('권한을 받지 못하면 바꾸지 않는다', async () => {
     const { fake } = setup({ files: ['a.pdf'], decide: () => resolved('New'), hooks: { permission: 'prompt' } });
     await userEvent.click(await screen.findByRole('button', { name: 'PDF 찾고 분석하기' }));
-    await userEvent.click(await screen.findByRole('button', { name: '고른 1개 이름 바꾸기' }));
+    await userEvent.click(await screen.findByRole('button', { name: '고른 1개 바꾸기' }));
     expect(await screen.findByText('폴더 권한을 받지 못해 바꾸지 않았습니다.')).toBeTruthy();
     expect(fake.list()).toEqual(['a.pdf']);
   });
@@ -158,16 +159,16 @@ describe('폴더 정리: 이름 바꾸기(6.5)', () => {
   it('줄마다 고치기·빼기: 고친 이름은 정리되고, 쓸 수 없는 이름은 알린다', async () => {
     const { fake } = setup({ files: ['a.pdf', 'b.pdf'], decide: (path) => resolved(`T ${path}`) });
     await userEvent.click(await screen.findByRole('button', { name: 'PDF 찾고 분석하기' }));
-    await screen.findByRole('button', { name: '고른 2개 이름 바꾸기' });
+    await screen.findByRole('button', { name: '고른 2개 바꾸기' });
     const edit = screen.getByRole('textbox', { name: 'a.pdf의 새 이름' });
     fireEvent.change(edit, { target: { value: '내 제목: 부제' } });
     expect(within(row('a.pdf')).getByText('→ 내 제목 부제.pdf')).toBeTruthy();
     fireEvent.change(edit, { target: { value: '..' } });
     expect(within(row('a.pdf')).getByText('쓸 수 없는 이름입니다.')).toBeTruthy();
-    expect(screen.getByRole('button', { name: '고른 1개 이름 바꾸기' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: '고른 1개 바꾸기' })).toBeTruthy();
     fireEvent.change(edit, { target: { value: '내 제목' } });
     fireEvent.click(screen.getByRole('checkbox', { name: 'b.pdf 고르기' }));
-    await userEvent.click(screen.getByRole('button', { name: '고른 1개 이름 바꾸기' }));
+    await userEvent.click(screen.getByRole('button', { name: '고른 1개 바꾸기' }));
     await screen.findByText(/1개를 바꿨습니다/);
     expect(fake.list()).toEqual(['b.pdf', '내 제목.pdf']);
   });
@@ -179,12 +180,12 @@ describe('폴더 정리: 이름 바꾸기(6.5)', () => {
     });
     await userEvent.click(await screen.findByRole('button', { name: 'PDF 찾고 분석하기' }));
     const all = (await screen.findByRole('checkbox', { name: '모두 고르기' })) as HTMLInputElement;
-    await screen.findByRole('button', { name: '고른 2개 이름 바꾸기' });
+    await screen.findByRole('button', { name: '고른 2개 바꾸기' });
     expect(all.checked).toBe(true);
     fireEvent.click(all);
-    expect(screen.getByRole('button', { name: '고른 0개 이름 바꾸기' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: '고른 0개 바꾸기' })).toBeTruthy();
     fireEvent.click(all);
-    expect(screen.getByRole('button', { name: '고른 2개 이름 바꾸기' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: '고른 2개 바꾸기' })).toBeTruthy();
   });
 
   it('Crossref 허락은 묶음에서 한 번 묻고, 답하면 그 파일들만 다시 분석한다', async () => {
@@ -203,7 +204,7 @@ describe('폴더 정리: 이름 바꾸기(6.5)', () => {
     expect(await screen.findByText(/DOI가 있는 파일이 2개 있습니다/)).toBeTruthy();
     expect(screen.getAllByRole('button', { name: 'Crossref 쓰기' })).toHaveLength(1);
     await userEvent.click(screen.getByRole('button', { name: 'Crossref 쓰기' }));
-    await screen.findByRole('button', { name: '고른 3개 이름 바꾸기' });
+    await screen.findByRole('button', { name: '고른 3개 바꾸기' });
     // 외부 모델이 필요한 파일은 다시 분석하지 않는다(그 답이 아니다)
     expect(calls.slice(4)).toEqual([
       { path: 'a.pdf', consent: 'granted' },
@@ -217,7 +218,7 @@ describe('폴더 정리: 이름 바꾸기(6.5)', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'PDF 찾고 분석하기' }));
     expect(await within(await waitFor(() => row('paper.pdf'))).findByText('바뀌지 않음')).toBeTruthy();
     expect((screen.getByRole('checkbox', { name: 'paper.pdf 고르기' }) as HTMLInputElement).checked).toBe(false);
-    expect(screen.getByRole('button', { name: '고른 0개 이름 바꾸기' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: '고른 0개 바꾸기' })).toBeTruthy();
   });
 
   it('잠금은 한 번 묻고, 풀면 잠겨서 못 읽은 파일만 다시 분석한다', async () => {
@@ -237,7 +238,7 @@ describe('폴더 정리: 이름 바꾸기(6.5)', () => {
     expect(await screen.findByText('잠금을 풀지 못했습니다. 암호를 확인하세요.')).toBeTruthy();
     await userEvent.type(input, 'pw');
     await userEvent.click(screen.getByRole('button', { name: '잠금 풀고 다시 분석' }));
-    await screen.findByRole('button', { name: '고른 2개 이름 바꾸기' });
+    await screen.findByRole('button', { name: '고른 2개 바꾸기' });
     expect(calls.map((c) => c.path)).toEqual(['a.pdf', 'b.pdf', 'a.pdf']);
   });
 
@@ -274,7 +275,7 @@ describe('폴더 정리: 이름 바꾸기(6.5)', () => {
     expect(screen.queryByText(/외부 AI 모델이 있어야 읽을 수 있습니다/)).toBeNull();
     await userEvent.type(input, 'pw');
     await userEvent.click(screen.getByRole('button', { name: '잠금 풀고 다시 분석' }));
-    await screen.findByRole('button', { name: '고른 3개 이름 바꾸기' });
+    await screen.findByRole('button', { name: '고른 3개 바꾸기' });
     expect(calls.map((c) => c.path)).toEqual(['err.pdf', 'ko.pdf', 'ok.pdf', 'err.pdf', 'ko.pdf']);
   });
 
@@ -296,5 +297,115 @@ describe('폴더 정리: 이름 바꾸기(6.5)', () => {
     setup({ files: ['note.txt'], decide: () => resolved('x') });
     await userEvent.click(await screen.findByRole('button', { name: 'PDF 찾고 분석하기' }));
     expect(await screen.findByText('이 폴더에는 PDF가 없습니다.')).toBeTruthy();
+  });
+});
+
+describe('폴더 정리: 옮기기(6.6)', () => {
+  const select = (id: string) => within(row(id)).getByRole('combobox', { name: '옮길 폴더' }) as HTMLSelectElement;
+  const checkbox = (id: string) => within(row(id)).getByRole('checkbox') as HTMLInputElement;
+
+  it('연도·유형 폴더로 옮기기를 제안하고 근거를 보인다. 옮길 폴더의 같은 이름은 (2), 주제 폴더의 파일은 제안만', async () => {
+    const { fake, begun } = setup({
+      files: ['a.pdf', '논문/2024/Alpha.pdf', '2023/old.pdf', '고고학/z.pdf'],
+      decide: (path) =>
+        path === 'a.pdf'
+          ? resolved('alpha', {
+              source: 'crossref',
+              via: 'doi',
+              fields: { titleMain: 'alpha', year: '2024' },
+              kind: 'article',
+            })
+          : path === '고고학/z.pdf'
+            ? resolved('Zed', { fields: { titleMain: 'Zed', year: '2024' }, kind: 'article' })
+            : resolved(path.split('/').pop()!.replace('.pdf', '')),
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'PDF 찾고 분석하기' }));
+    await screen.findByRole('button', { name: '고른 2개 바꾸기' });
+    expect(select('a.pdf').value).toBe('f:논문/2024');
+    expect(within(row('a.pdf')).getByText('→ alpha (2).pdf (같은 이름이 있어 번호를 붙임)')).toBeTruthy();
+    expect(within(row('a.pdf')).getByText('연도 2024 · 논문(Crossref)')).toBeTruthy();
+    // 주제 폴더: 이름은 바꾸되 옮기지 않는다(제안만)
+    expect(select('고고학/z.pdf').value).toBe('');
+    expect(
+      within(row('고고학/z.pdf')).getByText('제안: 논문/2024/ (주제 폴더에 있는 파일이라 고르지 않음)'),
+    ).toBeTruthy();
+    expect(within(row('고고학/z.pdf')).getByText('연도 2024 · 논문(AI 추정)')).toBeTruthy();
+    // 고를 수 있는 곳은 스캔한 폴더와 그대로(지금 폴더는 빼고)
+    expect([...select('a.pdf').options].map((o) => o.textContent)).toEqual([
+      '그대로',
+      '2023/',
+      '고고학/',
+      '논문/',
+      '논문/2024/',
+    ]);
+    fake.put('논문/2024/ALPHA (2).pdf', 'KEEP');
+    await userEvent.click(screen.getByRole('button', { name: '고른 2개 바꾸기' }));
+    expect(await screen.findByText('2개를 바꿨습니다(그중 옮긴 것 1개, 번호를 붙인 것 1개). 실패 0개.')).toBeTruthy();
+    expect(within(row('a.pdf')).getByText('옮김 → 논문/2024/alpha (3).pdf')).toBeTruthy();
+    expect(fake.list('논문/2024')).toEqual(['ALPHA (2).pdf', 'Alpha.pdf', 'alpha (3).pdf']);
+    expect(fake.read('논문/2024/ALPHA (2).pdf')).toBe('KEEP');
+    expect(fake.list('고고학')).toEqual(['Zed.pdf']);
+    expect(begun).toContainEqual(expect.objectContaining({ dir: [], toDir: ['논문', '2024'], from: 'a.pdf' }));
+  });
+
+  it('새 연도 폴더는 체크했을 때만 제안하고, 실행하면 기록하고 만든다', async () => {
+    const { fake, begun } = setup({
+      files: ['b.pdf', 'c.pdf', '2022/x.pdf', '2023/y.pdf'],
+      decide: (path) =>
+        path === 'b.pdf' || path === 'c.pdf'
+          ? resolved(path === 'b.pdf' ? 'b' : 'c', { fields: { titleMain: path[0]!, year: '2024' } })
+          : resolved(path.split('/').pop()!.replace('.pdf', '')),
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'PDF 찾고 분석하기' }));
+    await screen.findByRole('button', { name: '고른 0개 바꾸기' });
+    expect(select('b.pdf').value).toBe('');
+    expect(checkbox('b.pdf').checked).toBe(false);
+    // 사용자가 건드린 줄(c)은 새 폴더 체크를 바꿔도 고름을 다시 정하지 않는다
+    await userEvent.click(checkbox('c.pdf'));
+    await userEvent.click(checkbox('c.pdf'));
+    await userEvent.click(screen.getByRole('checkbox', { name: /맞는 연도 폴더가 없으면 새로 만들기/ }));
+    expect(select('b.pdf').value).toBe('n:2024');
+    expect(checkbox('b.pdf').checked).toBe(true);
+    expect(select('c.pdf').value).toBe('n:2024');
+    expect(checkbox('c.pdf').checked).toBe(false);
+    await userEvent.click(screen.getByRole('button', { name: '고른 1개 바꾸기' }));
+    await screen.findByText('1개를 바꿨습니다(그중 옮긴 것 1개, 번호를 붙인 것 0개). 실패 0개.');
+    expect(fake.list()).toEqual(['2022', '2023', '2024', 'c.pdf']);
+    expect(fake.list('2024')).toEqual(['b.pdf']);
+    expect(begun).toEqual([
+      expect.objectContaining({ op: 'mkdir', dir: [], from: '2024' }),
+      expect.objectContaining({ toDir: ['2024'], from: 'b.pdf', to: 'b.pdf' }),
+    ]);
+  });
+
+  it('체크를 끄면 건드리지 않은 줄의 새 폴더 제안과 고름이 사라진다', async () => {
+    setup({
+      files: ['b.pdf', '2023/y.pdf'],
+      decide: (path) =>
+        path === 'b.pdf' ? resolved('b', { fields: { titleMain: 'b', year: '2024' } }) : resolved('y'),
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'PDF 찾고 분석하기' }));
+    const create = await screen.findByRole('checkbox', { name: /맞는 연도 폴더가 없으면 새로 만들기/ });
+    await userEvent.click(create);
+    expect(select('b.pdf').value).toBe('n:2024');
+    await userEvent.click(create);
+    expect(select('b.pdf').value).toBe('');
+    expect(checkbox('b.pdf').checked).toBe(false);
+    expect([...select('b.pdf').options].some((o) => o.value.startsWith('n:'))).toBe(false);
+  });
+
+  it('제안이 없어도 직접 고르면 옮긴다(이름이 같아도)', async () => {
+    const { fake } = setup({
+      files: ['Same.pdf', 'archive/old.pdf'],
+      decide: (path) => resolved(path === 'Same.pdf' ? 'Same' : 'old'),
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'PDF 찾고 분석하기' }));
+    await screen.findByRole('button', { name: '고른 0개 바꾸기' });
+    expect(within(row('Same.pdf')).getByText('바뀌지 않음')).toBeTruthy();
+    await userEvent.selectOptions(select('Same.pdf'), 'f:archive');
+    expect(within(row('Same.pdf')).queryByText('바뀌지 않음')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: '고른 1개 바꾸기' }));
+    await screen.findByText('옮김 → archive/Same.pdf');
+    expect(fake.list('archive')).toEqual(['Same.pdf', 'old.pdf']);
   });
 });

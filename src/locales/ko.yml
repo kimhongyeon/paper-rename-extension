@@ -204,7 +204,7 @@ options:
     pickFailed: 폴더를 연결하지 못했습니다.
     rename:
       title: 이름 바꾸기
-      intro: 폴더와 하위 폴더(4단계까지)의 PDF에서 서지를 찾아, 다운로드와 같은 양식으로 새 이름을 짓습니다. 이름은 그 자리에서만 바꾸고, 파일을 옮기거나 지우거나 덮어쓰지 않습니다.
+      intro: '폴더와 하위 폴더(4단계까지)의 PDF에서 서지를 찾아, 다운로드와 같은 양식으로 새 이름을 짓습니다. 연도·자료 유형 폴더(예: 2024, 논문)가 있으면 맞는 폴더로 옮기기를 제안합니다. 파일을 지우거나 덮어쓰지 않습니다.'
       noticeBuiltin: '분석하면 DOI가 있는 파일은 DOI만 api.crossref.org로 보내 서지를 가져옵니다(허락한 경우). 서지를 못 찾은 파일은 이 기기의 내장 AI 모델이 PDF 앞 두 쪽 글을 읽습니다. 스캔본은 외부 AI 모델이 있어야 읽습니다.'
       noticeExternal: '분석하면 DOI가 있는 파일은 DOI만 api.crossref.org로 보내 서지를 가져옵니다(허락한 경우). 서지를 못 찾은 파일은 PDF 앞 두 쪽 글이, 스캔본은 첫 쪽 그림이 외부 AI 모델({provider})로 전송됩니다.'
       provider:
@@ -235,6 +235,24 @@ options:
       colCurrent: 지금 이름
       colNew: 새 이름
       colSource: 근거
+      colFolder: 옮길 폴더
+      folderStay: 그대로
+      folderRoot: (고른 폴더)
+      folderNew: '새 폴더 {path}'
+      createFolders: '맞는 연도 폴더가 없으면 새로 만들기(이미 연도 폴더를 쓰는 곳에만, 이번 분석에만)'
+      suggestTopic: '제안: {path} (주제 폴더에 있는 파일이라 고르지 않음)'
+      suggestAmbiguous: '맞는 폴더가 여럿입니다: {paths}'
+      reasonYear: '연도 {year}'
+      reasonKind: '{kind}({source})'
+      kindSourceCrossref: Crossref
+      kindSourceAi: AI 추정
+      kind:
+        article: 논문
+        thesis: 학위논문
+        report: 보고서
+        book: 단행본
+        other: 그 밖
+      doneMoved: '옮김 → {path}{name}'
       pending: 기다리는 중
       viaDoi: Crossref(DOI)
       viaText: AI 추정(PDF 글)
@@ -252,7 +270,7 @@ options:
       counter: (같은 이름이 있어 번호를 붙임)
       unchanged: 바뀌지 않음
       invalidName: 쓸 수 없는 이름입니다.
-      execute: '고른 {count}개 이름 바꾸기'
+      execute: '고른 {count}개 바꾸기'
       noPermission: 폴더 권한을 받지 못해 바꾸지 않았습니다.
       done: '바꿈 → {name}'
       failed:
@@ -263,7 +281,7 @@ options:
         busy: 다른 프로그램이 쓰는 중(원본 그대로)
         permission: 권한 없음
         error: 바꾸지 못함
-      summary: '{done}개를 바꿨습니다(그중 번호를 붙인 것 {counted}개). 실패 {failed}개.'
+      summary: '{done}개를 바꿨습니다(그중 옮긴 것 {moved}개, 번호를 붙인 것 {counted}개). 실패 {failed}개.'
       stopped:
         permission: 폴더 권한이 풀려 나머지는 바꾸지 않았습니다.
         journal: 바꾼 기록을 남기지 못해 멈췄습니다.

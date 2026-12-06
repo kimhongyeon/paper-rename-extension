@@ -2,8 +2,11 @@
 // - 분석 중 전송이 일어나므로(Crossref에 DOI, 모델에 PDF 글·첫 쪽 그림) 알림은 분석 단추 앞에 둔다(12.4 안전장치).
 // - Crossref 허락·키 보관소 잠금·외부 모델 필요는 파일마다 묻지 않고 분석이 끝난 뒤 한 번씩 묻고, 해당 파일만 다시 분석한다.
 // - 실행 단추의 클릭 처리는 권한 요청을 맨 먼저 부른다(이미 허용이면 창 없이 granted).
+// - 옮기기(6.6, 12.4 4번): 연도·자료 유형 폴더 규칙으로 줄마다 옮길 폴더를 제안한다(고르는 칸은 스캔한 폴더와 "그대로"뿐).
+//   주제 폴더에 있는 파일·맞는 폴더가 여럿인 파일은 제안만 보이고 고르지 않는다. 새 연도 폴더는 이번 분석의 체크로만(기본 꺼짐).
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { analyzeFiles, proposeName, type NamingConfig } from '../../core/library/analyze';
+import { classifyByRules, type RuleDecision } from '../../core/library/classify-rules';
 import type { DirLike } from '../../core/library/fs-handles';
 import type { StoredFolder } from '../../core/library/folder-store';
 import {
@@ -14,7 +17,8 @@ import {
   type RunStop,
 } from '../../core/library/rename-exec';
 import { nameKey, normalizeNewName, planNames, type PlannedName } from '../../core/library/rename-plan';
-import { dirKeyOf, scanFolder, type ScannedPdf, type ScanResult } from '../../core/library/scan';
+import { dirKeyOf, scanFolder, type ScannedFolder, type ScannedPdf, type ScanResult } from '../../core/library/scan';
+import type { DocKind } from '../../core/model/doc-kind';
 import type { CrossrefConsent, ResolveOutcome, UnresolvedReason } from '../../core/pdf/resolve-bib';
 import type { VaultProvider } from '../../core/vault/vault';
 import { Button } from '../components/Button';
@@ -29,8 +33,42 @@ interface Row {
   /** 사용자가 고친 이름(없으면 proposed) */
   edit: string | null;
   include: boolean;
+  /** 사용자가 고른 옮길 곳(없으면 제안을 따른다). '' 그대로, 'f:열쇠' 있는 폴더, 'n:열쇠' 새 폴더 */
+  target: string | null;
+  /** 사용자가 이 줄을 건드렸다(새 폴더 체크를 바꿔도 고름을 다시 정하지 않는다) */
+  touched: boolean;
   result?: JobOutcome;
 }
+
+const STAY = '';
+const folderValue = (key: string) => `f:${key}`;
+const newValue = (key: string) => `n:${key}`;
+const joinKey = (parentKey: string, name: string) => (parentKey ? `${parentKey}/${name}` : name);
+
+/** 제안을 따를 때의 옮길 곳 */
+function suggested(decision: RuleDecision | undefined): string {
+  if (decision?.status === 'move' && decision.preselect) return folderValue(decision.key);
+  if (decision?.status === 'create' && decision.preselect) return newValue(joinKey(decision.parentKey, decision.name));
+  return STAY;
+}
+
+/** 줄의 옮길 곳. 고른 새 폴더가 지금 제안에 없으면(새 폴더 체크를 끄면) 그대로. 있는 폴더는 이번 스캔의 목록에서만 고른다 */
+function targetOf(row: Row, decision: RuleDecision | undefined): string {
+  const value = row.target ?? suggested(decision);
+  if (value.startsWith('f:')) return value;
+  if (decision?.status === 'create' && value === newValue(joinKey(decision.parentKey, decision.name))) return value;
+  return STAY;
+}
+
+const KIND_KEYS = {
+  article: 'options.library.rename.kind.article',
+  thesis: 'options.library.rename.kind.thesis',
+  report: 'options.library.rename.kind.report',
+  book: 'options.library.rename.kind.book',
+  other: 'options.library.rename.kind.other',
+} as const satisfies Record<DocKind, string>;
+
+const folderLabel = (key: string) => (key ? `${key}/` : t('options.library.rename.folderRoot'));
 
 type Phase = 'idle' | 'analyzing' | 'ready' | 'renaming' | 'done';
 
@@ -90,15 +128,29 @@ function sourceText(outcome: ResolveOutcome): string {
   }
 }
 
-function withOutcome(row: Row, outcome: ResolveOutcome, naming: NamingConfig): Row {
+function decide(row: Row, folders: readonly ScannedFolder[], createYearFolders: boolean): RuleDecision | undefined {
+  const outcome = row.outcome;
+  if (outcome?.status !== 'resolved') return undefined;
+  const year = typeof outcome.fields.year === 'string' ? outcome.fields.year : undefined;
+  return classifyByRules(folders, { dirPath: row.file.dirPath, year, kind: outcome.kind }, { createYearFolders });
+}
+
+/** 건드리지 않은 줄의 기본 고름: 이름이 바뀌거나 제안한 폴더로 옮긴다 */
+function autoInclude(row: Row, decision: RuleDecision | undefined): boolean {
+  const renamed = row.proposed !== null && nameKey(row.proposed) !== nameKey(row.file.name);
+  return row.proposed !== null && (renamed || suggested(decision) !== STAY);
+}
+
+function withOutcome(
+  row: Row,
+  outcome: ResolveOutcome,
+  naming: NamingConfig,
+  folders: readonly ScannedFolder[],
+  createYearFolders: boolean,
+): Row {
   const proposed = outcome.status === 'resolved' ? proposeName(outcome.fields, row.file.name, naming) : null;
-  return {
-    ...row,
-    outcome,
-    proposed,
-    edit: null,
-    include: proposed !== null && nameKey(proposed) !== nameKey(row.file.name),
-  };
+  const next: Row = { ...row, outcome, proposed, edit: null, target: null, touched: false };
+  return { ...next, include: autoInclude(next, decide(next, folders, createYearFolders)) };
 }
 
 export function FolderRename({ folder, api }: { folder: StoredFolder; api?: RenameApi }) {
@@ -115,6 +167,9 @@ export function FolderRename({ folder, api }: { folder: StoredFolder; api?: Rena
   const [password, setPassword] = useState('');
   const [message, setMessage] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
   const [summary, setSummary] = useState<SummaryData | null>(null);
+  /** 새 연도 폴더 만들기(이번 분석에만, 저장하지 않는다) */
+  const [createFolders, setCreateFolders] = useState(false);
+  const createRef = useRef(false);
   const consent = useRef<CrossrefConsent>('unknown');
   const session = useRef<RenameSession | null>(null);
   const abort = useRef<AbortController | null>(null);
@@ -138,7 +193,7 @@ export function FolderRename({ folder, api }: { folder: StoredFolder; api?: Rena
     setVaultLocked(Boolean(provider && state?.vault.exists && !state.vault.unlocked));
   }
 
-  async function analyze(files: ScannedPdf[], config: NamingConfig) {
+  async function analyze(files: ScannedPdf[], config: NamingConfig, folders: readonly ScannedFolder[]) {
     const controller = new AbortController();
     abort.current = controller;
     setPhase('analyzing');
@@ -153,7 +208,11 @@ export function FolderRename({ folder, api }: { folder: StoredFolder; api?: Rena
         signal: controller.signal,
         onProgress: (done, total, file, outcome) => {
           setProgress({ done, total });
-          setRows((prev) => prev.map((row) => (row.file.id === file.id ? withOutcome(row, outcome, config) : row)));
+          setRows((prev) =>
+            prev.map((row) =>
+              row.file.id === file.id ? withOutcome(row, outcome, config, folders, createRef.current) : row,
+            ),
+          );
         },
       });
       if (controller.signal.aborted) setMessage({ tone: 'error', text: t('options.library.rename.cancelled') });
@@ -182,13 +241,23 @@ export function FolderRename({ folder, api }: { folder: StoredFolder; api?: Rena
       return;
     }
     setScan(found);
-    setRows(found.files.map((file) => ({ file, outcome: null, proposed: null, edit: null, include: false })));
+    setRows(
+      found.files.map((file) => ({
+        file,
+        outcome: null,
+        proposed: null,
+        edit: null,
+        include: false,
+        target: null,
+        touched: false,
+      })),
+    );
     if (!found.files.length) {
       setMessage({ tone: 'ok', text: t('options.library.rename.noPdf') });
       setPhase('idle');
       return;
     }
-    await analyze(found.files, config);
+    await analyze(found.files, config, found.folders);
   }
 
   /** 상태가 이런 파일들만 다시 분석한다 */
@@ -198,6 +267,7 @@ export function FolderRename({ folder, api }: { folder: StoredFolder; api?: Rena
     void analyze(
       rows.filter((row) => row.outcome && match(row.outcome)).map((row) => row.file),
       naming,
+      scan?.folders ?? [],
     );
   };
 
@@ -224,32 +294,70 @@ export function FolderRename({ folder, api }: { folder: StoredFolder; api?: Rena
     rerun(unlockable);
   };
 
-  const plan = useMemo(() => {
+  const folders = useMemo(() => new Map((scan?.folders ?? []).map((f) => [f.key, f])), [scan]);
+  const decisions = useMemo(
+    () => new Map(rows.map((row) => [row.file.id, decide(row, scan?.folders ?? [], createFolders)])),
+    [rows, scan, createFolders],
+  );
+  const targets = useMemo(
+    () => new Map(rows.map((row) => [row.file.id, targetOf(row, decisions.get(row.file.id))])),
+    [rows, decisions],
+  );
+
+  const toggleCreate = (value: boolean) => {
+    createRef.current = value;
+    setCreateFolders(value);
+    // 건드리지 않은 줄은 새 제안에 맞춰 고름을 다시 정한다
+    setRows((prev) =>
+      prev.map((row) =>
+        row.touched || row.result
+          ? row
+          : { ...row, include: autoInclude(row, decide(row, scan?.folders ?? [], value)) },
+      ),
+    );
+  };
+
+  const { plan, desiredOf } = useMemo(() => {
     const limits = naming?.limits ?? { maxChars: 180, maxBytes: 0 };
     const items = rows.map((row) => {
       const typed = row.edit ?? row.proposed;
+      const target = targets.get(row.file.id) ?? STAY;
+      const desired = row.include && typed ? normalizeNewName(typed, limits) : null;
       return {
         id: row.file.id,
         dirKey: dirKeyOf(row.file.dirPath),
         current: row.file.name,
-        desired: row.include && typed ? normalizeNewName(typed, limits) : null,
+        desired,
+        ...(target === STAY ? {} : { toKey: target.slice(2) }),
       };
     });
-    return new Map(planNames(items, scan?.names ?? new Map(), limits).map((p) => [p.id, p]));
-  }, [rows, naming, scan]);
+    return {
+      plan: new Map(planNames(items, scan?.names ?? new Map(), limits).map((p) => [p.id, p])),
+      desiredOf: new Map(items.map((item) => [item.id, item.desired])),
+    };
+  }, [rows, naming, scan, targets]);
 
-  const jobs: RenameJob[] = rows.flatMap((row) => {
+  const jobs: RenameJob[] = rows.flatMap((row): RenameJob[] => {
     const planned = plan.get(row.file.id);
-    return planned?.status === 'rename' && !row.result
-      ? [
-          {
-            id: row.file.id,
-            dir: row.file.dir,
-            dirPath: row.file.dirPath,
-            current: row.file.name,
-            desired: planned.name,
-          },
-        ]
+    const desired = desiredOf.get(row.file.id);
+    if (planned?.status !== 'rename' || row.result || !desired) return [];
+    // 실행에는 번호를 붙이기 전 이름을 넘긴다: 실행이 폴더를 다시 읽어 번호를 붙인다(미리보기 이름을 넘기면 그 사이 생긴 같은
+    // 이름에 "(2) (2)"가 된다). 앞 줄에서 옮겨 넣은 이름도 그때 폴더에 있으므로 미리보기와 같은 번호가 된다
+    const job: RenameJob = {
+      id: row.file.id,
+      dir: row.file.dir,
+      dirPath: row.file.dirPath,
+      current: row.file.name,
+      desired,
+    };
+    if (planned.toKey === undefined) return [job];
+    const dest = folders.get(planned.toKey);
+    if (dest) return [{ ...job, to: { dir: dest.handle, dirPath: dest.dirPath } }];
+    const decision = decisions.get(row.file.id);
+    const parent = decision?.status === 'create' ? folders.get(decision.parentKey) : undefined;
+    // 새 폴더는 제안(스캔한 폴더 아래)에서만 만든다
+    return decision?.status === 'create' && parent
+      ? [{ ...job, createIn: { parent: parent.handle, parentPath: parent.dirPath, name: decision.name } }]
       : [];
   });
 
@@ -292,6 +400,7 @@ export function FolderRename({ folder, api }: { folder: StoredFolder; api?: Rena
       setSummary({
         ...result,
         counted: result.outcomes.filter((o) => o.ok && (o.counter || numbered.has(o.id))).length,
+        moved: result.outcomes.filter((o) => o.ok && o.toDirPath).length,
       });
       setPhase('done');
     });
@@ -325,6 +434,16 @@ export function FolderRename({ folder, api }: { folder: StoredFolder; api?: Rena
         </Button>
         {busy ? <Button onClick={() => abort.current?.abort()}>{t('options.library.rename.cancel')}</Button> : null}
       </div>
+      <label className="flex items-center gap-2 text-xs text-text">
+        <input
+          type="checkbox"
+          data-create-folders
+          checked={createFolders}
+          disabled={busy || phase === 'done'}
+          onChange={(event) => toggleCreate(event.target.checked)}
+        />
+        {t('options.library.rename.createFolders')}
+      </label>
       {busy ? (
         <p role="status" className="text-sm text-text">
           <progress className="mr-2 align-middle" max={progress.total || 1} value={progress.done} />
@@ -403,6 +522,7 @@ export function FolderRename({ folder, api }: { folder: StoredFolder; api?: Rena
                 </th>
                 <th className="p-1">{t('options.library.rename.colCurrent')}</th>
                 <th className="p-1">{t('options.library.rename.colNew')}</th>
+                <th className="p-1">{t('options.library.rename.colFolder')}</th>
                 <th className="p-1">{t('options.library.rename.colSource')}</th>
               </tr>
             </thead>
@@ -412,9 +532,13 @@ export function FolderRename({ folder, api }: { folder: StoredFolder; api?: Rena
                   key={row.file.id}
                   row={row}
                   planned={plan.get(row.file.id)}
+                  decision={decisions.get(row.file.id)}
+                  target={targets.get(row.file.id) ?? STAY}
+                  folders={scan?.folders ?? []}
                   disabled={busy || phase === 'done'}
-                  onToggle={(include) => setRow(row.file.id, { include })}
-                  onEdit={(edit) => setRow(row.file.id, { edit, include: true })}
+                  onToggle={(include) => setRow(row.file.id, { include, touched: true })}
+                  onEdit={(edit) => setRow(row.file.id, { edit, include: true, touched: true })}
+                  onTarget={(target) => setRow(row.file.id, { target, include: true, touched: true })}
                 />
               ))}
             </tbody>
@@ -442,15 +566,23 @@ export function FolderRename({ folder, api }: { folder: StoredFolder; api?: Rena
 function RowView({
   row,
   planned,
+  decision,
+  target,
+  folders,
   disabled,
   onToggle,
   onEdit,
+  onTarget,
 }: {
   row: Row;
   planned: PlannedName | undefined;
+  decision: RuleDecision | undefined;
+  target: string;
+  folders: readonly ScannedFolder[];
   disabled: boolean;
   onToggle(include: boolean): void;
   onEdit(value: string): void;
+  onTarget(value: string): void;
 }) {
   const outcome = row.outcome;
   const typed = row.edit ?? row.proposed ?? '';
@@ -474,9 +606,14 @@ function RowView({
       <td className="p-1">
         {row.result ? (
           <span data-result={row.result.ok ? 'ok' : row.result.reason}>
-            {row.result.ok
-              ? t('options.library.rename.done', { name: row.result.to })
-              : t(FAILED_KEYS[row.result.reason])}
+            {!row.result.ok
+              ? t(FAILED_KEYS[row.result.reason])
+              : row.result.toDirPath
+                ? t('options.library.rename.doneMoved', {
+                    path: `${row.result.toDirPath.join('/')}/`,
+                    name: row.result.to,
+                  })
+                : t('options.library.rename.done', { name: row.result.to })}
           </span>
         ) : (
           <>
@@ -493,15 +630,29 @@ function RowView({
                 {planned.counter ? ` ${t('options.library.rename.counter')}` : ''}
               </span>
             ) : null}
-            {planned?.status === 'unchanged' || (typed && nameKey(typed) === nameKey(row.file.name)) ? (
+            {planned?.status === 'unchanged' ||
+            (target === STAY && typed && nameKey(typed) === nameKey(row.file.name)) ? (
               <span className="block text-text-muted">{t('options.library.rename.unchanged')}</span>
             ) : null}
             {invalid ? <span className="block text-danger">{t('options.library.rename.invalidName')}</span> : null}
           </>
         )}
       </td>
+      <td className="p-1">
+        {!row.result && outcome?.status === 'resolved' ? (
+          <TargetPicker
+            row={row}
+            decision={decision}
+            target={target}
+            folders={folders}
+            disabled={disabled}
+            onTarget={onTarget}
+          />
+        ) : null}
+      </td>
       <td className="p-1" data-source={outcome?.status ?? 'pending'}>
         {outcome ? sourceText(outcome) : t('options.library.rename.pending')}
+        {outcome?.status === 'resolved' ? <Reason outcome={outcome} /> : null}
         {outcome?.status === 'resolved' && !outcome.checked ? (
           <span className="ml-1 rounded bg-surface-sunken px-1 text-text-muted" data-unchecked>
             {t('options.library.rename.unchecked')}
@@ -512,11 +663,89 @@ function RowView({
   );
 }
 
+function TargetPicker({
+  row,
+  decision,
+  target,
+  folders,
+  disabled,
+  onTarget,
+}: {
+  row: Row;
+  decision: RuleDecision | undefined;
+  target: string;
+  folders: readonly ScannedFolder[];
+  disabled: boolean;
+  onTarget(value: string): void;
+}) {
+  const here = dirKeyOf(row.file.dirPath);
+  const created = decision?.status === 'create' ? joinKey(decision.parentKey, decision.name) : null;
+  const hint =
+    decision?.status === 'ambiguous'
+      ? t('options.library.rename.suggestAmbiguous', { paths: decision.keys.map((k) => `${k}/`).join(', ') })
+      : (decision?.status === 'move' || decision?.status === 'create') && !decision.preselect
+        ? t('options.library.rename.suggestTopic', {
+            path: `${decision.status === 'move' ? decision.key : joinKey(decision.parentKey, decision.name)}/`,
+          })
+        : null;
+  return (
+    <>
+      <select
+        aria-label={t('options.library.rename.colFolder')}
+        value={target}
+        disabled={disabled}
+        onChange={(event) => onTarget(event.target.value)}
+        className="max-w-48 rounded-md border border-border bg-surface-raised px-1 py-0.5 text-xs text-text"
+      >
+        <option value={STAY}>{t('options.library.rename.folderStay')}</option>
+        {folders
+          .filter((folder) => folder.key !== here)
+          .map((folder) => (
+            <option key={folder.key} value={folderValue(folder.key)}>
+              {folderLabel(folder.key)}
+            </option>
+          ))}
+        {created ? (
+          <option value={newValue(created)}>{t('options.library.rename.folderNew', { path: `${created}/` })}</option>
+        ) : null}
+      </select>
+      {hint ? (
+        <span className="block text-text-muted" data-hint>
+          {hint}
+        </span>
+      ) : null}
+    </>
+  );
+}
+
+/** 옮길 곳의 근거: 연도·자료 유형과 유형의 출처(Crossref 또는 AI 추정, 모델의 답은 글과 대조하지 못한다) */
+function Reason({ outcome }: { outcome: Extract<ResolveOutcome, { status: 'resolved' }> }) {
+  const year = typeof outcome.fields.year === 'string' && outcome.fields.year ? outcome.fields.year : null;
+  const parts = [
+    year ? t('options.library.rename.reasonYear', { year }) : null,
+    outcome.kind
+      ? t('options.library.rename.reasonKind', {
+          kind: t(KIND_KEYS[outcome.kind]),
+          source: t(
+            outcome.via === 'doi' ? 'options.library.rename.kindSourceCrossref' : 'options.library.rename.kindSourceAi',
+          ),
+        })
+      : null,
+  ].filter(Boolean);
+  return parts.length ? (
+    <span className="block text-text-muted" data-reason>
+      {parts.join(' · ')}
+    </span>
+  ) : null;
+}
+
 interface SummaryData {
   outcomes: JobOutcome[];
   stopped: RunStop | null;
   /** 같은 이름이 있어 번호를 붙인 것 */
   counted: number;
+  /** 다른 폴더로 옮긴 것 */
+  moved: number;
 }
 
 function Summary({ summary }: { summary: SummaryData }) {
@@ -525,7 +754,7 @@ function Summary({ summary }: { summary: SummaryData }) {
   const failed = summary.outcomes.filter((o) => !o.ok).length;
   return (
     <div role="status" className="flex flex-col gap-1 text-sm text-text" data-summary>
-      <p>{t('options.library.rename.summary', { done: done.length, counted, failed })}</p>
+      <p>{t('options.library.rename.summary', { done: done.length, moved: summary.moved, counted, failed })}</p>
       {summary.stopped ? <p className="text-danger">{t(STOPPED_KEYS[summary.stopped])}</p> : null}
     </div>
   );

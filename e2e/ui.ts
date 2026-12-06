@@ -446,7 +446,7 @@ async function checkFolderRename(
   await clickButton('Crossref 쓰기');
   if (
     !(await until(
-      "[...document.querySelectorAll('button')].some((e) => e.textContent === '고른 1개 이름 바꾸기')",
+      "[...document.querySelectorAll('button')].some((e) => e.textContent === '고른 1개 바꾸기')",
       '미리보기',
     ))
   )
@@ -477,7 +477,7 @@ async function checkFolderRename(
     options,
     `(async () => { const root = await (await navigator.storage.getDirectory()).getDirectoryHandle('e2e-library'); const w = await (await root.getFileHandle(${JSON.stringify(clash)}, { create: true })).createWritable(); await w.write('KEEP'); await w.close(); return true; })()`,
   );
-  await clickButton('고른 1개 이름 바꾸기');
+  await clickButton('고른 1개 바꾸기');
   if (!(await until("!!document.querySelector('[data-summary]')", '실행 결과'))) return;
   await shoot(options, 'options-library-rename-done');
   const listing = (await b.evalPage(

@@ -99,6 +99,8 @@ export interface ExtensionApi {
     onDeterminingFilename: {
       addListener(fn: (item: DownloadItemLike, suggest: (s?: FilenameSuggestion) => void) => boolean | void): void;
     };
+    /** 6.9 자동 보정(다운로드가 끝났는지) */
+    onChanged?: { addListener(fn: (delta: { id: number; state?: { current?: string } }) => void): void };
   };
   runtime: {
     id?: string;
@@ -142,7 +144,13 @@ export function needsAllowedSites(item: DownloadItemLike): boolean {
   return ![item.url, item.finalUrl, item.referrer].some((value) => Boolean(value) && isRegisteredSiteUrl(value));
 }
 
-export function startBackground(api: ExtensionApi, sides: Sides): void {
+/** 6.9: 이름 정하기 뒤(정하지 못한 PDF를 저장 폴더로)와 다운로드가 끝났을 때(자동 보정) */
+export interface DownloadHooks {
+  route(item: DownloadItemLike, suggestion: FilenameSuggestion | undefined): Promise<FilenameSuggestion | undefined>;
+  onChanged(delta: { id: number; state?: { current?: string } }): unknown;
+}
+
+export function startBackground(api: ExtensionApi, sides: Sides, hooks?: DownloadHooks): void {
   const allowedSitesReady = startAllowedSites(api as StorageApi);
   api.downloads.onDeterminingFilename.addListener((item, suggest) => {
     // 등록 사이트는 기다리지 않는다(기존 시간 그대로). 그 밖에는 워커가 막 깨어났을 때만 잠깐 기다린다.
@@ -151,6 +159,7 @@ export function startBackground(api: ExtensionApi, sides: Sides): void {
       : Promise.resolve();
     ready
       .then(() => decideFilename(item, sides))
+      .then((suggestion) => (hooks ? hooks.route(item, suggestion).catch(() => suggestion) : suggestion))
       .then((suggestion) => {
         try {
           suggest(suggestion);
@@ -160,6 +169,7 @@ export function startBackground(api: ExtensionApi, sides: Sides): void {
       });
     return true;
   });
+  if (hooks) api.downloads.onChanged?.addListener((delta) => void hooks.onChanged(delta));
   // 관문(발신자·페이로드 검사, 컨텍스트 신뢰 규칙)을 통과한 메시지만 접두사(paper-rename- / arch-report-)에 맞는
   // 한쪽에 넘긴다(PLAN.md S2, S9). 받지 않는 메시지는 조용히 무시한다.
   api.runtime.onMessage.addListener((message, sender, sendResponse) => {

@@ -152,6 +152,36 @@ describe('startBackground', () => {
     expect(suggest).toHaveBeenCalledWith({ filename: '논문.pdf', conflictAction: 'uniquify' });
   });
 
+  it('6.9: 이름을 정한 뒤 hooks.route가 마지막 제안을 정하고, 다운로드 변화는 hooks.onChanged로 간다', async () => {
+    const { api, listeners } = fakeApi();
+    let changed: ((delta: { id: number; state?: { current?: string } }) => void) | undefined;
+    api.downloads.onChanged = { addListener: (fn) => void (changed = fn) };
+    const route = vi.fn(async (_item: DownloadItemLike, suggestion: unknown) =>
+      suggestion ? (suggestion as never) : { filename: '논문/x.pdf', conflictAction: 'uniquify' as const },
+    );
+    const onChanged = vi.fn();
+    startBackground(api, { paper: side(), report: side() }, { route, onChanged });
+    const suggest = vi.fn();
+    listeners.determining!({ url: 'https://www.riss.kr/a.pdf', filename: 'x.pdf' }, suggest);
+    await vi.waitFor(() => expect(suggest).toHaveBeenCalledTimes(1));
+    expect(route).toHaveBeenCalledWith({ url: 'https://www.riss.kr/a.pdf', filename: 'x.pdf' }, undefined);
+    expect(suggest).toHaveBeenCalledWith({ filename: '논문/x.pdf', conflictAction: 'uniquify' });
+    changed!({ id: 3, state: { current: 'complete' } });
+    expect(onChanged).toHaveBeenCalledWith({ id: 3, state: { current: 'complete' } });
+  });
+
+  it('6.9: hooks.route가 실패하면 원래 제안을 쓴다', async () => {
+    const { api, listeners } = fakeApi();
+    startBackground(
+      api,
+      { paper: side(PAPER), report: side() },
+      { route: async () => Promise.reject(new Error('x')), onChanged: vi.fn() },
+    );
+    const suggest = vi.fn();
+    listeners.determining!({ url: 'https://www.riss.kr/a.pdf' }, suggest);
+    await vi.waitFor(() => expect(suggest).toHaveBeenCalledWith({ filename: '논문.pdf', conflictAction: 'uniquify' }));
+  });
+
   it('관문을 통과한 메시지만 접두사에 맞는 쪽에 넘기고 그쪽의 반환값(true면 비동기 응답)을 돌려준다', () => {
     const { api, listeners } = fakeApi();
     const paper = side();

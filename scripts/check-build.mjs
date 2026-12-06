@@ -154,5 +154,130 @@ check(
   '옵션 첫 로드 청크에 pdf.js 본체가 없다(분석할 때 불러온다)',
 );
 
+// 7.2(PLAN.md 16.2, docs/store/remote-code.md): 확장 파일 밖의 코드를 실행하지 않는다.
+// 1) manifest가 CSP를 바꾸지 않는다(크롬 기본 CSP가 eval·원격 스크립트를 막는다). 페이지를 밖에 내주거나 sandbox를 두지 않는다.
+check(!('content_security_policy' in manifest), 'manifest에 content_security_policy가 없다(크롬 기본 CSP)');
+check(!('sandbox' in manifest), 'manifest에 sandbox가 없다');
+check(!('web_accessible_resources' in manifest), 'manifest에 web_accessible_resources가 없다');
+// 2) HTML의 스크립트·스타일은 모두 확장 안의 파일(/로 시작)이다.
+for (const file of allFiles.filter((f) => f.endsWith('.html'))) {
+  const html = fs.readFileSync(path.join(OUT, file), 'utf8');
+  const refs = [...html.matchAll(/<(?:script|link)\b[^>]*?\b(?:src|href)="([^"]*)"/g)].map((m) => m[1]);
+  const inline = [...html.matchAll(/<script\b(?![^>]*\bsrc=)[^>]*>/g)].length;
+  check(
+    refs.length > 0 && refs.every((ref) => /^\/[^/]/.test(ref)) && inline === 0,
+    `${file}: 스크립트·스타일이 모두 확장 안 파일이고 인라인 스크립트가 없다(${refs.join(', ')})`,
+  );
+}
+// 3) 코드를 문자열·바이트에서 만들거나 다른 곳에서 불러오는 자리. 걸린 것은 모두 아래 표의 하나로 설명돼야 하고(주변 글로 알아본다),
+// 표의 개수와 정확히 같아야 한다(같은 라이브러리라도 새 자리가 생기면 사람이 다시 본다). 콘텐츠 스크립트에는 하나도 없어야 한다.
+const CODE_PATTERNS = [
+  ['eval', /\beval\s*\(/g],
+  ['Function 생성자', /\bnew\s+Function\b|\bFunction\s*\(|=\s*Function\s*[,;)]/g],
+  ['동적 import', /\bimport\s*\(/g],
+  ['importScripts', /\bimportScripts\b/g],
+  ['문자열 타이머', /\bset(?:Timeout|Interval)\s*\(\s*["'`]/g],
+  ['Worker', /\bnew\s+(?:Shared)?Worker\s*\(/g],
+  ['JS Blob', /type\s*:\s*[`"']text\/javascript/g],
+  ['WebAssembly', /\bWebAssembly\.(?:Module|Instance|instantiate|instantiateStreaming|compile|compileStreaming)\b/g],
+  ['script 요소', /createElement\s*\(\s*[`"']script[`"']\s*\)/g],
+  ['document.write', /\bdocument\.write(?:ln)?\s*\(/g],
+  ['executeScript', /\bexecuteScript\s*\(/g],
+];
+// [이름, 걸린 종류, 주변(앞뒤 200자)에 있어야 할 글, 개수, 걸려도 되는 파일]
+const KNOWN_CODE = [
+  [
+    'zod: eval이 되는지 시험(jitless라 부르지 않음)',
+    'Function 생성자',
+    /jitless\|\|.{0,160}try\{return Function\(``\),!0\}/,
+    2,
+  ],
+  ['zod: 빠른 검사 함수 만들기(jitless라 부르지 않음)', 'Function 생성자', /compile\(\)\{let e=Function,/, 2],
+  ['pdf.js 본체를 처음 쓸 때 불러옴(번들 파일)', '동적 import', /import\(`\.\/pdf-[\w-]+\.js`\)/, 1],
+  [
+    'pdf.js: 워커가 다른 출처일 때의 감싸기(워커는 번들 파일이라 쓰지 않음)',
+    '동적 import',
+    /let t=`await import\("\$\{new URL\(e,window\.location\)\.href\}"\);`/,
+    1,
+    'pdf',
+  ],
+  ['pdf.js: 워커 없이 돌 때 워커 파일 불러오기(번들 파일)', '동적 import', /await import\(this\.workerSrc\)/, 1, 'pdf'],
+  [
+    'pdf.js 워커: wasm 대체 파일(wasmUrl이 없어 쓰지 않음)',
+    '동적 import',
+    /`\$\{WasmImage\.#\w+\}\$\{this\._noWasmFilename\}`/,
+    1,
+    'worker',
+  ],
+  ['pdf.js: 워커·렌더러 띄우기(번들 파일)', 'Worker', /new Worker\(St\(e\),\{type:`module`\}\)/, 2, 'pdf'],
+  [
+    'pdf.js: 다른 출처 워커 감싸기(쓰지 않음)',
+    'JS Blob',
+    /await import\("\$\{new URL\(e,window\.location\)\.href\}"\);`;return URL\.createObjectURL\(new Blob/,
+    1,
+    'pdf',
+  ],
+  [
+    'pdf.js 워커: wasm 디코더(wasmUrl이 없어 쓰지 않음)',
+    'WebAssembly',
+    /qcms_bg\.wasm|-sASSERTIONS|FetchBinaryData/,
+    4,
+    'worker',
+  ],
+  [
+    'pdf.js 워커: PostScript 함수 wasm 컴파일(useWasm: false라 쓰지 않음)',
+    'WebAssembly',
+    /_makeWrapper|new WebAssembly\.Instance\(new WebAssembly\.Module\(n\),\w+\)\.exports/,
+    2,
+    'worker',
+  ],
+  [
+    'React DOM: <script> 자원 끌어올리기(화면에 script를 그리지 않아 쓰지 않음)',
+    'script 요소',
+    /\.head\.appendChild\(\w\)/,
+    3,
+  ],
+  [
+    'scripting.executeScript: 번들의 콘텐츠 스크립트 파일만',
+    'executeScript',
+    /executeScript\(\{target:\{tabId:[\w.]+(?:,allFrames:!0)?\},files:\[\w+\]\}\)/,
+    3,
+  ],
+];
+const KNOWN_FILE = {
+  pdf: (code) => code.includes('PDFWorker'),
+  worker: (code, file) => /^assets[\\/]pdf\.worker[^\\/]*\.mjs$/.test(file),
+};
+const seen = new Map();
+const unexplained = [];
+const contentFiles = new Set(contentScripts.flatMap((script) => script.js || []));
+for (const file of allFiles.filter((f) => /\.(?:m?js|html)$/.test(f))) {
+  const code = fs.readFileSync(path.join(OUT, file), 'utf8');
+  for (const [kind, pattern] of CODE_PATTERNS) {
+    for (const match of code.matchAll(pattern)) {
+      const around = code.slice(Math.max(0, match.index - 200), match.index + match[0].length + 200);
+      const known = contentFiles.has(file)
+        ? undefined
+        : KNOWN_CODE.find(
+            ([, k, context, , where]) =>
+              k === kind && context.test(around) && (!where || KNOWN_FILE[where](code, file)),
+          );
+      if (known) seen.set(known[0], (seen.get(known[0]) || 0) + 1);
+      else unexplained.push(`${file} [${kind}] …${around.slice(150, 300).replace(/\s+/g, ' ')}…`);
+    }
+  }
+}
+check(
+  unexplained.length === 0,
+  `코드를 만들거나 불러오는 자리가 모두 설명된다${unexplained.map((u) => `\n      ${u}`).join('')}`,
+);
+for (const [name, , , count] of KNOWN_CODE)
+  check((seen.get(name) || 0) === count, `${name}: ${seen.get(name) || 0}곳(기대 ${count})`);
+check(/jitless:!0/.test(backgroundCode), 'zod의 jitless를 켠다(백그라운드)');
+// 4) 난독화 도구를 쓰지 않는다(압축만 한다).
+const pkg = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+const deps = Object.keys({ ...pkg.dependencies, ...pkg.devDependencies });
+check(!deps.some((name) => /obfusc|jscrambler|jsfuck/i.test(name)), '난독화 도구가 의존성에 없다');
+
 console.log(`\n${failures.length ? 'FAIL' : 'PASS'}: 빌드 검사 ${failures.length}건 실패`);
 process.exit(failures.length ? 1 : 0);

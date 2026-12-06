@@ -95,6 +95,15 @@ describe('classifyByRules', () => {
     ).toMatchObject({ status: 'create', parentKey: '논문', name: '2024' });
   });
 
+  it('서지의 연도가 네 자리 연도 모양이 아니면 새 폴더를 만들지 않는다(폴더 탈출·이상한 이름 없음, 6.10)', () => {
+    for (const year of ['../2024', '2024/x', '..', '2024.', '12024', '2024년 봄']) {
+      expect(
+        classifyByRules(tree('논문', '논문/2022'), { dirPath: ['논문'], year }, { createYearFolders: true }),
+        year,
+      ).not.toMatchObject({ status: 'create' });
+    }
+  });
+
   it('주제 폴더에 있던 파일은 제안하되 기본으로 고르지 않는다', () => {
     expect(classifyByRules(folders, { dirPath: ['고고학'], year: '2024', kind: 'article' })).toMatchObject({
       status: 'move',

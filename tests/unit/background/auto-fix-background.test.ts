@@ -108,6 +108,12 @@ describe('route', () => {
     expect(await setup().fix.route({ ...ITEM, url: 'https://example.org/x.pdf' }, undefined)).toBeUndefined();
   });
 
+  it('저장 폴더에 상위 폴더 조각이 있으면 크롬에 넘기지 않는다(마지막 검사, 6.10)', async () => {
+    const { fix, session } = setup({ downloadFolder: '../논문' });
+    expect(await fix.route(ITEM, undefined)).toBeUndefined();
+    expect(session.items[AUTO_FIX_PENDING_KEY]).toBeUndefined();
+  });
+
   it('오래 끝나지 않은 맡은 것은 잊는다', async () => {
     let now = 1000;
     const { fix, session } = setup({ clock: () => now });

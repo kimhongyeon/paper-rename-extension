@@ -68,6 +68,12 @@ describe('routedFilename', () => {
     expect(routedFilename(' a\\b ', { ...pdf, filename: '/Users/x/Downloads/v.pdf' })).toBe('a/b/v.pdf');
   });
 
+  it('크롬이 정한 이름에서 마지막 조각만 쓴다(폴더 탈출 없음, 6.10)', () => {
+    expect(routedFilename('논문', { ...pdf, filename: '../../x.pdf' })).toBe('논문/x.pdf');
+    expect(routedFilename('논문', { ...pdf, filename: 'C:\\Users\\a\\..\\y.pdf' })).toBe('논문/y.pdf');
+    expect(routedFilename('논문', { ...pdf, filename: '/d/..' })).toBeNull();
+  });
+
   it('리퍼러가 등록 사이트여도 맡는다', () => {
     expect(
       routedFilename('논문', {

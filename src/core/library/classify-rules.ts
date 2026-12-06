@@ -117,7 +117,8 @@ export function classifyByRules(
   const best = deepest[0];
 
   // 새 연도 폴더: 맞는 폴더(없으면 고른 폴더) 아래에 연도 폴더가 이미 있는데 이 연도만 없을 때
-  if (options.createYearFolders && item.year) {
+  // 새 폴더 이름은 서지에서 온 값이다: 네 자리 연도 모양일 때만 만든다(구분자·상위 폴더 같은 이름이 폴더 이름이 되지 않게)
+  if (options.createYearFolders && item.year && /^(?:19|20)\d{2}$/.test(item.year)) {
     const base = best?.dirPath ?? (stayable ? item.dirPath : []);
     const baseKey = base.join('/');
     const hasYear = (segments: Segment[]) => segments.some((segment) => segment.kind === 'year');

@@ -255,6 +255,49 @@ async function main() {
       'AI 탭: 내장 모델·외부 모델 연결',
     );
     await shootBoth(options, 'options-ai');
+    // 6.6b: 사용 한도 칸. 실제 서비스 워커의 IndexedDB 사용 기록을 읽고(외부 호출이 없어 0), 고친 한도가 local에 저장된다
+    check(
+      (await optionText()).includes('외부 AI 사용 한도') && (await optionText()).includes('0 사용'),
+      'AI 탭: 사용 한도 칸(사용량 0)',
+    );
+    await b.evalPage(
+      options,
+      `(() => {
+        const input = document.querySelector('[aria-label="최근 1시간 호출 수 한도"]');
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, '30');
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        [...document.querySelectorAll('button')].find((e) => e.textContent === '한도 저장').click();
+        return true;
+      })()`,
+    );
+    await sleep(500);
+    const savedUsage = await b.evalPage(
+      options,
+      "chrome.storage.local.get('llmUsageLimits').then((r) => r.llmUsageLimits)",
+    );
+    check(
+      savedUsage?.limits?.calls?.hour === 30 &&
+        savedUsage?.limits?.calls?.day === 300 &&
+        savedUsage?.retentionDays === 7,
+      `사용 한도: 저장하면 local에 들어간다 (${JSON.stringify(savedUsage?.limits?.calls)})`,
+    );
+    check((await optionText()).includes('한도를 저장했습니다.'), '사용 한도: 저장 알림');
+    const usageStatus = await b.evalPage(options, "chrome.runtime.sendMessage({ type: 'llm-usage-status' })");
+    check(
+      usageStatus?.ok === true &&
+        usageStatus.status.settings.limits.calls.hour === 30 &&
+        usageStatus.status.totals.day.calls === 0 &&
+        usageStatus.status.block === null,
+      `사용 한도: 백그라운드가 새 한도를 읽고 기록은 비었다 (${JSON.stringify(usageStatus?.status?.totals?.day)})`,
+    );
+    const badUsage = await b.evalPage(
+      options,
+      `chrome.runtime.sendMessage({ type: 'llm-usage-save', settings: { limits: { calls: { hour: null, day: 300 }, input: { hour: null, day: null }, output: { hour: null, day: null }, cache: { hour: null, day: null } }, retentionDays: 7 } })`,
+    );
+    check(
+      badUsage?.ok === false && badUsage.reason === 'bad-limit' && badUsage.problem?.metric === 'calls',
+      `사용 한도: 호출 수를 비운 값은 백그라운드가 거절한다 (${JSON.stringify(badUsage)})`,
+    );
     // 6.2: 폴더 정리 탭. 선택 창은 자동화할 수 없어(12.1 결과) 실제 핸들(OPFS)을 같은 IndexedDB에 넣어 상태를 본다.
     // 실제 크롬에서 핸들이 IndexedDB를 거쳐도 쓸 수 있는지, 서비스 워커가 같은 DB에서 읽는지도 본다.
     await clickOption('폴더 정리');

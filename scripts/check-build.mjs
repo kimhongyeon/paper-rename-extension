@@ -185,6 +185,7 @@ const CODE_PATTERNS = [
   ['executeScript', /\bexecuteScript\s*\(/g],
 ];
 // [이름, 걸린 종류, 주변(앞뒤 200자)에 있어야 할 글, 개수, 걸려도 되는 파일]
+// 빌드가 줄인 이름은 [\w$]+로 둔다(다른 곳을 고치면 바뀐다). pdf.js 워커는 pdf.js가 줄여 내보낸 파일이라 그 판에서는 이름이 그대로다.
 const KNOWN_CODE = [
   [
     'zod: eval이 되는지 시험(jitless라 부르지 않음)',
@@ -192,12 +193,17 @@ const KNOWN_CODE = [
     /jitless\|\|.{0,160}try\{return Function\(``\),!0\}/,
     2,
   ],
-  ['zod: 빠른 검사 함수 만들기(jitless라 부르지 않음)', 'Function 생성자', /compile\(\)\{let e=Function,/, 2],
+  [
+    'zod: 빠른 검사 함수 만들기(jitless라 부르지 않음)',
+    'Function 생성자',
+    /compile\(\)\{let ([\w$]+)=Function,[^;]{0,80};return new \1\(/,
+    2,
+  ],
   ['pdf.js 본체를 처음 쓸 때 불러옴(번들 파일)', '동적 import', /import\(`\.\/pdf-[\w-]+\.js`\)/, 1],
   [
     'pdf.js: 워커가 다른 출처일 때의 감싸기(워커는 번들 파일이라 쓰지 않음)',
     '동적 import',
-    /let t=`await import\("\$\{new URL\(e,window\.location\)\.href\}"\);`/,
+    /let [\w$]+=`await import\("\$\{new URL\([\w$]+,window\.location\)\.href\}"\);`/,
     1,
     'pdf',
   ],
@@ -209,11 +215,11 @@ const KNOWN_CODE = [
     1,
     'worker',
   ],
-  ['pdf.js: 워커·렌더러 띄우기(번들 파일)', 'Worker', /new Worker\(St\(e\),\{type:`module`\}\)/, 2, 'pdf'],
+  ['pdf.js: 워커·렌더러 띄우기(번들 파일)', 'Worker', /new Worker\([\w$]+\([\w$]+\),\{type:`module`\}\)/, 2, 'pdf'],
   [
     'pdf.js: 다른 출처 워커 감싸기(쓰지 않음)',
     'JS Blob',
-    /await import\("\$\{new URL\(e,window\.location\)\.href\}"\);`;return URL\.createObjectURL\(new Blob/,
+    /await import\("\$\{new URL\([\w$]+,window\.location\)\.href\}"\);`;return URL\.createObjectURL\(new Blob/,
     1,
     'pdf',
   ],
@@ -234,13 +240,13 @@ const KNOWN_CODE = [
   [
     'React DOM: <script> 자원 끌어올리기(화면에 script를 그리지 않아 쓰지 않음)',
     'script 요소',
-    /\.head\.appendChild\(\w\)/,
+    /\.head\.appendChild\([\w$]+\)/,
     3,
   ],
   [
     'scripting.executeScript: 번들의 콘텐츠 스크립트 파일만',
     'executeScript',
-    /executeScript\(\{target:\{tabId:[\w.]+(?:,allFrames:!0)?\},files:\[\w+\]\}\)/,
+    /executeScript\(\{target:\{tabId:[\w$.]+(?:,allFrames:!0)?\},files:\[[\w$]+\]\}\)/,
     3,
   ],
 ];
@@ -274,6 +280,19 @@ check(
 for (const [name, , , count] of KNOWN_CODE)
   check((seen.get(name) || 0) === count, `${name}: ${seen.get(name) || 0}곳(기대 ${count})`);
 check(/jitless:!0/.test(backgroundCode), 'zod의 jitless를 켠다(백그라운드)');
+// 화면(HTML)마다: 불러오는 청크에 zod의 시험이 있으면 같은 청크들 안에서 jitless도 켠다(번들러가 진입점의 import를 빼지 않았다)
+const ZOD_PROBE = 'try{return Function(``),!0}';
+for (const file of allFiles.filter((f) => f.endsWith('.html'))) {
+  const html = fs.readFileSync(path.join(OUT, file), 'utf8');
+  const chunks = [...html.matchAll(/(?:src|href)="\/([^"]+\.js)"/g)].map((m) =>
+    fs.readFileSync(path.join(OUT, m[1]), 'utf8'),
+  );
+  if (chunks.some((code) => code.includes(ZOD_PROBE)))
+    check(
+      chunks.some((code) => code.includes('jitless:!0')),
+      `${file}: zod를 쓰는 화면이 jitless를 켠다`,
+    );
+}
 // 4) 난독화 도구를 쓰지 않는다(압축만 한다).
 const pkg = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 const deps = Object.keys({ ...pkg.dependencies, ...pkg.devDependencies });

@@ -1,5 +1,6 @@
 // 6.9(PLAN.md 12.5, V32 (가)): 서비스 워커가 보낸 이름의 파일을 고른 폴더에서 직접 열어 pdf.js로 읽는다.
 // 이 종류의 메시지만 받고, 탭에서 온 것(콘텐츠 스크립트)·다른 확장에서 온 것은 받지 않는다.
+import '../../core/config/zod-jitless';
 import { browser } from 'wxt/browser';
 import { createFolderStore } from '../../core/library/folder-store';
 import { createOffscreenPdfHandler, isOffscreenPdfRequest } from '../../core/library/offscreen-pdf';

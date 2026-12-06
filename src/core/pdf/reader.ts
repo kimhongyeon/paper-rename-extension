@@ -58,7 +58,12 @@ const record = (v: unknown): Record<string, unknown> =>
   v && typeof v === 'object' ? (v as Record<string, unknown>) : {};
 const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : v === undefined || v === null ? [] : [v]);
 
-/** 문서 열기 옵션: 글꼴을 페이지에 올리지 않고(글자 추출만), XFA·스크립트는 쓰지 않는다. */
+/**
+ * 문서 열기 옵션: 글꼴을 페이지에 올리지 않고(글자 추출만), XFA·스크립트는 쓰지 않는다.
+ * 7.2: WebAssembly도 쓰지 않는다(useWasm: false). pdf.js는 PDF 안의 PostScript 함수를 그 자리에서 wasm으로 컴파일해 돌리려 하는데,
+ * 이는 확장 파일에 없는 코드를 실행하는 것이다(크롬 웹 스토어는 원격 코드에 WASM을 넣는다). 끄면 pdf.js가 같은 함수를 JS로 계산한다.
+ * wasm 디코더(openjpeg·qcms 등)는 wasmUrl을 주지 않아 원래 쓰이지 않는다(docs/store/remote-code.md).
+ */
 export function documentParams(
   bytes: Uint8Array,
   opts: Pick<PdfReadOptions, 'cMapUrl' | 'worker'>,
@@ -69,6 +74,7 @@ export function documentParams(
     enableXfa: false,
     disableFontFace: true,
     isOffscreenCanvasSupported: false,
+    useWasm: false,
     stopAtErrors: false,
     verbosity: 0,
     ...(opts.cMapUrl ? { cMapUrl: opts.cMapUrl, cMapPacked: true } : {}),

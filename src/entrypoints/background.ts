@@ -1,3 +1,4 @@
+import '../core/config/zod-jitless';
 import { defineBackground } from '#imports';
 import { browser } from 'wxt/browser';
 import { createActionState, startBackground, type ExtensionApi } from '../core/background/start';

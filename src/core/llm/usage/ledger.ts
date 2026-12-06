@@ -96,7 +96,10 @@ export interface UsageStatus {
   totals: UsageTotals;
   /** 제공자마다 나눈 합계 */
   byProvider: Record<string, UsageTotals>;
-  /** 지금 보통 크기의 호출(입력 0, 출력 예약)을 하면 막히는지 */
+  /**
+   * 막혀 있는지: 최근에 실제로 막힌 호출이 아직 막혀 있으면 그것(큰 호출은 다시 쓸 시각이 더 늦거나 없다),
+   * 아니면 보통 크기의 호출(입력 0, 출력 예약)을 해 보면 막히는지
+   */
   block: QuotaBlock | null;
 }
 
@@ -119,6 +122,11 @@ export function createUsageGate(deps: {
 }): UsageGate {
   const now = deps.now ?? Date.now;
   let line: Promise<unknown> = Promise.resolve();
+  /** 마지막으로 막힌 호출과 그 칸에 필요했던 양(메모리에만. 서비스 워커가 다시 뜨면 보통 크기 확인으로 돌아간다) */
+  let last: { block: QuotaBlock; need: number } | null = null;
+  /** 한도를 바꾸지 않았고 다시 쓸 시각이 아직 오지 않았으면 그대로 막혀 있다 */
+  const stillBlocked = (block: QuotaBlock, settings: UsageSettings, at: number) =>
+    settings.limits[block.metric][block.window] === block.limit && (block.retryAt === null || block.retryAt > at);
   /** 확인과 예약을 한 줄로(line은 늘 성공으로 끝나므로 앞의 것이 실패해도 다음은 돈다) */
   const queued = <T>(work: () => Promise<T>): Promise<T> => {
     const next = line.then(work);
@@ -144,7 +152,12 @@ export function createUsageGate(deps: {
           return { ok: false, reason: 'ledger' };
         }
         const block = checkQuota(entries, settings.limits, call.amount, at);
-        if (block) return { ok: false, block };
+        if (block) {
+          last = { block, need: call.amount[block.metric] };
+          return { ok: false, block };
+        }
+        // 막혔던 것만큼 큰 호출이 지나가면 그 막힘은 끝났다
+        if (last && call.amount[last.block.metric] >= last.need) last = null;
         const entry: UsageEntry = {
           at,
           provider: call.provider,
@@ -188,10 +201,16 @@ export function createUsageGate(deps: {
         settings,
         totals: usageTotals(entries, at),
         byProvider,
-        block: checkQuota(entries, settings.limits, { calls: 1, input: 0, output: OUTPUT_RESERVE, cache: 0 }, at),
+        block:
+          (last && stillBlocked(last.block, settings, at) ? last.block : null) ??
+          checkQuota(entries, settings.limits, { calls: 1, input: 0, output: OUTPUT_RESERVE, cache: 0 }, at),
       };
     },
 
-    clear: () => queued(() => deps.ledger.clear()),
+    clear: () =>
+      queued(() => {
+        last = null;
+        return deps.ledger.clear();
+      }),
   };
 }

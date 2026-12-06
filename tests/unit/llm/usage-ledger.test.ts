@@ -116,4 +116,49 @@ describe('사용 한도 관문', () => {
     expect(await ledger.since(0)).toEqual([]);
     expect((await gate.status()).block).toBeNull();
   });
+
+  describe('상태의 막힘은 실제로 막힌 호출을 따른다(보통 크기 확인은 큰 호출을 놓친다)', () => {
+    const inputLimit = (hour: number): UsageSettings => ({
+      ...DEFAULT_USAGE_SETTINGS,
+      limits: { ...DEFAULT_USAGE_SETTINGS.limits, input: { hour, day: null } },
+    });
+
+    it('혼자 한도보다 큰 호출이 막히면 상태도 막힘(다시 쓸 시각 없음). 작은 호출이 지나가도, 한도를 바꾸면 풀림', async () => {
+      let settings = inputLimit(1000);
+      const ledger = createUsageLedger(new IDBFactory(), IDBKeyRange);
+      const gate = createUsageGate({ ledger, settings: async () => settings, now: () => 1_800_000_000_000 });
+      expect(await gate.reserve(call('pdf-bib', 5000))).toMatchObject({ ok: false, block: { retryAt: null } });
+      expect((await gate.status()).block).toMatchObject({ metric: 'input', window: 'hour', retryAt: null });
+      expect((await gate.reserve(call('ping', 100))).ok).toBe(true);
+      expect((await gate.status()).block).toMatchObject({ metric: 'input', retryAt: null });
+      settings = inputLimit(10_000);
+      expect((await gate.status()).block).toBeNull();
+    });
+
+    it('다시 쓸 시각이 지나면 보통 크기 확인으로 돌아간다. 지우면 잊는다', async () => {
+      const { gate, advance } = setup(inputLimit(1000));
+      expect((await gate.reserve(call('a', 800))).ok).toBe(true);
+      const blocked = await gate.reserve(call('b', 600));
+      expect(blocked).toMatchObject({ ok: false, block: { metric: 'input', retryAt: expect.any(Number) } });
+      expect((await gate.status()).block).toMatchObject({ metric: 'input' });
+      advance(3_600_000);
+      expect((await gate.status()).block).toBeNull();
+      await gate.reserve(call('c', 800));
+      await gate.reserve(call('d', 600));
+      await gate.clear();
+      expect((await gate.status()).block).toBeNull();
+    });
+
+    it('막혔던 만큼 큰 호출이 지나가면 막힘이 끝난다(정산으로 실제 사용량이 줄어든 경우)', async () => {
+      const { gate } = setup(inputLimit(1000));
+      const first = await gate.reserve(call('a', 600));
+      expect((await gate.reserve(call('b', 600))).ok).toBe(false);
+      if (!first.ok) throw new Error('first');
+      await gate.settle(first.reservation, { input: 100, output: 10, cacheRead: 0, cacheWrite: 0 }, true);
+      expect((await gate.reserve(call('c', 100))).ok).toBe(true);
+      expect((await gate.status()).block).toMatchObject({ metric: 'input' });
+      expect((await gate.reserve(call('d', 600))).ok).toBe(true);
+      expect((await gate.status()).block).toBeNull();
+    });
+  });
 });

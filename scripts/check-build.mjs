@@ -121,6 +121,18 @@ for (const file of ['pdfjs/cmaps/UniKS-UCS2-H.bcmap', 'pdfjs/cmaps/Adobe-Korea1-
 check(!fs.existsSync(path.join(OUT, 'pdf-check.html')), 'e2e 전용 화면(pdf-check.html)이 운영 빌드에 없다');
 const allFiles = fs.readdirSync(OUT, { recursive: true }).map(String);
 check(!allFiles.some((f) => f.endsWith('.wasm')), 'wasm 파일이 없다');
+// 6.5: 옵션의 폴더 정리가 pdf.js를 쓰므로 워커 파일이 운영 빌드에 있다. pdf.js 본체는 처음 분석할 때 불러온다(옵션 첫 로드에 넣지 않음).
+check(
+  allFiles.some((f) => /^assets[\\/]pdf\.worker[^\\/]*\.mjs$/.test(f)),
+  'pdf.js 워커 파일이 운영 빌드에 있다(폴더 정리, 6.5)',
+);
+const optionsEntry = fs
+  .readFileSync(path.join(OUT, 'options.html'), 'utf8')
+  .match(/src="\/(chunks\/options-[^"]+\.js)"/)?.[1];
+check(
+  Boolean(optionsEntry) && !fs.readFileSync(path.join(OUT, optionsEntry), 'utf8').includes('pdfjsLib'),
+  '옵션 첫 로드 청크에 pdf.js 본체가 없다(분석할 때 불러온다)',
+);
 
 console.log(`\n${failures.length ? 'FAIL' : 'PASS'}: 빌드 검사 ${failures.length}건 실패`);
 process.exit(failures.length ? 1 : 0);

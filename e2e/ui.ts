@@ -296,6 +296,7 @@ async function main() {
       '폴더 정리: 시작 때도 권한이 있던 폴더는 유지됨',
     );
     await shootBoth(options, 'options-library');
+    await checkFolderRename(b, options, check);
     await b.evalPage(
       options,
       "[...document.querySelectorAll('button')].find((e) => e.textContent === '연결 끊기').click()",
@@ -322,6 +323,181 @@ async function main() {
   await checkEnglish(check);
   console.log(`\n${failures.length ? 'FAIL' : 'PASS'}: 화면 확인 ${failures.length}건 실패`);
   process.exit(failures.length ? 1 : 0);
+}
+// 6.5(PLAN.md 12.4): 폴더 정리의 이름 바꾸기를 실제 크롬에서. 고른 폴더는 OPFS 핸들(선택 창은 자동화할 수 없다). Crossref는
+// 이 화면의 요청을 가로채 가짜 답을 준다(실제 api.crossref.org를 부르지 않는다. 보낸 주소에 DOI만 있는지 본다). 모델은 없다.
+// 찾기(하위 폴더) → 분석 → Crossref 허락을 한 번 묻기 → 외부 모델 필요 알림 → 미리보기 → 미리보기 뒤에 같은 이름(대소문자 다름)을
+// 만들어 두고 실행 → 덮어쓰지 않고 (2) → OPFS에서 결과를 읽는다.
+async function checkFolderRename(b: Browser, options: Page, check: (ok: unknown, message: string) => void) {
+  const crossrefUrls: string[] = [];
+  b.cdp.on((msg: Json) => {
+    if (msg.sessionId !== options.sessionId || msg.method !== 'Fetch.requestPaused') return;
+    crossrefUrls.push(msg.params.request.url);
+    const body = JSON.stringify({
+      message: {
+        title: ['Sediment transport on the west coast of Korea'],
+        author: [{ given: 'Gil-dong', family: 'Hong' }],
+        'container-title': ['Journal of Coastal Studies'],
+        issued: { 'date-parts': [[2024]] },
+      },
+    });
+    void b.cdp.send(
+      'Fetch.fulfillRequest',
+      {
+        requestId: msg.params.requestId,
+        responseCode: 200,
+        responseHeaders: [
+          { name: 'Content-Type', value: 'application/json' },
+          { name: 'Access-Control-Allow-Origin', value: '*' },
+        ],
+        body: Buffer.from(body).toString('base64'),
+      },
+      options.sessionId,
+    );
+  });
+  await b.cdp.send('Fetch.enable', { patterns: [{ urlPattern: 'https://api.crossref.org/*' }] }, options.sessionId);
+  const filler = Array.from({ length: 4 }, (_, i) => ({
+    text: 'Coastal sediment transport modelling and field data',
+    x: 72,
+    y: 700 - i * 16,
+  }));
+  const files: Record<string, string> = {
+    'paper-doi.pdf': Buffer.from(
+      buildPdf({
+        pages: [
+          {
+            texts: [
+              { text: 'Sediment Transport on the', x: 72, y: 780 },
+              { text: 'West Coast of Korea', x: 72, y: 764 },
+              { text: 'DOI: 10.5555/e2e.rename', x: 72, y: 748 },
+              ...filler,
+            ],
+          },
+        ],
+      }),
+    ).toString('base64'),
+    'scans/scan.pdf': Buffer.from(buildPdf({ pages: [{ image: true }] })).toString('base64'),
+  };
+  const seeded = await b.evalPage(
+    options,
+    `(async () => {
+      const files = ${JSON.stringify(files)};
+      const root = await (await navigator.storage.getDirectory()).getDirectoryHandle('e2e-library', { create: true });
+      for (const [path, base64] of Object.entries(files)) {
+        const parts = path.split('/');
+        const name = parts.pop();
+        let dir = root;
+        for (const part of parts) dir = await dir.getDirectoryHandle(part, { create: true });
+        const writable = await (await dir.getFileHandle(name, { create: true })).createWritable();
+        await writable.write(Uint8Array.from(atob(base64), (c) => c.charCodeAt(0)));
+        await writable.close();
+      }
+      return true;
+    })()`,
+  );
+  check(seeded === true, '이름 바꾸기: OPFS 폴더에 PDF를 넣는다(하위 폴더 포함)');
+  const until = async (expression: string, label: string, ms = 20000) => {
+    const end = Date.now() + ms;
+    while (Date.now() < end) {
+      if (await b.evalPage(options, expression)) return true;
+      await sleep(200);
+    }
+    check(false, `이름 바꾸기: ${label} (시간 초과)`);
+    return false;
+  };
+  const clickButton = (text: string) =>
+    b.evalPage(
+      options,
+      `(() => { const e = [...document.querySelectorAll('button')].find((x) => x.textContent === ${JSON.stringify(text)}); if (e) e.click(); return !!e; })()`,
+    );
+  check(
+    await b.evalPage(
+      options,
+      "document.querySelector('[data-notice=transfer]')?.textContent.includes('api.crossref.org')",
+    ),
+    '이름 바꾸기: 분석 전에 전송 알림',
+  );
+  check(await clickButton('PDF 찾고 분석하기'), '이름 바꾸기: 분석 단추');
+  if (!(await until("!!document.querySelector('[data-ask=crossref]')", 'Crossref 허락을 묻는다'))) return;
+  check(
+    await b.evalPage(
+      options,
+      "document.querySelector('[data-ask=crossref]').textContent.includes('DOI가 있는 파일이 1개') && document.querySelectorAll('[data-ask=crossref]').length === 1",
+    ),
+    '이름 바꾸기: 허락은 한 번(파일 수와 함께)',
+  );
+  check(crossrefUrls.length === 0, '이름 바꾸기: 허락 전에는 Crossref에 묻지 않는다');
+  check(
+    await b.evalPage(options, 'document.querySelector(\'[data-row="scans/scan.pdf"] [data-source]\')?.dataset.source'),
+    '이름 바꾸기: 하위 폴더의 스캔본도 찾았다',
+  );
+  check(
+    (await b.evalPage(
+      options,
+      'document.querySelector(\'[data-row="scans/scan.pdf"] [data-source]\')?.dataset.source',
+    )) === 'needs-external-model' && (await b.evalPage(options, "!!document.querySelector('[data-ask=external]')")),
+    '이름 바꾸기: 스캔본은 외부 모델 필요(한 번 알림)',
+  );
+  await clickButton('Crossref 쓰기');
+  if (
+    !(await until(
+      "[...document.querySelectorAll('button')].some((e) => e.textContent === '고른 1개 이름 바꾸기')",
+      '미리보기',
+    ))
+  )
+    return;
+  check(
+    crossrefUrls.length === 1 && crossrefUrls[0] === 'https://api.crossref.org/works/10.5555%2Fe2e.rename',
+    `이름 바꾸기: Crossref에는 DOI만 보냈다 ${JSON.stringify(crossrefUrls)}`,
+  );
+  const proposed = (await b.evalPage(
+    options,
+    'document.querySelector(\'[data-row="paper-doi.pdf"] input[aria-label$="새 이름"]\')?.value',
+  )) as string;
+  check(
+    typeof proposed === 'string' && proposed.includes('Sediment transport') && proposed.endsWith('.pdf'),
+    `이름 바꾸기: 다운로드와 같은 양식의 새 이름 (${proposed})`,
+  );
+  check(
+    await b.evalPage(
+      options,
+      "document.querySelector('[data-row=\"paper-doi.pdf\"] [data-source]')?.textContent.includes('Crossref(DOI)')",
+    ),
+    '이름 바꾸기: 근거 Crossref(DOI)',
+  );
+  // 미리보기 뒤에 같은 이름(대문자)이 생겼다: 실행 직전에 다시 읽어 덮어쓰지 않아야 한다
+  const clash = proposed.toUpperCase().replace(/\.PDF$/, '.pdf');
+  await b.evalPage(
+    options,
+    `(async () => { const root = await (await navigator.storage.getDirectory()).getDirectoryHandle('e2e-library'); const w = await (await root.getFileHandle(${JSON.stringify(clash)}, { create: true })).createWritable(); await w.write('KEEP'); await w.close(); return true; })()`,
+  );
+  await clickButton('고른 1개 이름 바꾸기');
+  if (!(await until("!!document.querySelector('[data-summary]')", '실행 결과'))) return;
+  const listing = (await b.evalPage(
+    options,
+    `(async () => {
+      const root = await (await navigator.storage.getDirectory()).getDirectoryHandle('e2e-library');
+      const names = [];
+      for await (const [name] of root.entries()) names.push(name);
+      const keep = await (await (await root.getFileHandle(${JSON.stringify(clash)})).getFile()).text();
+      return { names: names.sort(), keep };
+    })()`,
+  )) as { names: string[]; keep: string };
+  // OPFS는 대소문자를 가린다(APFS와 다르다): 대문자 이름과 겹치지 않아도 우리 규칙은 같은 이름으로 보고 (2)를 붙인다
+  const expected = proposed.replace(/\.pdf$/, ' (2).pdf');
+  check(
+    listing.keep === 'KEEP' && listing.names.includes(expected) && !listing.names.includes('paper-doi.pdf'),
+    `이름 바꾸기: 덮어쓰지 않고 (2), 원래 이름은 없다 ${JSON.stringify(listing)}`,
+  );
+  const journal = await b.evalPage(
+    options,
+    "new Promise((ok) => { const r = indexedDB.open('paper-rename-library'); r.onsuccess = () => { const g = r.result.transaction('journal').objectStore('journal').getAll(); g.onsuccess = () => { ok(g.result.map((e) => [e.state, e.from, e.to])); r.result.close(); }; }; })",
+  );
+  check(
+    JSON.stringify(journal) === JSON.stringify([['done', 'paper-doi.pdf', expected]]),
+    `이름 바꾸기: 기록(되돌리기용) ${JSON.stringify(journal)}`,
+  );
+  await b.cdp.send('Fetch.disable', {}, options.sessionId);
 }
 // 6.3: 번들한 pdf.js(워커·CMap 자원)가 확장 화면에서 도는지 e2e 빌드 전용 화면(pdf-check.html)에서 본다.
 // 글·DOI·스캔본 판정, 미리 정의된 CMap 한글(자원을 확장에서 읽어야 나온다), 첫 쪽 그림, 콘솔·CSP 오류, 확장 밖 요청이 없는지.

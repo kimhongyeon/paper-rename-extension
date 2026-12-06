@@ -645,6 +645,55 @@ async function checkFolderRename(
       ),
     `이름 바꾸기: 기록(되돌리기용) ${JSON.stringify(journal)}`,
   );
+  // 6.8: 되돌리기. 원래 이름 하나(report-doi.pdf)에 그 사이 다른 파일을 만들어 두고 되돌린다 → 덮어쓰지 않고 (2),
+  // 옮긴 논문은 고른 폴더의 원래 이름으로, 기록이 비고 표를 비운다.
+  if (!(await until("!!document.querySelector('[data-undo-latest]')", '되돌리기 단추'))) return;
+  await b.evalPage(
+    options,
+    `(async () => {
+      const root = await (await navigator.storage.getDirectory()).getDirectoryHandle('e2e-library');
+      const w = await (await root.getFileHandle('report-doi.pdf', { create: true })).createWritable();
+      await w.write('LATE');
+      await w.close();
+      return true;
+    })()`,
+  );
+  check(await clickButton('이 실행 되돌리기'), '되돌리기: 최근 실행의 단추');
+  if (!(await until("!!document.querySelector('[data-undo-result]')", '되돌리기 결과'))) return;
+  await shoot(options, 'options-library-undo-done');
+  const undone = (await b.evalPage(
+    options,
+    `(async () => {
+      const root = await (await navigator.storage.getDirectory()).getDirectoryHandle('e2e-library');
+      const dest = await (await root.getDirectoryHandle('논문')).getDirectoryHandle('2024');
+      const list = async (dir) => { const names = []; for await (const [name] of dir.entries()) names.push(name); return names.sort(); };
+      const read = async (dir, name) => (await (await dir.getFileHandle(name)).getFile()).text();
+      return {
+        names: await list(root),
+        dest: await list(dest),
+        late: await read(root, 'report-doi.pdf'),
+        rows: document.querySelectorAll('[data-row]').length,
+        lines: [...document.querySelectorAll('[data-undo-line]')].map((e) => e.getAttribute('data-undo-line')),
+      };
+    })()`,
+  )) as { names: string[]; dest: string[]; late: string; rows: number; lines: string[] };
+  check(
+    undone.names.includes('paper-doi.pdf') &&
+      !undone.dest.includes(expected) &&
+      undone.dest.includes(clash) &&
+      undone.late === 'LATE' &&
+      undone.names.includes('report-doi (2).pdf') &&
+      !undone.names.includes(expectedReport) &&
+      undone.lines.length === 2 &&
+      undone.lines.every((line) => line === 'restored') &&
+      undone.rows === 0,
+    `되돌리기: 원래 폴더·이름으로, 그 사이 생긴 같은 이름은 덮어쓰지 않고 (2), 표를 비움 ${JSON.stringify(undone)}`,
+  );
+  const left = await b.evalPage(
+    options,
+    "new Promise((ok) => { const r = indexedDB.open('paper-rename-library'); r.onsuccess = () => { const g = r.result.transaction('journal').objectStore('journal').count(); g.onsuccess = () => { ok(g.result); r.result.close(); }; }; })",
+  );
+  check(left === 0, `되돌리기: 기록이 빈다 (${JSON.stringify(left)})`);
   await b.cdp.send('Fetch.disable', {}, options.sessionId);
 }
 // 6.3: 번들한 pdf.js(워커·CMap 자원)가 확장 화면에서 도는지 e2e 빌드 전용 화면(pdf-check.html)에서 본다.

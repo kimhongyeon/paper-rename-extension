@@ -69,12 +69,14 @@ export interface PlanItem {
   dirKey: string;
   /** 디스크에 있는 지금 이름 */
   current: string;
-  /** 바꾸고 싶은 이름(정리한 뒤). null이면 바꾸지 않는다 */
+  /** 바꾸고 싶은 이름(정리한 뒤). null이면 바꾸지도 옮기지도 않는다(옮기기만 하려면 지금 이름을 넣는다) */
   desired: string | null;
+  /** 옮길 폴더(6.6). dirKey와 다를 때만 옮긴다 */
+  toKey?: string;
 }
 
 export type PlannedName =
-  | { id: string; status: 'rename'; name: string; counter: boolean }
+  | { id: string; status: 'rename'; name: string; counter: boolean; toKey?: string }
   | { id: string; status: 'unchanged' }
   | { id: string; status: 'skip' };
 
@@ -82,6 +84,7 @@ export type PlannedName =
  * 묶음 미리보기: 폴더마다 지금 있는 모든 이름 + 앞 줄에서 정한 새 이름과 겹치지 않게 한다(자기 지금 이름은 뺀다).
  * 실행은 여기서 정한 이름을 원하는 이름으로 삼고 그때 폴더를 다시 읽어 한 번 더 본다.
  * 대소문자·정규화만 다른 이름은 바꾸지 않는다(그런 move()를 APFS에서 하는지 확인하지 않았다, 12.1 결과).
+ * 다른 폴더로 옮기면(6.6) 옮길 폴더의 이름들과 견준다(자기 이름도 거기서는 남의 것이다). 떠나는 파일의 이름은 비워 주지 않는다(실행 차례와 무관하게 안전).
  */
 export function planNames(
   items: readonly PlanItem[],
@@ -100,12 +103,19 @@ export function planNames(
   return items.map((item): PlannedName => {
     if (item.desired === null) return { id: item.id, status: 'skip' };
     const self = nameKey(item.current);
-    if (nameKey(item.desired) === self) return { id: item.id, status: 'unchanged' };
-    const set = takenIn(item.dirKey);
+    const moving = item.toKey !== undefined && item.toKey !== item.dirKey;
+    if (!moving && nameKey(item.desired) === self) return { id: item.id, status: 'unchanged' };
+    const set = takenIn(moving ? (item.toKey as string) : item.dirKey);
     const others = new Set(set);
-    others.delete(self);
+    if (!moving) others.delete(self);
     const name = uniqueName(item.desired, others, limits);
     set.add(nameKey(name));
-    return { id: item.id, status: 'rename', name, counter: name !== item.desired };
+    return {
+      id: item.id,
+      status: 'rename',
+      name,
+      counter: name !== item.desired,
+      ...(moving ? { toKey: item.toKey } : {}),
+    };
   });
 }

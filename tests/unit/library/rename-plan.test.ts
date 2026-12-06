@@ -111,4 +111,61 @@ describe('planNames', () => {
     );
     expect(plan.map((p) => (p.status === 'rename' ? p.name : p.status))).toEqual(['Same.pdf', 'Same.pdf']);
   });
+
+  describe('다른 폴더로 옮기기(6.6)', () => {
+    const dirs = new Map([
+      ['', ['a.pdf', 'b.pdf', 'c.pdf', '2024']],
+      ['2024', ['A.pdf', 'Other.pdf']],
+    ]);
+    const show = (plan: ReturnType<typeof planNames>) =>
+      plan.map((p) => (p.status === 'rename' ? `${p.toKey ?? '.'}:${p.name}` : p.status));
+
+    it('옮길 폴더의 이름과 견준다. 자기 이름도 거기서는 겹친다. 이름이 같아도 옮기면 바꾸기로 본다', () => {
+      expect(
+        show(
+          planNames(
+            [
+              { id: '1', dirKey: '', current: 'a.pdf', desired: 'a.pdf', toKey: '2024' },
+              { id: '2', dirKey: '', current: 'b.pdf', desired: 'b.pdf', toKey: '2024' },
+              { id: '3', dirKey: '', current: 'c.pdf', desired: 'OTHER.pdf', toKey: '2024' },
+            ],
+            dirs,
+            LIMITS,
+          ),
+        ),
+      ).toEqual(['2024:a (2).pdf', '2024:b.pdf', '2024:OTHER (2).pdf']);
+    });
+
+    it('같은 폴더로 옮기면 이름 바꾸기와 같다. 앞 줄에서 옮겨 넣기로 한 이름을 피한다', () => {
+      expect(
+        show(
+          planNames(
+            [
+              { id: '1', dirKey: '', current: 'a.pdf', desired: 'a.pdf', toKey: '' },
+              { id: '2', dirKey: '', current: 'b.pdf', desired: 'New.pdf', toKey: '2024' },
+              { id: '3', dirKey: '2024', current: 'Other.pdf', desired: 'new.pdf' },
+            ],
+            dirs,
+            LIMITS,
+          ),
+        ),
+      ).toEqual(['unchanged', '2024:New.pdf', '.:new (2).pdf']);
+    });
+
+    it('떠나는 파일의 이름은 비워 주지 않는다. 새로 만들 폴더(목록에 없음)는 빈 폴더로 본다', () => {
+      expect(
+        show(
+          planNames(
+            [
+              { id: '1', dirKey: '', current: 'a.pdf', desired: 'a.pdf', toKey: '2024' },
+              { id: '2', dirKey: '2024', current: 'Other.pdf', desired: 'a.pdf', toKey: '' },
+              { id: '3', dirKey: '', current: 'c.pdf', desired: 'c.pdf', toKey: '2025' },
+            ],
+            dirs,
+            LIMITS,
+          ),
+        ),
+      ).toEqual(['2024:a (2).pdf', ':a (2).pdf', '2025:c.pdf']);
+    });
+  });
 });

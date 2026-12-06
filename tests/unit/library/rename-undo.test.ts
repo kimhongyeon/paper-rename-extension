@@ -286,6 +286,16 @@ describe('undoRun', () => {
     expect(dropped).toEqual([1]);
   });
 
+  it('원래 이름을 쓸 수 없으면(다시 해도 같다) 알리고 기록을 지워 그 전 실행을 막지 않는다', async () => {
+    const { fake, root } = fs({ moveError: () => new TypeError('Name is not allowed.') });
+    fake.put('b.pdf', 'A');
+    const { run, journal, dropped } = records(entry({}));
+    const result = await undoRun(run, { root, journal, limits: LIMITS });
+    expect(brief(result.outcomes)).toEqual([[1, 'unusable', 'name-not-allowed']]);
+    expect(fake.list()).toEqual(['b.pdf']);
+    expect(dropped).toEqual([1]);
+  });
+
   it('기록을 못 지우면 멈춘다', async () => {
     const { fake, root } = fs();
     fake.put('b.pdf');

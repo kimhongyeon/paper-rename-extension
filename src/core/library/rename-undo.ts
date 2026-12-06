@@ -7,7 +7,8 @@
 // - pending: 바꾸기 전에 적은 이름이라, "새 이름이 있다"만으로 바뀌었다고 보지 않고 원래 이름이 없어졌는지 함께 본다.
 //   둘 다 있으면(복사 도중 멈춤 등) 아무것도 지우지 않고 알린다.
 // - 새로 만든 폴더(op: mkdir)는 **비어 있을 때만** 지운다(.DS_Store 하나라도 있으면 남긴다). recursive로 지우지 않는다.
-// - 파일을 찾지 못한 기록은 알리고 지운다(사용자 결정). 권한·사용 중 같은 그 밖의 실패는 남겨 다시 할 수 있게 한다.
+// - 파일을 찾지 못한 기록은 알리고 지운다(사용자 결정). 다시 해도 같은 실패(크롬이 막는 이름)도 알리고 지운다(남기면 최근 실행이
+//   늘 비지 않아 그 전 실행에 닿지 못한다). 권한·사용 중 같은 그 밖의 실패는 남겨 다시 할 수 있게 한다.
 // - 파일마다 권한을 다시 보고, 잃거나 기록을 못 지우거나 사용자가 멈추면 묶음을 멈춘다(runRenames와 같다).
 import { listEntries, type DirLike, type FileLike } from './fs-handles';
 import { classify, renameEntry, type RenameFailure } from './rename-exec';
@@ -53,6 +54,8 @@ export type UndoStatus =
   | 'folder-removed'
   /** 새로 만든 폴더가 비어 있지 않아 남김 */
   | 'folder-kept'
+  /** 원래 이름을 쓸 수 없어(크롬이 막는 이름) 돌리지 못함. 다시 해도 같으므로 기록을 지운다 */
+  | 'unusable'
   /** 돌리지 못함(기록은 남는다) */
   | 'failed';
 
@@ -108,7 +111,11 @@ async function undoOne(record: JournalRecord, options: UndoOptions): Promise<{ o
     drop,
   });
   const failed = (reason: RenameFailure) =>
-    reason === 'not-found' ? done('missing', true) : done('failed', false, { reason });
+    reason === 'not-found'
+      ? done('missing', true)
+      : reason === 'name-not-allowed'
+        ? done('unusable', true, { reason })
+        : done('failed', false, { reason });
   const parent = await walk(options.root, entry.dir);
   if (parent === 'missing') return done('missing', true);
   if ('reason' in parent) return failed(parent.reason);

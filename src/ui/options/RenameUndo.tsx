@@ -31,6 +31,7 @@ const STATUS_KEYS = {
   missing: 'options.library.rename.undo.status.missing',
   'folder-removed': 'options.library.rename.undo.status.folderRemoved',
   'folder-kept': 'options.library.rename.undo.status.folderKept',
+  unusable: 'options.library.rename.undo.status.unusable',
   failed: 'options.library.rename.undo.status.failed',
 } as const satisfies Record<UndoStatus, string>;
 
@@ -200,7 +201,7 @@ export function RenameUndo({
             {t('options.library.rename.undo.summary', {
               restored: counts('restored'),
               missing: counts('missing'),
-              failed: counts('failed') + counts('both'),
+              failed: counts('failed') + counts('both') + counts('unusable'),
             })}
           </p>
           {result.stopped ? <p className="text-danger">{t(STOPPED_KEYS[result.stopped])}</p> : null}

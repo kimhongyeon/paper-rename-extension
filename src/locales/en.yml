@@ -321,6 +321,7 @@ options:
           missing: Not found (record removed)
           folderRemoved: Removed the empty folder
           folderKept: Kept the folder because it isn't empty
+          unusable: Not restored because the original name can't be used (record removed)
           failed: 'Not restored: {reason} (record kept)'
         stopped:
           permission: Folder access ended, so the rest weren't undone.

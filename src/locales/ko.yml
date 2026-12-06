@@ -329,6 +329,7 @@ options:
           missing: 찾지 못함(기록에서 지움)
           folderRemoved: 빈 폴더를 지움
           folderKept: 비어 있지 않아 폴더를 남김
+          unusable: 원래 이름을 쓸 수 없어 돌리지 못함(기록에서 지움)
           failed: '돌리지 못함: {reason}(기록은 남김)'
         stopped:
           permission: 폴더 권한이 풀려 나머지는 되돌리지 않았습니다.

@@ -352,6 +352,42 @@ describe('폴더 정리: 사용 한도(6.6b)', () => {
     expect(other.api.usageStatus).not.toHaveBeenCalled();
     expect(api.usageStatus).toHaveBeenCalledTimes(1);
   });
+  it('한도 상태를 읽지 못하면 "지금은 쓸 수 있다"고 하지 않는다', async () => {
+    setup({ files: ['q-fail.pdf'], decide: () => quota, usage: null });
+    await userEvent.click(await screen.findByRole('button', { name: 'PDF 찾고 분석하기' }));
+    const banner = await waitFor(() => {
+      const found = document.querySelector('[data-ask="quota"]');
+      if (!found) throw new Error('no banner');
+      return found as HTMLElement;
+    });
+    expect(banner.textContent).toContain('1개는 외부 AI 모델 사용 한도에 걸려');
+    expect(banner.textContent).not.toContain('지금은 다시 쓸 수 있습니다');
+    expect(banner.textContent).toContain('AI 탭');
+  });
+
+  it('일부만 다시 분석해도(Crossref 허락) 한도에 걸린 줄이 남아 있으면 배너가 남는다', async () => {
+    const retryAt = Date.UTC(2026, 11, 6, 5, 0);
+    const { api } = setup({
+      files: ['q-quota.pdf', 'q-doi2.pdf'],
+      decide: (path, consent) =>
+        path === 'q-quota.pdf'
+          ? quota
+          : consent === 'unknown'
+            ? { status: 'needs-crossref-consent', doi: '10.1234/q' }
+            : resolved('Q Doi', { source: 'crossref', via: 'doi' }),
+      usage: status({ metric: 'input', window: 'day', limit: 1000, used: 1000, retryAt }),
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'PDF 찾고 분석하기' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Crossref 쓰기' }));
+    await screen.findByRole('button', { name: '고른 1개 바꾸기' });
+    const banner = await waitFor(() => {
+      const found = document.querySelector('[data-ask="quota"]');
+      if (!found) throw new Error('no banner');
+      return found as HTMLElement;
+    });
+    expect(banner.textContent).toContain(`${formatTime(retryAt)}부터 다시 쓸 수 있습니다`);
+    expect(api.usageStatus).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe('폴더 정리: 옮기기(6.6)', () => {

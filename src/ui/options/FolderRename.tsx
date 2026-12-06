@@ -170,8 +170,8 @@ export function FolderRename({ folder, api }: { folder: StoredFolder; api?: Rena
   /** 외부 모델을 연결했지만 키 보관소가 잠겼다(그러면 글 PDF는 내장 모델로 가서 "외부 모델 필요"·"AI 오류"로 끝난다) */
   const [vaultLocked, setVaultLocked] = useState(false);
   const [password, setPassword] = useState('');
-  /** 사용 한도에 걸린 파일이 있을 때 지금 막혀 있는지(null이면 지금은 풀림, undefined면 아직 모름) */
-  const [quotaBlock, setQuotaBlock] = useState<QuotaBlock | null | undefined>(undefined);
+  /** 사용 한도에 걸린 파일이 있을 때 지금 막혀 있는지: null 지금은 풀림, 'unknown' 읽지 못함, undefined 아직 묻지 않음 */
+  const [quotaBlock, setQuotaBlock] = useState<QuotaBlock | null | 'unknown' | undefined>(undefined);
   const [message, setMessage] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
   const [summary, setSummary] = useState<SummaryData | null>(null);
   /** 새 연도 폴더 만들기(이번 분석에만, 저장하지 않는다) */
@@ -210,7 +210,7 @@ export function FolderRename({ folder, api }: { folder: StoredFolder; api?: Rena
       session.current ??= await lib.session();
       const current = session.current;
       const answer = consent.current;
-      const results = await analyzeFiles(files, {
+      await analyzeFiles(files, {
         resolve: (bytes, signal) => current.resolve(answer, bytes, signal),
         cache: CACHE,
         signal: controller.signal,
@@ -224,8 +224,6 @@ export function FolderRename({ folder, api }: { folder: StoredFolder; api?: Rena
         },
       });
       if (controller.signal.aborted) setMessage({ tone: 'error', text: t('options.library.rename.cancelled') });
-      // 사용 한도에 걸린 파일이 있으면 언제 다시 쓸 수 있는지 한 번 묻는다(배너 하나)
-      if ([...results.values()].some(isQuota)) setQuotaBlock((await lib.usageStatus())?.block ?? null);
     } catch {
       setMessage({ tone: 'error', text: t('options.library.rename.analyzeFailed') });
     }
@@ -416,6 +414,19 @@ export function FolderRename({ folder, api }: { folder: StoredFolder; api?: Rena
   const lockedCount = rows.filter((row) => row.outcome && unlockable(row.outcome)).length;
   const externalCount = vaultLocked ? 0 : count('needs-external-model');
   const quotaCount = rows.filter((row) => row.outcome && isQuota(row.outcome)).length;
+  // 분석이 끝났을 때 한도에 걸린 줄이 있으면(이번에 다시 분석하지 않은 줄 포함) 언제 다시 쓸 수 있는지 한 번 묻는다(배너 하나)
+  const askQuota = phase === 'ready' && quotaCount > 0 && quotaBlock === undefined;
+  useEffect(() => {
+    if (!askQuota) return;
+    let active = true;
+    lib.usageStatus().then(
+      (status) => active && setQuotaBlock(status ? status.block : 'unknown'),
+      () => active && setQuotaBlock('unknown'),
+    );
+    return () => {
+      active = false;
+    };
+  }, [askQuota, lib]);
   const selectable = rows.filter((row) => !row.result && (row.edit ?? row.proposed));
   const allSelected = selectable.length > 0 && selectable.every((row) => row.include);
 
@@ -502,12 +513,14 @@ export function FolderRename({ folder, api }: { folder: StoredFolder; api?: Rena
         </div>
       ) : null}
 
-      {phase === 'ready' && quotaCount && quotaBlock !== undefined ? (
+      {phase === 'ready' && quotaCount > 0 && quotaBlock !== undefined ? (
         <div className="flex flex-col gap-1 rounded-md border border-border p-3" data-ask="quota">
           <p className="text-sm text-text">{t('options.library.rename.askQuota', { count: quotaCount })}</p>
-          <p className="text-sm text-text">
-            {quotaBlock ? quotaBlockMessage(quotaBlock) : t('options.library.rename.quotaNow')}
-          </p>
+          {quotaBlock === 'unknown' ? null : (
+            <p className="text-sm text-text">
+              {quotaBlock ? quotaBlockMessage(quotaBlock) : t('options.library.rename.quotaNow')}
+            </p>
+          )}
           <p className="text-xs text-text-muted">{t('options.library.rename.quotaSettings')}</p>
         </div>
       ) : null}

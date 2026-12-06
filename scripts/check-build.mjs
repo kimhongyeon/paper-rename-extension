@@ -125,6 +125,20 @@ check(
   'offscreen 문서(offscreen.html)가 운영 빌드에 있다(자동 보정, 6.9)',
 );
 check(backgroundCode.includes('OFFSCREEN_DOCUMENT'), '백그라운드가 offscreen 문서를 띄운다(자동 보정, 6.9)');
+// 7.1(PLAN.md 16.1): 쓰지 않는 권한이 남아 있지 않다. 권한마다 그 API를 부르는 자리가 백그라운드에 있다.
+// activeTab은 부르는 API가 없다(팝업을 열면 그 탭에 executeScript를 할 수 있게 된다) — docs/store/permissions.md.
+const PERMISSION_USES = {
+  downloads: 'onDeterminingFilename',
+  storage: '.storage.',
+  scripting: 'registerContentScripts',
+  alarms: '.alarms.',
+  offscreen: '.offscreen.',
+};
+for (const permission of EXPECTED.permissions.filter((name) => name !== 'activeTab'))
+  check(
+    PERMISSION_USES[permission] !== undefined && backgroundCode.includes(PERMISSION_USES[permission]),
+    `권한 ${permission}: 백그라운드가 쓴다(${PERMISSION_USES[permission]})`,
+  );
 const allFiles = fs.readdirSync(OUT, { recursive: true }).map(String);
 check(!allFiles.some((f) => f.endsWith('.wasm')), 'wasm 파일이 없다');
 // 6.5: 옵션의 폴더 정리가 pdf.js를 쓰므로 워커 파일이 운영 빌드에 있다. pdf.js 본체는 처음 분석할 때 불러온다(옵션 첫 로드에 넣지 않음).

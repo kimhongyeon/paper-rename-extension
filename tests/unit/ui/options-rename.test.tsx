@@ -40,7 +40,13 @@ const resolved = (
 
 type Decide = (path: string, consent: CrossrefConsent) => ResolveOutcome | Promise<ResolveOutcome>;
 
-function setup(options: { files: string[]; decide: Decide; hooks?: FakeFsHooks; external?: VaultProvider | null }) {
+function setup(options: {
+  files: string[];
+  decide: Decide;
+  hooks?: FakeFsHooks;
+  external?: VaultProvider | null;
+  vaultLocked?: boolean;
+}) {
   const fake = createFakeFs(options.hooks);
   for (const path of options.files) fake.put(path);
   const folder: StoredFolder = { handle: fake.root, name: 'root', pickedAt: 42 };
@@ -59,7 +65,7 @@ function setup(options: { files: string[]; decide: Decide; hooks?: FakeFsHooks; 
     crossrefConsent: async () => 'unknown',
     aiState: async () =>
       ({
-        vault: { exists: true, unlocked: true, items: {} },
+        vault: { exists: true, unlocked: !options.vaultLocked, items: {} },
         config: { activeExternal: options.external ?? null },
       }) as never,
     unlock: vi.fn(async (password: string): Promise<AiResult> =>
@@ -89,6 +95,15 @@ describe('폴더 정리: 이름 바꾸기(6.5)', () => {
     cleanup();
     setup({ files: [], decide: () => resolved('x'), external: 'anthropic' });
     expect(await screen.findByText(/스캔본은 첫 쪽 그림이 외부 AI 모델\(Anthropic\)로 전송됩니다/)).toBeTruthy();
+  });
+
+  it('분석할 때마다 AI 설정을 다시 읽어 알림을 맞춘다', async () => {
+    const { api } = setup({ files: ['a.pdf'], decide: () => resolved('x') });
+    expect(await screen.findByText(/이 기기의 내장 AI 모델이/)).toBeTruthy();
+    api.aiState = async () =>
+      ({ vault: { exists: true, unlocked: true, items: {} }, config: { activeExternal: 'google' } }) as never;
+    await userEvent.click(screen.getByRole('button', { name: 'PDF 찾고 분석하기' }));
+    expect(await screen.findByText(/외부 AI 모델\(Google\)로 전송됩니다/)).toBeTruthy();
   });
 
   it('하위 폴더까지 찾아 분석하고, 겹치는 이름은 (2), "확인 안 됨"을 보인다', async () => {
@@ -226,16 +241,41 @@ describe('폴더 정리: 이름 바꾸기(6.5)', () => {
     expect(calls.map((c) => c.path)).toEqual(['a.pdf', 'b.pdf', 'a.pdf']);
   });
 
-  it('외부 모델이 필요하면 한 번 알리고, "다시 분석"은 그 파일만', async () => {
-    const { calls } = setup({
+  it('외부 모델이 필요하면 한 번 알리고, 연결한 뒤 돌아와 다시 분석하라고 한다(탭을 옮기면 표가 사라진다)', async () => {
+    setup({
       files: ['a.pdf', 'scan.pdf'],
       decide: (path) =>
         path === 'scan.pdf' ? { status: 'needs-external-model', reason: 'not-configured' } : resolved('A'),
     });
     await userEvent.click(await screen.findByRole('button', { name: 'PDF 찾고 분석하기' }));
-    expect(await screen.findByText(/1개는 외부 AI 모델이 있어야 읽을 수 있습니다/)).toBeTruthy();
-    await userEvent.click(screen.getByRole('button', { name: '그 파일만 다시 분석' }));
-    await waitFor(() => expect(calls.map((c) => c.path)).toEqual(['a.pdf', 'scan.pdf', 'scan.pdf']));
+    expect(await screen.findByText(/1개는 외부 AI 모델이 있어야 읽을 수 있습니다.*'다시 찾고 분석하기'/)).toBeTruthy();
+    expect(screen.queryByLabelText(/키 보관소가 잠겨/)).toBeNull();
+  });
+
+  it('외부 모델이 잠겨 있으면 "외부 모델 필요"·"AI 오류"도 잠금 풀기로 묻고, 풀면 그 파일들만 다시 분석한다', async () => {
+    let unlocked = false;
+    const { calls, api } = setup({
+      files: ['ko.pdf', 'err.pdf', 'ok.pdf'],
+      external: 'openai',
+      vaultLocked: true,
+      decide: (path) =>
+        unlocked || path === 'ok.pdf'
+          ? resolved(`T ${path}`)
+          : path === 'ko.pdf'
+            ? { status: 'needs-external-model', reason: 'unsupported-language' }
+            : { status: 'unresolved', reason: 'llm-failed', detail: 'downloadable' },
+    });
+    vi.mocked(api.unlock).mockImplementation(async () => {
+      unlocked = true;
+      return { ok: true };
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'PDF 찾고 분석하기' }));
+    const input = await screen.findByLabelText(/키 보관소가 잠겨 있어 2개를 읽지 못했습니다/);
+    expect(screen.queryByText(/외부 AI 모델이 있어야 읽을 수 있습니다/)).toBeNull();
+    await userEvent.type(input, 'pw');
+    await userEvent.click(screen.getByRole('button', { name: '잠금 풀고 다시 분석' }));
+    await screen.findByRole('button', { name: '고른 3개 이름 바꾸기' });
+    expect(calls.map((c) => c.path)).toEqual(['err.pdf', 'ko.pdf', 'ok.pdf', 'err.pdf', 'ko.pdf']);
   });
 
   it('분석 중 멈추면 거기까지만 보이고 남은 파일은 기다림', async () => {

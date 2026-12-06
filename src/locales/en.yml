@@ -220,8 +220,7 @@ options:
       askUnlock: "The external AI model's key vault is locked, so {count} files couldn't be read. Enter the lock password to analyze only those files again."
       unlock: Unlock and analyze again
       unlockFailed: "Couldn't unlock. Check the password."
-      askExternal: "{count} files need an external AI model (scanned PDFs, or text the built-in model can't read). Connect an external model in the AI tab, then analyze again."
-      retry: Analyze those files again
+      askExternal: "{count} files need an external AI model (scanned PDFs, or text the built-in model can't read). Connect an external model in the AI tab, then come back here and press 'Find and analyze again' (files already analyzed aren't read again)."
       selectAll: Select all
       selectRow: 'Select {name}'
       editRow: 'New name for {name}'

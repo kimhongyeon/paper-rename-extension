@@ -110,6 +110,8 @@ export function FolderRename({ folder, api }: { folder: StoredFolder; api?: Rena
   const [naming, setNaming] = useState<NamingConfig | null>(null);
   const [progress, setProgress] = useState({ done: 0, total: 0 });
   const [externalName, setExternalName] = useState<VaultProvider | null>(null);
+  /** 외부 모델을 연결했지만 키 보관소가 잠겼다(그러면 글 PDF는 내장 모델로 가서 "외부 모델 필요"·"AI 오류"로 끝난다) */
+  const [vaultLocked, setVaultLocked] = useState(false);
   const [password, setPassword] = useState('');
   const [message, setMessage] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
   const [summary, setSummary] = useState<SummaryData | null>(null);
@@ -120,7 +122,7 @@ export function FolderRename({ folder, api }: { folder: StoredFolder; api?: Rena
   useEffect(() => {
     let active = true;
     void lib.aiState().then((state) => {
-      if (active) setExternalName(state?.config.activeExternal ?? null);
+      if (active) applyAi(state);
     });
     return () => {
       active = false;
@@ -129,6 +131,12 @@ export function FolderRename({ folder, api }: { folder: StoredFolder; api?: Rena
       session.current = null;
     };
   }, [lib]);
+
+  function applyAi(state: Awaited<ReturnType<RenameApi['aiState']>>) {
+    const provider = state?.config.activeExternal ?? null;
+    setExternalName(provider);
+    setVaultLocked(Boolean(provider && state?.vault.exists && !state.vault.unlocked));
+  }
 
   async function analyze(files: ScannedPdf[], config: NamingConfig) {
     const controller = new AbortController();
@@ -160,7 +168,9 @@ export function FolderRename({ folder, api }: { folder: StoredFolder; api?: Rena
     setSummary(null);
     setPhase('analyzing');
     setProgress({ done: 0, total: 0 });
-    const [config, answer] = await Promise.all([lib.naming(), lib.crossrefConsent()]);
+    // 전송 알림·잠금 안내가 지금 설정을 따르게 분석마다 다시 읽는다
+    const [config, answer, ai] = await Promise.all([lib.naming(), lib.crossrefConsent(), lib.aiState()]);
+    applyAi(ai);
     setNaming(config);
     consent.current = answer;
     let found: ScanResult;
@@ -196,6 +206,13 @@ export function FolderRename({ folder, api }: { folder: StoredFolder; api?: Rena
     rerun((outcome) => outcome.status === 'needs-crossref-consent');
   };
 
+  /** 잠금을 풀면 다시 볼 파일: 잠김, 그리고 외부 모델이 잠겨 있던 동안의 "외부 모델 필요"·"AI 오류" */
+  const unlockable = (outcome: ResolveOutcome) =>
+    outcome.status === 'locked' ||
+    (vaultLocked &&
+      (outcome.status === 'needs-external-model' ||
+        (outcome.status === 'unresolved' && outcome.reason === 'llm-failed')));
+
   const unlock = async () => {
     const result = await lib.unlock(password);
     setPassword('');
@@ -203,7 +220,8 @@ export function FolderRename({ folder, api }: { folder: StoredFolder; api?: Rena
       setMessage({ tone: 'error', text: t('options.library.rename.unlockFailed') });
       return;
     }
-    rerun((outcome) => outcome.status === 'locked');
+    setVaultLocked(false);
+    rerun(unlockable);
   };
 
   const plan = useMemo(() => {
@@ -285,8 +303,8 @@ export function FolderRename({ folder, api }: { folder: StoredFolder; api?: Rena
   const busy = phase === 'analyzing' || phase === 'renaming';
   const count = (status: ResolveOutcome['status']) => rows.filter((row) => row.outcome?.status === status).length;
   const consentCount = count('needs-crossref-consent');
-  const lockedCount = count('locked');
-  const externalCount = count('needs-external-model');
+  const lockedCount = rows.filter((row) => row.outcome && unlockable(row.outcome)).length;
+  const externalCount = vaultLocked ? 0 : count('needs-external-model');
   const selectable = rows.filter((row) => !row.result && (row.edit ?? row.proposed));
   const allSelected = selectable.length > 0 && selectable.every((row) => row.include);
 
@@ -360,11 +378,6 @@ export function FolderRename({ folder, api }: { folder: StoredFolder; api?: Rena
       {phase === 'ready' && externalCount ? (
         <div className="flex flex-col gap-2 rounded-md border border-border p-3" data-ask="external">
           <p className="text-sm text-text">{t('options.library.rename.askExternal', { count: externalCount })}</p>
-          <div>
-            <Button onClick={() => rerun((outcome) => outcome.status === 'needs-external-model')}>
-              {t('options.library.rename.retry')}
-            </Button>
-          </div>
         </div>
       ) : null}
 

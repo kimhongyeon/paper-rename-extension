@@ -1,0 +1,260 @@
+// 6.5(PLAN.md 12.4): 폴더 정리 탭의 이름 바꾸기. 가짜 폴더(APFS처럼 덮어쓰는 가짜)와 가짜 서지 결정으로
+// 찾기 → 분석(진행·취소) → 한 번만 묻기(Crossref·잠금·외부 모델) → 미리보기(고치기·빼기·번호) → 실행(권한 요청이 먼저) → 결과.
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { NamingConfig } from '../../../src/core/library/analyze';
+import type { StoredFolder } from '../../../src/core/library/folder-store';
+import type { RenameJournal } from '../../../src/core/library/rename-journal';
+import type { CrossrefConsent, ResolveOutcome } from '../../../src/core/pdf/resolve-bib';
+import { FolderRename } from '../../../src/ui/options/FolderRename';
+import type { AiResult } from '../../../src/ui/options/ai-api';
+import type { RenameApi } from '../../../src/ui/options/rename-api';
+import { createFakeFs, type FakeFsHooks } from '../../helpers/fake-fs';
+import type { VaultProvider } from '../../../src/core/vault/vault';
+
+afterEach(cleanup);
+
+const NAMING: NamingConfig = {
+  preset: {
+    id: 'test',
+    name: 'test',
+    locale: 'ko',
+    byType: { default: [{ kind: 'field', field: 'title', options: { wrap: 'none' } }] },
+  },
+  maxFilenameLength: 180,
+  limits: { maxChars: 180, maxBytes: 235 },
+};
+
+const resolved = (
+  title: string,
+  extra: Partial<Extract<ResolveOutcome, { status: 'resolved' }>> = {},
+): ResolveOutcome => ({
+  status: 'resolved',
+  source: 'llm',
+  via: 'text',
+  checked: true,
+  fields: { titleMain: title },
+  ...extra,
+});
+
+type Decide = (path: string, consent: CrossrefConsent) => ResolveOutcome | Promise<ResolveOutcome>;
+
+function setup(options: { files: string[]; decide: Decide; hooks?: FakeFsHooks; external?: VaultProvider | null }) {
+  const fake = createFakeFs(options.hooks);
+  for (const path of options.files) fake.put(path);
+  const folder: StoredFolder = { handle: fake.root, name: 'root', pickedAt: 42 };
+  const calls: { path: string; consent: CrossrefConsent }[] = [];
+  const begun: unknown[] = [];
+  const journal: RenameJournal = {
+    begin: vi.fn(async (entry) => {
+      begun.push(entry);
+      return begun.length;
+    }),
+    finish: vi.fn(async () => undefined),
+    drop: vi.fn(async () => undefined),
+  };
+  const api: RenameApi = {
+    naming: async () => NAMING,
+    crossrefConsent: async () => 'unknown',
+    aiState: async () =>
+      ({
+        vault: { exists: true, unlocked: true, items: {} },
+        config: { activeExternal: options.external ?? null },
+      }) as never,
+    unlock: vi.fn(async (password: string): Promise<AiResult> =>
+      password === 'pw' ? { ok: true } : { ok: false, reason: 'wrong' },
+    ),
+    session: async () => ({
+      async resolve(consent, bytes) {
+        const path = new TextDecoder().decode(bytes);
+        calls.push({ path, consent });
+        return options.decide(path, consent);
+      },
+      dispose: vi.fn(),
+    }),
+    journal,
+    newRunId: () => 'run-1',
+  };
+  render(<FolderRename folder={folder} api={api} />);
+  return { fake, api, calls, journal, begun, folder };
+}
+
+const row = (id: string) => document.querySelector(`[data-row="${CSS.escape(id)}"]`) as HTMLElement;
+
+describe('폴더 정리: 이름 바꾸기(6.5)', () => {
+  it('분석 전에 무엇이 어디로 가는지 알린다(내장·외부)', async () => {
+    setup({ files: [], decide: () => resolved('x') });
+    expect(await screen.findByText(/이 기기의 내장 AI 모델이 PDF 앞 두 쪽 글을 읽습니다/)).toBeTruthy();
+    cleanup();
+    setup({ files: [], decide: () => resolved('x'), external: 'anthropic' });
+    expect(await screen.findByText(/스캔본은 첫 쪽 그림이 외부 AI 모델\(Anthropic\)로 전송됩니다/)).toBeTruthy();
+  });
+
+  it('하위 폴더까지 찾아 분석하고, 겹치는 이름은 (2), "확인 안 됨"을 보인다', async () => {
+    const { calls } = setup({
+      files: ['a.pdf', 'Target Paper.pdf', 'sub/b.pdf'],
+      decide: (path) =>
+        path === 'a.pdf'
+          ? resolved('target paper')
+          : path === 'sub/b.pdf'
+            ? resolved('Crossref Title', { source: 'crossref', via: 'doi', checked: false })
+            : { status: 'unresolved', reason: 'no-result' },
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'PDF 찾고 분석하기' }));
+    await screen.findByRole('button', { name: '고른 2개 이름 바꾸기' });
+    expect(calls.map((c) => c.path).sort()).toEqual(['Target Paper.pdf', 'a.pdf', 'sub/b.pdf']);
+    expect(within(row('a.pdf')).getByText(/→ target paper \(2\)\.pdf/)).toBeTruthy();
+    expect(within(row('a.pdf')).getByText(/같은 이름이 있어 번호를 붙임/)).toBeTruthy();
+    expect(within(row('sub/b.pdf')).getByText('sub/')).toBeTruthy();
+    expect(within(row('sub/b.pdf')).getByText('Crossref(DOI)')).toBeTruthy();
+    expect(within(row('sub/b.pdf')).getByText('확인 안 됨')).toBeTruthy();
+    expect(within(row('Target Paper.pdf')).getByText('서지를 찾지 못함')).toBeTruthy();
+    expect((within(row('Target Paper.pdf')).getByRole('checkbox') as HTMLInputElement).checked).toBe(false);
+  });
+
+  it('실행: 클릭에서 권한 요청을 먼저 부르고, 바꾸기 전에 기록하고, 결과를 요약한다(덮어쓰지 않음)', async () => {
+    const { fake, begun, folder } = setup({
+      files: ['a.pdf', 'Target Paper.pdf'],
+      decide: (path) => (path === 'a.pdf' ? resolved('target paper') : { status: 'unresolved', reason: 'no-result' }),
+    });
+    const request = vi.spyOn(folder.handle, 'requestPermission');
+    await userEvent.click(await screen.findByRole('button', { name: 'PDF 찾고 분석하기' }));
+    const execute = await screen.findByRole('button', { name: '고른 1개 이름 바꾸기' });
+    fireEvent.click(execute);
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(await screen.findByText('1개를 바꿨습니다(그중 번호를 붙인 것 1개). 실패 0개.')).toBeTruthy();
+    expect(fake.list()).toEqual(['Target Paper.pdf', 'target paper (2).pdf']);
+    expect(fake.read('Target Paper.pdf')).toBe('Target Paper.pdf');
+    expect(begun).toEqual([
+      { runId: 'run-1', pickedAt: 42, dir: [], from: 'a.pdf', to: 'target paper (2).pdf', at: expect.any(Number) },
+    ]);
+    expect(within(row('a.pdf')).getByText('바꿈 → target paper (2).pdf')).toBeTruthy();
+  });
+
+  it('권한을 받지 못하면 바꾸지 않는다', async () => {
+    const { fake } = setup({ files: ['a.pdf'], decide: () => resolved('New'), hooks: { permission: 'prompt' } });
+    await userEvent.click(await screen.findByRole('button', { name: 'PDF 찾고 분석하기' }));
+    await userEvent.click(await screen.findByRole('button', { name: '고른 1개 이름 바꾸기' }));
+    expect(await screen.findByText('폴더 권한을 받지 못해 바꾸지 않았습니다.')).toBeTruthy();
+    expect(fake.list()).toEqual(['a.pdf']);
+  });
+
+  it('줄마다 고치기·빼기: 고친 이름은 정리되고, 쓸 수 없는 이름은 알린다', async () => {
+    const { fake } = setup({ files: ['a.pdf', 'b.pdf'], decide: (path) => resolved(`T ${path}`) });
+    await userEvent.click(await screen.findByRole('button', { name: 'PDF 찾고 분석하기' }));
+    await screen.findByRole('button', { name: '고른 2개 이름 바꾸기' });
+    const edit = screen.getByRole('textbox', { name: 'a.pdf의 새 이름' });
+    fireEvent.change(edit, { target: { value: '내 제목: 부제' } });
+    expect(within(row('a.pdf')).getByText('→ 내 제목 부제.pdf')).toBeTruthy();
+    fireEvent.change(edit, { target: { value: '..' } });
+    expect(within(row('a.pdf')).getByText('쓸 수 없는 이름입니다.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: '고른 1개 이름 바꾸기' })).toBeTruthy();
+    fireEvent.change(edit, { target: { value: '내 제목' } });
+    fireEvent.click(screen.getByRole('checkbox', { name: 'b.pdf 고르기' }));
+    await userEvent.click(screen.getByRole('button', { name: '고른 1개 이름 바꾸기' }));
+    await screen.findByText(/1개를 바꿨습니다/);
+    expect(fake.list()).toEqual(['b.pdf', '내 제목.pdf']);
+  });
+
+  it('모두 고르기는 이름이 있는 줄만 켜고 끈다', async () => {
+    setup({
+      files: ['a.pdf', 'b.pdf', 'c.pdf'],
+      decide: (path) => (path === 'c.pdf' ? { status: 'unresolved', reason: 'no-result' } : resolved(`T ${path}`)),
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'PDF 찾고 분석하기' }));
+    const all = (await screen.findByRole('checkbox', { name: '모두 고르기' })) as HTMLInputElement;
+    await screen.findByRole('button', { name: '고른 2개 이름 바꾸기' });
+    expect(all.checked).toBe(true);
+    fireEvent.click(all);
+    expect(screen.getByRole('button', { name: '고른 0개 이름 바꾸기' })).toBeTruthy();
+    fireEvent.click(all);
+    expect(screen.getByRole('button', { name: '고른 2개 이름 바꾸기' })).toBeTruthy();
+  });
+
+  it('Crossref 허락은 묶음에서 한 번 묻고, 답하면 그 파일들만 다시 분석한다', async () => {
+    const { calls } = setup({
+      files: ['a.pdf', 'b.pdf', 'c.pdf', 'scan.pdf'],
+      decide: (path, consent) =>
+        path === 'c.pdf'
+          ? resolved('Cee')
+          : path === 'scan.pdf'
+            ? { status: 'needs-external-model', reason: 'not-configured' }
+            : consent === 'unknown'
+              ? { status: 'needs-crossref-consent', doi: `10.1234/${path}` }
+              : resolved(`From ${consent} ${path}`, { source: 'crossref', via: 'doi' }),
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'PDF 찾고 분석하기' }));
+    expect(await screen.findByText(/DOI가 있는 파일이 2개 있습니다/)).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: 'Crossref 쓰기' })).toHaveLength(1);
+    await userEvent.click(screen.getByRole('button', { name: 'Crossref 쓰기' }));
+    await screen.findByRole('button', { name: '고른 3개 이름 바꾸기' });
+    // 외부 모델이 필요한 파일은 다시 분석하지 않는다(그 답이 아니다)
+    expect(calls.slice(4)).toEqual([
+      { path: 'a.pdf', consent: 'granted' },
+      { path: 'b.pdf', consent: 'granted' },
+    ]);
+    expect(screen.queryByText(/DOI가 있는 파일이/)).toBeNull();
+  });
+
+  it('대소문자만 다른 새 이름은 "바뀌지 않음"이고 고르지 않는다', async () => {
+    setup({ files: ['paper.pdf'], decide: () => resolved('PAPER') });
+    await userEvent.click(await screen.findByRole('button', { name: 'PDF 찾고 분석하기' }));
+    expect(await within(await waitFor(() => row('paper.pdf'))).findByText('바뀌지 않음')).toBeTruthy();
+    expect((screen.getByRole('checkbox', { name: 'paper.pdf 고르기' }) as HTMLInputElement).checked).toBe(false);
+    expect(screen.getByRole('button', { name: '고른 0개 이름 바꾸기' })).toBeTruthy();
+  });
+
+  it('잠금은 한 번 묻고, 풀면 잠겨서 못 읽은 파일만 다시 분석한다', async () => {
+    let unlocked = false;
+    const { calls, api } = setup({
+      files: ['a.pdf', 'b.pdf'],
+      decide: (path) => (path === 'a.pdf' && !unlocked ? { status: 'locked' } : resolved(`T ${path}`)),
+    });
+    vi.mocked(api.unlock).mockImplementation(async (password) => {
+      unlocked = password === 'pw';
+      return unlocked ? { ok: true } : { ok: false, reason: 'wrong' };
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'PDF 찾고 분석하기' }));
+    const input = await screen.findByLabelText(/키 보관소가 잠겨 있어 1개를 읽지 못했습니다/);
+    await userEvent.type(input, 'nope');
+    await userEvent.click(screen.getByRole('button', { name: '잠금 풀고 다시 분석' }));
+    expect(await screen.findByText('잠금을 풀지 못했습니다. 암호를 확인하세요.')).toBeTruthy();
+    await userEvent.type(input, 'pw');
+    await userEvent.click(screen.getByRole('button', { name: '잠금 풀고 다시 분석' }));
+    await screen.findByRole('button', { name: '고른 2개 이름 바꾸기' });
+    expect(calls.map((c) => c.path)).toEqual(['a.pdf', 'b.pdf', 'a.pdf']);
+  });
+
+  it('외부 모델이 필요하면 한 번 알리고, "다시 분석"은 그 파일만', async () => {
+    const { calls } = setup({
+      files: ['a.pdf', 'scan.pdf'],
+      decide: (path) =>
+        path === 'scan.pdf' ? { status: 'needs-external-model', reason: 'not-configured' } : resolved('A'),
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'PDF 찾고 분석하기' }));
+    expect(await screen.findByText(/1개는 외부 AI 모델이 있어야 읽을 수 있습니다/)).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: '그 파일만 다시 분석' }));
+    await waitFor(() => expect(calls.map((c) => c.path)).toEqual(['a.pdf', 'scan.pdf', 'scan.pdf']));
+  });
+
+  it('분석 중 멈추면 거기까지만 보이고 남은 파일은 기다림', async () => {
+    let release: (value: ResolveOutcome) => void = () => undefined;
+    setup({
+      files: ['a.pdf', 'b.pdf'],
+      decide: (path) =>
+        path === 'a.pdf' ? resolved('A') : new Promise<ResolveOutcome>((resolve) => (release = resolve)),
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'PDF 찾고 분석하기' }));
+    await userEvent.click(await screen.findByRole('button', { name: '멈추기' }));
+    release({ status: 'unresolved', reason: 'aborted' });
+    expect(await screen.findByText('분석을 멈췄습니다. 끝난 파일까지만 보입니다.')).toBeTruthy();
+    expect(within(row('b.pdf')).getByText('기다리는 중')).toBeTruthy();
+  });
+
+  it('PDF가 없으면 알린다', async () => {
+    setup({ files: ['note.txt'], decide: () => resolved('x') });
+    await userEvent.click(await screen.findByRole('button', { name: 'PDF 찾고 분석하기' }));
+    expect(await screen.findByText('이 폴더에는 PDF가 없습니다.')).toBeTruthy();
+  });
+});

@@ -202,6 +202,73 @@ options:
     cleared: 연결을 끊었습니다. 크롬이 기억하는 폴더 권한은 크롬 설정의 사이트 설정에서 지울 수 있습니다.
     unsupported: 이 브라우저는 폴더 고르기를 지원하지 않습니다.
     pickFailed: 폴더를 연결하지 못했습니다.
+    rename:
+      title: 이름 바꾸기
+      intro: 폴더와 하위 폴더(4단계까지)의 PDF에서 서지를 찾아, 다운로드와 같은 양식으로 새 이름을 짓습니다. 이름은 그 자리에서만 바꾸고, 파일을 옮기거나 지우거나 덮어쓰지 않습니다.
+      noticeBuiltin: '분석하면 DOI가 있는 파일은 DOI만 api.crossref.org로 보내 서지를 가져옵니다(허락한 경우). 서지를 못 찾은 파일은 이 기기의 내장 AI 모델이 PDF 앞 두 쪽 글을 읽습니다. 스캔본은 외부 AI 모델이 있어야 읽습니다.'
+      noticeExternal: '분석하면 DOI가 있는 파일은 DOI만 api.crossref.org로 보내 서지를 가져옵니다(허락한 경우). 서지를 못 찾은 파일은 PDF 앞 두 쪽 글이, 스캔본은 첫 쪽 그림이 외부 AI 모델({provider})로 전송됩니다.'
+      provider:
+        openai: OpenAI
+        anthropic: Anthropic
+        google: Google
+        compatible: OpenAI 호환 서버
+      start: PDF 찾고 분석하기
+      again: 다시 찾고 분석하기
+      cancel: 멈추기
+      progress: '분석 중… {done} / {total}'
+      renaming: '이름 바꾸는 중… {done} / {total}'
+      truncated: '파일이 많아 앞의 {max}개만 다룹니다.'
+      noPdf: 이 폴더에는 PDF가 없습니다.
+      scanFailed: 폴더를 읽지 못했습니다. 권한을 다시 허용하거나 폴더를 다시 고르세요.
+      analyzeFailed: 분석을 시작하지 못했습니다.
+      cancelled: 분석을 멈췄습니다. 끝난 파일까지만 보입니다.
+      askConsent: 'DOI가 있는 파일이 {count}개 있습니다. DOI를 api.crossref.org로 보내 서지(제목·저자·학술지·연도)를 가져올까요? 이번 분석에만 적용됩니다. 늘 쓰려면 일반 탭에서 Crossref를 켜세요.'
+      allowCrossref: Crossref 쓰기
+      denyCrossref: 쓰지 않기
+      askUnlock: '외부 AI 모델의 키 보관소가 잠겨 있어 {count}개를 읽지 못했습니다. 잠금 암호를 넣으면 그 파일만 다시 분석합니다.'
+      unlock: 잠금 풀고 다시 분석
+      unlockFailed: 잠금을 풀지 못했습니다. 암호를 확인하세요.
+      askExternal: '{count}개는 외부 AI 모델이 있어야 읽을 수 있습니다(스캔본, 또는 내장 모델이 읽지 못하는 글). 설정의 AI 탭에서 외부 모델을 연결한 뒤 다시 분석하세요.'
+      retry: 그 파일만 다시 분석
+      selectAll: 모두 고르기
+      selectRow: '{name} 고르기'
+      editRow: '{name}의 새 이름'
+      colCurrent: 지금 이름
+      colNew: 새 이름
+      colSource: 근거
+      pending: 기다리는 중
+      viaDoi: Crossref(DOI)
+      viaText: AI 추정(PDF 글)
+      viaOcr: AI 읽기(첫 쪽 그림)
+      needsConsent: Crossref 허락 필요
+      needsExternal: 외부 모델 필요
+      locked: 키 보관소 잠김
+      unresolved:
+        readFailed: PDF를 읽지 못함
+        renderFailed: 첫 쪽을 그리지 못함
+        llmFailed: AI 오류
+        noResult: 서지를 찾지 못함
+        aborted: 멈춤
+      unchecked: 확인 안 됨
+      counter: (같은 이름이 있어 번호를 붙임)
+      unchanged: 바뀌지 않음
+      invalidName: 쓸 수 없는 이름입니다.
+      execute: '고른 {count}개 이름 바꾸기'
+      noPermission: 폴더 권한을 받지 못해 바꾸지 않았습니다.
+      done: '바꿈 → {name}'
+      failed:
+        unchanged: 바뀌지 않음
+        notFound: 파일이 없어짐
+        nameNotAllowed: 쓸 수 없는 이름
+        verifyFailed: 복사 확인 실패(원본 그대로)
+        busy: 다른 프로그램이 쓰는 중(원본 그대로)
+        permission: 권한 없음
+        error: 바꾸지 못함
+      summary: '{done}개를 바꿨습니다(그중 번호를 붙인 것 {counted}개). 실패 {failed}개.'
+      stopped:
+        permission: 폴더 권한이 풀려 나머지는 바꾸지 않았습니다.
+        journal: 바꾼 기록을 남기지 못해 멈췄습니다.
+        aborted: 멈췄습니다. 나머지는 바꾸지 않았습니다.
   ai:
     externalTitle: 외부 AI 모델 연결
     dedicatedKey: 사용 한도를 걸어 둔 이 확장 전용 API 키를 새로 발급해 쓰세요. 키는 이 기기 안에 잠금 암호로 암호화해 두고, 고른 제공자 주소로만 보냅니다.

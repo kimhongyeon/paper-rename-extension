@@ -194,6 +194,73 @@ options:
     cleared: Disconnected. Chrome's saved folder access can be removed in Chrome's site settings.
     unsupported: This browser can't pick folders.
     pickFailed: Couldn't connect the folder.
+    rename:
+      title: Rename
+      intro: Finds the bibliography of PDFs in the folder and its subfolders (up to 4 levels) and names them with the same template as downloads. Files are renamed in place only; nothing is moved, deleted or overwritten.
+      noticeBuiltin: 'Analyzing sends only the DOI of files that have one to api.crossref.org to get the bibliography (if you allow it). For files without one, the built-in AI model on this device reads the text of the first two pages. Scanned PDFs need an external AI model.'
+      noticeExternal: 'Analyzing sends only the DOI of files that have one to api.crossref.org to get the bibliography (if you allow it). For files without one, the text of the first two pages, or the first-page image of scanned PDFs, is sent to the external AI model ({provider}).'
+      provider:
+        openai: OpenAI
+        anthropic: Anthropic
+        google: Google
+        compatible: OpenAI-compatible server
+      start: Find and analyze PDFs
+      again: Find and analyze again
+      cancel: Stop
+      progress: 'Analyzing… {done} / {total}'
+      renaming: 'Renaming… {done} / {total}'
+      truncated: 'There are many files; only the first {max} are handled.'
+      noPdf: There are no PDFs in this folder.
+      scanFailed: "Couldn't read the folder. Allow access again or pick the folder again."
+      analyzeFailed: "Couldn't start the analysis."
+      cancelled: Analysis stopped. Only finished files are shown.
+      askConsent: '{count} files have a DOI. Send the DOI to api.crossref.org to get the bibliography (title, authors, journal, year)? This applies to this analysis only. To always use it, turn on Crossref in the General tab.'
+      allowCrossref: Use Crossref
+      denyCrossref: "Don't use"
+      askUnlock: "The external AI model's key vault is locked, so {count} files couldn't be read. Enter the lock password to analyze only those files again."
+      unlock: Unlock and analyze again
+      unlockFailed: "Couldn't unlock. Check the password."
+      askExternal: "{count} files need an external AI model (scanned PDFs, or text the built-in model can't read). Connect an external model in the AI tab, then analyze again."
+      retry: Analyze those files again
+      selectAll: Select all
+      selectRow: 'Select {name}'
+      editRow: 'New name for {name}'
+      colCurrent: Current name
+      colNew: New name
+      colSource: Source
+      pending: Waiting
+      viaDoi: Crossref (DOI)
+      viaText: AI estimate (PDF text)
+      viaOcr: AI reading (first-page image)
+      needsConsent: Needs Crossref permission
+      needsExternal: Needs an external model
+      locked: Key vault locked
+      unresolved:
+        readFailed: "Couldn't read the PDF"
+        renderFailed: "Couldn't render the first page"
+        llmFailed: AI error
+        noResult: No bibliography found
+        aborted: Stopped
+      unchecked: Not verified
+      counter: (numbered because the name exists)
+      unchanged: No change
+      invalidName: This name can't be used.
+      execute: 'Rename {count} selected'
+      noPermission: "Folder access wasn't allowed, so nothing was renamed."
+      done: 'Renamed → {name}'
+      failed:
+        unchanged: No change
+        notFound: File is gone
+        nameNotAllowed: Name not allowed
+        verifyFailed: Copy check failed (original kept)
+        busy: In use by another program (original kept)
+        permission: No access
+        error: "Couldn't rename"
+      summary: 'Renamed {done} (numbered {counted}). Failed {failed}.'
+      stopped:
+        permission: Folder access ended, so the rest weren't renamed.
+        journal: "Stopped because the rename record couldn't be saved."
+        aborted: Stopped. The rest weren't renamed.
   ai:
     externalTitle: Connect an external AI model
     dedicatedKey: Create a new API key just for this extension, with a usage limit. The key stays on this device, encrypted with a lock password, and is sent only to the provider you choose.

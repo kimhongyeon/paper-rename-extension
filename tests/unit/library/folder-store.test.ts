@@ -58,7 +58,7 @@ describe('폴더 핸들 저장소', () => {
     const factory = new IDBFactory();
     await createFolderStore(factory).save(cloneable('x'), 1);
     const db = await new Promise<IDBDatabase>((resolve) => {
-      const req = factory.open('paper-rename-library', 1);
+      const req = factory.open('paper-rename-library');
       req.onsuccess = () => resolve(req.result);
     });
     for (const bad of [{ name: 'x', pickedAt: 1, handle: { kind: 'file', name: 'x' } }, { name: 1 }, 'text', null]) {

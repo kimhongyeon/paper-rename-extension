@@ -265,7 +265,7 @@ async function main() {
       `(async () => {
         const root = await navigator.storage.getDirectory();
         const handle = await root.getDirectoryHandle('e2e-library', { create: true });
-        const db = await new Promise((ok, no) => { const r = indexedDB.open('paper-rename-library', 1); r.onupgradeneeded = () => r.result.createObjectStore('folders'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+        const db = await new Promise((ok, no) => { const r = indexedDB.open('paper-rename-library'); r.onupgradeneeded = () => r.result.createObjectStore('folders'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
         await new Promise((ok) => { const tx = db.transaction('folders', 'readwrite'); tx.objectStore('folders').put({ handle, name: handle.name, pickedAt: 1000 }, 'root'); tx.oncomplete = ok; });
         db.close();
         return true;
@@ -274,7 +274,7 @@ async function main() {
     check(seeded === true, '폴더 정리: 실제 핸들을 저장소에 넣는다');
     const swRead = await b.evalExt(
       extId as string,
-      `new Promise((ok) => { const r = indexedDB.open('paper-rename-library', 1); r.onsuccess = () => { const g = r.result.transaction('folders').objectStore('folders').get('root'); g.onsuccess = async () => { const h = g.result && g.result.handle; ok(h ? h.kind + ':' + h.name + ':' + (await h.queryPermission({ mode: 'readwrite' })) : 'none'); r.result.close(); }; }; })`,
+      `new Promise((ok) => { const r = indexedDB.open('paper-rename-library'); r.onsuccess = () => { const g = r.result.transaction('folders').objectStore('folders').get('root'); g.onsuccess = async () => { const h = g.result && g.result.handle; ok(h ? h.kind + ':' + h.name + ':' + (await h.queryPermission({ mode: 'readwrite' })) : 'none'); r.result.close(); }; }; })`,
     );
     check(
       swRead === 'directory:e2e-library:granted',

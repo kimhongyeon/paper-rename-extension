@@ -75,6 +75,26 @@ describe('classifyByRules', () => {
     expect(classifyByRules(folders, { dirPath: ['2023'], year: '2023', kind: 'report' })).toEqual({ status: 'stay' });
   });
 
+  it('모르는 값은 어긋남이 아니다: 맞을 수 있는 폴더에 있으면 그 아래로만 옮기고, 아니면 그대로', () => {
+    expect(classifyByRules(tree('2024', '논문'), { dirPath: ['논문'], year: '2024' })).toEqual({ status: 'stay' });
+    expect(classifyByRules(tree('2023', '논문'), { dirPath: ['2023'], kind: 'article' })).toEqual({ status: 'stay' });
+    expect(classifyByRules(tree('2024', '논문', '논문/2024'), { dirPath: ['논문'], year: '2024' })).toMatchObject({
+      status: 'move',
+      key: '논문/2024',
+    });
+    // 확실히 어긋나면(다른 연도) 밖으로도 옮긴다
+    expect(classifyByRules(tree('2023', '논문'), { dirPath: ['2023'], year: '2024', kind: 'article' })).toMatchObject({
+      status: 'move',
+      key: '논문',
+    });
+  });
+
+  it('맞을 수 있는 폴더 안에서 새 연도 폴더는 그 폴더 아래에 만든다', () => {
+    expect(
+      classifyByRules(tree('논문', '논문/2022'), { dirPath: ['논문'], year: '2024' }, { createYearFolders: true }),
+    ).toMatchObject({ status: 'create', parentKey: '논문', name: '2024' });
+  });
+
   it('주제 폴더에 있던 파일은 제안하되 기본으로 고르지 않는다', () => {
     expect(classifyByRules(folders, { dirPath: ['고고학'], year: '2024', kind: 'article' })).toMatchObject({
       status: 'move',

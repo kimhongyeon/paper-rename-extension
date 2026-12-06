@@ -3,6 +3,8 @@
 // - 경로의 **모든 조각**이 규칙 조각이고 파일과 맞는 폴더만 후보다. 가장 깊은 후보가 대상이고, 같은 깊이에 둘 이상이면 고르지 않는다.
 // - 주제 폴더(그 밖 조각이 있는 경로)는 대상으로 삼지 않는다(6.7 LLM 분류의 몫).
 // - 이미 주제 폴더에 있는 파일은 제안만 하고 기본으로 고르지 않는다(사용자가 정리해 둔 것일 수 있다).
+// - 모르는 값은 어긋남이 아니다: 지금 폴더의 규칙 조각 중 파일과 확실히 어긋나는 것이 없으면(연도·유형을 모르는 경우 포함) 지금 폴더가
+//   "맞을 수 있는" 폴더이고, 그때는 그 아래(더 깊은 곳)로만 옮긴다. 유형은 선택 값이라 자주 빠진다(모델이 안 내거나 목록 밖 값).
 // - 새 폴더(기본 꺼짐): 맞는 폴더 아래(없으면 고른 폴더)에 연도 폴더가 이미 있는데 그 연도만 없을 때만 그 연도 폴더를 만든다.
 import type { DocKind } from '../model/doc-kind';
 
@@ -67,6 +69,14 @@ export type RuleDecision =
     }
   | { status: 'create'; parentKey: string; name: string; preselect: boolean };
 
+/** 확실히 어긋나는 조각이 없다(모르는 값은 어긋나지 않는다). 주제 조각은 규칙으로 맞출 수 없다 */
+const compatible = (segments: Segment[], item: ClassifyItem) =>
+  segments.every(
+    (segment) =>
+      (segment.kind === 'year' && (item.year === undefined || segment.year === item.year)) ||
+      (segment.kind === 'type' && (item.kind === undefined || segment.type === item.kind)),
+  );
+
 const fits = (segments: Segment[], item: ClassifyItem) =>
   segments.every(
     (segment) =>
@@ -82,7 +92,19 @@ export function classifyByRules(
   const segmentsOf = (path: readonly string[]) => path.map(segmentOf);
   const here = segmentsOf(item.dirPath);
   const inTopic = here.some((segment) => segment.kind === 'other');
-  const candidates = folders.filter((folder) => folder.dirPath.length > 0 && fits(segmentsOf(folder.dirPath), item));
+  // 지금 폴더가 맞을 수 있으면 그 아래만 본다(고른 폴더 자체는 늘 맞을 수 있다)
+  const stayable = compatible(here, item);
+  const prefix = item.dirPath.join('/');
+  const below = (folder: FolderRef) =>
+    !stayable ||
+    (folder.dirPath.length > item.dirPath.length && folder.dirPath.slice(0, item.dirPath.length).join('/') === prefix);
+  // 지금 폴더 아래라면 지금 폴더까지의 조각은 이미 받아들인 것으로 보고 더 깊은 조각만 맞춘다(`논문/` 안의 유형 모르는 파일 → `논문/2024/`)
+  const candidates = folders.filter(
+    (folder) =>
+      folder.dirPath.length > 0 &&
+      below(folder) &&
+      fits(segmentsOf(stayable ? folder.dirPath.slice(item.dirPath.length) : folder.dirPath), item),
+  );
   const depth = Math.max(0, ...candidates.map((folder) => folder.dirPath.length));
   const deepest = candidates.filter((folder) => folder.dirPath.length === depth);
   const currentKey = item.dirPath.join('/');
@@ -96,7 +118,7 @@ export function classifyByRules(
 
   // 새 연도 폴더: 맞는 폴더(없으면 고른 폴더) 아래에 연도 폴더가 이미 있는데 이 연도만 없을 때
   if (options.createYearFolders && item.year) {
-    const base = best?.dirPath ?? [];
+    const base = best?.dirPath ?? (stayable ? item.dirPath : []);
     const baseKey = base.join('/');
     const hasYear = (segments: Segment[]) => segments.some((segment) => segment.kind === 'year');
     const children = folders.filter(
@@ -110,7 +132,7 @@ export function classifyByRules(
     }
   }
 
-  if (!best) return { status: 'none' };
+  if (!best) return stayable && item.dirPath.length > 0 ? { status: 'stay' } : { status: 'none' };
   if (best.key === currentKey) return { status: 'stay' };
   const by = [...new Set(segmentsOf(best.dirPath).map((segment) => segment.kind as 'year' | 'type'))];
   return { status: 'move', key: best.key, by, preselect: !inTopic };

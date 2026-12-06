@@ -1,0 +1,42 @@
+// 이름 변경 기록(PLAN.md 12.4 7번, 6.5). 바꾸기 **전에** "하려는 것"을 적고(pending), 끝나면 디스크에서 읽은 새 이름으로
+// done을 적는다. 그래서 도중에 멈추거나 창이 닫혀도 무엇을 했는지 남는다. 되돌리기 화면은 6.8에서 이것을 읽는다
+// (pending이면 원래 이름과 새 이름 중 어느 쪽이 있는지 보고 정한다).
+import { idbRequest, JOURNAL_STORE, libraryDbOpener } from './library-db';
+
+export interface JournalEntry {
+  /** 실행 한 번(묶음)의 ID */
+  runId: string;
+  /** 고른 폴더(folders/root의 pickedAt). 다른 폴더를 고른 뒤에는 되돌리지 않는다 */
+  pickedAt: number;
+  /** 고른 폴더에서 그 파일이 있는 하위 폴더까지(디스크 이름) */
+  dir: string[];
+  /** 원래 디스크 이름 */
+  from: string;
+  /** pending: 하려던 이름, done: 바꾼 뒤 디스크에서 읽은 이름 */
+  to: string;
+  state: 'pending' | 'done';
+  at: number;
+}
+
+export function createRenameJournal(factory: IDBFactory = globalThis.indexedDB) {
+  const open = libraryDbOpener(factory);
+  const store = async (mode: IDBTransactionMode) =>
+    (await open()).transaction(JOURNAL_STORE, mode).objectStore(JOURNAL_STORE);
+  return {
+    async begin(entry: Omit<JournalEntry, 'state'>): Promise<number> {
+      return Number(await idbRequest((await store('readwrite')).add({ ...entry, state: 'pending' })));
+    },
+    async finish(id: number, entry: Omit<JournalEntry, 'state'>): Promise<void> {
+      await idbRequest((await store('readwrite')).put({ ...entry, state: 'done' }, id));
+    },
+    /** 바꾸지 못했으면 기록을 지운다 */
+    async drop(id: number): Promise<void> {
+      await idbRequest((await store('readwrite')).delete(id));
+    },
+    async list(): Promise<JournalEntry[]> {
+      return (await idbRequest((await store('readonly')).getAll())) as JournalEntry[];
+    },
+  };
+}
+
+export type RenameJournal = Pick<ReturnType<typeof createRenameJournal>, 'begin' | 'finish' | 'drop'>;

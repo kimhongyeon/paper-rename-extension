@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { untrusted } from '../prompt';
 import { defineTask } from './task';
 
+export const CLASSIFY_TOPIC_NAME = 'classify-topic';
 export const TOPIC_NONE = 'none';
 /** 한 번에 보내는 파일 수 */
 export const TOPIC_BATCH_FILES = 20;
@@ -125,7 +126,7 @@ function buildPrompt(input: ClassifyTopicInput): string {
 }
 
 export const classifyTopic = defineTask<ClassifyTopicInput, ClassifyTopicOutput>({
-  name: 'classify-topic',
+  name: CLASSIFY_TOPIC_NAME,
   input: ClassifyTopicInput,
   output: ClassifyTopicOutput,
   system: SYSTEM,

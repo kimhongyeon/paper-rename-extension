@@ -9,7 +9,6 @@ import {
   createCrossrefSession,
   resolveBib,
   type CrossrefConsent,
-  type ResolveDeps,
   type ResolveOutcome,
   type TaskResponse,
 } from './resolve-bib';
@@ -45,7 +44,10 @@ function taskResponse(value: unknown): TaskResponse {
 }
 
 /** llm-run을 보낸다. 신호가 멈추면 llm-cancel을 보내고 aborted로 끝낸다(백그라운드의 답을 기다리지 않는다) */
-export function messageRunTask(send: Send, newRunId: () => string): ResolveDeps['runTask'] {
+/** 작업 이름과 입력을 받아 llm-run으로 보낸다(6.7 주제 분류도 쓴다) */
+export type MessageRunTask = (task: string, input: unknown, signal?: AbortSignal) => Promise<TaskResponse>;
+
+export function messageRunTask(send: Send, newRunId: () => string): MessageRunTask {
   return async (task, input, signal) => {
     if (signal?.aborted) return { ok: false, reason: 'aborted' };
     const runId = newRunId();

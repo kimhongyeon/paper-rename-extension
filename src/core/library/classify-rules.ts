@@ -70,7 +70,7 @@ export type RuleDecision =
   | { status: 'create'; parentKey: string; name: string; preselect: boolean };
 
 /** 확실히 어긋나는 조각이 없다(모르는 값은 어긋나지 않는다). 주제 조각은 규칙으로 맞출 수 없다 */
-const compatible = (segments: Segment[], item: ClassifyItem) =>
+export const compatible = (segments: readonly Segment[], item: ClassifyItem) =>
   segments.every(
     (segment) =>
       (segment.kind === 'year' && (item.year === undefined || segment.year === item.year)) ||

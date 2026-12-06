@@ -25,7 +25,7 @@ export interface LlmStatus {
 }
 
 /** 실패 이유(닫힌 목록). 상태의 이유에 더해 실행에서만 나는 것들. 화면은 이유마다 안내를 정한다(5.10) */
-export type LlmFailureReason = LlmUnavailableReason | 'invalid-output' | 'too-long' | 'no-vision' | 'aborted';
+export type LlmFailureReason = LlmUnavailableReason | 'invalid-output' | 'too-long' | 'no-vision' | 'aborted' | 'quota';
 
 export interface LlmRequest<T> {
   /** 'extract-bib' 등. 기록·평가용 */
@@ -156,7 +156,10 @@ export function createLlmClient(options: LlmClientOptions): LlmClient {
       if (req.signal?.aborted) return { ok: false, reason: 'aborted' };
       let text: string;
       try {
-        text = await provider.generate({ system, prompt: req.prompt, jsonSchema, images: req.images }, req.signal);
+        text = await provider.generate(
+          { system, prompt: req.prompt, jsonSchema, images: req.images, task: req.task },
+          req.signal,
+        );
       } catch (error) {
         if (isAbort(error, req.signal)) return { ok: false, reason: 'aborted' };
         return { ok: false, reason: error instanceof LlmProviderError ? error.reason : 'error' };

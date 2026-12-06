@@ -3,6 +3,9 @@
 // - 한도는 모든 외부 제공자 합계. 어느 칸이라도 넘으면 막는다. 출력은 호출당 상한(MAX_OUTPUT_TOKENS)을 미리 잡는다(넘지 않게).
 // - 한도 칸이 null이면 그 칸은 제한 없음. 호출 수는 비울 수 없다(마지막 안전장치).
 
+/** 한도 설정(local, sync하지 않는다). llmConfig와 따로 둔다(그 값을 고쳐 쓰는 곳이 이미 둘이다) */
+export const LLM_USAGE_STORAGE_KEY = 'llmUsageLimits';
+
 export const USAGE_METRICS = ['calls', 'input', 'output', 'cache'] as const;
 export type UsageMetric = (typeof USAGE_METRICS)[number];
 export const USAGE_WINDOWS = ['hour', 'day'] as const;

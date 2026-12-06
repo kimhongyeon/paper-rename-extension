@@ -524,6 +524,7 @@ llm:
     noPermission: No permission to reach the external AI model's address. Reconnect it on the AI tab in Settings.
     authFailed: The external AI model didn't accept the API key. Check the key.
     rateLimited: The external AI model's usage limit was reached. Try again shortly.
+    quota: 'Not sent: the external AI model usage limit set in this extension was reached. See when you can use it again, and the limits, in the AI tab of the settings.'
     timeout: The external AI model didn't answer in time. Try again.
 importedPaperPreset: Imported format
 importedReportPreset: Imported report format

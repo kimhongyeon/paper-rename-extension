@@ -21,6 +21,7 @@ const KEYS = {
   'auth-failed': 'llm.reason.authFailed',
   'rate-limited': 'llm.reason.rateLimited',
   timeout: 'llm.reason.timeout',
+  quota: 'llm.reason.quota',
 } as const satisfies Record<LlmRunReason, string>;
 
 export function llmReasonMessage(reason: LlmRunReason): string {

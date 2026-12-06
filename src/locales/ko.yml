@@ -534,6 +534,7 @@ llm:
     noPermission: 외부 AI 모델 주소에 접근할 권한이 없습니다. 설정의 AI 탭에서 다시 연결해 주세요.
     authFailed: 외부 AI 모델이 API 키를 받아들이지 않았습니다. 키를 확인해 주세요.
     rateLimited: 외부 AI 모델의 사용 한도에 걸렸습니다. 잠시 뒤 다시 시도해 주세요.
+    quota: 이 확장에 정한 외부 AI 모델 사용 한도에 닿아 보내지 않았습니다. 언제 다시 쓸 수 있는지와 한도는 설정의 AI 탭에서 볼 수 있습니다.
     timeout: 외부 AI 모델이 제때 답하지 않았습니다. 다시 시도해 주세요.
 importedPaperPreset: 가져온 프리셋
 importedReportPreset: 가져온 보고서 프리셋

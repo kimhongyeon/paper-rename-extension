@@ -5,12 +5,16 @@
 // - 설정(local:llmConfig)의 활성 제공자 하나를 쓴다.
 // - status()는 네트워크를 쓰지 않는다: 설정·모델 ID·잠금·키·호스트 권한만 본다(제공자 고르기가 자주 부른다).
 // - ping(): 연결 시험(아주 짧은 답, 다시 부르지 않음, 5.10 화면).
+// - 6.6b 사용 한도(11.10): 보내기 직전에 관문에서 확인·예약하고(막히면 quota, 기록을 못 적으면 부르지 않음), 끝나면 SDK 사용량으로
+//   정산한다. 모든 외부 호출(기능·다시 시도·서지·OCR·분류·연결 시험)이 이 함수를 지난다.
 import { createAnthropic } from '@ai-sdk/anthropic';
 import { createGoogleGenerativeAI } from '@ai-sdk/google';
 import { createOpenAI } from '@ai-sdk/openai';
 import { createOpenAICompatible } from '@ai-sdk/openai-compatible';
 import { APICallError, generateText, jsonSchema, NoObjectGeneratedError, Output, type LanguageModel } from 'ai';
 import { originFor, type Vault, type VaultProvider } from '../../../vault/vault';
+import type { UsageGate } from '../../usage/ledger';
+import { estimateCall, splitUsage, type SdkUsage } from '../../usage/limits';
 import { isModelId, type LlmConfig } from '../../llm-config';
 import {
   LlmProviderError,
@@ -52,6 +56,8 @@ export interface ExternalDeps {
   fetch?: FetchLike;
   /** 요청 하나의 제한(기본 60초, 시험에서 줄인다) */
   timeoutMs?: number;
+  /** 6.6b 사용 한도 관문(빠뜨리지 않게 꼭 받는다. 시험은 제한 없는 가짜를 넘긴다) */
+  usage: Pick<UsageGate, 'reserve' | 'settle'>;
 }
 
 interface Active {
@@ -126,7 +132,7 @@ export function createExternalProvider(
   }
 
   async function call(
-    request: Pick<ProviderRequest, 'system' | 'prompt' | 'jsonSchema' | 'images'>,
+    request: Pick<ProviderRequest, 'system' | 'prompt' | 'jsonSchema' | 'images' | 'task'>,
     signal?: AbortSignal,
   ): Promise<string> {
     const resolved = await resolveActive();
@@ -138,6 +144,16 @@ export function createExternalProvider(
     // 이미지를 받지 않는 제공자에 이미지를 보내지 않는다(래퍼가 먼저 no-vision으로 막는다. 여기는 한 번 더)
     if (images.length && !VISION[active.provider]) throw new LlmProviderError('error', 'no-vision');
     const model = modelFor(active, key.key, secureFetch(active.origin, deps.fetch, deps.timeoutMs));
+    // 이미 멈췄으면 예약하지 않는다
+    if (signal?.aborted) throw new LlmProviderError('error', 'aborted');
+    const reserved = await deps.usage.reserve({
+      provider: active.provider,
+      model: active.model,
+      task: request.task ?? 'unknown',
+      amount: estimateCall(request.system, request.prompt, images.length),
+    });
+    if (!reserved.ok) throw new LlmProviderError('block' in reserved ? 'quota' : 'error');
+    const { reservation } = reserved;
     try {
       const result = await generateText({
         model,
@@ -166,10 +182,16 @@ export function createExternalProvider(
         maxRetries: 0,
         ...(signal ? { abortSignal: signal } : {}),
       });
+      await deps.usage.settle(reservation, splitUsage(result.usage as SdkUsage), true);
       return JSON.stringify(dropNulls(result.output));
     } catch (error) {
       // 모델이 글은 냈지만 스키마에 맞지 않으면 그 글을 넘긴다(래퍼가 형식 실패로 보고 다시 부른다)
-      if (NoObjectGeneratedError.isInstance(error)) return error.text ?? '';
+      if (NoObjectGeneratedError.isInstance(error)) {
+        await deps.usage.settle(reservation, splitUsage(error.usage as SdkUsage | undefined), true);
+        return error.text ?? '';
+      }
+      // 실패·시간 초과·중단: 사용량을 모른다(예상 입력을 남기고 호출 수에 센다)
+      await deps.usage.settle(reservation, null, false);
       throw reasonOf(error, signal);
     }
   }
@@ -192,6 +214,7 @@ export function createExternalProvider(
     async ping() {
       try {
         const text = await call({
+          task: 'ping',
           system: 'Reply with the JSON object {"ok": true}.',
           prompt: 'ping',
           jsonSchema: {

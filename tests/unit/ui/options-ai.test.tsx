@@ -180,3 +180,11 @@ describe('AI 탭(5.10)', () => {
     useUiLanguage('ko');
   });
 });
+
+describe('이유 문구(6.6b)', () => {
+  it('사용 한도(quota)는 연결 실패가 아니라 한도 안내로 보인다', async () => {
+    const { aiReasonMessage } = await import('../../../src/ui/options/AiPanel');
+    expect(aiReasonMessage('quota')).toContain('사용 한도에 닿아 보내지 않았습니다');
+    expect(aiReasonMessage('unknown-thing')).toBe(aiReasonMessage('error'));
+  });
+});

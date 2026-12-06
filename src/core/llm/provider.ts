@@ -43,6 +43,8 @@ export interface ProviderRequest {
   /** 출력 제약(zod 스키마를 z.toJSONSchema로 바꾼 것) */
   jsonSchema: Record<string, unknown>;
   images?: LlmImage[];
+  /** 작업 이름(6.6b 사용 기록에 남긴다. 글은 남기지 않는다) */
+  task?: string;
 }
 
 export interface LlmProvider {
@@ -56,8 +58,11 @@ export interface LlmProvider {
   generate(request: ProviderRequest, signal?: AbortSignal): Promise<string>;
 }
 
-/** 제공자 오류의 이유: 상태 이유 + 입력 초과(모델이 실제로 넘쳤다고 알린 경우, 5.2) */
-export type LlmProviderErrorReason = LlmUnavailableReason | 'too-long';
+/**
+ * 제공자 오류의 이유: 상태 이유 + 입력 초과(모델이 실제로 넘쳤다고 알린 경우, 5.2) + 사용 한도(6.6b, 외부 제공자가 보내기 전에 막음).
+ * quota는 상태(status)의 이유가 아니다: 상태로 알리면 제공자 고르기가 내장 모델로 조용히 넘어간다(11.10, 저절로 넘기지 않는다).
+ */
+export type LlmProviderErrorReason = LlmUnavailableReason | 'too-long' | 'quota';
 
 /** 제공자가 이유를 붙여 던지는 오류. 내장 모델의 한국어 입력 거부(11.4.1)는 reason 'unsupported-language'다 */
 export class LlmProviderError extends Error {

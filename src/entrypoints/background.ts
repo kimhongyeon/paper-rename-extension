@@ -12,6 +12,8 @@ import { createExternalProvider } from '../core/llm/providers/external/provider'
 import { createLlmClient } from '../core/llm/client';
 import { createChromeBuiltinProvider } from '../core/llm/providers/chrome-builtin';
 import { LLM_TASKS } from '../core/llm/tasks';
+import { createUsageGate, createUsageLedger } from '../core/llm/usage/ledger';
+import { LLM_USAGE_STORAGE_KEY, parseUsageSettings } from '../core/llm/usage/limits';
 import { paperKeyOf } from '../core/match/user-edits';
 import { createFolderStore } from '../core/library/folder-store';
 import { recordStartupAccessOnce } from '../core/library/startup-access';
@@ -29,7 +31,13 @@ export default defineBackground(() => {
   const local = promiseArea((browser as unknown as VaultBackgroundApi).storage.local);
   const session = promiseArea((browser as unknown as VaultBackgroundApi).storage.session);
   const readConfig = async () => parseLlmConfig((await local.get(LLM_CONFIG_STORAGE_KEY))[LLM_CONFIG_STORAGE_KEY]);
+  // 6.6b(PLAN.md 11.10): 외부 LLM 사용 한도. 기록은 IndexedDB, 한도 설정은 local:llmUsageLimits
+  const usage = createUsageGate({
+    ledger: createUsageLedger(),
+    settings: async () => parseUsageSettings((await local.get(LLM_USAGE_STORAGE_KEY))[LLM_USAGE_STORAGE_KEY]),
+  });
   const external = createExternalProvider({
+    usage,
     vault: vault.vault,
     config: readConfig,
     hasPermission: (origin) =>

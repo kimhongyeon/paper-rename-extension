@@ -6,13 +6,39 @@ import { z } from 'zod';
 import { createLlmClient } from '../../../src/core/llm/client';
 import { DEFAULT_LLM_CONFIG, type LlmConfig } from '../../../src/core/llm/llm-config';
 import { secureFetch } from '../../../src/core/llm/providers/external/http';
-import { createExternalProvider } from '../../../src/core/llm/providers/external/provider';
+import { createExternalProvider, type ExternalDeps } from '../../../src/core/llm/providers/external/provider';
 import type { ProviderRequest } from '../../../src/core/llm/provider';
 import { runLlmTask } from '../../../src/core/llm/run-task';
 import { LLM_TASKS } from '../../../src/core/llm/tasks';
 import { createVault, type Area, type VaultProvider } from '../../../src/core/vault/vault';
+import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
+import { createUsageGate, createUsageLedger } from '../../../src/core/llm/usage/ledger';
+import { DEFAULT_USAGE_SETTINGS, type UsageSettings } from '../../../src/core/llm/usage/limits';
 
 const KEY = 'sk-CONTRACT-9b8c7d6e5f4a3b2c1d0e';
+/** 6.6b: 제한 없는 관문(사용 한도 시험은 아래에서 따로) */
+const UNLIMITED: ExternalDeps['usage'] = {
+  reserve: async (call) => ({
+    ok: true,
+    reservation: {
+      id: 1,
+      entry: {
+        at: 0,
+        provider: call.provider,
+        model: call.model,
+        task: call.task,
+        input: 0,
+        output: 0,
+        cacheRead: 0,
+        cacheWrite: 0,
+        estimated: true,
+        ok: false,
+        state: 'reserved',
+      },
+    },
+  }),
+  settle: async () => undefined,
+};
 const BASE = 'https://llm.example.org/v1';
 
 function memoryArea(): Area {
@@ -57,6 +83,7 @@ async function setup(
     lock?: boolean;
     timeoutMs?: number;
     hang?: boolean;
+    usage?: ExternalDeps['usage'];
   } = {},
 ) {
   const vault = createVault({
@@ -91,6 +118,7 @@ async function setup(
     ...options.config,
   };
   const external = createExternalProvider({
+    usage: options.usage ?? UNLIMITED,
     vault,
     config: async () => config,
     hasPermission: async () => options.permission ?? true,
@@ -248,5 +276,110 @@ describe('외부 제공자(AI SDK, 5.9)', () => {
       reason: 'invalid-output',
     });
     expect(calls).toHaveLength(3);
+  });
+});
+
+describe('사용 한도(6.6b, 11.10)', () => {
+  const OK = (content = '{"title":"제목","authors":[]}', usage?: Record<string, unknown>) => ({
+    status: 200,
+    json: { ...chatCompletion(content), ...(usage ? { usage } : {}) },
+  });
+  const gate = (calls: number) => {
+    const ledger = createUsageLedger(new IDBFactory(), IDBKeyRange);
+    const settings: UsageSettings = {
+      ...DEFAULT_USAGE_SETTINGS,
+      limits: { ...DEFAULT_USAGE_SETTINGS.limits, calls: { hour: calls, day: 300 } },
+    };
+    return { ledger, usage: createUsageGate({ ledger, settings: async () => settings }) };
+  };
+
+  it('한도에 닿으면 보내지 않는다(fetch 0번), 이유는 quota. 연결 시험도 센다', async () => {
+    const { usage, ledger } = gate(1);
+    const { external, fetch } = await setup('openai_compatible', { usage, replies: [OK()] });
+    expect(await external.ping()).toEqual({ ok: false, reason: 'invalid-output' });
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect((await ledger.since(0)).map((row) => row.task)).toEqual(['ping']);
+    await expect(external.generate(REQUEST)).rejects.toMatchObject({ reason: 'quota' });
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('실제 사용량(캐시 포함)으로 정산하고 작업 이름·제공자·모델을 남긴다(글은 남기지 않는다)', async () => {
+    const { usage, ledger } = gate(10);
+    const { external } = await setup('openai_compatible', {
+      usage,
+      replies: [
+        OK(undefined, {
+          prompt_tokens: 1200,
+          completion_tokens: 80,
+          total_tokens: 1280,
+          prompt_tokens_details: { cached_tokens: 200 },
+        }),
+      ],
+    });
+    await external.generate({ ...REQUEST, task: 'pdf-bib' });
+    const [row] = await ledger.since(0);
+    expect(row).toMatchObject({
+      provider: 'openai_compatible',
+      model: 'test-model',
+      task: 'pdf-bib',
+      input: 1000,
+      cacheRead: 200,
+      output: 80,
+      state: 'done',
+      estimated: false,
+      ok: true,
+    });
+    expect(JSON.stringify(row)).not.toContain(REQUEST.prompt);
+  });
+
+  it('실패한 호출도 호출 수에 센다(사용량을 모르면 어림)', async () => {
+    const { usage, ledger } = gate(1);
+    const { external, fetch } = await setup('openai_compatible', { usage, replies: [{ status: 500, text: '{}' }] });
+    await expect(external.generate(REQUEST)).rejects.toBeTruthy();
+    expect(await ledger.since(0)).toEqual([expect.objectContaining({ ok: false, estimated: true, output: 0 })]);
+    await expect(external.generate(REQUEST)).rejects.toMatchObject({ reason: 'quota' });
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('동시에 들어온 호출 중 한도만큼만 보낸다', async () => {
+    const { usage } = gate(1);
+    const { external, fetch } = await setup('openai_compatible', { usage, replies: [OK(), OK()] });
+    const results = await Promise.allSettled([external.generate(REQUEST), external.generate(REQUEST)]);
+    expect(results.map((r) => r.status).sort()).toEqual(['fulfilled', 'rejected']);
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('기록을 못 적으면 보내지 않는다. 이미 멈춘 호출은 예약하지 않는다', async () => {
+    const { usage, ledger } = gate(10);
+    const add = ledger.add;
+    ledger.add = async () => Promise.reject(new Error('disk'));
+    const { external, fetch } = await setup('openai_compatible', { usage, replies: [OK()] });
+    await expect(external.generate(REQUEST)).rejects.toMatchObject({ reason: 'error' });
+    expect(fetch).not.toHaveBeenCalled();
+    ledger.add = add;
+    const controller = new AbortController();
+    controller.abort();
+    await expect(external.generate(REQUEST, controller.signal)).rejects.toBeTruthy();
+    expect(fetch).not.toHaveBeenCalled();
+    expect(await ledger.since(0)).toEqual([]);
+  });
+
+  it('래퍼: quota는 다시 부르지 않고 내장 모델로 넘기지 않는다(상태는 쓸 수 있음 그대로)', async () => {
+    const { usage } = gate(1);
+    const { external } = await setup('openai_compatible', { usage, replies: [OK('not json'), OK()] });
+    const builtin = {
+      id: 'chrome-builtin' as const,
+      kind: 'builtin' as const,
+      status: async () => ({ available: true, capabilities: { vision: false, maxInputTokens: 10_000 } }),
+      countTokens: async () => 1,
+      generate: vi.fn(async () => '{"title":"내장","authors":[]}'),
+    };
+    const client = createLlmClient({ providers: { builtin, external } });
+    expect(await runLlmTask(client, LLM_TASKS, { task: 'extract-bib', input: { text: '본문' } })).toEqual({
+      ok: false,
+      reason: 'quota',
+    });
+    expect(builtin.generate).not.toHaveBeenCalled();
+    expect((await external.status()).available).toBe(true);
   });
 });

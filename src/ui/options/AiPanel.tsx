@@ -43,6 +43,8 @@ const LLM_REASONS = new Set<string>([
   'error',
   'locked',
   'no-permission',
+  // 6.6b: 연결 시험도 사용 한도에 센다
+  'quota',
 ]);
 
 /** 이유 코드 → 화면 문구 */

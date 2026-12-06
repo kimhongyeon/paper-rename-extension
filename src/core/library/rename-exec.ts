@@ -32,7 +32,7 @@ async function sha256(blob: Blob): Promise<string> {
   return Array.from(digest, (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-function classify(error: unknown): RenameFailure {
+export function classify(error: unknown): RenameFailure {
   const name = errorName(error);
   if (name === 'NotAllowedError' || name === 'SecurityError') return 'permission';
   if (name === 'NotFoundError') return 'not-found';

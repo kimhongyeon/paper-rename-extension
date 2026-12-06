@@ -58,7 +58,8 @@ export default defineConfig({
     name: '__MSG_extName__',
     description: '__MSG_extDescription__',
     // alarms(5.8): 키 보관소 자동 잠금. 설치 경고가 없다.
-    permissions: ['downloads', 'storage', 'activeTab', 'scripting', 'alarms'],
+    // offscreen(6.9): 다운로드 후 자동 보정이 PDF를 읽는 문서(설치 경고 없음)
+    permissions: ['downloads', 'storage', 'activeTab', 'scripting', 'alarms', 'offscreen'],
     host_permissions: [...registeredMatchPatterns(), ...(E2E ? E2E_TEST_HOST_PATTERNS : [])],
     // HTTP는 HTTP 학교 프록시와 로컬 LLM 주소(11.8) 때문이다.
     optional_host_permissions: ['https://*/*', 'http://*/*'],

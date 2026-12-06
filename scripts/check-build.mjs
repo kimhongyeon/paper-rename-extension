@@ -13,7 +13,7 @@ const OUT = path.resolve(process.argv[2] || '.output/chrome-mv3');
 // tabs·webNavigation은 "방문 기록 확인" 경고를 띄우므로 넣지 않는다(2.10b, S8.4).
 const REGISTERED = JSON.parse(fs.readFileSync(new URL('./expected-registered-patterns.json', import.meta.url), 'utf8'));
 const EXPECTED = {
-  permissions: ['activeTab', 'alarms', 'downloads', 'scripting', 'storage'],
+  permissions: ['activeTab', 'alarms', 'downloads', 'offscreen', 'scripting', 'storage'],
   host_permissions: REGISTERED,
   optional_host_permissions: ['http://*/*', 'https://*/*'],
   content_script_matches: REGISTERED,
@@ -119,6 +119,12 @@ for (const marker of ['pdfjsLib', 'PDFWorker', 'GlobalWorkerOptions'])
 for (const file of ['pdfjs/cmaps/UniKS-UCS2-H.bcmap', 'pdfjs/cmaps/Adobe-Korea1-UCS2.bcmap', 'pdfjs/LICENSE'])
   check(fs.existsSync(path.join(OUT, file)), `${file}이 있다`);
 check(!fs.existsSync(path.join(OUT, 'pdf-check.html')), 'e2e 전용 화면(pdf-check.html)이 운영 빌드에 없다');
+// 6.9(V32 (가)): 다운로드 후 자동 보정은 offscreen 문서에서 PDF를 읽는다
+check(
+  fs.existsSync(path.join(OUT, 'offscreen.html')),
+  'offscreen 문서(offscreen.html)가 운영 빌드에 있다(자동 보정, 6.9)',
+);
+check(backgroundCode.includes('OFFSCREEN_DOCUMENT'), '백그라운드가 offscreen 문서를 띄운다(자동 보정, 6.9)');
 const allFiles = fs.readdirSync(OUT, { recursive: true }).map(String);
 check(!allFiles.some((f) => f.endsWith('.wasm')), 'wasm 파일이 없다');
 // 6.5: 옵션의 폴더 정리가 pdf.js를 쓰므로 워커 파일이 운영 빌드에 있다. pdf.js 본체는 처음 분석할 때 불러온다(옵션 첫 로드에 넣지 않음).

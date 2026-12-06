@@ -3,7 +3,15 @@ import { describe, expect, it } from 'vitest';
 import { LLM_IMAGE_TASKS, PAYLOAD_LIMITS } from '../../../src/core/messaging/guard';
 import { LLM_TASKS } from '../../../src/core/llm/tasks';
 import { groundExtraction } from '../../../src/core/llm/tasks/extract-bib';
-import { cleanOcr, OCR_IMAGE_MAX_CHARS, ocrBib, OcrBibInput, pdfBib } from '../../../src/core/llm/tasks/pdf-bib';
+import {
+  cleanOcr,
+  OCR_IMAGE_MAX_CHARS,
+  ocrBib,
+  OcrBibInput,
+  pdfBib,
+  PdfBibOutput,
+} from '../../../src/core/llm/tasks/pdf-bib';
+import { docKindFromCrossref } from '../../../src/core/model/doc-kind';
 
 const TEXT = '한국고고학보 제120집\\n백제 한성기 토기의 편년 연구\\n김연구·이조사\\n2021';
 
@@ -79,5 +87,37 @@ describe('ocr-bib', () => {
     ).toEqual({ title: '조선 후기 궁궐 의례', authors: ['김연구'], year: '2019', ungrounded: [] });
     expect(cleanOcr({ title: '', authors: [], year: '2019' })).toBeNull();
     expect(cleanOcr({ title: '삼국시대 고분의 연구', authors: [], year: 'unknown' })).not.toHaveProperty('year');
+  });
+});
+
+describe('자료 유형(6.6)', () => {
+  it('type은 글과 대조하지 않고 남긴다. 목록 밖 값은 없는 것으로 보고 서지는 버리지 않는다', () => {
+    const good = PdfBibOutput.parse({ title: '백제 한성기 토기의 편년 연구', authors: [], type: 'thesis' });
+    expect(pdfBib.postProcess?.(good, { text: TEXT })).toMatchObject({ type: 'thesis' });
+    const bad = PdfBibOutput.parse({ title: '백제 한성기 토기의 편년 연구', authors: [], type: 'banana' });
+    expect(bad.type).toBeUndefined();
+    const result = pdfBib.postProcess?.(bad, { text: TEXT });
+    expect(result).toMatchObject({ title: '백제 한성기 토기의 편년 연구' });
+    expect(result).not.toHaveProperty('type');
+    expect(cleanOcr({ title: '조선 후기 궁궐', authors: [], type: 'report' })).toMatchObject({ type: 'report' });
+  });
+
+  it('프롬프트(영어)에 유형 목록을 적고, 출력 스키마는 enum이다. extract-bib(5.4)은 그대로', async () => {
+    expect(pdfBib.system).toContain('"thesis"');
+    expect(ocrBib.system).toContain('"report"');
+    const { z } = await import('zod');
+    expect(JSON.stringify(z.toJSONSchema(pdfBib.output))).toContain(
+      '"enum":["article","thesis","report","book","other"]',
+    );
+    const extract = LLM_TASKS.find((t) => t.name === 'extract-bib');
+    expect(JSON.stringify(z.toJSONSchema(extract!.output))).not.toContain('thesis');
+  });
+
+  it('Crossref type 대응', () => {
+    expect(
+      ['journal-article', 'proceedings-article', 'dissertation', 'report', 'book-chapter', 'dataset', '', null].map(
+        docKindFromCrossref,
+      ),
+    ).toEqual(['article', 'article', 'thesis', 'report', 'book', 'other', undefined, undefined]);
   });
 });

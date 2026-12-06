@@ -376,3 +376,49 @@ describe('도우미', () => {
     expect(calls).toEqual(['10.1000/a', '10.1000/slow', '10.1000/slow', '10.1000/limit']);
   });
 });
+
+describe('resolveBib: 자료 유형(6.6)', () => {
+  it('Crossref type을 자료 유형으로(확인 안 됨인 믿는 후보도), 서지 칸에는 넣지 않는다', async () => {
+    const { d } = deps({
+      crossref: vi.fn(async () => work('Sediment Transport on the West Coast of Korea', { type: 'dissertation' })),
+    });
+    const outcome = await resolveBib(read(), d);
+    expect(outcome).toMatchObject({ status: 'resolved', checked: true, kind: 'thesis' });
+    expect(outcome.status === 'resolved' && 'kind' in outcome.fields).toBe(false);
+    const other = deps({ crossref: vi.fn(async () => work('Unrelated English Title Here', { type: 'report' })) });
+    expect(await resolveBib(read(), other.d)).toMatchObject({ checked: false, kind: 'report' });
+    const none = deps({ crossref: vi.fn(async () => work('Sediment Transport on the West Coast of Korea')) });
+    expect('kind' in (await resolveBib(read(), none.d))).toBe(false);
+  });
+
+  it('모델 답의 type(목록 안)을 자료 유형으로, 목록 밖이면 없다', async () => {
+    const text = deps({
+      crossrefConsent: 'denied',
+      runTask: vi.fn(async (): Promise<TaskResponse> => ({
+        ok: true,
+        value: { ...LLM_VALUE, type: 'article' },
+        provider: 'x',
+      })),
+    });
+    expect(await resolveBib(read(), text.d)).toMatchObject({ via: 'text', kind: 'article' });
+    const bad = deps({
+      crossrefConsent: 'denied',
+      runTask: vi.fn(async (): Promise<TaskResponse> => ({
+        ok: true,
+        value: { ...LLM_VALUE, type: 'banana' },
+        provider: 'x',
+      })),
+    });
+    expect('kind' in (await resolveBib(read(), bad.d))).toBe(false);
+    const ocr = deps({
+      runTask: vi.fn(async (): Promise<TaskResponse> => ({
+        ok: true,
+        value: { ...LLM_VALUE, type: 'thesis' },
+        provider: 'x',
+      })),
+    });
+    expect(
+      await resolveBib(read({ textStatus: 'scanned', pages: ['', ''], doi: '', doiCandidates: [] }), ocr.d),
+    ).toMatchObject({ via: 'ocr', kind: 'thesis' });
+  });
+});

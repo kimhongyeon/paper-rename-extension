@@ -5,6 +5,7 @@
 // 그런 상태는 서지 대신 그 상태를 돌려준다.
 import { parseCrossrefWork } from '../extract/standard/crossref';
 import type { PaperFields } from '../extract/standard/meta-tags';
+import { docKindFromCrossref, isDocKind, type DocKind } from '../model/doc-kind';
 import { LLM_PAGE_TEXT_MAX_CHARS } from '../messaging/messages';
 import type { CrossrefFetchResult } from '../net/crossref-fetch';
 import type { DoiCandidate } from './pdf-text';
@@ -46,6 +47,8 @@ export type ResolveOutcome =
       checked: boolean;
       fields: PaperFields;
       provider?: string;
+      /** 자료 유형(6.6 규칙 분류). Crossref type이나 모델의 답. 모르면 없다 */
+      kind?: DocKind;
     }
   | { status: 'needs-crossref-consent'; doi: string }
   | { status: 'needs-external-model'; reason: string }
@@ -95,6 +98,11 @@ export function fieldsFromTask(value: unknown): PaperFields {
   return fields;
 }
 
+function kindOf(value: unknown): { kind?: DocKind } {
+  const type = value && typeof value === 'object' ? (value as { type?: unknown }).type : undefined;
+  return isDocKind(type) ? { kind: type } : {};
+}
+
 function failure(reason: string): ResolveOutcome {
   if (reason === 'aborted') return { status: 'unresolved', reason: 'aborted' };
   if (reason === 'locked') return { status: 'locked' };
@@ -123,7 +131,7 @@ export async function resolveBib(
     return { status: 'needs-crossref-consent', doi: (candidates[0] as DoiCandidate).doi };
   if (candidates.length && deps.crossrefConsent === 'granted') {
     const language = /[가-힣]/.test(text) ? 'ko' : 'en';
-    let unchecked: PaperFields | null = null;
+    let unchecked: { fields: PaperFields; kind?: DocKind } | null = null;
     for (const candidate of candidates) {
       const stop = aborted();
       if (stop) return stop;
@@ -137,12 +145,14 @@ export async function resolveBib(
       const work = parseCrossrefWork(result.payload, language);
       if (!work.titleMain) continue;
       const fields: PaperFields = { ...work, doi: candidate.doi };
+      const kind = docKindFromCrossref((result.payload as { message?: { type?: unknown } } | null)?.message?.type);
+      const typed = kind ? { kind } : {};
       // 깨진 글자 층이어도 읽히는 부분에 제목이 있으면 맞는 것으로 본다(글이 비었으면 맞을 수 없다)
       if (titleInText(work.titleMain, text))
-        return { status: 'resolved', source: 'crossref', via: 'doi', checked: true, fields };
-      if (!unchecked && trusted(candidate)) unchecked = fields;
+        return { status: 'resolved', source: 'crossref', via: 'doi', checked: true, fields, ...typed };
+      if (!unchecked && trusted(candidate)) unchecked = { fields, ...typed };
     }
-    if (unchecked) return { status: 'resolved', source: 'crossref', via: 'doi', checked: false, fields: unchecked };
+    if (unchecked) return { status: 'resolved', source: 'crossref', via: 'doi', checked: false, ...unchecked };
   }
 
   // 2. LLM: 글이 있으면 앞 두 쪽 글, 스캔본·깨진 글자 층이면 첫 쪽 그림(외부 모델만)
@@ -162,6 +172,7 @@ export async function resolveBib(
       checked: true,
       fields: { ...fields, ...doi },
       provider: response.provider,
+      ...kindOf(response.value),
     };
   }
   const image = await deps.renderFirstPage(signal);
@@ -178,6 +189,7 @@ export async function resolveBib(
     checked: false,
     fields: { ...fields, ...doi },
     provider: response.provider,
+    ...kindOf(response.value),
   };
 }
 

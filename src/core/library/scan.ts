@@ -19,8 +19,20 @@ export interface ScannedPdf {
   handle: FileLike;
 }
 
+/** 폴더 구조(12.4 2번): 고른 폴더(빈 경로)와 하위 폴더. 옮길 곳의 핸들은 여기서만 얻는다(모델·사용자가 준 경로 글로 찾지 않는다) */
+export interface ScannedFolder {
+  key: string;
+  dirPath: string[];
+  handle: DirLike;
+  /** 폴더 안 PDF 이름 표본(앞에서 FOLDER_SAMPLE_SIZE개, 6.7 분류에 쓴다) */
+  samples: string[];
+}
+
+export const FOLDER_SAMPLE_SIZE = 5;
+
 export interface ScanResult {
   files: ScannedPdf[];
+  folders: ScannedFolder[];
   /** 폴더 열쇠(dirPath를 '/'로 이음) → 그 폴더의 모든 항목 이름 */
   names: Map<string, string[]>;
   truncated: boolean;
@@ -38,7 +50,7 @@ export async function scanFolder(
 ): Promise<ScanResult> {
   const maxDepth = options.maxDepth ?? SCAN_MAX_DEPTH;
   const maxFiles = options.maxFiles ?? SCAN_MAX_FILES;
-  const result: ScanResult = { files: [], names: new Map(), truncated: false, unreadable: 0 };
+  const result: ScanResult = { files: [], folders: [], names: new Map(), truncated: false, unreadable: 0 };
 
   async function walk(dir: DirLike, dirPath: string[]): Promise<void> {
     if (options.signal?.aborted || result.truncated) return;
@@ -54,6 +66,11 @@ export async function scanFolder(
       dirKeyOf(dirPath),
       entries.map(([name]) => name),
     );
+    const samples = entries
+      .filter(([name, handle]) => handle.kind === 'file' && !name.startsWith('.') && /\.pdf$/i.test(name))
+      .slice(0, FOLDER_SAMPLE_SIZE)
+      .map(([name]) => name);
+    result.folders.push({ key: dirKeyOf(dirPath), dirPath, handle: dir, samples });
     const subdirs: [string, DirLike][] = [];
     for (const [name, handle] of entries) {
       if (name.startsWith('.')) continue;

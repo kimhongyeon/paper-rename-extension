@@ -31,6 +31,22 @@ describe('scanFolder', () => {
     expect(result.names.has('.git')).toBe(false);
     expect(result.names.has('1/2/3/4/5')).toBe(false);
     expect(result.truncated).toBe(false);
+    // 폴더 구조(6.6): 고른 폴더와 읽은 하위 폴더(숨김·너무 깊은 곳 빼고), PDF 표본
+    expect(result.folders.map((f) => [f.key, f.dirPath, f.samples])).toEqual([
+      ['', [], ['A.PDF', 'b.pdf']],
+      ['1', ['1'], []],
+      ['1/2', ['1', '2'], []],
+      ['1/2/3', ['1', '2', '3'], []],
+      ['1/2/3/4', ['1', '2', '3', '4'], ['deep.pdf']],
+    ]);
+    expect(result.folders[0]?.handle).toBe(fake.root);
+  });
+
+  it('폴더 표본은 앞에서 5개까지', async () => {
+    const fake = createFakeFs();
+    for (const n of [1, 2, 3, 4, 5, 6]) fake.put(`y/${n}.pdf`);
+    const result = await scanFolder(fake.root as unknown as DirLike);
+    expect(result.folders.find((f) => f.key === 'y')?.samples).toEqual(['1.pdf', '2.pdf', '3.pdf', '4.pdf', '5.pdf']);
   });
 
   it('상한을 넘으면 앞의 것만, truncated', async () => {

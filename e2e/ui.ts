@@ -791,10 +791,15 @@ async function checkAutoFix(
       entry?.status === 'skipped' && entry.reason === 'unresolved' && entry.detail === 'llm-failed',
       `자동 보정: 끝나면 offscreen이 고른 폴더의 파일을 읽고 결과를 기록한다 (${JSON.stringify(entry)})`,
     );
-    const contexts = await b.evalExt(
-      extId,
-      `chrome.runtime.getContexts({ contextTypes: ['OFFSCREEN_DOCUMENT'] }).then((c) => c.length)`,
-    );
+    // 기록은 고친 뒤 바로 남고, 놓기·문서 닫기는 그 뒤에 온다: 잠깐 기다리며 본다
+    let contexts: Json = null;
+    for (let i = 0; i < 30 && contexts !== 0; i++) {
+      contexts = await b.evalExt(
+        extId,
+        `chrome.runtime.getContexts({ contextTypes: ['OFFSCREEN_DOCUMENT'] }).then((c) => c.length)`,
+      );
+      if (contexts !== 0) await sleep(100);
+    }
     check(contexts === 0, `자동 보정: 줄이 비면 offscreen 문서를 닫는다 (${contexts}개)`);
     await sleep(300);
     check(

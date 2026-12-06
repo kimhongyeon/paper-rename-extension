@@ -7,6 +7,7 @@ import type { NamingConfig } from '../../../src/core/library/analyze';
 import {
   appendAutoFixLog,
   AUTO_FIX_LOG_MAX,
+  autoFixAlert,
   autoFixDownload,
   autoFixReadiness,
   isPdfDownload,
@@ -255,5 +256,24 @@ describe('autoFixDownload', () => {
     fake.put('download.pdf', 'PDFBYTES');
     await autoFixDownload(download(), deps);
     expect(trimRuns).toHaveBeenCalledWith(20);
+  });
+});
+
+describe('autoFixAlert(D18)', () => {
+  const skip = (reason: AutoFixLogEntry['reason'], at: number): AutoFixLogEntry => ({
+    at,
+    downloadId: at,
+    file: `${at}.pdf`,
+    status: 'skipped',
+    reason,
+  });
+  const log = [skip('permission', 3), skip('permission', 2), skip('unresolved', 1), skip('permission', 0)];
+
+  it('켜져 있고 폴더가 있는데 권한이 없을 때만, 최근부터 이어진 권한 건너뜀을 센다', () => {
+    expect(autoFixAlert({ enabled: true, hasFolder: true, access: 'prompt', log })).toEqual({ skipped: 2 });
+    expect(autoFixAlert({ enabled: true, hasFolder: true, access: 'error', log: [] })).toEqual({ skipped: 0 });
+    expect(autoFixAlert({ enabled: true, hasFolder: true, access: 'granted', log })).toBeNull();
+    expect(autoFixAlert({ enabled: false, hasFolder: true, access: 'prompt', log })).toBeNull();
+    expect(autoFixAlert({ enabled: true, hasFolder: false, access: 'prompt', log })).toBeNull();
   });
 });

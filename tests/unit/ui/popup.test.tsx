@@ -348,6 +348,37 @@ describe('팝업 전체', () => {
     await userEvent.click(screen.getByRole('button', { name: '설정' }));
     expect(api.openOptions).toHaveBeenCalled();
   });
+
+  it('자동 보정 권한 알림(6.9 D18): 맨 위에 건너뛴 수와 폴더 정리 탭 열기', async () => {
+    const api = fakeApi({ autoFixAlert: vi.fn(async () => ({ skipped: 3 })), openLibrary: vi.fn() });
+    render(<App api={api} />);
+    const banner = await waitFor(() => {
+      const found = document.querySelector<HTMLElement>('[data-autofix-banner]');
+      if (!found) throw new Error('no banner');
+      return found;
+    });
+    expect(banner.textContent).toContain('폴더 권한을 다시 허용해 주세요');
+    expect(banner.textContent).toContain('권한이 없어 건너뛴 다운로드 3개');
+    await userEvent.click(screen.getByRole('button', { name: '폴더 정리 열기' }));
+    expect(api.openLibrary).toHaveBeenCalledTimes(1);
+    expect(api.openOptions).not.toHaveBeenCalled();
+  });
+
+  it('알림이 없거나 건너뛴 것이 없으면 그만큼만 보인다', async () => {
+    render(<App api={fakeApi({ autoFixAlert: vi.fn(async () => ({ skipped: 0 })) })} />);
+    const banner = await waitFor(() => {
+      const found = document.querySelector<HTMLElement>('[data-autofix-banner]');
+      if (!found) throw new Error('no banner');
+      return found;
+    });
+    expect(banner.textContent).not.toContain('건너뛴');
+    cleanup();
+    const quiet = fakeApi({ autoFixAlert: vi.fn(async () => null) });
+    render(<App api={quiet} />);
+    await screen.findByRole('tab', { name: '논문' });
+    expect(document.querySelector('[data-autofix-banner]')).toBeNull();
+    expect(quiet.autoFixAlert).toHaveBeenCalled();
+  });
 });
 
 describe('팝업 도우미', () => {

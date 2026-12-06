@@ -17,6 +17,14 @@ import { ALLOWED_SITES_KEY } from '../../core/sites/allowed-sites';
 import { siteAccessFor } from '../../core/ui/site-access';
 import { picksOf, type LearnAdapterOutput } from '../../core/llm/tasks/learn-adapter';
 import { userAdapterHostOf, type LearnableField, type LearnedAdapter } from '../../core/sites/user-adapter';
+import {
+  AUTO_FIX_LOG_KEY,
+  AUTO_FIX_STORAGE_KEY,
+  autoFixAlert,
+  parseAutoFixLog,
+  parseAutoFixSettings,
+} from '../../core/library/auto-fix';
+import { createFolderStore, folderAccess } from '../../core/library/folder-store';
 import { isUsableReportMeta, type PaperMeta, type ReportMeta } from './format';
 
 export interface ActiveTab {
@@ -86,6 +94,10 @@ export interface PopupApi {
   copyText(text: string): Promise<boolean>;
   saveTextFile(filename: string, text: string): Promise<boolean>;
   openOptions(): void;
+  /** 6.9 자동 보정이 켜져 있는데 폴더 권한이 없으면 알림(없으면 null). 시험 가짜는 빼도 된다 */
+  autoFixAlert?(): Promise<{ skipped: number } | null>;
+  /** 옵션의 "폴더 정리" 탭을 연다 */
+  openLibrary?(): void;
 }
 
 const EMPTY: PaperMeta = { authors: [] };
@@ -471,5 +483,20 @@ export const browserPopupApi: PopupApi = {
   saveTextFile,
   openOptions() {
     void browser.runtime.openOptionsPage();
+  },
+  async autoFixAlert() {
+    const local = await browser.storage.local.get([AUTO_FIX_STORAGE_KEY, AUTO_FIX_LOG_KEY]);
+    const enabled = parseAutoFixSettings(local[AUTO_FIX_STORAGE_KEY]).enabled;
+    if (!enabled) return null;
+    const folder = await createFolderStore().load();
+    return autoFixAlert({
+      enabled,
+      hasFolder: Boolean(folder),
+      access: folder ? await folderAccess(folder.handle) : 'error',
+      log: parseAutoFixLog(local[AUTO_FIX_LOG_KEY]),
+    });
+  },
+  openLibrary() {
+    void browser.tabs.create({ url: browser.runtime.getURL('/options.html#library') });
   },
 };

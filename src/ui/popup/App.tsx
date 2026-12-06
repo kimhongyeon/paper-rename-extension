@@ -26,6 +26,41 @@ export async function ensureSettings(): Promise<void> {
   await migrateLegacySettings().catch(() => undefined);
 }
 
+/** 6.9(D18): 자동 보정이 켜져 있는데 폴더 권한이 없으면 맨 위에 알린다 */
+function AutoFixBanner({ api }: { api: PopupApi }) {
+  const [alert, setAlert] = useState<{ skipped: number } | null>(null);
+  useEffect(() => {
+    let active = true;
+    void api
+      .autoFixAlert?.()
+      .then((next) => {
+        if (active) setAlert(next);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [api]);
+  if (!alert) return null;
+  return (
+    <div
+      role="alert"
+      data-autofix-banner
+      className="flex flex-col gap-1 rounded border border-danger p-2 text-xs text-text"
+    >
+      <p>{t('popup.autoFix.permission')}</p>
+      {alert.skipped ? <p className="text-text-muted">{t('popup.autoFix.skipped', { count: alert.skipped })}</p> : null}
+      <button
+        type="button"
+        onClick={() => (api.openLibrary ? api.openLibrary() : api.openOptions())}
+        className="self-start text-primary underline hover:text-primary-hover focus-visible:outline-2 focus-visible:outline-focus"
+      >
+        {t('popup.autoFix.open')}
+      </button>
+    </div>
+  );
+}
+
 function Ready({ api, tab }: { api: PopupApi; tab: ActiveTab }) {
   const { value: settings, ready, setValue } = useStorageItem(settingsItem);
   const [userPresets, setUserPresets] = useState<Template[]>([]);
@@ -99,6 +134,7 @@ export function App({ api }: { api: PopupApi }) {
           {t('common.settings')}
         </button>
       </header>
+      <AutoFixBanner api={api} />
       {tab ? <Ready api={api} tab={tab} /> : <p className="text-sm text-text-muted">{t('common.loading')}</p>}
     </div>
   );

@@ -147,6 +147,22 @@ export function parseAutoFixLog(value: unknown): AutoFixLogEntry[] {
 export const appendAutoFixLog = (log: readonly AutoFixLogEntry[], entry: AutoFixLogEntry) =>
   [entry, ...log].slice(0, AUTO_FIX_LOG_MAX);
 
+/**
+ * 팝업 맨 위 알림(D18): 켜져 있고 고른 폴더가 있는데 쓰기 권한이 없으면 알린다.
+ * skipped는 가장 최근부터 이어진 "권한 없음" 건너뜀 수(권한을 잃은 뒤 놓친 다운로드).
+ */
+export function autoFixAlert(input: {
+  enabled: boolean;
+  hasFolder: boolean;
+  access: string;
+  log: readonly AutoFixLogEntry[];
+}): { skipped: number } | null {
+  if (!input.enabled || !input.hasFolder || input.access === 'granted') return null;
+  let skipped = 0;
+  while (skipped < input.log.length && input.log[skipped]?.reason === 'permission') skipped++;
+  return { skipped };
+}
+
 export interface AutoFixDeps {
   loadFolder(): Promise<StoredFolder | null>;
   /** 지금 설정과 저장 폴더(맡은 뒤에 꺼졌거나 바뀌었으면 하지 않는다) */

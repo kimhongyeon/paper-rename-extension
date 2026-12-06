@@ -32,7 +32,14 @@ describe('모델에 보내는 글은 영어로(사용자 지시)', () => {
     for (const task of LLM_TASKS) {
       expect(task.system, task.name).not.toMatch(/[가-힣]/);
       const frame = task
-        .buildPrompt({ text: 'PAGE', outline: 'PAGE', url: 'https://example.org/' } as never)
+        .buildPrompt({
+          text: 'PAGE',
+          outline: 'PAGE',
+          url: 'https://example.org/',
+          // 6.7 classify-topic
+          folders: [{ id: 'd1', path: 'PAGE', samples: ['PAGE'] }],
+          files: [{ id: 'f1', title: 'PAGE', journal: 'PAGE', year: 'PAGE', subtitle: 'PAGE' }],
+        } as never)
         .replace(/PAGE/g, '');
       expect(frame, task.name).not.toMatch(/[가-힣]/);
     }

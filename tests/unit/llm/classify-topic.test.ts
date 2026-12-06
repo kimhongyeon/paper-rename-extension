@@ -1,0 +1,105 @@
+// 6.7(PLAN.md 12.4 4번): 주제 폴더 분류 작업. 모델은 입력에 있는 폴더 ID 또는 none만 낼 수 있고,
+// 항목 하나가 틀려도 묶음 전체를 버리지 않는다(빠지거나 겹치거나 모르는 것은 none·버림).
+import { describe, expect, it } from 'vitest';
+import { createLlmClient } from '../../../src/core/llm/client';
+import { DOCUMENT_OPEN } from '../../../src/core/llm/prompt';
+import { runLlmTask } from '../../../src/core/llm/run-task';
+import { LLM_TASKS } from '../../../src/core/llm/tasks';
+import {
+  classifyTopic,
+  ClassifyTopicInput,
+  TOPIC_REASON_MAX,
+  type ClassifyTopicInput as Input,
+} from '../../../src/core/llm/tasks/classify-topic';
+import { fakeProvider } from '../../helpers/fake-llm';
+
+const INPUT: Input = {
+  folders: [
+    { id: 'd1', path: '백제/토기', samples: ['한성기 토기 편년.pdf'] },
+    { id: 'd2', path: '신라/고분', samples: [] },
+  ],
+  files: [
+    { id: 'f1', title: '풍납토성 출토 토기 연구', year: '2021', journal: '한국고고학보' },
+    { id: 'f2', title: '경주 대릉원 적석목곽묘' },
+    { id: 'f3', title: '구석기 석기 제작' },
+  ],
+};
+
+async function run(reply: string) {
+  const builtin = fakeProvider({ kind: 'external', replies: [reply], maxInputTokens: 100_000 });
+  const client = createLlmClient({ providers: { external: builtin } });
+  return { result: await runLlmTask(client, LLM_TASKS, { task: 'classify-topic', input: INPUT }), builtin };
+}
+
+describe('classify-topic', () => {
+  it('입력 차례로 파일마다 하나: 있는 폴더 ID만, 모르면 none(근거 비움)', async () => {
+    const { result, builtin } = await run(
+      JSON.stringify({
+        items: [
+          { file: 'f2', folder: 'd2', reason: '신라 고분' },
+          { file: 'f1', folder: 'd1', reason: '백제 토기\n연구' },
+          { file: 'f3', folder: 'none', reason: '맞는 폴더 없음' },
+        ],
+      }),
+    );
+    expect(result).toMatchObject({
+      ok: true,
+      value: {
+        items: [
+          { file: 'f1', folder: 'd1', reason: '백제 토기 연구' },
+          { file: 'f2', folder: 'd2', reason: '신라 고분' },
+          { file: 'f3', folder: 'none', reason: '' },
+        ],
+      },
+    });
+    // 폴더 이름·표본·서지는 구분자 안에 원문 그대로, 틀은 영어
+    const prompt = builtin.calls[0]?.prompt ?? '';
+    expect(prompt.split(DOCUMENT_OPEN)).toHaveLength(3);
+    expect(prompt).toContain('d1: 백제/토기 | files: 한성기 토기 편년.pdf');
+    expect(prompt).toContain('f1: 풍납토성 출토 토기 연구 | journal: 한국고고학보 | year: 2021');
+    expect(builtin.calls[0]?.system).not.toMatch(/[가-힣]/);
+    expect(builtin.calls[0]?.task).toBe('classify-topic');
+  });
+
+  it('지어낸 폴더·모르는 파일·겹친 답·틀린 항목은 묶음을 버리지 않고 none·버림으로 다룬다', async () => {
+    const { result } = await run(
+      JSON.stringify({
+        items: [
+          { file: 'f1', folder: '백제/토기', reason: '경로를 글로 씀' },
+          { file: 'f9', folder: 'd1', reason: '없는 파일' },
+          { file: 'f2', folder: 'd2', reason: 'x'.repeat(500) },
+          { file: 'f2', folder: 'd1', reason: '두 번째 답' },
+          { file: 3, folder: ['d1'] },
+          'garbage',
+        ],
+      }),
+    );
+    expect(result).toMatchObject({
+      ok: true,
+      value: {
+        items: [
+          { file: 'f1', folder: 'none', reason: '' },
+          { file: 'f2', folder: 'd2', reason: 'x'.repeat(TOPIC_REASON_MAX) },
+          { file: 'f3', folder: 'none', reason: '' },
+        ],
+      },
+    });
+  });
+
+  it('items가 없거나 배열이 아니면 모두 none', async () => {
+    const { result } = await run(JSON.stringify({ items: 'nope' }));
+    expect(result).toMatchObject({
+      ok: true,
+      value: { items: [{ folder: 'none' }, { folder: 'none' }, { folder: 'none' }] },
+    });
+  });
+
+  it('입력: 폴더·파일 ID 모양, 수 상한, 빈 목록은 받지 않는다', () => {
+    expect(ClassifyTopicInput.safeParse(INPUT).success).toBe(true);
+    expect(ClassifyTopicInput.safeParse({ ...INPUT, folders: [] }).success).toBe(false);
+    expect(ClassifyTopicInput.safeParse({ ...INPUT, files: [{ id: 'x1', title: 't' }] }).success).toBe(false);
+    const many = Array.from({ length: 21 }, (_, i) => ({ id: `f${i}`, title: 't' }));
+    expect(ClassifyTopicInput.safeParse({ ...INPUT, files: many }).success).toBe(false);
+    expect(classifyTopic.provider).toBeUndefined();
+  });
+});

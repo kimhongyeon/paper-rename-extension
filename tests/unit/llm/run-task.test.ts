@@ -31,13 +31,14 @@ function spyClient(reply: Awaited<ReturnType<LlmClient['generateObject']>>) {
 }
 
 describe('runLlmTask', () => {
-  it('등록된 작업(5.3: 서지 추출, 5.5: 어댑터 학습, 5.6: 자연어 프리셋, 6.4: PDF 서지·스캔본 OCR)', () => {
+  it('등록된 작업(5.3: 서지 추출, 5.5: 어댑터 학습, 5.6: 자연어 프리셋, 6.4: PDF 서지·스캔본 OCR, 6.7: 주제 폴더 분류)', () => {
     expect(LLM_TASKS.map((task) => task.name)).toEqual([
       'extract-bib',
       'learn-adapter',
       'nl-preset',
       'pdf-bib',
       'ocr-bib',
+      'classify-topic',
     ]);
   });
 

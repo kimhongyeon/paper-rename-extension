@@ -255,6 +255,7 @@ describe('resolveBib: 모델', () => {
     ['aborted', { status: 'unresolved', reason: 'aborted' }],
     ['invalid-output', { status: 'unresolved', reason: 'llm-failed', detail: 'invalid-output' }],
     ['auth-failed', { status: 'unresolved', reason: 'llm-failed', detail: 'auth-failed' }],
+    ['quota', { status: 'unresolved', reason: 'quota' }],
   ])('모델 실패 %s → %o', async (reason, expected) => {
     const { d } = deps({ crossrefConsent: 'denied', runTask: vi.fn(async () => ({ ok: false, reason }) as const) });
     expect(await resolveBib(read({ doiCandidates: [] }), d)).toEqual(expected);

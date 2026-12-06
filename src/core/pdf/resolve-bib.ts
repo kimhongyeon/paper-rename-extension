@@ -55,7 +55,8 @@ export type ResolveOutcome =
   | { status: 'locked' }
   | { status: 'unresolved'; reason: UnresolvedReason; detail?: string };
 
-export type UnresolvedReason = 'read-failed' | 'render-failed' | 'llm-failed' | 'no-result' | 'aborted';
+/** quota: 외부 모델 사용 한도에 걸려 보내지 않았다(6.6b). 기억하지 않고, 내장 모델로 넘기지도 않는다 */
+export type UnresolvedReason = 'read-failed' | 'render-failed' | 'llm-failed' | 'no-result' | 'aborted' | 'quota';
 
 /** 한 파일에서 Crossref에 물어볼 DOI 후보 수(1쪽에 참고문헌 DOI가 섞일 수 있어 맞지 않으면 다음 후보를 본다) */
 export const MAX_CROSSREF_CANDIDATES = 3;
@@ -106,6 +107,7 @@ function kindOf(value: unknown): { kind?: DocKind } {
 function failure(reason: string): ResolveOutcome {
   if (reason === 'aborted') return { status: 'unresolved', reason: 'aborted' };
   if (reason === 'locked') return { status: 'locked' };
+  if (reason === 'quota') return { status: 'unresolved', reason: 'quota' };
   if (NEEDS_EXTERNAL.has(reason)) return { status: 'needs-external-model', reason };
   return { status: 'unresolved', reason: 'llm-failed', detail: reason };
 }

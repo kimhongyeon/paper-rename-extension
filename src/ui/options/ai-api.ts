@@ -2,6 +2,8 @@
 // 키 보관소·연결 설정은 백그라운드 메시지(llm-vault-*)로만 다룬다. 키 원문을 돌려받는 메시지는 없다(11.7).
 import { browser } from 'wxt/browser';
 import type { LlmConfig } from '../../core/llm/llm-config';
+import type { UsageStatus } from '../../core/llm/usage/ledger';
+import type { SettingsProblem, UsageSettings } from '../../core/llm/usage/limits';
 import { LLM_PERMISSION_INTENT_KEY, llmPermissionPatterns } from '../../core/sites/llm-permission';
 import { LLM_MESSAGES } from '../../core/messaging/messages';
 import type { VaultProvider, VaultStatus } from '../../core/vault/vault';
@@ -20,6 +22,9 @@ export interface ConfigPatch {
   autoEnrichExternal?: boolean;
 }
 
+/** 한도 저장 결과. 칸이 틀리면 problem(어느 칸인지) */
+export type UsageSaveResult = { ok: true } | { ok: false; reason: string; problem?: SettingsProblem | null };
+
 export interface AiApi {
   state(): Promise<AiState | null>;
   setup(password: string): Promise<AiResult>;
@@ -32,6 +37,10 @@ export interface AiApi {
   saveConfig(patch: ConfigPatch): Promise<AiResult>;
   setAutoLock(minutes: number): Promise<AiResult>;
   testConnection(): Promise<AiResult>;
+  /** 6.6b 사용 한도: 지금 사용량·한도·막힘. 읽지 못하면 null */
+  usageStatus(): Promise<UsageStatus | null>;
+  saveUsage(settings: UsageSettings): Promise<UsageSaveResult>;
+  clearUsage(): Promise<AiResult>;
   /**
    * 호스트 권한을 받는다. 클릭 처리 안에서 **기다리는 것 없이 맨 먼저** 불러야 한다(크롬은 첫 await에서 사용자 동작을 잃는다).
    * 권한 추가 처리기가 허용 사이트로 적지 않게 의도를 먼저 적는다(기다리지 않는다).
@@ -75,6 +84,35 @@ export const browserAiApi: AiApi = {
   saveConfig: (patch) => send({ type: LLM_MESSAGES.SAVE_CONFIG, ...patch }),
   setAutoLock: (minutes) => send({ type: LLM_MESSAGES.VAULT_SET_AUTO_LOCK, minutes }),
   testConnection: () => send({ type: LLM_MESSAGES.TEST_CONNECTION }),
+  async usageStatus() {
+    try {
+      const response = (await browser.runtime.sendMessage({ type: LLM_MESSAGES.USAGE_STATUS })) as {
+        ok?: boolean;
+        status?: UsageStatus;
+      } | null;
+      return response?.ok && response.status ? response.status : null;
+    } catch {
+      return null;
+    }
+  },
+  async saveUsage(settings) {
+    try {
+      const response = (await browser.runtime.sendMessage({ type: LLM_MESSAGES.USAGE_SAVE, settings })) as {
+        ok?: boolean;
+        reason?: string;
+        problem?: SettingsProblem | null;
+      } | null;
+      if (response?.ok) return { ok: true };
+      return {
+        ok: false,
+        reason: response?.reason ?? 'error',
+        ...(response?.problem ? { problem: response.problem } : {}),
+      };
+    } catch {
+      return { ok: false, reason: 'error' };
+    }
+  },
+  clearUsage: () => send({ type: LLM_MESSAGES.USAGE_CLEAR }),
   requestPermission(origin) {
     void browser.storage.session
       .set({ [LLM_PERMISSION_INTENT_KEY]: { origin, at: Date.now() } })

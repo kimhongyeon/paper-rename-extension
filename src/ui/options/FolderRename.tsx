@@ -18,11 +18,13 @@ import {
 } from '../../core/library/rename-exec';
 import { nameKey, normalizeNewName, planNames, type PlannedName } from '../../core/library/rename-plan';
 import { dirKeyOf, scanFolder, type ScannedFolder, type ScannedPdf, type ScanResult } from '../../core/library/scan';
+import type { QuotaBlock } from '../../core/llm/usage/limits';
 import type { DocKind } from '../../core/model/doc-kind';
 import type { CrossrefConsent, ResolveOutcome, UnresolvedReason } from '../../core/pdf/resolve-bib';
 import type { VaultProvider } from '../../core/vault/vault';
 import { Button } from '../components/Button';
 import { t } from '../i18n';
+import { quotaBlockMessage } from '../llm/usage';
 import { createBrowserRenameApi, type RenameApi, type RenameSession } from './rename-api';
 
 interface Row {
@@ -82,6 +84,7 @@ const UNRESOLVED_KEYS = {
   'llm-failed': 'options.library.rename.unresolved.llmFailed',
   'no-result': 'options.library.rename.unresolved.noResult',
   aborted: 'options.library.rename.unresolved.aborted',
+  quota: 'options.library.rename.unresolved.quota',
 } as const satisfies Record<UnresolvedReason, string>;
 
 const FAILED_KEYS = {
@@ -106,6 +109,8 @@ const PROVIDER_KEYS = {
   google: 'options.library.rename.provider.google',
   openai_compatible: 'options.library.rename.provider.compatible',
 } as const satisfies Record<VaultProvider, string>;
+
+const isQuota = (outcome: ResolveOutcome) => outcome.status === 'unresolved' && outcome.reason === 'quota';
 
 function sourceText(outcome: ResolveOutcome): string {
   switch (outcome.status) {
@@ -165,6 +170,8 @@ export function FolderRename({ folder, api }: { folder: StoredFolder; api?: Rena
   /** 외부 모델을 연결했지만 키 보관소가 잠겼다(그러면 글 PDF는 내장 모델로 가서 "외부 모델 필요"·"AI 오류"로 끝난다) */
   const [vaultLocked, setVaultLocked] = useState(false);
   const [password, setPassword] = useState('');
+  /** 사용 한도에 걸린 파일이 있을 때 지금 막혀 있는지(null이면 지금은 풀림, undefined면 아직 모름) */
+  const [quotaBlock, setQuotaBlock] = useState<QuotaBlock | null | undefined>(undefined);
   const [message, setMessage] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
   const [summary, setSummary] = useState<SummaryData | null>(null);
   /** 새 연도 폴더 만들기(이번 분석에만, 저장하지 않는다) */
@@ -198,11 +205,12 @@ export function FolderRename({ folder, api }: { folder: StoredFolder; api?: Rena
     abort.current = controller;
     setPhase('analyzing');
     setProgress({ done: 0, total: files.length });
+    setQuotaBlock(undefined);
     try {
       session.current ??= await lib.session();
       const current = session.current;
       const answer = consent.current;
-      await analyzeFiles(files, {
+      const results = await analyzeFiles(files, {
         resolve: (bytes, signal) => current.resolve(answer, bytes, signal),
         cache: CACHE,
         signal: controller.signal,
@@ -216,6 +224,8 @@ export function FolderRename({ folder, api }: { folder: StoredFolder; api?: Rena
         },
       });
       if (controller.signal.aborted) setMessage({ tone: 'error', text: t('options.library.rename.cancelled') });
+      // 사용 한도에 걸린 파일이 있으면 언제 다시 쓸 수 있는지 한 번 묻는다(배너 하나)
+      if ([...results.values()].some(isQuota)) setQuotaBlock((await lib.usageStatus())?.block ?? null);
     } catch {
       setMessage({ tone: 'error', text: t('options.library.rename.analyzeFailed') });
     }
@@ -405,6 +415,7 @@ export function FolderRename({ folder, api }: { folder: StoredFolder; api?: Rena
   const consentCount = count('needs-crossref-consent');
   const lockedCount = rows.filter((row) => row.outcome && unlockable(row.outcome)).length;
   const externalCount = vaultLocked ? 0 : count('needs-external-model');
+  const quotaCount = rows.filter((row) => row.outcome && isQuota(row.outcome)).length;
   const selectable = rows.filter((row) => !row.result && (row.edit ?? row.proposed));
   const allSelected = selectable.length > 0 && selectable.every((row) => row.include);
 
@@ -488,6 +499,16 @@ export function FolderRename({ folder, api }: { folder: StoredFolder; api?: Rena
       {phase === 'ready' && externalCount ? (
         <div className="flex flex-col gap-2 rounded-md border border-border p-3" data-ask="external">
           <p className="text-sm text-text">{t('options.library.rename.askExternal', { count: externalCount })}</p>
+        </div>
+      ) : null}
+
+      {phase === 'ready' && quotaCount && quotaBlock !== undefined ? (
+        <div className="flex flex-col gap-1 rounded-md border border-border p-3" data-ask="quota">
+          <p className="text-sm text-text">{t('options.library.rename.askQuota', { count: quotaCount })}</p>
+          <p className="text-sm text-text">
+            {quotaBlock ? quotaBlockMessage(quotaBlock) : t('options.library.rename.quotaNow')}
+          </p>
+          <p className="text-xs text-text-muted">{t('options.library.rename.quotaSettings')}</p>
         </div>
       ) : null}
 

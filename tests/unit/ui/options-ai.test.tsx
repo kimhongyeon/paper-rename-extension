@@ -5,14 +5,25 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_LLM_CONFIG } from '../../../src/core/llm/llm-config';
+import type { UsageStatus } from '../../../src/core/llm/usage/ledger';
+import { DEFAULT_USAGE_SETTINGS } from '../../../src/core/llm/usage/limits';
 import type { VaultStatus } from '../../../src/core/vault/vault';
 import type { AiApi, AiState } from '../../../src/ui/options/ai-api';
 import { AiPanel } from '../../../src/ui/options/AiPanel';
+import { formatTime } from '../../../src/ui/llm/usage';
 import { useUiLanguage } from '../../helpers/fake-i18n';
 
 afterEach(cleanup);
 
 const KEY = 'sk-UI-TEST-0123456789abcdef';
+
+const ZERO = { calls: 0, input: 0, output: 0, cache: 0 };
+const idleUsage = (): UsageStatus => ({
+  settings: DEFAULT_USAGE_SETTINGS,
+  totals: { hour: { ...ZERO }, day: { ...ZERO } },
+  byProvider: {},
+  block: null,
+});
 
 function fakeApi(initial: Partial<VaultStatus> = {}, overrides: Partial<AiApi> = {}) {
   const order: string[] = [];
@@ -64,6 +75,9 @@ function fakeApi(initial: Partial<VaultStatus> = {}, overrides: Partial<AiApi> =
     }),
     setAutoLock: vi.fn(async () => ({ ok: true as const })),
     testConnection: vi.fn(async () => ({ ok: false as const, reason: 'auth-failed' })),
+    usageStatus: vi.fn(async () => idleUsage()),
+    saveUsage: vi.fn(async () => ({ ok: true as const })),
+    clearUsage: vi.fn(async () => ({ ok: true as const })),
     ...overrides,
   } satisfies AiApi;
   return { api, order };
@@ -186,5 +200,133 @@ describe('이유 문구(6.6b)', () => {
     const { aiReasonMessage } = await import('../../../src/ui/options/AiPanel');
     expect(aiReasonMessage('quota')).toContain('사용 한도에 닿아 보내지 않았습니다');
     expect(aiReasonMessage('unknown-thing')).toBe(aiReasonMessage('error'));
+  });
+});
+
+describe('사용 한도(6.6b)', () => {
+  const section = async () => {
+    const found = await screen.findByRole('heading', { name: '외부 AI 사용 한도' });
+    return found.closest('section') as HTMLElement;
+  };
+  const limit = (name: string) => screen.getByLabelText(name) as HTMLInputElement;
+
+  it('최근 1시간·24시간 사용량과 한도, 제공자별 합계, 이 기기에만 둔다는 안내를 보인다', async () => {
+    const usage: UsageStatus = {
+      ...idleUsage(),
+      totals: {
+        hour: { calls: 3, input: 1200, output: 300, cache: 0 },
+        day: { calls: 7, input: 5000, output: 900, cache: 40 },
+      },
+      byProvider: { openai: { hour: { ...ZERO }, day: { calls: 7, input: 5000, output: 900, cache: 40 } } },
+    };
+    const { api } = fakeApi({}, { usageStatus: vi.fn(async () => usage) });
+    render(<AiPanel api={api} />);
+    const box = await section();
+    await waitFor(() => expect(limit('최근 1시간 호출 수 한도').value).toBe('60'));
+    expect(limit('최근 24시간 입력 토큰 한도').value).toBe('1500000');
+    const calls = box.querySelector('[data-metric="calls"]') as HTMLElement;
+    expect(calls.textContent).toContain('3 사용');
+    expect(calls.textContent).toContain('7 사용');
+    expect(box.textContent).toContain('OpenAI: 호출 7, 입력 5,000, 출력 900, 캐시 40');
+    expect(box.querySelector('[data-notice="usage-local"]')?.textContent).toContain('이 기기에만');
+    expect(box.querySelector('[data-usage-block]')).toBeNull();
+  });
+
+  it('막혀 있으면 맨 위에 언제 다시 쓸 수 있는지 알린다', async () => {
+    const retryAt = Date.UTC(2026, 11, 6, 9, 5);
+    const { api } = fakeApi(
+      {},
+      {
+        usageStatus: vi.fn(async () => ({
+          ...idleUsage(),
+          block: { metric: 'output' as const, window: 'day' as const, limit: 300_000, used: 299_000, retryAt },
+        })),
+      },
+    );
+    render(<AiPanel api={api} />);
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toBe(
+      `외부 AI 모델 사용 한도에 닿았습니다(최근 24시간 출력 토큰 299,000 / 300,000). ${formatTime(retryAt)}부터 다시 쓸 수 있습니다.`,
+    );
+  });
+
+  it('저장: 빈 칸은 제한 없음(경고), 틀린 칸은 보내지 않고 이유를 보인다, 맞으면 저장하고 다시 읽는다', async () => {
+    const { api } = fakeApi();
+    render(<AiPanel api={api} />);
+    await section();
+    await waitFor(() => expect(limit('최근 1시간 캐시 토큰 한도').value).toBe('300000'));
+    const save = screen.getByRole('button', { name: '한도 저장' });
+
+    fireEvent.change(limit('최근 1시간 호출 수 한도'), { target: { value: '' } });
+    await userEvent.click(save);
+    expect(await screen.findByText('최근 1시간 호출 수: 1~6,000 사이의 정수를 넣으세요.')).toBeTruthy();
+    fireEvent.change(limit('최근 1시간 호출 수 한도'), { target: { value: '30' } });
+    fireEvent.change(limit('최근 1시간 출력 토큰 한도'), { target: { value: '4095' } });
+    await userEvent.click(save);
+    expect(await screen.findByText('최근 1시간 출력 토큰: 4,096~6,000,000 사이의 정수를 넣으세요.')).toBeTruthy();
+    fireEvent.change(limit('최근 1시간 출력 토큰 한도'), { target: { value: '4096' } });
+    fireEvent.change(screen.getByLabelText('사용 기록 보관(일)'), { target: { value: '91' } });
+    await userEvent.click(save);
+    expect(await screen.findByText('보관 기간은 1~90일 사이의 정수로 넣으세요.')).toBeTruthy();
+    expect(api.saveUsage).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByLabelText('사용 기록 보관(일)'), { target: { value: '30' } });
+    fireEvent.change(limit('최근 24시간 캐시 토큰 한도'), { target: { value: ' ' } });
+    expect(await screen.findByText(/비운 칸은 제한하지 않습니다/)).toBeTruthy();
+    const loads = (api.usageStatus as ReturnType<typeof vi.fn>).mock.calls.length;
+    await userEvent.click(save);
+    expect(await screen.findByText('한도를 저장했습니다.')).toBeTruthy();
+    expect(api.saveUsage).toHaveBeenCalledWith({
+      limits: {
+        ...DEFAULT_USAGE_SETTINGS.limits,
+        calls: { hour: 30, day: 300 },
+        output: { hour: 4096, day: 300_000 },
+        cache: { hour: 300_000, day: null },
+      },
+      retentionDays: 30,
+    });
+    expect((api.usageStatus as ReturnType<typeof vi.fn>).mock.calls.length).toBe(loads + 1);
+  });
+
+  it('숫자가 아닌 값은 막고, 백그라운드가 거절한 칸도 이유로 보인다', async () => {
+    const { api } = fakeApi(
+      {},
+      {
+        saveUsage: vi.fn(async () => ({
+          ok: false as const,
+          reason: 'bad-limit',
+          problem: { metric: 'input' as const, window: 'day' as const },
+        })),
+      },
+    );
+    render(<AiPanel api={api} />);
+    await section();
+    await waitFor(() => expect(limit('최근 1시간 입력 토큰 한도').value).toBe('300000'));
+    fireEvent.change(limit('최근 1시간 입력 토큰 한도'), { target: { value: '1e5' } });
+    await userEvent.click(screen.getByRole('button', { name: '한도 저장' }));
+    expect(await screen.findByText(/최근 1시간 입력 토큰: 1~30,000,000/)).toBeTruthy();
+    expect(api.saveUsage).not.toHaveBeenCalled();
+    fireEvent.change(limit('최근 1시간 입력 토큰 한도'), { target: { value: '100000' } });
+    await userEvent.click(screen.getByRole('button', { name: '한도 저장' }));
+    expect(await screen.findByText(/최근 24시간 입력 토큰: 1~150,000,000/)).toBeTruthy();
+  });
+
+  it('기록 지우기는 두 단계이고 한도를 처음부터 다시 센다고 알린다', async () => {
+    const { api } = fakeApi();
+    render(<AiPanel api={api} />);
+    await section();
+    await userEvent.click(await screen.findByRole('button', { name: '사용 기록 지우기' }));
+    expect(screen.getByText(/한도를 처음부터 다시 셉니다/)).toBeTruthy();
+    expect(api.clearUsage).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: '지우기' }));
+    expect(await screen.findByText('사용 기록을 지웠습니다.')).toBeTruthy();
+    expect(api.clearUsage).toHaveBeenCalledTimes(1);
+  });
+
+  it('사용 기록을 읽지 못하면 알린다', async () => {
+    const { api } = fakeApi({}, { usageStatus: vi.fn(async () => null) });
+    render(<AiPanel api={api} />);
+    expect(await screen.findByText('사용 기록을 읽지 못했습니다.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: '한도 저장' })).toBeNull();
   });
 });

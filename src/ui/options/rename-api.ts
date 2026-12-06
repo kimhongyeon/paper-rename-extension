@@ -9,6 +9,7 @@ import { createBrowserBibResolver } from '../../core/pdf/browser-bib';
 import { createBrowserPdfReader } from '../../core/pdf/browser-pdf';
 import { createCrossrefSession, type CrossrefConsent, type ResolveOutcome } from '../../core/pdf/resolve-bib';
 import { filenameByteLimit } from '../popup/format';
+import type { UsageStatus } from '../../core/llm/usage/ledger';
 import { browserAiApi, type AiResult, type AiState } from './ai-api';
 
 export interface RenameSession {
@@ -23,6 +24,8 @@ export interface RenameApi {
   crossrefConsent(): Promise<CrossrefConsent>;
   aiState(): Promise<AiState | null>;
   unlock(password: string): Promise<AiResult>;
+  /** 6.6b: 외부 모델 사용 한도에 걸린 파일이 있을 때 언제 다시 쓸 수 있는지 */
+  usageStatus(): Promise<UsageStatus | null>;
   /** 분석 한 번(폴더 하나)에 하나. pdf.js 워커를 같이 쓴다 */
   session(): Promise<RenameSession>;
   journal: RenameJournal;
@@ -58,6 +61,7 @@ export function createBrowserRenameApi(): RenameApi {
     },
     aiState: () => browserAiApi.state(),
     unlock: (password) => browserAiApi.unlock(password),
+    usageStatus: () => browserAiApi.usageStatus(),
     async session() {
       const reader = await createBrowserPdfReader();
       const crossref = createCrossrefSession((doi, signal) => fetchCrossrefWork(doi, { signal }));

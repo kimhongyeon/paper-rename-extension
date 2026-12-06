@@ -12,6 +12,7 @@ import { BuiltinModelSection } from '../llm/BuiltinModelSection';
 import { llmReasonMessage } from '../llm/reason';
 import type { LlmRunReason } from '../../core/llm/run-task';
 import { browserAiApi, type AiApi, type AiState } from './ai-api';
+import { UsageLimitsSection } from './UsageLimitsSection';
 
 const PROVIDER_KEYS = {
   openai: 'options.ai.providerOpenai',
@@ -53,6 +54,10 @@ export function aiReasonMessage(reason: string): string {
   if (key) return t(key);
   return llmReasonMessage((LLM_REASONS.has(reason) ? reason : 'error') as LlmRunReason);
 }
+
+/** 사용 기록의 제공자 이름(모르는 값은 그대로) */
+const providerLabel = (provider: string): string =>
+  provider in PROVIDER_KEYS ? t(PROVIDER_KEYS[provider as VaultProvider]) : provider;
 
 const AUTO_LOCK_CHOICES = [0, 15, 30, 60, 240];
 const inputClass =
@@ -421,6 +426,8 @@ export function AiPanel({ api = browserAiApi }: { api?: AiApi }) {
           )}
         </section>
       ) : null}
+
+      <UsageLimitsSection api={api} providerLabel={providerLabel} />
 
       <section className="flex flex-col gap-2">
         <h2 className="text-sm font-semibold text-text">{t('options.ai.autoTitle')}</h2>

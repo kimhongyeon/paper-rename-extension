@@ -12,6 +12,9 @@ import type { AiResult } from '../../../src/ui/options/ai-api';
 import type { RenameApi } from '../../../src/ui/options/rename-api';
 import { createFakeFs, type FakeFsHooks } from '../../helpers/fake-fs';
 import type { VaultProvider } from '../../../src/core/vault/vault';
+import type { UsageStatus } from '../../../src/core/llm/usage/ledger';
+import { DEFAULT_USAGE_SETTINGS } from '../../../src/core/llm/usage/limits';
+import { formatTime } from '../../../src/ui/llm/usage';
 
 afterEach(cleanup);
 
@@ -46,6 +49,7 @@ function setup(options: {
   hooks?: FakeFsHooks;
   external?: VaultProvider | null;
   vaultLocked?: boolean;
+  usage?: UsageStatus | null;
 }) {
   const fake = createFakeFs(options.hooks);
   for (const path of options.files) fake.put(path);
@@ -71,6 +75,7 @@ function setup(options: {
     unlock: vi.fn(async (password: string): Promise<AiResult> =>
       password === 'pw' ? { ok: true } : { ok: false, reason: 'wrong' },
     ),
+    usageStatus: vi.fn(async () => options.usage ?? null),
     session: async () => ({
       async resolve(consent, bytes) {
         const path = new TextDecoder().decode(bytes);
@@ -297,6 +302,55 @@ describe('폴더 정리: 이름 바꾸기(6.5)', () => {
     setup({ files: ['note.txt'], decide: () => resolved('x') });
     await userEvent.click(await screen.findByRole('button', { name: 'PDF 찾고 분석하기' }));
     expect(await screen.findByText('이 폴더에는 PDF가 없습니다.')).toBeTruthy();
+  });
+});
+
+describe('폴더 정리: 사용 한도(6.6b)', () => {
+  const ZERO = { calls: 0, input: 0, output: 0, cache: 0 };
+  const status = (block: UsageStatus['block']): UsageStatus => ({
+    settings: DEFAULT_USAGE_SETTINGS,
+    totals: { hour: { ...ZERO }, day: { ...ZERO } },
+    byProvider: {},
+    block,
+  });
+  const quota: ResolveOutcome = { status: 'unresolved', reason: 'quota' };
+
+  it('한도에 걸린 파일은 "사용 한도에 걸림"이고, 배너 하나에 언제 다시 쓸 수 있는지 보인다(DOI로 찾은 파일은 그대로)', async () => {
+    const retryAt = Date.UTC(2026, 11, 6, 3, 30);
+    const { api } = setup({
+      files: ['q-doi.pdf', 'q-a.pdf', 'q-b.pdf'],
+      decide: (path) => (path === 'q-doi.pdf' ? resolved('By DOI', { source: 'crossref', via: 'doi' }) : quota),
+      usage: status({ metric: 'calls', window: 'hour', limit: 60, used: 60, retryAt }),
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'PDF 찾고 분석하기' }));
+    const banner = await waitFor(() => {
+      const found = document.querySelector('[data-ask="quota"]');
+      if (!found) throw new Error('no banner');
+      return found as HTMLElement;
+    });
+    expect(banner.textContent).toContain('2개는 외부 AI 모델 사용 한도에 걸려 보내지 않았습니다');
+    expect(banner.textContent).toContain(
+      `최근 1시간 호출 수 60 / 60). ${formatTime(retryAt)}부터 다시 쓸 수 있습니다.`,
+    );
+    expect(banner.textContent).toContain('AI 탭');
+    expect(within(row('q-a.pdf')).getByText('사용 한도에 걸림')).toBeTruthy();
+    expect(within(row('q-doi.pdf')).queryByText('사용 한도에 걸림')).toBeNull();
+    expect(screen.getByRole('button', { name: '고른 1개 바꾸기' })).toBeTruthy();
+    expect(api.usageStatus).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(/AI 오류/)).toBeNull();
+  });
+
+  it('지금은 풀렸으면 다시 분석하라고 하고, 한도에 걸린 파일이 없으면 묻지도 보이지도 않는다', async () => {
+    const { api } = setup({ files: ['q-now.pdf'], decide: () => quota, usage: status(null) });
+    await userEvent.click(await screen.findByRole('button', { name: 'PDF 찾고 분석하기' }));
+    expect(await screen.findByText(/지금은 다시 쓸 수 있습니다/)).toBeTruthy();
+    cleanup();
+    const other = setup({ files: ['q-ok.pdf'], decide: () => resolved('Q OK') });
+    await userEvent.click(await screen.findByRole('button', { name: 'PDF 찾고 분석하기' }));
+    await screen.findByRole('button', { name: '고른 1개 바꾸기' });
+    expect(document.querySelector('[data-ask="quota"]')).toBeNull();
+    expect(other.api.usageStatus).not.toHaveBeenCalled();
+    expect(api.usageStatus).toHaveBeenCalledTimes(1);
   });
 });
 

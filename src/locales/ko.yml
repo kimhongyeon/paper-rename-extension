@@ -228,6 +228,9 @@ options:
       askUnlock: '외부 AI 모델의 키 보관소가 잠겨 있어 {count}개를 읽지 못했습니다. 잠금 암호를 넣으면 그 파일만 다시 분석합니다.'
       unlock: 잠금 풀고 다시 분석
       unlockFailed: 잠금을 풀지 못했습니다. 암호를 확인하세요.
+      askQuota: '{count}개는 외부 AI 모델 사용 한도에 걸려 보내지 않았습니다(DOI로 찾은 파일은 그대로 이름을 지었습니다).'
+      quotaNow: "지금은 다시 쓸 수 있습니다. '다시 찾고 분석하기'를 누르세요."
+      quotaSettings: 한도는 설정의 AI 탭에서 보고 바꿀 수 있습니다.
       askExternal: "{count}개는 외부 AI 모델이 있어야 읽을 수 있습니다(스캔본, 또는 내장 모델이 읽지 못하는 글). AI 탭에서 외부 모델을 연결한 뒤 이 탭으로 돌아와 '다시 찾고 분석하기'를 누르세요(이미 분석한 파일은 다시 읽지 않습니다)."
       selectAll: 모두 고르기
       selectRow: '{name} 고르기'
@@ -266,6 +269,7 @@ options:
         llmFailed: AI 오류
         noResult: 서지를 찾지 못함
         aborted: 멈춤
+        quota: 사용 한도에 걸림
       unchecked: 확인 안 됨
       counter: (같은 이름이 있어 번호를 붙임)
       unchanged: 바뀌지 않음
@@ -342,6 +346,28 @@ options:
     sendLearn: '이 사이트 학습: 페이지의 요소 개요(태그·클래스·글자 앞부분)와 주소'
     sendPreset: '문장으로 만들기: 문장에서 양식을 읽지 못했을 때만 그 문장'
     sendAuto: 자동 실행은 자동 보강을 켰을 때만 외부로 보냅니다. 끄면 기기 안의 내장 모델만 씁니다.
+    usage:
+      title: 외부 AI 사용 한도
+      intro: 외부 AI 모델 호출을 최근 1시간·최근 24시간 동안 센 양으로 막습니다(모든 외부 제공자 합계). 한 칸이라도 넘으면 보내지 않고, 내장 모델로 저절로 넘기지도 않습니다. 제공자 쪽 한도와는 따로입니다.
+      metric: 항목
+      used: '{used} 사용'
+      limitLabel: '{window} {metric} 한도'
+      unlimitedWarning: 비운 칸은 제한하지 않습니다. 호출 수 한도는 늘 걸려 있습니다.
+      rules: '호출 수는 비울 수 없고, 출력 토큰은 {min} 이상이어야 합니다(호출 하나에 미리 잡는 양). 칸마다 기본값의 {factor}배까지 넣을 수 있습니다.'
+      badLimit: '{window} {metric}: {min}~{max} 사이의 정수를 넣으세요.'
+      badRetention: '보관 기간은 {min}~{max}일 사이의 정수로 넣으세요.'
+      retention: 사용 기록 보관(일)
+      save: 한도 저장
+      saved: 한도를 저장했습니다.
+      byProvider: 제공자별(최근 24시간)
+      providerLine: '{provider}: 호출 {calls}, 입력 {input}, 출력 {output}, 캐시 {cache}'
+      none: 최근 24시간 동안 외부 AI 모델을 부르지 않았습니다.
+      clear: 사용 기록 지우기
+      clearConfirmText: 기록을 지우면 지금까지 쓴 양이 0이 되어 한도를 처음부터 다시 셉니다. 되돌릴 수 없습니다.
+      clearConfirm: 지우기
+      cleared: 사용 기록을 지웠습니다.
+      loadFailed: 사용 기록을 읽지 못했습니다.
+      local: 사용 기록(작업 이름·제공자·모델·토큰 수, 글은 남기지 않음)은 이 기기에만 두고, 보관 기간이 지나면 지웁니다.
     reasonWrongPassword: 잠금 암호가 맞지 않습니다.
     reasonWeakPassword: '잠금 암호는 12자 이상이고 영문 소문자·대문자·숫자·특수문자를 모두 넣어야 합니다.'
     reasonPasswordMismatch: 두 잠금 암호가 다릅니다.
@@ -536,5 +562,16 @@ llm:
     rateLimited: 외부 AI 모델의 사용 한도에 걸렸습니다. 잠시 뒤 다시 시도해 주세요.
     quota: 이 확장에 정한 외부 AI 모델 사용 한도에 닿아 보내지 않았습니다. 언제 다시 쓸 수 있는지와 한도는 설정의 AI 탭에서 볼 수 있습니다.
     timeout: 외부 AI 모델이 제때 답하지 않았습니다. 다시 시도해 주세요.
+  usage:
+    metric:
+      calls: 호출 수
+      input: 입력 토큰
+      output: 출력 토큰
+      cache: 캐시 토큰
+    window:
+      hour: 최근 1시간
+      day: 최근 24시간
+    blocked: '외부 AI 모델 사용 한도에 닿았습니다({window} {metric} {used} / {limit}). {time}부터 다시 쓸 수 있습니다.'
+    blockedTooBig: '요청 하나가 외부 AI 모델 사용 한도({window} {metric} {limit})보다 큽니다. 설정의 AI 탭에서 한도를 늘려야 보낼 수 있습니다.'
 importedPaperPreset: 가져온 프리셋
 importedReportPreset: 가져온 보고서 프리셋

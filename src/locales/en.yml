@@ -220,6 +220,9 @@ options:
       askUnlock: "The external AI model's key vault is locked, so {count} files couldn't be read. Enter the lock password to analyze only those files again."
       unlock: Unlock and analyze again
       unlockFailed: "Couldn't unlock. Check the password."
+      askQuota: '{count} files were not sent because the external AI model usage limit was reached (files found by DOI were still named).'
+      quotaNow: "You can use it again now. Press 'Find and analyze again'."
+      quotaSettings: See and change the limits in the AI tab of the settings.
       askExternal: "{count} files need an external AI model (scanned PDFs, or text the built-in model can't read). Connect an external model in the AI tab, then come back here and press 'Find and analyze again' (files already analyzed aren't read again)."
       selectAll: Select all
       selectRow: 'Select {name}'
@@ -258,6 +261,7 @@ options:
         llmFailed: AI error
         noResult: No bibliography found
         aborted: Stopped
+        quota: Usage limit reached
       unchecked: Not verified
       counter: (numbered because the name exists)
       unchanged: No change
@@ -334,6 +338,28 @@ options:
     sendLearn: 'Learn this site: an outline of the page elements (tags, classes, text starts) and the address'
     sendPreset: "Make from a sentence: the sentence, only when it couldn't be read without AI"
     sendAuto: Automatic runs send to the external model only when automatic filling is on. Otherwise only the built-in model on this device is used.
+    usage:
+      title: External AI usage limits
+      intro: External AI model calls are limited by what was used in the last hour and the last 24 hours (all external providers together). If any limit is reached, nothing is sent, and it does not switch to the built-in model on its own. These limits are separate from your provider's.
+      metric: Item
+      used: '{used} used'
+      limitLabel: '{window} {metric} limit'
+      unlimitedWarning: Empty fields are not limited. The call limit always applies.
+      rules: 'Calls cannot be empty, and output tokens must be at least {min} (the amount reserved for one call). Each field can be up to {factor} times its default.'
+      badLimit: '{window} {metric}: enter a whole number from {min} to {max}.'
+      badRetention: 'Enter a whole number of days from {min} to {max} for retention.'
+      retention: Keep usage log (days)
+      save: Save limits
+      saved: Limits saved.
+      byProvider: By provider (last 24 hours)
+      providerLine: '{provider}: {calls} calls, input {input}, output {output}, cache {cache}'
+      none: No external AI model calls in the last 24 hours.
+      clear: Clear usage log
+      clearConfirmText: Clearing the log resets what was used to zero, so the limits start counting again. This cannot be undone.
+      clearConfirm: Clear
+      cleared: Usage log cleared.
+      loadFailed: "Couldn't read the usage log."
+      local: The usage log (task name, provider, model, token counts, no text) stays on this device and is deleted after the retention period.
     reasonWrongPassword: The lock password is wrong.
     reasonWeakPassword: 'The lock password needs 12 or more characters, with a lowercase letter, an uppercase letter, a digit and a symbol.'
     reasonPasswordMismatch: The two lock passwords differ.
@@ -526,5 +552,16 @@ llm:
     rateLimited: The external AI model's usage limit was reached. Try again shortly.
     quota: 'Not sent: the external AI model usage limit set in this extension was reached. See when you can use it again, and the limits, in the AI tab of the settings.'
     timeout: The external AI model didn't answer in time. Try again.
+  usage:
+    metric:
+      calls: Calls
+      input: Input tokens
+      output: Output tokens
+      cache: Cache tokens
+    window:
+      hour: Last hour
+      day: Last 24 hours
+    blocked: 'The external AI model usage limit was reached ({window}, {metric}: {used} / {limit}). You can use it again from {time}.'
+    blockedTooBig: 'One request is larger than the external AI model usage limit ({window}, {metric}: {limit}). Raise the limit in the AI tab of the settings to send it.'
 importedPaperPreset: Imported format
 importedReportPreset: Imported report format

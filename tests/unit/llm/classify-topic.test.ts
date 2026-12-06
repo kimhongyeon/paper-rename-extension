@@ -1,6 +1,7 @@
 // 6.7(PLAN.md 12.4 4번): 주제 폴더 분류 작업. 모델은 입력에 있는 폴더 ID 또는 none만 낼 수 있고,
 // 항목 하나가 틀려도 묶음 전체를 버리지 않는다(빠지거나 겹치거나 모르는 것은 none·버림).
 import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
 import { createLlmClient } from '../../../src/core/llm/client';
 import { DOCUMENT_OPEN } from '../../../src/core/llm/prompt';
 import { runLlmTask } from '../../../src/core/llm/run-task';
@@ -8,6 +9,7 @@ import { LLM_TASKS } from '../../../src/core/llm/tasks';
 import {
   classifyTopic,
   ClassifyTopicInput,
+  ClassifyTopicOutput,
   TOPIC_REASON_MAX,
   type ClassifyTopicInput as Input,
 } from '../../../src/core/llm/tasks/classify-topic';
@@ -61,7 +63,7 @@ describe('classify-topic', () => {
     expect(builtin.calls[0]?.task).toBe('classify-topic');
   });
 
-  it('지어낸 폴더·모르는 파일·겹친 답·틀린 항목은 묶음을 버리지 않고 none·버림으로 다룬다', async () => {
+  it('지어낸 폴더·모르는 파일·겹친 답은 묶음을 버리지 않고 none·버림으로 다룬다', async () => {
     const { result } = await run(
       JSON.stringify({
         items: [
@@ -69,8 +71,6 @@ describe('classify-topic', () => {
           { file: 'f9', folder: 'd1', reason: '없는 파일' },
           { file: 'f2', folder: 'd2', reason: 'x'.repeat(500) },
           { file: 'f2', folder: 'd1', reason: '두 번째 답' },
-          { file: 3, folder: ['d1'] },
-          'garbage',
         ],
       }),
     );
@@ -86,12 +86,11 @@ describe('classify-topic', () => {
     });
   });
 
-  it('items가 없거나 배열이 아니면 모두 none', async () => {
-    const { result } = await run(JSON.stringify({ items: 'nope' }));
-    expect(result).toMatchObject({
-      ok: true,
-      value: { items: [{ folder: 'none' }, { folder: 'none' }, { folder: 'none' }] },
-    });
+  it('모양이 틀린 답은 그 묶음만 쓸 수 없는 답(invalid-output). 출력 JSON 스키마에 default 같은 낯선 칸이 없다', async () => {
+    const { result } = await run(JSON.stringify({ items: [{ file: 3, folder: ['d1'] }] }));
+    expect(result).toEqual({ ok: false, reason: 'invalid-output' });
+    const schema = JSON.stringify(z.toJSONSchema(ClassifyTopicOutput));
+    expect(schema).not.toMatch(/"default"|"maxItems"/);
   });
 
   it('입력: 폴더·파일 ID 모양, 수 상한, 빈 목록은 받지 않는다', () => {

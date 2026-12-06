@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   classifyTopics,
   combineDecision,
+  isTopicMove,
   planTopicBatches,
   TOPIC_BATCH_MAX_CHARS,
   topicFolders,
@@ -133,7 +134,6 @@ describe('classifyTopics', () => {
     ['unsupported-language', 'needs-external'],
     ['not-configured', 'needs-external'],
     ['aborted', 'aborted'],
-    ['too-long', 'error'],
     ['invalid-output', 'error'],
   ])('실패 %s → 멈춤 %s, 남은 묶음은 보내지 않는다', async (reason, stop) => {
     const files = Array.from({ length: 25 }, (_, i) => file(String(i)));
@@ -148,6 +148,27 @@ describe('classifyTopics', () => {
     expect(result.picks.size).toBe(20);
     expect(result.picks.get('0')).toEqual({ key: '백제', reason: 'r' });
     expect(onProgress).toHaveBeenCalledWith(20, 25);
+  });
+
+  it('입력 한도를 넘으면(too-long) 반씩 나눠 다시 보내고, 파일 하나로도 넘으면 멈춘다', async () => {
+    const files = Array.from({ length: 4 }, (_, i) => file(String(i)));
+    const sizes: number[] = [];
+    const runTask = vi.fn(async (_task: string, input: unknown): Promise<TaskResponse> => {
+      const sent = (input as { files: { id: string }[] }).files;
+      sizes.push(sent.length);
+      if (sent.length > 1) return { ok: false, reason: 'too-long' };
+      return reply(sent.map((f) => ({ file: f.id, folder: 'd1', reason: 'r' })));
+    });
+    const result = await classifyTopics({ folders: [folder('백제')], files, runTask });
+    expect(sizes).toEqual([4, 2, 1, 1, 2, 1, 1]);
+    expect(result.stopped).toBeUndefined();
+    expect([...result.picks.keys()]).toEqual(['0', '1', '2', '3']);
+    expect(result.picks.get('3')).toEqual({ key: '백제', reason: 'r' });
+
+    const always = vi.fn(async (): Promise<TaskResponse> => ({ ok: false, reason: 'too-long' }));
+    const stuck = await classifyTopics({ folders: [folder('백제')], files: files.slice(0, 2), runTask: always });
+    expect(always).toHaveBeenCalledTimes(2);
+    expect(stuck.stopped).toEqual({ reason: 'error', detail: 'too-long' });
   });
 
   it('멈춘 신호면 부르지 않는다', async () => {
@@ -176,20 +197,29 @@ describe('combineDecision', () => {
     expect(combineDecision(undefined, topic('백제'), '')).toEqual(moveTo('백제'));
   });
 
-  it('규칙이 정한 자리가 있으면 주제 폴더가 그 아래일 때만', () => {
+  it('규칙이 미리 고른 옮길 곳이 있으면 규칙 그대로(아래의 더 구체적인 주제 폴더여도: 기본을 나쁘게 하지 않는다)', () => {
     const rule: RuleDecision = { status: 'move', key: '논문/2024', by: ['type', 'year'], preselect: true };
-    expect(combineDecision(rule, topic('논문/2024/백제'), '')).toEqual(moveTo('논문/2024/백제'));
-    expect(combineDecision(rule, topic('논문/2024백제'), '')).toBe(rule);
+    expect(combineDecision(rule, topic('논문/2024/백제'), '')).toBe(rule);
     expect(combineDecision(rule, topic('백제'), '')).toBe(rule);
     const create: RuleDecision = { status: 'create', parentKey: '논문', name: '2025', preselect: true };
-    expect(combineDecision(create, topic('논문/2025/x'), '')).toEqual(moveTo('논문/2025/x'));
-    expect(combineDecision(create, topic('논문/백제'), '')).toBe(create);
-    const rootCreate: RuleDecision = { status: 'create', parentKey: '', name: '2025', preselect: true };
-    expect(combineDecision(rootCreate, topic('2025/백제'), '')).toEqual(moveTo('2025/백제'));
+    expect(combineDecision(create, topic('논문/2025/x'), '')).toBe(create);
+  });
+
+  it('미리 고르지 않은 규칙 자리는 주제 폴더가 그 아래일 때만', () => {
+    const quiet: RuleDecision = { status: 'move', key: '논문/2024', by: ['type', 'year'], preselect: false };
+    expect(combineDecision(quiet, topic('논문/2024/백제'), '')).toEqual(moveTo('논문/2024/백제'));
+    expect(combineDecision(quiet, topic('논문/2024백제'), '')).toBe(quiet);
+    const create: RuleDecision = { status: 'create', parentKey: '', name: '2025', preselect: false };
+    expect(combineDecision(create, topic('2025/백제'), '')).toEqual(moveTo('2025/백제'));
+    expect(combineDecision(create, topic('백제'), '')).toBe(create);
+    const nested: RuleDecision = { status: 'create', parentKey: '논문', name: '2025', preselect: false };
+    expect(combineDecision(nested, topic('논문/2025/x'), '')).toEqual(moveTo('논문/2025/x'));
     expect(combineDecision({ status: 'stay' }, topic('논문/백제'), '논문')).toEqual(moveTo('논문/백제'));
     expect(combineDecision({ status: 'stay' }, topic('백제'), '논문')).toEqual({ status: 'stay' });
     const ambiguous: RuleDecision = { status: 'ambiguous', keys: ['a/2024', 'b/2024'] };
     expect(combineDecision(ambiguous, topic('b/2024/백제'), '')).toEqual(moveTo('b/2024/백제'));
     expect(combineDecision(ambiguous, topic('c'), '')).toBe(ambiguous);
+    expect(isTopicMove(moveTo('x') as never)).toBe(true);
+    expect(isTopicMove(quiet)).toBe(false);
   });
 });

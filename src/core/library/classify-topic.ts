@@ -120,6 +120,16 @@ export function planTopicBatches(folders: readonly TopicFolder[], files: readonl
   return { folders: ids, batches, truncated: folders.length > sent.length };
 }
 
+/** 묶음을 반으로 나눈다(파일 ID는 그대로 둔다: 입력 스키마는 모양만 본다) */
+export function splitBatch(batch: TopicBatch): [TopicBatch, TopicBatch] {
+  const half = Math.ceil(batch.input.files.length / 2);
+  const part = (files: ClassifyTopicInput['files']): TopicBatch => ({
+    input: { folders: batch.input.folders, files },
+    files: new Map(files.map((file) => [file.id, batch.files.get(file.id) as string])),
+  });
+  return [part(batch.input.files.slice(0, half)), part(batch.input.files.slice(half))];
+}
+
 export type TopicStop = 'locked' | 'needs-external' | 'quota' | 'aborted' | 'error';
 
 const NEEDS_EXTERNAL = new Set(['not-configured', 'no-permission', 'unsupported-language', 'unsupported']);
@@ -148,10 +158,17 @@ export async function classifyTopics(options: {
   const folderByKey = new Map(options.folders.map((folder) => [folder.key, folder]));
   const picks: TopicResult['picks'] = new Map();
   let done = 0;
-  for (const batch of plan.batches) {
+  const queue = [...plan.batches];
+  while (queue.length) {
+    const batch = queue.shift() as TopicBatch;
     if (options.signal?.aborted)
       return { picks, stopped: { reason: 'aborted', detail: 'aborted' }, truncated: plan.truncated };
     const response = await options.runTask(CLASSIFY_TOPIC_NAME, batch.input, options.signal);
+    // 모델 입력 한도를 넘으면(내장 모델은 작다) 반씩 나눠 다시 보낸다. 파일 하나로도 넘으면 폴더 목록이 너무 길다
+    if (!response.ok && response.reason === 'too-long' && batch.input.files.length > 1) {
+      queue.unshift(...splitBatch(batch));
+      continue;
+    }
     if (!response.ok)
       return {
         picks,
@@ -184,8 +201,10 @@ export async function classifyTopics(options: {
 const under = (key: string, base: string) => key.startsWith(`${base}/`);
 
 /**
- * 규칙 결정과 주제 제안을 합친다. 규칙이 정한 자리(옮길 폴더·새 폴더·지금 폴더·여럿 중 하나)가 있으면 주제 폴더가 그 아래일 때만
- * 주제 제안을 쓴다(규칙이 맞춘 연도·유형을 버리지 않는다). 규칙이 자리를 못 정했으면(none) 주제 제안.
+ * 규칙 결정과 주제 제안을 합친다. 줄의 기본(미리 고른 옮길 곳)을 나쁘게 만들지 않는다:
+ * - 규칙이 미리 고른 옮길 곳(move·create, preselect)이 있으면 규칙 그대로(주제 제안은 화면이 힌트로만 보인다).
+ * - 규칙이 자리를 못 정했으면(none) 주제 제안.
+ * - 미리 고르지 않은 규칙 자리(지금 폴더·여럿 중 하나·주제 폴더 파일의 제안)는 주제 폴더가 그 아래(더 구체적)일 때만 주제 제안.
  */
 export function combineDecision(
   rule: RuleDecision | undefined,
@@ -195,6 +214,7 @@ export function combineDecision(
   if (!topic) return rule;
   const move: TopicMove = { status: 'move', key: topic.key, by: ['topic'], preselect: false, reason: topic.reason };
   if (!rule || rule.status === 'none') return move;
+  if ((rule.status === 'move' || rule.status === 'create') && rule.preselect) return rule;
   const targets =
     rule.status === 'move'
       ? [rule.key]
@@ -205,3 +225,7 @@ export function combineDecision(
           : rule.keys;
   return targets.some((target) => under(topic.key, target)) ? move : rule;
 }
+
+/** 주제 제안이 결정이 되었는가(아니면 화면은 힌트로만 보인다) */
+export const isTopicMove = (decision: FolderDecision | undefined): decision is TopicMove =>
+  decision?.status === 'move' && decision.by[0] === 'topic';

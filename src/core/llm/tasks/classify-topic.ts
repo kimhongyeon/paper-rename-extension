@@ -1,7 +1,7 @@
 // LLM 작업 classify-topic(PLAN.md 12.4 4번, 6.7): 폴더 정리에서 서지를 얻은 파일을 사용자의 **기존 주제 폴더** 중 하나로 고른다.
 // - 입력: 주제 폴더(짧은 ID·경로·PDF 이름 표본)와 파일(짧은 ID·서지 몇 칸). 폴더 이름·표본·서지는 untrusted로 감싼다.
 // - 출력: 파일마다 폴더 ID 또는 none과 짧은 근거. 모델은 폴더를 만들 수 없다: 입력에 없는 폴더 ID는 none이다.
-// - 항목 하나가 틀려도 묶음 전체를 버리지 않는다(칸마다 catch). 모르는 파일 ID는 버리고, 빠지거나 겹친 파일은 none(처음 답).
+// - 모르는 파일 ID는 버리고, 빠지거나 겹친 파일은 none(처음 답), 입력에 없는 폴더 ID도 none. 모양이 틀린 답은 그 묶음만 실패.
 // - 폴더 ID → 실제 폴더는 부르는 쪽이 자기 목록으로 바꾼다(모델이 쓴 글로 폴더를 찾지 않는다).
 import { z } from 'zod';
 import { untrusted } from '../prompt';
@@ -48,20 +48,11 @@ export const ClassifyTopicInput = z.object({
 });
 export type ClassifyTopicInput = z.infer<typeof ClassifyTopicInput>;
 
-const Item = z
-  .object({
-    file: z.string().catch(''),
-    folder: z.string().catch(TOPIC_NONE),
-    reason: z.string().catch(''),
-  })
-  .catch({ file: '', folder: TOPIC_NONE, reason: '' });
+// 출력 스키마는 평범하게 둔다(catch·default·max를 넣으면 JSON 스키마에 default 등이 들어가 엄격한 구조화 출력이 거절할 수 있다).
+// 모양이 틀린 답은 그 묶음만 invalid-output이고(그 파일들은 미분류), 있는 폴더 ID·입력 파일만 쓰는 것은 postProcess가 한다.
+const Item = z.object({ file: z.string(), folder: z.string(), reason: z.string() });
 
-export const ClassifyTopicOutput = z.object({
-  items: z
-    .array(Item)
-    .max(TOPIC_BATCH_FILES * 2)
-    .catch([]),
-});
+export const ClassifyTopicOutput = z.object({ items: z.array(Item) });
 export type ClassifyTopicOutput = z.infer<typeof ClassifyTopicOutput>;
 
 export interface TopicPick {

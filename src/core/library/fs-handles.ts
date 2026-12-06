@@ -12,13 +12,15 @@ export interface FileLike {
   readonly name: string;
   getFile(): Promise<File>;
   createWritable(): Promise<WritableLike>;
-  /** 크롬 111+: 같은 폴더 안 이름 변경. ⚠️ 같은 이름이 있으면 덮어쓴다 */
-  move?(name: string): Promise<void>;
+  /** 크롬 111+: move(이름)는 같은 폴더 안 이름 변경, move(폴더, 이름)는 다른 폴더로 옮기기. ⚠️ 같은 이름이 있으면 덮어쓴다 */
+  move?(nameOrDir: string | DirLike, name?: string): Promise<void>;
 }
 
 export interface DirLike extends FolderHandle {
   entries(): AsyncIterable<[string, DirLike | FileLike]>;
   getFileHandle(name: string, options?: { create?: boolean }): Promise<FileLike>;
+  /** ⚠️ create:true는 같은 이름(대소문자 무시) 폴더가 있으면 그것을 돌려준다 */
+  getDirectoryHandle(name: string, options?: { create?: boolean }): Promise<DirLike>;
   removeEntry(name: string): Promise<void>;
 }
 

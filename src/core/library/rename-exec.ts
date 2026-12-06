@@ -4,6 +4,8 @@
 // - 기본은 move(). 없거나 실패하면(권한·없음·막힌 이름·사용 중 말고) 복사 → 크기·SHA-256 확인 → 원본 제거. 확인에 실패하거나 원본을 지우지 못하면 복사본을
 //   지우고 원본은 그대로 둔다(삭제하지 않는다).
 // - 새 이름은 폴더를 다시 읽어 디스크 이름으로 돌려준다(handle.name은 넘긴 문자열 그대로라 쓰지 않는다).
+// - 다른 폴더로 옮기기(6.6): 같은 규칙을 옮길 폴더 쪽에 쓴다(그 폴더를 다시 읽어 겹치면 ` (2)`, move(폴더, 이름), 안 되면 그 폴더에 복사 →
+//   확인 → 원본 제거). 옮길 폴더를 새로 만들 때는 기록(op: mkdir)을 먼저 적는다. 폴더는 지우지 않는다.
 // - 묶음: 파일마다 권한을 보고, 바꾸기 전에 기록(pending)을 적는다. 권한을 잃거나 기록을 못 적으면 멈춘다. 파일 하나의 실패
 //   (다른 프로그램이 연 파일 등)는 그 줄에 적고 다음 파일로 간다(M65 ④).
 import { errorName, listEntries, type DirLike, type FileLike } from './fs-handles';
@@ -14,7 +16,15 @@ export type RenameFailure =
   'unchanged' | 'not-found' | 'name-not-allowed' | 'verify-failed' | 'busy' | 'permission' | 'error';
 
 export type RenameResult =
-  | { ok: true; from: string; to: string; method: 'move' | 'copy'; counter: boolean }
+  | {
+      ok: true;
+      from: string;
+      to: string;
+      method: 'move' | 'copy';
+      counter: boolean;
+      /** 다른 폴더로 옮겼으면 그 폴더(고른 폴더에서, 디스크 이름) */
+      toDirPath?: string[];
+    }
   | { ok: false; reason: RenameFailure };
 
 async function sha256(blob: Blob): Promise<string> {
@@ -32,32 +42,50 @@ function classify(error: unknown): RenameFailure {
   return 'error';
 }
 
-/** 지금 이름이 아닌 항목들의 열쇠(파일·폴더 모두) */
-function takenBy(entries: [string, unknown][], current: string): Set<string> {
+/** 옮길 곳의 항목 열쇠(파일·폴더 모두). 같은 폴더면 지금 이름은 뺀다(자기 자리) */
+function takenBy(entries: [string, unknown][], current: string | null): Set<string> {
   return new Set(entries.filter(([name]) => name !== current).map(([name]) => nameKey(name)));
 }
 
 /** 바뀌었는지 폴더를 다시 읽어 본다. 새 이름(디스크)을 돌려주고, 원래 이름이 남았거나 새 이름이 없으면 null */
-async function landed(dir: DirLike, current: string, target: string): Promise<string | null> {
-  const entries = await listEntries(dir);
-  if (entries.some(([name]) => name === current)) return null;
-  const found = entries.find(([name]) => nameKey(name) === nameKey(target));
+async function landed(src: DirLike, dest: DirLike, current: string, target: string): Promise<string | null> {
+  if ((await listEntries(src)).some(([name]) => name === current)) return null;
+  const found = (await listEntries(dest)).find(([name]) => nameKey(name) === nameKey(target));
   return found ? found[0] : null;
+}
+
+/** 옮길 곳: 없으면 같은 폴더 안 이름 바꾸기 */
+export interface Destination {
+  dir: DirLike;
+  dirPath: string[];
 }
 
 const fail = (reason: RenameFailure): RenameResult => ({ ok: false, reason });
 
-/** 폴더 안의 파일 하나의 이름을 바꾼다(같은 폴더 안에서만) */
+/** 파일 하나의 이름을 바꾼다. to가 있으면 그 폴더로 옮긴다(to는 다른 폴더여야 한다: 같은 폴더면 넘기지 않는다) */
 export async function renameEntry(
   dir: DirLike,
   current: string,
   desired: string,
   limits: NameLimits,
+  to?: Destination,
 ): Promise<RenameResult> {
-  if (nameKey(desired) === nameKey(current)) return fail('unchanged');
+  if (!to && nameKey(desired) === nameKey(current)) return fail('unchanged');
+  const dest = to?.dir ?? dir;
+  const self = to ? null : current;
+  const success = (name: string, target: string, method: 'move' | 'copy'): RenameResult => ({
+    ok: true,
+    from: current,
+    to: name,
+    method,
+    counter: target !== desired,
+    ...(to ? { toDirPath: to.dirPath } : {}),
+  });
   let entries: [string, DirLike | FileLike][];
+  let destEntries: [string, DirLike | FileLike][];
   try {
     entries = await listEntries(dir);
+    destEntries = to ? await listEntries(dest) : entries;
   } catch (error) {
     return fail(classify(error));
   }
@@ -65,45 +93,47 @@ export async function renameEntry(
   if (!source) return fail('not-found');
   const file = source[1] as FileLike;
   if (typeof file.move === 'function') {
-    const target = uniqueName(desired, takenBy(entries, current), limits);
+    const target = uniqueName(desired, takenBy(destEntries, self), limits);
     try {
-      await file.move(target);
-      const to = await landed(dir, current, target);
-      return to ? { ok: true, from: current, to, method: 'move', counter: target !== desired } : fail('error');
+      await (to ? file.move(dest, target) : file.move(target));
+      const name = await landed(dir, dest, current, target);
+      return name ? success(name, target, 'move') : fail('error');
     } catch (error) {
       const reason = classify(error);
       if (reason === 'permission' || reason === 'not-found' || reason === 'name-not-allowed') return fail(reason);
       // 실패했지만 실제로는 옮겨졌을 수 있다
-      const to = await landed(dir, current, target).catch(() => null);
-      if (to) return { ok: true, from: current, to, method: 'move', counter: target !== desired };
+      const name = await landed(dir, dest, current, target).catch(() => null);
+      if (name) return success(name, target, 'move');
       // 다른 프로그램이 연 파일이면 복사해도 원본을 지우지 못하고, 그 사이 백신 검사 등으로 복사본 정리도 실패해 사본이 남을 수 있다
       if (reason === 'busy') return fail('busy');
     }
   }
-  return copyThenRemove(dir, file, current, desired, limits);
+  return copyThenRemove(dir, dest, self, file, current, desired, limits, success);
 }
 
 /** 복사 → 크기·SHA-256 확인 → 원본 제거. 어디서든 실패하면 만든 복사본을 지우고 원본은 그대로 둔다 */
 async function copyThenRemove(
   dir: DirLike,
+  dest: DirLike,
+  self: string | null,
   file: FileLike,
   current: string,
   desired: string,
   limits: NameLimits,
+  success: (name: string, target: string, method: 'copy') => RenameResult,
 ): Promise<RenameResult> {
   let created: string | null = null;
   const cleanup = async () => {
-    if (created) await dir.removeEntry(created).catch(() => undefined);
+    if (created) await dest.removeEntry(created).catch(() => undefined);
   };
   try {
     // 복사하기 직전에 다시 읽는다(move가 실패하는 동안 생긴 이름)
-    const entries = await listEntries(dir);
-    if (!entries.some(([name]) => name === current)) return fail('not-found');
-    const target = uniqueName(desired, takenBy(entries, current), limits);
+    if (!(await listEntries(dir)).some(([name]) => name === current)) return fail('not-found');
+    const target = uniqueName(desired, takenBy(await listEntries(dest), self), limits);
     const source = await file.getFile();
-    const dest = await dir.getFileHandle(target, { create: true });
+    const copyHandle = await dest.getFileHandle(target, { create: true });
     created = target;
-    const writable = await dest.createWritable();
+    const writable = await copyHandle.createWritable();
     try {
       await writable.write(source);
       await writable.close();
@@ -111,7 +141,7 @@ async function copyThenRemove(
       await writable.abort().catch(() => undefined);
       throw error;
     }
-    const copy = await dest.getFile();
+    const copy = await copyHandle.getFile();
     if (copy.size !== source.size || (await sha256(copy)) !== (await sha256(source))) {
       await cleanup();
       return fail('verify-failed');
@@ -123,12 +153,28 @@ async function copyThenRemove(
       return fail(classify(error) === 'permission' ? 'permission' : 'busy');
     }
     created = null;
-    const to = await landed(dir, current, target);
-    return to ? { ok: true, from: current, to, method: 'copy', counter: target !== desired } : fail('error');
+    const name = await landed(dir, dest, current, target);
+    return name ? success(name, target, 'copy') : fail('error');
   } catch (error) {
     await cleanup();
     return fail(classify(error));
   }
+}
+
+/** 폴더를 찾거나 만든다. 이미 있으면(대소문자 무시) 그것을 쓰고 created: false. 같은 이름의 파일이 있으면 던진다 */
+export async function ensureFolder(
+  parent: DirLike,
+  name: string,
+): Promise<{ dir: DirLike; name: string; created: boolean }> {
+  const existing = (await listEntries(parent)).find(([entry]) => nameKey(entry) === nameKey(name));
+  if (existing) {
+    if (existing[1].kind !== 'directory')
+      throw Object.assign(new Error('file in the way'), { name: 'TypeMismatchError' });
+    return { dir: existing[1], name: existing[0], created: false };
+  }
+  const dir = await parent.getDirectoryHandle(name, { create: true });
+  const found = (await listEntries(parent)).find(([entry]) => nameKey(entry) === nameKey(name));
+  return { dir, name: found?.[0] ?? name, created: true };
 }
 
 export interface RenameJob {
@@ -138,11 +184,21 @@ export interface RenameJob {
   dirPath: string[];
   current: string;
   desired: string;
+  /** 옮길 폴더(6.6). 없으면 같은 폴더 안에서 이름만 바꾼다 */
+  to?: Destination;
+  /** 옮길 폴더를 새로 만든다(to 대신). 이미 있으면(다른 파일이 먼저 만들었거나 그 사이 생겼으면) 그것을 쓴다 */
+  createIn?: { parent: DirLike; parentPath: string[]; name: string };
 }
 
 export type JobOutcome = { id: string } & RenameResult;
 
 export type RunStop = 'permission' | 'journal' | 'aborted';
+
+/** 폴더를 만들지 못했을 때(같은 이름의 파일 등) 그 줄의 이유 */
+const folderFailure = (error: unknown): RenameFailure => {
+  const reason = classify(error);
+  return reason === 'permission' ? 'permission' : 'error';
+};
 
 export interface RunOptions {
   root: DirLike;
@@ -175,10 +231,23 @@ export async function runRenames(
       access = 'error';
     }
     if (access !== 'granted') return { outcomes, stopped: 'permission' };
+    let to = job.to;
+    if (job.createIn) {
+      const { parent, parentPath, name } = job.createIn;
+      const made = await makeFolder(parent, parentPath, name, options, now);
+      if (made === 'journal') return { outcomes, stopped: 'journal' };
+      if (!('dir' in made)) {
+        record({ id: job.id, ok: false, reason: made.reason });
+        if (made.reason === 'permission') return { outcomes, stopped: 'permission' };
+        continue;
+      }
+      to = { dir: made.dir, dirPath: [...parentPath, made.name] };
+    }
     const entry = {
       runId: options.runId,
       pickedAt: options.pickedAt,
       dir: job.dirPath,
+      ...(to ? { toDir: to.dirPath } : {}),
       from: job.current,
       to: job.desired,
       at: now(),
@@ -189,7 +258,7 @@ export async function runRenames(
     } catch {
       return { outcomes, stopped: 'journal' };
     }
-    const result = await renameEntry(job.dir, job.current, job.desired, options.limits);
+    const result = await renameEntry(job.dir, job.current, job.desired, options.limits, to);
     try {
       if (result.ok) await options.journal.finish(id, { ...entry, to: result.to, at: now() });
       else await options.journal.drop(id);
@@ -201,4 +270,49 @@ export async function runRenames(
     if (!result.ok && result.reason === 'permission') return { outcomes, stopped: 'permission' };
   }
   return { outcomes, stopped: null };
+}
+
+/** 옮길 폴더를 찾거나 만든다. 새로 만들 때만 기록(op: mkdir)을 먼저 적는다 */
+async function makeFolder(
+  parent: DirLike,
+  parentPath: string[],
+  name: string,
+  options: RunOptions,
+  now: () => number,
+): Promise<{ dir: DirLike; name: string } | { reason: RenameFailure } | 'journal'> {
+  let existing: [string, DirLike | FileLike] | undefined;
+  try {
+    existing = (await listEntries(parent)).find(([entry]) => nameKey(entry) === nameKey(name));
+  } catch (error) {
+    return { reason: folderFailure(error) };
+  }
+  if (existing) return existing[1].kind === 'directory' ? { dir: existing[1], name: existing[0] } : { reason: 'error' };
+  const entry = {
+    runId: options.runId,
+    pickedAt: options.pickedAt,
+    dir: parentPath,
+    op: 'mkdir' as const,
+    from: name,
+    to: name,
+    at: now(),
+  };
+  let id: number;
+  try {
+    id = await options.journal.begin(entry);
+  } catch {
+    return 'journal';
+  }
+  let made: { dir: DirLike; name: string };
+  try {
+    made = await ensureFolder(parent, name);
+  } catch (error) {
+    await options.journal.drop(id).catch(() => undefined);
+    return { reason: folderFailure(error) };
+  }
+  try {
+    await options.journal.finish(id, { ...entry, to: made.name, at: now() });
+  } catch {
+    return 'journal';
+  }
+  return made;
 }

@@ -1,7 +1,7 @@
 // 가짜 디렉터리 핸들(PLAN.md 12.1 결과·6.10). 실제 APFS + 크롬이 하는 위험한 동작을 그대로 흉내 낸다. 점잖은 가짜면
 // "덮어쓰지 않는다" 시험이 아무것도 증명하지 못한다.
 // - 이름 찾기는 NFC + 대소문자 무시: getFileHandle('paper.pdf')가 'Paper.pdf'를 찾고, create:true로 쓰면 그 내용을 덮어쓴다.
-// - move(새 이름)는 같은 이름이 있으면 경고 없이 덮어쓴다.
+// - move(새 이름)·move(폴더, 새 이름)는 옮길 곳에 같은 이름이 있으면 경고 없이 덮어쓴다.
 // - 돌려준 핸들의 name은 디스크 이름이 아니라 넘긴 문자열 그대로.
 // - createWritable은 닫을 때 반영. abort하면 내용은 버리지만 create:true로 만든 빈 파일은 남는다.
 // - 크롬이 막는 이름(.., /, \, 빈 이름, 끝 점·공백, :)은 TypeError.
@@ -68,13 +68,15 @@ export interface FakeFile {
     close(): Promise<void>;
     abort(): Promise<void>;
   }>;
-  move?(name: string): Promise<void>;
+  move?(nameOrDir: string | FakeDir, name?: string): Promise<void>;
 }
 
 export function createFakeFs(hooks: FakeFsHooks = {}) {
   const root: DirNode = { kind: 'directory', name: 'root', children: new Map() };
+  const nodeOf = new WeakMap<object, DirNode>();
 
-  function fileHandle(dir: DirNode, passedName: string): FakeFile {
+  function fileHandle(parent: DirNode, passedName: string): FakeFile {
+    let dir = parent;
     // 핸들은 디스크의 노드를 따라간다(이름이 바뀌어도 같은 파일)
     const node = dir.children.get(key(passedName));
     if (!node || node.kind !== 'file') throw domError('NotFoundError');
@@ -115,26 +117,30 @@ export function createFakeFs(hooks: FakeFsHooks = {}) {
       },
     };
     if (!hooks.noMove)
-      handle.move = async (to: string) => {
+      handle.move = async (nameOrDir: string | FakeDir, name?: string) => {
+        const to = typeof nameOrDir === 'string' ? nameOrDir : (name as string);
+        const destNode = typeof nameOrDir === 'string' ? dir : nodeOf.get(nameOrDir);
+        if (!destNode) throw domError('TypeMismatchError');
         if (hooks.permission && hooks.permission !== 'granted') throw domError('NotAllowedError');
         checkName(to);
         const error = hooks.moveError?.(current.name, to);
         if (error) throw error;
         if (dir.children.get(key(current.name)) !== current) throw domError('NotFoundError');
         if (hooks.moveCopies) {
-          dir.children.set(key(to), { ...current, name: to });
+          destNode.children.set(key(to), { ...current, name: to });
           return;
         }
         dir.children.delete(key(current.name));
         // 같은 이름이 있으면 경고 없이 덮어쓴다(12.1 결과)
         current.name = to;
-        dir.children.set(key(to), current);
+        destNode.children.set(key(to), current);
+        dir = destNode;
       };
     return handle;
   }
 
   function dirHandle(node: DirNode): FakeDir {
-    return {
+    const handle: FakeDir = {
       kind: 'directory',
       name: node.name,
       async *entries() {
@@ -159,6 +165,7 @@ export function createFakeFs(hooks: FakeFsHooks = {}) {
         if (found && found.kind !== 'directory') throw domError('TypeMismatchError');
         if (found) return dirHandle(found);
         if (!options?.create) throw domError('NotFoundError');
+        if (hooks.permission && hooks.permission !== 'granted') throw domError('NotAllowedError');
         const created: DirNode = { kind: 'directory', name, children: new Map() };
         node.children.set(key(name), created);
         return dirHandle(created);
@@ -176,6 +183,8 @@ export function createFakeFs(hooks: FakeFsHooks = {}) {
         return hooks.permission ?? 'granted';
       },
     };
+    nodeOf.set(handle, node);
+    return handle;
   }
 
   function nodeAt(path: string[]): DirNode {
@@ -201,6 +210,10 @@ export function createFakeFs(hooks: FakeFsHooks = {}) {
       const name = parts.pop() as string;
       const bytes = typeof data === 'string' ? new TextEncoder().encode(data) : data;
       nodeAt(parts).children.set(key(name), { kind: 'file', name, data: bytes, lastModified: ++clock });
+    },
+    /** 폴더 핸들(경로는 '/'로, 없으면 만든다) */
+    dir(path: string): FakeDir {
+      return dirHandle(nodeAt(path ? path.split('/') : []));
     },
     /** 폴더 안의 디스크 이름들(정렬) */
     list(path = ''): string[] {

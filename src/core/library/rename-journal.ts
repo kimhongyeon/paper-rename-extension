@@ -1,6 +1,7 @@
 // 이름 변경 기록(PLAN.md 12.4 7번, 6.5). 바꾸기 **전에** "하려는 것"을 적고(pending), 끝나면 디스크에서 읽은 새 이름으로
 // done을 적는다. 그래서 도중에 멈추거나 창이 닫혀도 무엇을 했는지 남는다. 되돌리기 화면은 6.8에서 이것을 읽는다
-// (pending이면 원래 이름과 새 이름 중 어느 쪽이 있는지 보고 정한다).
+// (pending이면 원래 이름과 새 이름 중 어느 쪽이 있는지 보고 정한다). 6.6부터는 다른 폴더로 옮긴 것(toDir)과 새로 만든 폴더(op: mkdir)도
+// 적는다. 폴더는 지우지 않는다.
 import { idbRequest, JOURNAL_STORE, libraryDbOpener } from './library-db';
 
 export interface JournalEntry {
@@ -10,6 +11,10 @@ export interface JournalEntry {
   pickedAt: number;
   /** 고른 폴더에서 그 파일이 있는 하위 폴더까지(디스크 이름) */
   dir: string[];
+  /** 옮긴 폴더(6.6). 없으면 dir 안에서 이름만 바꿨다 */
+  toDir?: string[];
+  /** mkdir(6.6): dir 안에 폴더를 새로 만들었다(from: 만들려던 이름, to: 디스크 이름). 되돌리기는 비어 있을 때만 지운다 */
+  op?: 'mkdir';
   /** 원래 디스크 이름 */
   from: string;
   /** pending: 하려던 이름, done: 바꾼 뒤 디스크에서 읽은 이름 */

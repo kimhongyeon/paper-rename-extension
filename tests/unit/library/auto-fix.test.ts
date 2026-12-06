@@ -1,0 +1,259 @@
+// @vitest-environment node
+// 6.9(PLAN.md 12.5): 다운로드 후 자동 보정. 켤 수 있는지(저장 폴더 = 고른 폴더), 맡을 다운로드(등록·허용 사이트의 PDF),
+// 끝난 뒤 고른 폴더에서 이름·크기가 맞는 파일만 고치기, 권한·서지·기록 실패 때 건드리지 않기.
+import { IDBFactory } from 'fake-indexeddb';
+import { describe, expect, it, vi } from 'vitest';
+import type { NamingConfig } from '../../../src/core/library/analyze';
+import {
+  appendAutoFixLog,
+  AUTO_FIX_LOG_MAX,
+  autoFixDownload,
+  autoFixReadiness,
+  isPdfDownload,
+  parseAutoFixLog,
+  parseAutoFixSettings,
+  routedFilename,
+  type AutoFixDeps,
+  type AutoFixLogEntry,
+} from '../../../src/core/library/auto-fix';
+import type { StoredFolder } from '../../../src/core/library/folder-store';
+import { createRenameJournal } from '../../../src/core/library/rename-journal';
+import type { ResolveOutcome } from '../../../src/core/pdf/resolve-bib';
+import { createFakeFs, type FakeFsHooks } from '../../helpers/fake-fs';
+
+const NAMING: NamingConfig = {
+  preset: {
+    id: 'test',
+    name: 'test',
+    locale: 'ko',
+    byType: { default: [{ kind: 'field', field: 'title', options: { wrap: 'none' } }] },
+  },
+  maxFilenameLength: 180,
+  limits: { maxChars: 180, maxBytes: 235 },
+};
+
+const resolved = (title: string): ResolveOutcome => ({
+  status: 'resolved',
+  source: 'crossref',
+  via: 'doi',
+  checked: true,
+  fields: { titleMain: title },
+});
+
+describe('autoFixReadiness', () => {
+  const folder = { name: '논문' };
+  it('저장 폴더의 마지막 이름이 고른 폴더 이름과 같을 때만(NFC·대소문자 무시)', () => {
+    expect(autoFixReadiness('papers/논문', folder)).toBe('ready');
+    expect(autoFixReadiness(' 논문/ ', folder)).toBe('ready');
+    expect(autoFixReadiness('논문'.normalize('NFD'), folder)).toBe('ready');
+    expect(autoFixReadiness('Papers', { name: 'papers' })).toBe('ready');
+    expect(autoFixReadiness('논문/2024', folder)).toBe('mismatch');
+    expect(autoFixReadiness('', folder)).toBe('no-download-folder');
+    expect(autoFixReadiness('논문/{year}', folder)).toBe('year-folder');
+    expect(autoFixReadiness('논문', null)).toBe('no-folder');
+  });
+
+  it('설정은 enabled가 true일 때만 켜짐', () => {
+    expect(parseAutoFixSettings({ enabled: true })).toEqual({ enabled: true });
+    expect(parseAutoFixSettings({ enabled: 'yes' })).toEqual({ enabled: false });
+    expect(parseAutoFixSettings(undefined)).toEqual({ enabled: false });
+  });
+});
+
+describe('routedFilename', () => {
+  const pdf = { url: 'https://www.riss.kr/files/x', filename: 'download.pdf', mime: 'application/pdf' };
+  it('등록 사이트의 PDF는 저장 폴더 안 원래 이름으로', () => {
+    expect(routedFilename('papers/논문', pdf)).toBe('papers/논문/download.pdf');
+    expect(routedFilename(' a\\b ', { ...pdf, filename: '/Users/x/Downloads/v.pdf' })).toBe('a/b/v.pdf');
+  });
+
+  it('리퍼러가 등록 사이트여도 맡는다', () => {
+    expect(
+      routedFilename('논문', {
+        url: 'https://cdn.example.org/f',
+        referrer: 'https://www.riss.kr/d',
+        filename: 'f.pdf',
+      }),
+    ).toBe('논문/f.pdf');
+  });
+
+  it('모르는 사이트·PDF가 아닌 것·빈 이름은 맡지 않는다', () => {
+    expect(routedFilename('논문', { ...pdf, url: 'https://example.org/x.pdf' })).toBeNull();
+    expect(routedFilename('논문', { ...pdf, mime: 'text/html', filename: 'page.html' })).toBeNull();
+    expect(routedFilename('논문', { ...pdf, filename: '' })).toBeNull();
+  });
+
+  it('PDF 판정: MIME, 이름, 주소 경로', () => {
+    expect(isPdfDownload({ mime: 'application/pdf' })).toBe(true);
+    expect(isPdfDownload({ filename: 'A.PDF' })).toBe(true);
+    expect(isPdfDownload({ url: 'https://x.org/a.pdf?x=1' })).toBe(true);
+    expect(isPdfDownload({ url: 'https://x.org/a', filename: 'a.zip' })).toBe(false);
+  });
+});
+
+describe('기록 목록', () => {
+  it('앞에 넣고 상한을 지킨다, 모양이 틀린 것은 버린다', () => {
+    let log: AutoFixLogEntry[] = [];
+    for (let i = 0; i < AUTO_FIX_LOG_MAX + 3; i++)
+      log = appendAutoFixLog(log, { at: i, downloadId: i, file: `${i}.pdf`, status: 'renamed' });
+    expect(log).toHaveLength(AUTO_FIX_LOG_MAX);
+    expect(log[0]?.at).toBe(AUTO_FIX_LOG_MAX + 2);
+    expect(parseAutoFixLog([{ at: 1, file: 'a', status: 'renamed' }, { at: 'x' }, null])).toHaveLength(1);
+    expect(parseAutoFixLog('x')).toEqual([]);
+  });
+});
+
+describe('autoFixDownload', () => {
+  function setup(options: { hooks?: FakeFsHooks; outcome?: ResolveOutcome; readiness?: 'ready' | 'disabled' } = {}) {
+    const fake = createFakeFs(options.hooks);
+    const folder: StoredFolder = { handle: fake.root, name: '논문', pickedAt: 9 };
+    const journal = createRenameJournal(new IDBFactory());
+    const resolve = vi.fn(async () => options.outcome ?? resolved('A Study of Shells'));
+    const deps: AutoFixDeps = {
+      loadFolder: async () => folder,
+      readiness: async () => options.readiness ?? 'ready',
+      resolve,
+      naming: async () => NAMING,
+      journal,
+      keepRuns: 20,
+      now: () => 100,
+    };
+    return { fake, deps, journal, resolve };
+  }
+  const download = (filename = '/Users/me/Downloads/논문/download.pdf', fileSize = 8) => ({
+    id: 7,
+    filename,
+    fileSize,
+  });
+
+  it('고른 폴더의 같은 이름·크기 파일을 서지로 바꾸고 기록한다', async () => {
+    const { fake, deps, journal, resolve } = setup();
+    fake.put('download.pdf', 'PDFBYTES');
+    expect(await autoFixDownload(download(), deps)).toEqual({
+      at: 100,
+      downloadId: 7,
+      file: 'download.pdf',
+      status: 'renamed',
+      to: 'A Study of Shells.pdf',
+    });
+    expect(resolve).toHaveBeenCalledWith('download.pdf', undefined);
+    expect(fake.list()).toEqual(['A Study of Shells.pdf']);
+    expect((await journal.records()).map((r) => r.entry)).toEqual([
+      {
+        runId: 'auto-7-100',
+        pickedAt: 9,
+        dir: [],
+        from: 'download.pdf',
+        to: 'A Study of Shells.pdf',
+        at: 100,
+        state: 'done',
+      },
+    ]);
+  });
+
+  it('같은 이름이 있으면 덮어쓰지 않고 (2)', async () => {
+    const { fake, deps } = setup();
+    fake.put('download.pdf', 'PDFBYTES');
+    fake.put('a study of shells.pdf', 'KEEP');
+    expect(await autoFixDownload(download(), deps)).toMatchObject({
+      status: 'renamed',
+      to: 'A Study of Shells (2).pdf',
+    });
+    expect(fake.read('a study of shells.pdf')).toBe('KEEP');
+  });
+
+  it('크기가 다르면(같은 이름의 다른 파일) 건드리지 않는다', async () => {
+    const { fake, deps, resolve } = setup();
+    fake.put('download.pdf', 'OTHER');
+    expect(await autoFixDownload(download(), deps)).toMatchObject({ status: 'skipped', reason: 'not-in-folder' });
+    expect(resolve).not.toHaveBeenCalled();
+    expect(fake.list()).toEqual(['download.pdf']);
+  });
+
+  it('하위 폴더나 대소문자만 같은 이름은 찾지 않는다', async () => {
+    const { fake, deps } = setup();
+    fake.put('sub/download.pdf', 'PDFBYTES');
+    fake.put('Download.pdf', 'PDFBYTES');
+    expect(await autoFixDownload(download(), deps)).toMatchObject({ reason: 'not-in-folder' });
+  });
+
+  it('권한이 granted가 아니면 건너뛴다', async () => {
+    const { fake, deps, resolve } = setup({ hooks: { permission: 'prompt' } });
+    fake.put('download.pdf', 'PDFBYTES');
+    expect(await autoFixDownload(download(), deps)).toMatchObject({ status: 'skipped', reason: 'permission' });
+    expect(resolve).not.toHaveBeenCalled();
+  });
+
+  it('맡은 뒤 꺼졌으면(또는 저장 폴더가 바뀌었으면) 하지 않는다', async () => {
+    const { fake, deps } = setup({ readiness: 'disabled' });
+    fake.put('download.pdf', 'PDFBYTES');
+    expect(await autoFixDownload(download(), deps)).toMatchObject({ reason: 'off' });
+    expect(fake.list()).toEqual(['download.pdf']);
+  });
+
+  it('고른 폴더가 없으면 하지 않는다', async () => {
+    const { deps } = setup();
+    expect(await autoFixDownload(download(), { ...deps, loadFolder: async () => null })).toMatchObject({
+      reason: 'off',
+    });
+  });
+
+  it('서지를 못 얻거나 잠김·외부 모델 필요면 그대로 두고 이유를 적는다', async () => {
+    for (const [outcome, reason, detail] of [
+      [{ status: 'unresolved', reason: 'no-result' }, 'unresolved', 'no-result'],
+      [{ status: 'locked' }, 'needs-user', 'locked'],
+      [{ status: 'needs-external-model', reason: 'unsupported' }, 'needs-user', 'needs-external-model'],
+      [{ status: 'needs-crossref-consent', doi: '10.1/x' }, 'unresolved', 'crossref-off'],
+    ] as const) {
+      const { fake, deps } = setup({ outcome: outcome as ResolveOutcome });
+      fake.put('download.pdf', 'PDFBYTES');
+      expect(await autoFixDownload(download(), deps)).toMatchObject({ status: 'skipped', reason, detail });
+      expect(fake.list()).toEqual(['download.pdf']);
+    }
+  });
+
+  it('지은 이름이 지금 이름과 같으면 바꾸지 않는다', async () => {
+    const { fake, deps } = setup({ outcome: resolved('Download') });
+    fake.put('download.pdf', 'PDFBYTES');
+    expect(await autoFixDownload(download(), deps)).toMatchObject({ status: 'unchanged' });
+    expect(fake.list()).toEqual(['download.pdf']);
+  });
+
+  it('기록을 못 적으면 바꾸지 않는다', async () => {
+    const { fake, deps } = setup();
+    fake.put('download.pdf', 'PDFBYTES');
+    const journal = {
+      ...deps.journal,
+      begin: async () => {
+        throw new Error('db');
+      },
+    };
+    expect(await autoFixDownload(download(), { ...deps, journal })).toMatchObject({ reason: 'journal' });
+    expect(fake.list()).toEqual(['download.pdf']);
+  });
+
+  it('바꾸지 못하면 기록을 지우고 이유를 적는다', async () => {
+    const { fake, deps, journal } = setup({
+      hooks: { moveError: () => Object.assign(new Error('x'), { name: 'NoModificationAllowedError' }) },
+    });
+    fake.put('download.pdf', 'PDFBYTES');
+    expect(await autoFixDownload(download(), deps)).toMatchObject({ reason: 'rename-failed', detail: 'busy' });
+    expect(await journal.records()).toEqual([]);
+  });
+
+  it('윈도우 경로에서도 이름을 읽는다', async () => {
+    const { fake, deps } = setup();
+    fake.put('download.pdf', 'PDFBYTES');
+    expect(await autoFixDownload(download('C:\\Users\\me\\Downloads\\논문\\download.pdf'), deps)).toMatchObject({
+      status: 'renamed',
+    });
+  });
+
+  it('실행 뒤 오래된 실행 기록을 정리한다', async () => {
+    const { fake, deps } = setup();
+    const trimRuns = vi.spyOn(deps.journal, 'trimRuns');
+    fake.put('download.pdf', 'PDFBYTES');
+    await autoFixDownload(download(), deps);
+    expect(trimRuns).toHaveBeenCalledWith(20);
+  });
+});

@@ -24,6 +24,9 @@ export interface JournalEntry {
   at: number;
 }
 
+/** 되돌릴 수 있게 남기는 최근 실행 수(6.8 폴더 정리 실행·6.9 자동 보정 뒤에 정리한다) */
+export const KEEP_RUNS = 20;
+
 export function createRenameJournal(factory: IDBFactory = globalThis.indexedDB) {
   const open = libraryDbOpener(factory);
   const store = async (mode: IDBTransactionMode) =>

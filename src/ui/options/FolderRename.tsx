@@ -25,6 +25,7 @@ import { TOPIC_MAX_FOLDERS } from '../../core/llm/tasks/classify-topic';
 import type { DirLike } from '../../core/library/fs-handles';
 import type { StoredFolder } from '../../core/library/folder-store';
 import { runRenames, type JobOutcome, type RenameJob, type RunStop } from '../../core/library/rename-exec';
+import { KEEP_RUNS } from '../../core/library/rename-journal';
 import { nameKey, normalizeNewName, planNames, type PlannedName } from '../../core/library/rename-plan';
 import { dirKeyOf, scanFolder, type ScannedFolder, type ScannedPdf, type ScanResult } from '../../core/library/scan';
 import type { QuotaBlock } from '../../core/llm/usage/limits';
@@ -54,8 +55,6 @@ interface Row {
 }
 
 const STAY = '';
-/** 되돌릴 수 있게 남기는 최근 실행 수 */
-const KEEP_RUNS = 20;
 const folderValue = (key: string) => `f:${key}`;
 const newValue = (key: string) => `n:${key}`;
 const joinKey = (parentKey: string, name: string) => (parentKey ? `${parentKey}/${name}` : name);

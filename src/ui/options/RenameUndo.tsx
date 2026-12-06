@@ -143,6 +143,8 @@ export function RenameUndo({
       } finally {
         setRunning(false);
         onBusy(false);
+        // 다시 읽을 때까지 지난 목록의 단추를 보이지 않는다
+        setRuns([]);
         setReload((n) => n + 1);
         onUndone();
       }

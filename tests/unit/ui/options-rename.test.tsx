@@ -712,6 +712,7 @@ describe('폴더 정리: 되돌리기(6.8)', () => {
     expect(document.querySelector('[data-row]')).toBeNull();
     expect(screen.getByText('New Name.pdf → u-a.pdf', { exact: false })).toBeTruthy();
     expect(screen.queryByRole('button', { name: '이 실행 되돌리기' })).toBeNull();
+    await waitFor(() => expect(screen.queryByText(/최근 실행/)).toBeNull());
   });
 
   it('가장 최근 실행에만 단추가 있고, 되돌리면 그 전 실행의 단추가 생긴다', async () => {

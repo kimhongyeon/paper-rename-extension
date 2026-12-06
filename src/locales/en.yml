@@ -236,6 +236,22 @@ options:
       folderNew: 'New folder {path}'
       createFolders: 'Create a year folder if the matching one is missing (only where year folders are already used; this analysis only)'
       suggestTopic: 'Suggested: {path} (not selected because the file is in a topic folder)'
+      suggestTopicAi: 'Topic folder suggested (AI): {path} — {reason} (not selected)'
+      suggestTopicAiNoReason: 'Topic folder suggested (AI): {path} (not selected)'
+      topic:
+        button: Sort into topic folders (AI)
+        noticeBuiltin: 'The built-in AI model on this device reads the topic folder paths, a few PDF names in each folder, and the paper titles, journals and years, then suggests a matching topic folder. Files already in a topic folder are not included.'
+        noticeExternal: 'Pressing it sends the topic folder paths, a few PDF names in each folder, and the paper titles, journals and years to the external AI model ({provider}), which suggests a matching topic folder (one call per 20 files). Files already in a topic folder are not included.'
+        none: If there are topic folders (folders not named after a year or document type), AI can suggest one for each file.
+        progress: 'Sorting by topic… {done} / {total}'
+        done: 'Suggested a topic folder for {count} files. They are not selected; check each row and select them.'
+        nothing: No matching topic folder was found.
+        truncated: 'There are many topic folders, so only the first {max} were sent.'
+        locked: The key vault is locked, so files could not be sorted by topic. Unlock it to continue.
+        needsExternal: "Sorting by topic needs an external AI model (the built-in model is missing or can't read Korean). Connect one in the AI tab, then press it again."
+        quota: 'Sorting by topic stopped because the external AI model usage limit was reached.'
+        error: 'Sorting by topic stopped because of an error ({reason}). Suggestions are shown only for files already sorted.'
+        aborted: Sorting by topic stopped. Suggestions are shown only for files already sorted.
       suggestAmbiguous: 'Several folders match: {paths}'
       reasonYear: 'Year {year}'
       reasonKind: '{kind} ({source})'

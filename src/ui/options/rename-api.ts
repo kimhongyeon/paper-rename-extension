@@ -5,7 +5,7 @@ import { loadRuntimeConfig } from '../../core/config/runtime-settings';
 import type { NamingConfig } from '../../core/library/analyze';
 import { createRenameJournal, type RenameJournal } from '../../core/library/rename-journal';
 import { fetchCrossrefWork } from '../../core/net/crossref-fetch';
-import { createBrowserBibResolver } from '../../core/pdf/browser-bib';
+import { createBrowserBibResolver, messageRunTask, type MessageRunTask } from '../../core/pdf/browser-bib';
 import { createBrowserPdfReader } from '../../core/pdf/browser-pdf';
 import { createCrossrefSession, type CrossrefConsent, type ResolveOutcome } from '../../core/pdf/resolve-bib';
 import { filenameByteLimit } from '../popup/format';
@@ -26,6 +26,8 @@ export interface RenameApi {
   unlock(password: string): Promise<AiResult>;
   /** 6.6b: 외부 모델 사용 한도에 걸린 파일이 있을 때 언제 다시 쓸 수 있는지 */
   usageStatus(): Promise<UsageStatus | null>;
+  /** 6.7 주제 폴더 분류(llm-run, 멈추면 llm-cancel) */
+  runTask: MessageRunTask;
   /** 분석 한 번(폴더 하나)에 하나. pdf.js 워커를 같이 쓴다 */
   session(): Promise<RenameSession>;
   journal: RenameJournal;
@@ -62,6 +64,10 @@ export function createBrowserRenameApi(): RenameApi {
     aiState: () => browserAiApi.state(),
     unlock: (password) => browserAiApi.unlock(password),
     usageStatus: () => browserAiApi.usageStatus(),
+    runTask: messageRunTask(
+      (message) => browser.runtime.sendMessage(message),
+      () => crypto.randomUUID(),
+    ),
     async session() {
       const reader = await createBrowserPdfReader();
       const crossref = createCrossrefSession((doi, signal) => fetchCrossrefWork(doi, { signal }));

@@ -6,6 +6,7 @@
 //   주제 폴더에 있는 파일·맞는 폴더가 여럿인 파일은 제안만 보이고 고르지 않는다. 새 연도 폴더는 이번 분석의 체크로만(기본 꺼짐).
 // - 주제 폴더 분류(6.7): 분석 뒤 "주제 폴더로 분류(AI)" 단추로만(전송 알림을 단추 앞에). 주제 폴더 밖의 파일만 묻고,
 //   제안은 고르지 않는다(사용자 결정 2026-12-06). 결과는 화면이 열려 있는 동안 폴더 목록·파일·제목마다 기억한다.
+// - 되돌리기(6.8): RenameUndo. 실행 뒤 기록은 최근 실행 KEEP_RUNS개만 남기고, 되돌린 뒤에는 표를 비운다.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { analyzeFiles, proposeName, type NamingConfig } from '../../core/library/analyze';
 import { classifyByRules, type RuleDecision } from '../../core/library/classify-rules';
@@ -23,13 +24,7 @@ import {
 import { TOPIC_MAX_FOLDERS } from '../../core/llm/tasks/classify-topic';
 import type { DirLike } from '../../core/library/fs-handles';
 import type { StoredFolder } from '../../core/library/folder-store';
-import {
-  runRenames,
-  type JobOutcome,
-  type RenameFailure,
-  type RenameJob,
-  type RunStop,
-} from '../../core/library/rename-exec';
+import { runRenames, type JobOutcome, type RenameJob, type RunStop } from '../../core/library/rename-exec';
 import { nameKey, normalizeNewName, planNames, type PlannedName } from '../../core/library/rename-plan';
 import { dirKeyOf, scanFolder, type ScannedFolder, type ScannedPdf, type ScanResult } from '../../core/library/scan';
 import type { QuotaBlock } from '../../core/llm/usage/limits';
@@ -41,6 +36,7 @@ import { t } from '../i18n';
 import { llmReasonText } from '../llm/reason';
 import { quotaBlockMessage } from '../llm/usage';
 import { createBrowserRenameApi, type RenameApi, type RenameSession } from './rename-api';
+import { FAILED_KEYS, RenameUndo } from './RenameUndo';
 
 interface Row {
   file: ScannedPdf;
@@ -58,6 +54,8 @@ interface Row {
 }
 
 const STAY = '';
+/** 되돌릴 수 있게 남기는 최근 실행 수 */
+const KEEP_RUNS = 20;
 const folderValue = (key: string) => `f:${key}`;
 const newValue = (key: string) => `n:${key}`;
 const joinKey = (parentKey: string, name: string) => (parentKey ? `${parentKey}/${name}` : name);
@@ -133,16 +131,6 @@ const UNRESOLVED_KEYS = {
   aborted: 'options.library.rename.unresolved.aborted',
   quota: 'options.library.rename.unresolved.quota',
 } as const satisfies Record<UnresolvedReason, string>;
-
-const FAILED_KEYS = {
-  unchanged: 'options.library.rename.failed.unchanged',
-  'not-found': 'options.library.rename.failed.notFound',
-  'name-not-allowed': 'options.library.rename.failed.nameNotAllowed',
-  'verify-failed': 'options.library.rename.failed.verifyFailed',
-  busy: 'options.library.rename.failed.busy',
-  permission: 'options.library.rename.failed.permission',
-  error: 'options.library.rename.failed.error',
-} as const satisfies Record<RenameFailure, string>;
 
 const STOPPED_KEYS = {
   permission: 'options.library.rename.stopped.permission',
@@ -227,6 +215,10 @@ export function FolderRename({ folder, api }: { folder: StoredFolder; api?: Rena
   const [topics, setTopics] = useState<Map<string, TopicPick>>(new Map());
   /** 주제 분류가 멈춘 이유(잠김이면 잠금을 풀고 이어서 분류한다) */
   const [topicStop, setTopicStop] = useState<TopicStop | null>(null);
+  /** 되돌리는 중(그동안 분석·실행을 막는다) */
+  const [undoing, setUndoing] = useState(false);
+  /** 실행 뒤 되돌리기 목록을 다시 읽게 한다 */
+  const [undoVersion, setUndoVersion] = useState(0);
   const createRef = useRef(false);
   const consent = useRef<CrossrefConsent>('unknown');
   const session = useRef<RenameSession | null>(null);
@@ -537,13 +529,27 @@ export function FolderRename({ folder, api }: { folder: StoredFolder; api?: Rena
         moved: result.outcomes.filter((o) => o.ok && o.toDirPath).length,
       });
       setPhase('done');
+      await lib.journal.trimRuns(KEEP_RUNS).catch(() => 0);
+      setUndoVersion((n) => n + 1);
     });
   };
 
   const setRow = (id: string, patch: Partial<Row>) =>
     setRows((prev) => prev.map((row) => (row.file.id === id ? { ...row, ...patch } : row)));
 
-  const busy = phase === 'analyzing' || phase === 'classifying' || phase === 'renaming';
+  const working = phase === 'analyzing' || phase === 'classifying' || phase === 'renaming';
+  const busy = working || undoing;
+
+  /** 되돌린 뒤: 표의 이름·자리가 낡았으므로 비운다(다시 찾게) */
+  const resetTable = () => {
+    setRows([]);
+    setScan(null);
+    setSummary(null);
+    setTopics(new Map());
+    setTopicStop(null);
+    setMessage(null);
+    setPhase('idle');
+  };
   const topicFolderCount = topicFolders(scan?.folders ?? []).length;
   const topicFileCount = rows.filter((row) => topicFileOf(row)).length;
   const count = (status: ResolveOutcome['status']) => rows.filter((row) => row.outcome?.status === status).length;
@@ -582,7 +588,7 @@ export function FolderRename({ folder, api }: { folder: StoredFolder; api?: Rena
         <Button variant="primary" disabled={busy} onClick={() => void start()}>
           {rows.length ? t('options.library.rename.again') : t('options.library.rename.start')}
         </Button>
-        {busy ? <Button onClick={() => abort.current?.abort()}>{t('options.library.rename.cancel')}</Button> : null}
+        {working ? <Button onClick={() => abort.current?.abort()}>{t('options.library.rename.cancel')}</Button> : null}
       </div>
       <label className="flex items-center gap-2 text-xs text-text">
         <input
@@ -594,7 +600,7 @@ export function FolderRename({ folder, api }: { folder: StoredFolder; api?: Rena
         />
         {t('options.library.rename.createFolders')}
       </label>
-      {busy ? (
+      {working ? (
         <p role="status" className="text-sm text-text">
           <progress className="mr-2 align-middle" max={progress.total || 1} value={progress.done} />
           {t(
@@ -748,6 +754,15 @@ export function FolderRename({ folder, api }: { folder: StoredFolder; api?: Rena
           {message.text}
         </p>
       ) : null}
+      <RenameUndo
+        folder={folder}
+        journal={lib.journal}
+        limits={async () => (await lib.naming()).limits}
+        disabled={busy}
+        version={undoVersion}
+        onBusy={setUndoing}
+        onUndone={resetTable}
+      />
     </section>
   );
 }

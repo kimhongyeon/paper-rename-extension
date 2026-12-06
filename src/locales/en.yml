@@ -299,6 +299,33 @@ options:
         permission: Folder access ended, so the rest weren't renamed.
         journal: "Stopped because the rename record couldn't be saved."
         aborted: Stopped. The rest weren't renamed.
+      undo:
+        title: Undo
+        intro: 'Moves renamed and moved files back to their original folder and name. If another file now has the original name, it adds a number instead of overwriting. Folders created by that run are removed only if empty.'
+        latest: 'Latest run ({time}): {count} records'
+        button: Undo this run
+        older: '{count} earlier runs can be undone one by one after this.'
+        progress: 'Undoing… {done}/{total}'
+        summary: 'Restored {restored}. Not found {missing}, not restored {failed}.'
+        rescan: File names changed, so the preview table was cleared. Scan and analyze again if needed.
+        others: "{count} records from a previously chosen folder (they can't be undone)."
+        clearOthers: Clear those records
+        noPermission: "Couldn't get folder access, so nothing was undone."
+        readFailed: "Couldn't read the run records."
+        failed: "Undo didn't finish."
+        status:
+          restored: Restored
+          counted: Restored (another file had the original name, so a number was added)
+          nothing: Not changed or already restored
+          both: Both the original and new names exist, left as is
+          missing: Not found (record removed)
+          folderRemoved: Removed the empty folder
+          folderKept: Kept the folder because it isn't empty
+          failed: 'Not restored: {reason} (record kept)'
+        stopped:
+          permission: Folder access ended, so the rest weren't undone.
+          journal: "Stopped because a record couldn't be removed."
+          aborted: Stopped. The rest weren't undone.
   ai:
     externalTitle: Connect an external AI model
     dedicatedKey: Create a new API key just for this extension, with a usage limit. The key stays on this device, encrypted with a lock password, and is sent only to the provider you choose.

@@ -4,6 +4,7 @@ import { browser } from 'wxt/browser';
 import { loadRuntimeConfig } from '../../core/config/runtime-settings';
 import type { NamingConfig } from '../../core/library/analyze';
 import { createRenameJournal, type RenameJournal } from '../../core/library/rename-journal';
+import type { UndoJournal } from './RenameUndo';
 import { fetchCrossrefWork } from '../../core/net/crossref-fetch';
 import { createBrowserBibResolver, messageRunTask, type MessageRunTask } from '../../core/pdf/browser-bib';
 import { createBrowserPdfReader } from '../../core/pdf/browser-pdf';
@@ -30,7 +31,8 @@ export interface RenameApi {
   runTask: MessageRunTask;
   /** 분석 한 번(폴더 하나)에 하나. pdf.js 워커를 같이 쓴다 */
   session(): Promise<RenameSession>;
-  journal: RenameJournal;
+  /** 6.8: 되돌리기는 기록을 열쇠와 함께 읽고 지운다. 실행 뒤 오래된 실행을 지운다 */
+  journal: RenameJournal & UndoJournal & { trimRuns(keep: number): Promise<number> };
   newRunId(): string;
 }
 

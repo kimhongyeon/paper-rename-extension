@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { NamingConfig } from '../../../src/core/library/analyze';
 import type { StoredFolder } from '../../../src/core/library/folder-store';
-import type { RenameJournal } from '../../../src/core/library/rename-journal';
+import type { JournalEntry } from '../../../src/core/library/rename-journal';
 import type { CrossrefConsent, ResolveOutcome, TaskResponse } from '../../../src/core/pdf/resolve-bib';
 import { FolderRename } from '../../../src/ui/options/FolderRename';
 import type { AiResult } from '../../../src/ui/options/ai-api';
@@ -51,19 +51,31 @@ function setup(options: {
   vaultLocked?: boolean;
   usage?: UsageStatus | null;
   runTask?: (task: string, input: unknown) => Promise<TaskResponse>;
+  /** 이미 있는 실행 기록(열쇠 1부터) */
+  seed?: JournalEntry[];
 }) {
   const fake = createFakeFs(options.hooks);
   for (const path of options.files) fake.put(path);
   const folder: StoredFolder = { handle: fake.root, name: 'root', pickedAt: 42 };
   const calls: { path: string; consent: CrossrefConsent }[] = [];
   const begun: unknown[] = [];
-  const journal: RenameJournal = {
+  const stored = new Map<number, JournalEntry>();
+  options.seed?.forEach((entry, i) => stored.set(i + 1, entry));
+  let nextId = stored.size + 1;
+  const journal: RenameApi['journal'] = {
     begin: vi.fn(async (entry) => {
       begun.push(entry);
-      return begun.length;
+      stored.set(nextId, { ...entry, state: 'pending' });
+      return nextId++;
     }),
-    finish: vi.fn(async () => undefined),
-    drop: vi.fn(async () => undefined),
+    finish: vi.fn(async (id, entry) => {
+      stored.set(id, { ...entry, state: 'done' });
+    }),
+    drop: vi.fn(async (id) => {
+      stored.delete(id);
+    }),
+    records: async () => [...stored.entries()].map(([id, entry]) => ({ id, entry })),
+    trimRuns: vi.fn(async () => 0),
   };
   const api: RenameApi = {
     naming: async () => NAMING,
@@ -92,7 +104,7 @@ function setup(options: {
     newRunId: () => 'run-1',
   };
   render(<FolderRename folder={folder} api={api} />);
-  return { fake, api, calls, journal, begun, folder };
+  return { fake, api, calls, journal, begun, folder, stored };
 }
 
 const row = (id: string) => document.querySelector(`[data-row="${CSS.escape(id)}"]`) as HTMLElement;
@@ -669,5 +681,109 @@ describe('폴더 정리: 주제 폴더 분류(6.7)', () => {
     await userEvent.click(screen.getByRole('button', { name: '잠금 풀고 이어서 분류' }));
     expect(await screen.findByText(/1개 파일에 주제 폴더를 제안했습니다/)).toBeTruthy();
     expect(runTask).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('폴더 정리: 되돌리기(6.8)', () => {
+  const done = (patch: Partial<JournalEntry>): JournalEntry => ({
+    runId: 'r1',
+    pickedAt: 42,
+    dir: [],
+    from: 'a.pdf',
+    to: 'b.pdf',
+    state: 'done',
+    at: 1_700_000_000_000,
+    ...patch,
+  });
+
+  it('실행한 뒤 되돌리면 원래 이름으로 돌아오고(권한 요청이 먼저) 표를 비운다', async () => {
+    const { fake, folder, stored, journal } = setup({ files: ['u-a.pdf'], decide: () => resolved('New Name') });
+    await userEvent.click(await screen.findByRole('button', { name: 'PDF 찾고 분석하기' }));
+    await userEvent.click(await screen.findByRole('button', { name: '고른 1개 바꾸기' }));
+    expect(await screen.findByText(/최근 실행\(.+\): 기록 1건/)).toBeTruthy();
+    expect(journal.trimRuns).toHaveBeenCalledWith(20);
+    expect(fake.list()).toEqual(['New Name.pdf']);
+    const request = vi.spyOn(folder.handle, 'requestPermission');
+    fireEvent.click(screen.getByRole('button', { name: '이 실행 되돌리기' }));
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(await screen.findByText('1건을 돌렸습니다. 찾지 못함 0건, 돌리지 못함 0건.')).toBeTruthy();
+    expect(fake.list()).toEqual(['u-a.pdf']);
+    expect(stored.size).toBe(0);
+    expect(document.querySelector('[data-row]')).toBeNull();
+    expect(screen.getByText('New Name.pdf → u-a.pdf', { exact: false })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: '이 실행 되돌리기' })).toBeNull();
+  });
+
+  it('가장 최근 실행에만 단추가 있고, 되돌리면 그 전 실행의 단추가 생긴다', async () => {
+    const { fake } = setup({
+      files: ['c.pdf'],
+      decide: () => resolved('x'),
+      seed: [done({ runId: 'old' }), done({ runId: 'new', from: 'b.pdf', to: 'c.pdf', at: 1_700_000_100_000 })],
+    });
+    expect(await screen.findByText('그 전 실행 1개는 이것을 되돌린 뒤 차례로 되돌릴 수 있습니다.')).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: '이 실행 되돌리기' })).toHaveLength(1);
+    expect(screen.getByText(`최근 실행(${formatTime(1_700_000_100_000)}): 기록 1건`)).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: '이 실행 되돌리기' }));
+    await screen.findByText(`최근 실행(${formatTime(1_700_000_000_000)}): 기록 1건`);
+    expect(fake.list()).toEqual(['b.pdf']);
+    expect(screen.queryByText(/그 전 실행/)).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: '이 실행 되돌리기' }));
+    await waitFor(() => expect(fake.list()).toEqual(['a.pdf']));
+  });
+
+  it('찾지 못한 기록은 알리고 지운다', async () => {
+    const { stored } = setup({ files: ['z.pdf'], decide: () => resolved('x'), seed: [done({})] });
+    await userEvent.click(await screen.findByRole('button', { name: '이 실행 되돌리기' }));
+    expect(await screen.findByText('0건을 돌렸습니다. 찾지 못함 1건, 돌리지 못함 0건.')).toBeTruthy();
+    expect(screen.getByText(/찾지 못함\(기록에서 지움\)/)).toBeTruthy();
+    expect(stored.size).toBe(0);
+  });
+
+  it('다른 폴더를 골랐을 때의 기록은 되돌리지 않고 지우기만 보인다', async () => {
+    const { stored, fake } = setup({ files: ['b.pdf'], decide: () => resolved('x'), seed: [done({ pickedAt: 7 })] });
+    expect(await screen.findByText('전에 고른 다른 폴더의 기록 1건이 있습니다(되돌릴 수 없습니다).')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: '이 실행 되돌리기' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: '그 기록 지우기' }));
+    await waitFor(() => expect(document.querySelector('[data-undo]')).toBeNull());
+    expect(stored.size).toBe(0);
+    expect(fake.list()).toEqual(['b.pdf']);
+  });
+
+  it('권한을 받지 못하면 되돌리지 않는다(기록은 남는다)', async () => {
+    const { fake, stored } = setup({
+      files: ['b.pdf'],
+      decide: () => resolved('x'),
+      hooks: { permission: 'prompt' },
+      seed: [done({})],
+    });
+    await userEvent.click(await screen.findByRole('button', { name: '이 실행 되돌리기' }));
+    expect(await screen.findByText('폴더 권한을 받지 못해 되돌리지 않았습니다.')).toBeTruthy();
+    expect(fake.list()).toEqual(['b.pdf']);
+    expect(stored.size).toBe(1);
+  });
+
+  it('분석하는 동안에는 되돌리기를 누를 수 없다', async () => {
+    let release: () => void = () => undefined;
+    setup({
+      files: ['b.pdf'],
+      decide: () => new Promise((resolve) => (release = () => resolve(resolved('x')))),
+      seed: [done({})],
+    });
+    const undo = await screen.findByRole('button', { name: '이 실행 되돌리기' });
+    await userEvent.click(screen.getByRole('button', { name: 'PDF 찾고 분석하기' }));
+    await waitFor(() => expect((undo as HTMLButtonElement).disabled).toBe(true));
+    release();
+    await waitFor(() => expect((undo as HTMLButtonElement).disabled).toBe(false));
+  });
+
+  it('되돌리는 동안에는 분석을 시작할 수 없다', async () => {
+    const { journal } = setup({ files: ['b.pdf'], decide: () => resolved('x'), seed: [done({})] });
+    let release: () => void = () => undefined;
+    journal.drop = vi.fn(() => new Promise<void>((resolve) => (release = resolve)));
+    await userEvent.click(await screen.findByRole('button', { name: '이 실행 되돌리기' }));
+    const start = screen.getByRole('button', { name: 'PDF 찾고 분석하기' }) as HTMLButtonElement;
+    await waitFor(() => expect(start.disabled).toBe(true));
+    release();
+    await waitFor(() => expect(start.disabled).toBe(false));
   });
 });

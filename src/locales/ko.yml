@@ -307,6 +307,33 @@ options:
         permission: 폴더 권한이 풀려 나머지는 바꾸지 않았습니다.
         journal: 바꾼 기록을 남기지 못해 멈췄습니다.
         aborted: 멈췄습니다. 나머지는 바꾸지 않았습니다.
+      undo:
+        title: 되돌리기
+        intro: '바꾼 이름과 옮긴 파일을 원래 폴더·이름으로 돌립니다. 원래 이름에 다른 파일이 생겼으면 덮어쓰지 않고 번호를 붙입니다. 그 실행에서 새로 만든 폴더는 비어 있을 때만 지웁니다.'
+        latest: '최근 실행({time}): 기록 {count}건'
+        button: 이 실행 되돌리기
+        older: '그 전 실행 {count}개는 이것을 되돌린 뒤 차례로 되돌릴 수 있습니다.'
+        progress: '되돌리는 중… {done}/{total}'
+        summary: '{restored}건을 돌렸습니다. 찾지 못함 {missing}건, 돌리지 못함 {failed}건.'
+        rescan: 파일 이름이 바뀌었으니 미리보기 표를 비웠습니다. 필요하면 다시 찾고 분석하세요.
+        others: '전에 고른 다른 폴더의 기록 {count}건이 있습니다(되돌릴 수 없습니다).'
+        clearOthers: 그 기록 지우기
+        noPermission: 폴더 권한을 받지 못해 되돌리지 않았습니다.
+        readFailed: 실행 기록을 읽지 못했습니다.
+        failed: 되돌리기를 마치지 못했습니다.
+        status:
+          restored: 돌림
+          counted: '돌림(원래 이름에 다른 파일이 있어 번호를 붙임)'
+          nothing: 바뀌지 않았거나 이미 돌려져 있음
+          both: 원래 이름과 새 이름이 둘 다 있어 그대로 둠
+          missing: 찾지 못함(기록에서 지움)
+          folderRemoved: 빈 폴더를 지움
+          folderKept: 비어 있지 않아 폴더를 남김
+          failed: '돌리지 못함: {reason}(기록은 남김)'
+        stopped:
+          permission: 폴더 권한이 풀려 나머지는 되돌리지 않았습니다.
+          journal: 기록을 지우지 못해 멈췄습니다.
+          aborted: 멈췄습니다. 나머지는 되돌리지 않았습니다.
   ai:
     externalTitle: 외부 AI 모델 연결
     dedicatedKey: 사용 한도를 걸어 둔 이 확장 전용 API 키를 새로 발급해 쓰세요. 키는 이 기기 안에 잠금 암호로 암호화해 두고, 고른 제공자 주소로만 보냅니다.

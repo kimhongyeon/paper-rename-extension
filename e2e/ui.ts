@@ -5,7 +5,8 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { launch, sleep, type Browser, type Json, type Page } from './harness.ts';
+import https from 'node:https';
+import { launch, PORT, sleep, tlsOptions, type Browser, type Json, type Page } from './harness.ts';
 import { buildPdf, type PdfText } from '../tests/helpers/pdf-builder.ts';
 
 const argv = process.argv.slice(2);
@@ -340,6 +341,7 @@ async function main() {
     );
     await shootBoth(options, 'options-library');
     await checkFolderRename(b, options, check, shootBoth);
+    await checkAutoFix(b, options, extId as string, dir, check);
     await b.evalPage(
       options,
       "[...document.querySelectorAll('button')].find((e) => e.textContent === '연결 끊기').click()",
@@ -698,6 +700,131 @@ async function checkFolderRename(
 }
 // 6.3: 번들한 pdf.js(워커·CMap 자원)가 확장 화면에서 도는지 e2e 빌드 전용 화면(pdf-check.html)에서 본다.
 // 글·DOI·스캔본 판정, 미리 정의된 CMap 한글(자원을 확장에서 읽어야 나온다), 첫 쪽 그림, 콘솔·CSP 오류, 확장 밖 요청이 없는지.
+// 6.9(PLAN.md 12.5): 다운로드 후 자동 보정을 실제 크롬에서. 저장 폴더를 고른 폴더 이름(e2e-library)으로 두고 켠 뒤, 이름을 정할 수 없는
+// 등록 사이트 PDF(본 적 없는 KCI 논문)를 받는다 → 크롬이 다운로드 안 e2e-library/에 원래 이름으로 저장한다(이름 정하기 뒤 맡기).
+// 고른 폴더(OPFS)에는 같은 이름·같은 바이트의 PDF를 미리 넣어 둔다(실제 디스크의 다운로드 폴더를 OPFS로 고를 수는 없다):
+// 끝나면 서비스 워커가 offscreen 문서에 이름만 보내고, offscreen이 고른 폴더에서 그 파일을 열어 pdf.js로 읽는다(읽기 성공이면 읽기 실패가
+// 아닌 llm-failed로 남는다). Crossref는 꺼 두고(실제 api.crossref.org를 부르지 않는다) 모델은 없으므로 그대로 두고 기록한다.
+// 끄면 지금처럼(기본 위치) 저장한다.
+async function checkAutoFix(
+  b: Browser,
+  options: Page,
+  extId: string,
+  dir: string,
+  check: (ok: unknown, message: string) => void,
+) {
+  const pdf = Buffer.from(
+    buildPdf({
+      pages: [
+        {
+          texts: [
+            { text: 'Shell middens of the west coast', x: 72, y: 780 },
+            ...Array.from({ length: 6 }, (_, i) => ({
+              text: 'Coastal shell midden excavation records and field notes',
+              x: 72,
+              y: 740 - i * 16,
+            })),
+          ],
+        },
+      ],
+    }),
+  );
+  const served: string[] = [];
+  const server = https.createServer(tlsOptions(), (req, res) => {
+    served.push(req.url ?? '');
+    const name = req.url?.includes('OFF') ? 'AUTOOFF.pdf' : 'AUTOFIX.pdf';
+    res.writeHead(200, {
+      'Content-Type': 'application/pdf',
+      'Content-Disposition': `attachment; filename="${name}"`,
+      'Content-Length': pdf.length,
+    });
+    res.end(pdf);
+  });
+  await new Promise<void>((r) => server.listen(PORT, r));
+  const url = (id: string) =>
+    `https://www.kci.go.kr/kciportal/ci/sereArticleSearch/ciSereArtiOrteDown.kci?sereArticleSearchBean.artiId=${id}`;
+  const waitFile = async (file: string) => {
+    for (let i = 0; i < 100; i++) {
+      if (fs.existsSync(file) && fs.statSync(file).size === pdf.length) return true;
+      await sleep(100);
+    }
+    return false;
+  };
+  try {
+    const setup = await b.evalPage(
+      options,
+      `(async () => {
+        const root = await (await navigator.storage.getDirectory()).getDirectoryHandle('e2e-library', { create: true });
+        const writable = await (await root.getFileHandle('AUTOFIX.pdf', { create: true })).createWritable();
+        await writable.write(Uint8Array.from(atob(${JSON.stringify(pdf.toString('base64'))}), (c) => c.charCodeAt(0)));
+        await writable.close();
+        const { settings } = await chrome.storage.sync.get('settings');
+        window.__e2ePrevSettings = settings;
+        await chrome.storage.sync.set({ settings: { ...settings, downloadFolder: 'e2e-library', useCrossref: false } });
+        await chrome.storage.local.set({ libraryAutoFix: { enabled: true } });
+        return true;
+      })()`,
+    );
+    check(setup === true, '자동 보정: 저장 폴더 = 고른 폴더, 켜기, 고른 폴더에 같은 PDF');
+    await sleep(500);
+    check(
+      (await b.evalPage(options, `!!document.querySelector('[data-autofix-toggle]')?.checked`)) === true &&
+        (await b.evalPage(options, `document.querySelector('[data-autofix-ready]') === null`)) === true,
+      '자동 보정: 옵션 화면이 켜짐·켤 수 있음을 보인다',
+    );
+    const page = await b.newPage(url('AUTOFIX'));
+    const routed = await waitFile(path.join(dir, 'e2e-library', 'AUTOFIX.pdf'));
+    check(
+      routed,
+      `자동 보정: 이름을 못 정한 등록 사이트 PDF를 다운로드 안 e2e-library/에 원래 이름으로 저장한다 (${served.length}회 요청)`,
+    );
+    let entry: Json = null;
+    for (let i = 0; i < 100 && !entry; i++) {
+      await sleep(100);
+      const log = await b.evalPage(
+        options,
+        `chrome.storage.local.get('libraryAutoFixLog').then((r) => r.libraryAutoFixLog || [])`,
+      );
+      entry = (log as Json[]).find((e) => e.file === 'AUTOFIX.pdf') ?? null;
+    }
+    check(
+      entry?.status === 'skipped' && entry.reason === 'unresolved' && entry.detail === 'llm-failed',
+      `자동 보정: 끝나면 offscreen이 고른 폴더의 파일을 읽고 결과를 기록한다 (${JSON.stringify(entry)})`,
+    );
+    const contexts = await b.evalExt(
+      extId,
+      `chrome.runtime.getContexts({ contextTypes: ['OFFSCREEN_DOCUMENT'] }).then((c) => c.length)`,
+    );
+    check(contexts === 0, `자동 보정: 줄이 비면 offscreen 문서를 닫는다 (${contexts}개)`);
+    await sleep(300);
+    check(
+      (await b.evalPage(options, `document.querySelectorAll('[data-autofix-line]').length`)) >= 1,
+      '자동 보정: 옵션 화면에 최근 결과가 보인다',
+    );
+    await b.closePage(page);
+    // 끄면 지금처럼: 기본 위치(다운로드 맨 위)에 원래 이름
+    await b.evalPage(options, `chrome.storage.local.set({ libraryAutoFix: { enabled: false } }).then(() => true)`);
+    const offPage = await b.newPage(url('AUTOOFF'));
+    check(
+      (await waitFile(path.join(dir, 'AUTOOFF.pdf'))) && !fs.existsSync(path.join(dir, 'e2e-library', 'AUTOOFF.pdf')),
+      '자동 보정: 끄면 맡지 않는다(기본 위치)',
+    );
+    await b.closePage(offPage);
+  } finally {
+    await b
+      .evalPage(
+        options,
+        `(async () => {
+        if (window.__e2ePrevSettings) await chrome.storage.sync.set({ settings: window.__e2ePrevSettings });
+        await chrome.storage.local.remove(['libraryAutoFix', 'libraryAutoFixLog']);
+        return true;
+      })()`,
+      )
+      .catch(() => undefined);
+    server.close();
+  }
+}
+
 async function checkPdf(b: Browser, extId: string, check: (ok: unknown, message: string) => void) {
   const page = await b.newPage('about:blank');
   const errors = collectErrors(b, page.sessionId);

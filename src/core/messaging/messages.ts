@@ -118,6 +118,13 @@ export const LLM_MESSAGES = {
   SAVE_CONFIG: 'llm-vault-save-config',
   /** `{ minutes }`(0이면 자동 잠금 끔) */
   VAULT_SET_AUTO_LOCK: 'llm-vault-set-auto-lock',
+  // 6.6b 외부 LLM 사용 한도(PLAN.md 11.10). 확장 화면 → 백그라운드만
+  /** → `{ ok: true, status: UsageStatus }`(설정·창마다 합계·제공자마다 합계·지금 막혔는지) */
+  USAGE_STATUS: 'llm-usage-status',
+  /** `{ settings: UsageSettings }` → `{ ok } | { ok: false, reason: 'bad-limit', problem }` */
+  USAGE_SAVE: 'llm-usage-save',
+  /** 사용 기록을 지운다(창의 합계도 0이 된다) */
+  USAGE_CLEAR: 'llm-usage-clear',
 } as const;
 
 /** 자동 실행에 넘기는 페이지 글의 최대 글자 수(서지 추출 작업이 프롬프트에 넣는 만큼) */

@@ -139,3 +139,30 @@ describe('guardMessage — 페이로드', () => {
     });
   });
 });
+
+describe('guardMessage — 6.6b 사용 한도', () => {
+  it('llm-usage-*는 확장 페이지에서만 받는다', () => {
+    for (const type of ['llm-usage-status', 'llm-usage-clear', 'llm-usage-save']) {
+      expect(guardMessage({ type, settings: {} }, content('https://www.riss.kr/'), SELF)).toEqual({
+        ok: false,
+        reason: 'not-extension-page',
+      });
+    }
+    expect(guardMessage({ type: 'llm-usage-status', extra: 1 }, page, SELF)).toEqual({
+      ok: true,
+      message: { type: 'llm-usage-status' },
+    });
+    expect(guardMessage({ type: 'llm-usage-clear' }, page, SELF).ok).toBe(true);
+  });
+  it('llm-usage-save는 평범한 객체이고 크지 않아야 한다(모양·범위는 백그라운드가 본다)', () => {
+    const settings = { limits: {}, retentionDays: 7 };
+    expect(guardMessage({ type: 'llm-usage-save', settings, extra: 1 }, page, SELF)).toEqual({
+      ok: true,
+      message: { type: 'llm-usage-save', settings },
+    });
+    expect(guardMessage({ type: 'llm-usage-save' }, page, SELF).ok).toBe(false);
+    expect(guardMessage({ type: 'llm-usage-save', settings: [1] }, page, SELF).ok).toBe(false);
+    expect(guardMessage({ type: 'llm-usage-save', settings: { x: 'a'.repeat(1992) } }, page, SELF).ok).toBe(true);
+    expect(guardMessage({ type: 'llm-usage-save', settings: { x: 'a'.repeat(1993) } }, page, SELF).ok).toBe(false);
+  });
+});

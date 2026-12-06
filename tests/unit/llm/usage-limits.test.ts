@@ -8,6 +8,7 @@ import {
   IMAGE_INPUT_TOKENS,
   OUTPUT_RESERVE,
   parseUsageSettings,
+  toUsageSettings,
   splitUsage,
   usageTotals,
   type UsageAmount,
@@ -205,5 +206,25 @@ describe('설정', () => {
     expect(parsed.limits.input).toEqual({ hour: null, day: 1_500_000 });
     expect(parsed.limits.output).toEqual({ hour: 60_000, day: 300_000 });
     expect(parsed.retentionDays).toBe(30);
+  });
+
+  it('화면이 보낸 값은 고치지 않고 읽는다: 모양이 틀리면 null, 범위는 따로 검사', () => {
+    expect(toUsageSettings(DEFAULT_USAGE_SETTINGS)).toEqual(DEFAULT_USAGE_SETTINGS);
+    const zero = { ...DEFAULT_USAGE_SETTINGS, retentionDays: 0 };
+    expect(toUsageSettings(zero)).toEqual(zero);
+    const cell = (value: unknown) => ({
+      ...DEFAULT_USAGE_SETTINGS,
+      limits: { ...DEFAULT_USAGE_SETTINGS.limits, cache: { hour: value, day: 1 } },
+    });
+    expect(toUsageSettings(cell(null))?.limits.cache).toEqual({ hour: null, day: 1 });
+    expect(toUsageSettings(cell('5'))).toBeNull();
+    expect(toUsageSettings(cell(undefined))).toBeNull();
+    expect(
+      toUsageSettings({ ...DEFAULT_USAGE_SETTINGS, limits: { ...DEFAULT_USAGE_SETTINGS.limits, input: 3 } }),
+    ).toBeNull();
+    expect(toUsageSettings({ limits: DEFAULT_USAGE_SETTINGS.limits })).toBeNull();
+    expect(toUsageSettings({ retentionDays: 7 })).toBeNull();
+    expect(toUsageSettings(null)).toBeNull();
+    expect(toUsageSettings('x')).toBeNull();
   });
 });

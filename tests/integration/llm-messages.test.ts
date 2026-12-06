@@ -6,6 +6,7 @@ import { createLlmClient } from '../../src/core/llm/client';
 import { untrusted } from '../../src/core/llm/prompt';
 import { defineTask } from '../../src/core/llm/tasks/task';
 import { LLM_TASKS } from '../../src/core/llm/tasks';
+import { DEFAULT_USAGE_SETTINGS } from '../../src/core/llm/usage/limits';
 import { createWorker, type Loose, type Worker } from '../helpers/worker';
 import { fakeProvider } from '../helpers/fake-llm';
 
@@ -145,5 +146,59 @@ describe('LLM 메시지', () => {
   it('LLM 쪽을 넣지 않으면 LLM 메시지에 아무도 답하지 않는다(다른 메시지는 그대로)', async () => {
     worker = createWorker();
     expect(await ask({ type: 'llm-status' }, POPUP)).toBe(NO_RESPONSE);
+  });
+
+  it('6.6b: 사용 한도 메시지(상태·저장·지우기). 저장은 모양·범위를 검사한 값만 넘긴다', async () => {
+    const saved: unknown[] = [];
+    let cleared = 0;
+    worker = createWorker({
+      llm: createLlmBackground({
+        client: createLlmClient({ providers: {} }),
+        tasks: [],
+        usage: {
+          status: async () => ({ block: null }),
+          save: async (settings) => void saved.push(settings),
+          clear: async () => void cleared++,
+        },
+      }),
+    });
+    expect(await ask({ type: 'llm-usage-status' }, POPUP)).toEqual({ ok: true, status: { block: null } });
+    expect(await ask({ type: 'llm-usage-save', settings: DEFAULT_USAGE_SETTINGS }, POPUP)).toEqual({ ok: true });
+    expect(saved).toEqual([DEFAULT_USAGE_SETTINGS]);
+    const badOutput = {
+      ...DEFAULT_USAGE_SETTINGS,
+      limits: { ...DEFAULT_USAGE_SETTINGS.limits, output: { hour: 100, day: null } },
+    };
+    expect(await ask({ type: 'llm-usage-save', settings: badOutput }, POPUP)).toEqual({
+      ok: false,
+      reason: 'bad-limit',
+      problem: { metric: 'output', window: 'hour' },
+    });
+    expect(await ask({ type: 'llm-usage-save', settings: { limits: {}, retentionDays: 7 } }, POPUP)).toEqual({
+      ok: false,
+      reason: 'bad-limit',
+      problem: null,
+    });
+    expect(saved).toHaveLength(1);
+    expect(await ask({ type: 'llm-usage-clear' }, POPUP)).toEqual({ ok: true });
+    expect(cleared).toBe(1);
+    expect(await ask({ type: 'llm-usage-clear' }, CONTENT)).toBe(NO_RESPONSE);
+  });
+
+  it('6.6b: 사용 기록을 못 읽거나 못 쓰면 error로 답한다', async () => {
+    const fail = async () => {
+      throw new Error('idb');
+    };
+    worker = createWorker({
+      llm: createLlmBackground({
+        client: createLlmClient({ providers: {} }),
+        tasks: [],
+        usage: { status: fail, save: fail, clear: fail },
+      }),
+    });
+    const error = { ok: false, reason: 'error' };
+    expect(await ask({ type: 'llm-usage-status' }, POPUP)).toEqual(error);
+    expect(await ask({ type: 'llm-usage-save', settings: DEFAULT_USAGE_SETTINGS }, POPUP)).toEqual(error);
+    expect(await ask({ type: 'llm-usage-clear' }, POPUP)).toEqual(error);
   });
 });

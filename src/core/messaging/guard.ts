@@ -70,6 +70,10 @@ const ACCEPTED: Record<string, Sender> = {
   [LLM_MESSAGES.VAULT_RESET]: 'extension-page',
   [LLM_MESSAGES.VAULT_SET_AUTO_LOCK]: 'extension-page',
   [LLM_MESSAGES.SAVE_CONFIG]: 'extension-page',
+  // 6.6b: 사용 한도는 확장 화면(옵션 AI 탭·폴더 정리)에서만
+  [LLM_MESSAGES.USAGE_STATUS]: 'extension-page',
+  [LLM_MESSAGES.USAGE_SAVE]: 'extension-page',
+  [LLM_MESSAGES.USAGE_CLEAR]: 'extension-page',
 };
 
 /** 보고서 쪽 콘텐츠 메시지: 보고서 프레임에서 온 것만 받는다(보고서 콘텐츠 스크립트는 거기서만 돈다). */
@@ -299,6 +303,20 @@ export function guardMessage(message: unknown, sender: SenderLike, runtimeId: st
       }
       return { ok: true, message: out };
     }
+    case LLM_MESSAGES.USAGE_SAVE: {
+      // 모양·범위는 백그라운드가 본다(llm/usage/limits). 여기서는 크기만 막는다
+      if (!isPlainObject(message.settings)) return { ok: false, reason: 'bad-payload' };
+      let size: number;
+      try {
+        size = JSON.stringify(message.settings).length;
+      } catch {
+        return { ok: false, reason: 'bad-payload' };
+      }
+      if (size > 2000) return { ok: false, reason: 'bad-payload' };
+      return { ok: true, message: { type: message.type, settings: message.settings } };
+    }
+    case LLM_MESSAGES.USAGE_STATUS:
+    case LLM_MESSAGES.USAGE_CLEAR:
     case LLM_MESSAGES.TEST_CONNECTION:
     case LLM_MESSAGES.VAULT_STATUS:
     case LLM_MESSAGES.VAULT_LOCK:

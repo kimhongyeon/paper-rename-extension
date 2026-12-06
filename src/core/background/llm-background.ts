@@ -11,6 +11,7 @@ import type { VaultBackground } from './vault-background';
 import type { Area } from '../vault/vault';
 import { isAcademicListPage, isAcademicMainPage } from '../sites/paper-source';
 import { isAcademicSite } from '../sites/site-policy';
+import { checkUsageSettings, toUsageSettings, type UsageSettings } from '../llm/usage/limits';
 
 type SendResponse = (response: unknown) => void;
 
@@ -36,6 +37,12 @@ export interface LlmBackgroundOptions {
   autoRuns?: { session: Area; autoExternal: () => Promise<boolean>; now?: () => number };
   /** 5.9 연결 시험(외부 제공자의 ping, 5.10 화면) */
   testConnection?: () => Promise<{ ok: true } | { ok: false; reason: string }>;
+  /** 6.6b 사용 한도(llm-usage-* 메시지): 상태, 설정 저장(검사한 값만), 기록 지우기 */
+  usage?: {
+    status(): Promise<unknown>;
+    save(settings: UsageSettings): Promise<void>;
+    clear(): Promise<void>;
+  };
 }
 
 export { AUTO_RUN_CAPS } from '../llm/llm-config';
@@ -58,6 +65,7 @@ export function createLlmBackground({
   vault,
   autoRuns,
   testConnection,
+  usage,
 }: LlmBackgroundOptions) {
   /** 상한 안이면 한 번을 세고 true. 세는 곳이 없으면(시험·옛 배선) 늘 true */
   async function takeAutoSlot(): Promise<boolean> {
@@ -153,6 +161,34 @@ export function createLlmBackground({
           return false;
         }
         testConnection().then(sendResponse, () => sendResponse({ ok: false, reason: 'error' }));
+        return true;
+      }
+      if (usage && type === LLM_MESSAGES.USAGE_STATUS) {
+        usage.status().then(
+          (status) => sendResponse({ ok: true, status }),
+          () => sendResponse({ ok: false, reason: 'error' }),
+        );
+        return true;
+      }
+      if (usage && type === LLM_MESSAGES.USAGE_SAVE) {
+        const settings = toUsageSettings((message as { settings?: unknown }).settings);
+        // 모양이 틀리면 problem 없이(어느 칸인지 말할 수 없다), 범위가 틀리면 그 칸을 알린다
+        const problem = settings ? checkUsageSettings(settings) : null;
+        if (!settings || problem) {
+          sendResponse({ ok: false, reason: 'bad-limit', problem });
+          return false;
+        }
+        usage.save(settings).then(
+          () => sendResponse({ ok: true }),
+          () => sendResponse({ ok: false, reason: 'error' }),
+        );
+        return true;
+      }
+      if (usage && type === LLM_MESSAGES.USAGE_CLEAR) {
+        usage.clear().then(
+          () => sendResponse({ ok: true }),
+          () => sendResponse({ ok: false, reason: 'error' }),
+        );
         return true;
       }
       if (type === LLM_MESSAGES.AUTO_EXTRACT) {

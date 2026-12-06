@@ -66,6 +66,26 @@ export function checkUsageSettings(settings: UsageSettings): SettingsProblem | n
   return null;
 }
 
+/** 화면이 보낸 값을 그대로 읽는다(고치지 않는다: 모양이 틀리면 null, 범위는 checkUsageSettings가 본다) */
+export function toUsageSettings(value: unknown): UsageSettings | null {
+  if (!value || typeof value !== 'object') return null;
+  const raw = value as Record<string, unknown>;
+  if (!raw.limits || typeof raw.limits !== 'object') return null;
+  const limits = {} as UsageLimitValues;
+  for (const metric of USAGE_METRICS) {
+    const row = (raw.limits as Record<string, unknown>)[metric];
+    if (!row || typeof row !== 'object') return null;
+    limits[metric] = { hour: null, day: null };
+    for (const window of USAGE_WINDOWS) {
+      const cell = (row as Record<string, unknown>)[window];
+      if (cell !== null && typeof cell !== 'number') return null;
+      limits[metric][window] = cell;
+    }
+  }
+  if (typeof raw.retentionDays !== 'number') return null;
+  return { limits, retentionDays: raw.retentionDays };
+}
+
 /** 저장소 값을 읽는다. 틀린 칸은 기본값(호출 수를 비운 값도 기본값) */
 export function parseUsageSettings(value: unknown): UsageSettings {
   const raw = value && typeof value === 'object' ? (value as Record<string, unknown>) : {};

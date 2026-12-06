@@ -50,6 +50,11 @@ export default defineBackground(() => {
     vault,
     autoRuns: { session, autoExternal },
     testConnection: () => external.ping(),
+    usage: {
+      status: () => usage.status(),
+      save: (settings) => local.set({ [LLM_USAGE_STORAGE_KEY]: settings }),
+      clear: () => usage.clear(),
+    },
     estimates: {
       keyFor: (pageUrl, doi, title) =>
         paperKeyOf({ pageUrl, metadata: { doi, titleMain: title } }, paper.extractPaperId),

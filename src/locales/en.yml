@@ -250,7 +250,7 @@ options:
         locked: The key vault is locked, so files could not be sorted by topic. Unlock it to continue.
         needsExternal: "Sorting by topic needs an external AI model (the built-in model is missing or can't read Korean). Connect one in the AI tab, then press it again."
         quota: 'Sorting by topic stopped because the external AI model usage limit was reached.'
-        error: 'Sorting by topic stopped because of an error ({reason}). Suggestions are shown only for files already sorted.'
+        error: 'Sorting by topic stopped. {reason} Suggestions are shown only for files already sorted.'
         aborted: Sorting by topic stopped. Suggestions are shown only for files already sorted.
       suggestAmbiguous: 'Several folders match: {paths}'
       reasonYear: 'Year {year}'

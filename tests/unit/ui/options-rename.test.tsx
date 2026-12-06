@@ -607,6 +607,26 @@ describe('폴더 정리: 주제 폴더 분류(6.7)', () => {
     ).toBeTruthy();
   });
 
+  it('그 밖의 실패는 이유를 글로 알린다(코드가 아니라)', async () => {
+    setup({
+      files: ['t-dl.pdf', '역사/t-d.pdf'],
+      decide: (path) => resolved(`D ${path}`),
+      runTask: async () => ({ ok: false, reason: 'downloading' }),
+    });
+    await analyzeAll(2);
+    await userEvent.click(screen.getByRole('button', { name: '주제 폴더로 분류(AI)' }));
+    expect(await screen.findByText(/주제 분류를 멈췄습니다\. 내장 AI 모델을 내려받는 중입니다/)).toBeTruthy();
+    cleanup();
+    setup({
+      files: ['t-wd.pdf', '역사/t-w.pdf'],
+      decide: (path) => resolved(`W ${path}`),
+      runTask: async () => ({ ok: false, reason: 'weird-thing' }),
+    });
+    await analyzeAll(2);
+    await userEvent.click(screen.getByRole('button', { name: '주제 폴더로 분류(AI)' }));
+    expect(await screen.findByText(/주제 분류를 멈췄습니다\. AI 모델이 오류를 냈습니다/)).toBeTruthy();
+  });
+
   it('잠겨서 멈추면 잠금을 묻고, 풀면 이어서 분류한다', async () => {
     const runTask = vi
       .fn<(task: string, input: unknown) => Promise<TaskResponse>>()

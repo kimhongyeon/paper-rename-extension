@@ -37,6 +37,7 @@ import type { CrossrefConsent, ResolveOutcome, UnresolvedReason } from '../../co
 import type { VaultProvider } from '../../core/vault/vault';
 import { Button } from '../components/Button';
 import { t } from '../i18n';
+import { llmReasonText } from '../llm/reason';
 import { quotaBlockMessage } from '../llm/usage';
 import { createBrowserRenameApi, type RenameApi, type RenameSession } from './rename-api';
 
@@ -390,7 +391,7 @@ export function FolderRename({ folder, api }: { folder: StoredFolder; api?: Rena
       if (stop.reason === 'locked') setTopicStop('locked');
       let text =
         stop.reason === 'error'
-          ? t('options.library.rename.topic.error', { reason: stop.detail })
+          ? t('options.library.rename.topic.error', { reason: llmReasonText(stop.detail) })
           : t(TOPIC_STOP_KEYS[stop.reason]);
       if (stop.reason === 'quota') {
         const block = (await lib.usageStatus().catch(() => null))?.block;

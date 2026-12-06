@@ -27,3 +27,8 @@ const KEYS = {
 export function llmReasonMessage(reason: LlmRunReason): string {
   return t(KEYS[reason]);
 }
+
+/** 모르는 이유 글도 받는다(메시지로 온 값). 모르면 error 문구 */
+export function llmReasonText(reason: string): string {
+  return llmReasonMessage((reason in KEYS ? reason : 'error') as LlmRunReason);
+}

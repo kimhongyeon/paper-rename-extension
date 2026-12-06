@@ -34,6 +34,13 @@ node e2e/sites.ts --no-allow          # 학교 프록시를 허용하지 않은 
 
 개별 스크립트는 `.output-e2e/chrome-mv3`가 있어야 한다(`pnpm build:e2e`). 다른 빌드를 쓰려면 `--ext <폴더>`.
 
+설치 경고 문구(7.1)는 **운영 빌드**로 잰다(`pnpm build` 뒤). 목표(등록 사이트 접근·다운로드 관리 두 줄)와 다르면 실패한다.
+
+```bash
+pnpm check:warnings                                  # 한국어·영어 설치 경고
+node e2e/warnings.ts --compare <다른 manifest.json>  # 비교용으로 함께 잰다(판정에는 넣지 않음)
+```
+
 e2e 빌드(`WXT_E2E=1`)는 운영 빌드와 한 가지만 다르다: 테스트용 가짜 학교 프록시·출판사의 호스트 권한을 필수 권한으로 갖는다(허용 창을 자동으로 누를 수 없기 때문). 콘텐츠 스크립트는 운영과 같이 등록 사이트에만 manifest로 들어가고, 하네스가 허용 목록을 넣으면 백그라운드가 실제 허용 경로(`registerContentScripts`)로 그 호스트에 스크립트를 등록한다. 운영 빌드에 이 호스트가 섞이지 않았는지는 `pnpm check:build`가 확인한다.
 
 포트는 기본 8443이며 `E2E_PORT`로 바꿀 수 있다.

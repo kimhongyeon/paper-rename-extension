@@ -22,6 +22,10 @@ common:
   nameWord: Name
 
 popup:
+  autoFix:
+    permission: Auto-fix after download is on, but it can't fix files because the picked folder has no permission. Please allow folder access again.
+    skipped: '{count} downloads skipped for lack of permission'
+    open: Open the Folder tab
   screens: Screens
   tabPaper: Paper
   tabReport: Report
@@ -194,6 +198,35 @@ options:
     cleared: Disconnected. Chrome's saved folder access can be removed in Chrome's site settings.
     unsupported: This browser can't pick folders.
     pickFailed: Couldn't connect the folder.
+    autoFix:
+      title: Fix names after download
+      intro: "When on, PDFs downloaded from registered or allowed sites whose bibliographic data wasn't found (so they kept their original name) are saved under their original name in the General tab's save folder ({folder}). When the download finishes, the extension finds the bibliographic data in the chosen folder and renames the file. Nothing is deleted or overwritten. Files aren't moved into year or topic folders."
+      noticeCrossref: If the PDF has a DOI, only the DOI is sent to api.crossref.org (Crossref is on in the General tab).
+      noticeNoCrossref: Crossref is off in the General tab, so it isn't used.
+      noticeBuiltin: "If no data is found, this device's built-in AI model reads the text of the first two pages (scans can't be read)."
+      noticeExternal: 'If no data is found, the text of the first two pages (for scans, an image of the first page) is sent to {provider} ("Use the external model for automatic runs" is on; usage limits apply).'
+      downloadList: 'After renaming, Chrome''s download list shows the item as "Deleted" (file missing). The file is in the chosen folder under its new name.'
+      toggle: Fix names after download
+      notReady:
+        noFolder: Choose a folder to organize first.
+        noDownloadFolder: "Set the General tab's save folder to the chosen folder's name ({name}) to turn this on, so downloads are saved in that folder inside Downloads."
+        yearFolder: "This can't be turned on while the save folder contains the year placeholder, because each file would go to a different folder."
+        mismatch: "The last part of the save folder ({folder}) must match the chosen folder's name ({name})."
+      needsPersistent: 'Unless folder access is "Allow on every visit", files are skipped after the browser restarts (allow again as described above).'
+      recent: Recent results
+      renamed: 'Renamed → {name}'
+      unchanged: The new name matches the current name, so it was left as is
+      skip:
+        permission: Skipped because there's no folder access
+        off: Skipped because it was turned off or the save folder changed
+        notInFolder: "Skipped because the file wasn't found in the chosen folder (saved elsewhere)"
+        unresolved: 'Left as is because no bibliographic data was found'
+        needsUser: Left as is because the key vault is locked or an external model is needed (use Rename in folder organizing)
+        renameFailed: "Couldn't rename"
+        journal: "Not renamed because the run record couldn't be saved"
+      undoHint: 'Renamed files can be restored with "Undo" in Rename above (latest run first).'
+      readFailed: "Couldn't read the auto-fix settings."
+      saveFailed: "Couldn't save."
     rename:
       title: Rename
       intro: 'Finds the bibliography of PDFs in the folder and its subfolders (up to 4 levels) and names them with the same template as downloads. If there are year or document-type folders (such as 2024 or Papers), it suggests moving files into the matching one. Nothing is deleted or overwritten.'

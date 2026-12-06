@@ -27,6 +27,10 @@ common:
 
 # 팝업
 popup:
+  autoFix:
+    permission: 다운로드 후 자동 보정이 켜져 있지만 고른 폴더의 권한이 없어 고치지 못합니다. 폴더 권한을 다시 허용해 주세요.
+    skipped: '권한이 없어 건너뛴 다운로드 {count}개'
+    open: 폴더 정리 열기
   screens: 화면
   tabPaper: 논문
   tabReport: 보고서
@@ -202,6 +206,35 @@ options:
     cleared: 연결을 끊었습니다. 크롬이 기억하는 폴더 권한은 크롬 설정의 사이트 설정에서 지울 수 있습니다.
     unsupported: 이 브라우저는 폴더 고르기를 지원하지 않습니다.
     pickFailed: 폴더를 연결하지 못했습니다.
+    autoFix:
+      title: 다운로드 후 자동 보정
+      intro: '켜면, 등록·허용 사이트에서 받았는데 서지를 몰라 이름을 짓지 못한 PDF를 일반 탭의 저장 폴더({folder})에 원래 이름으로 넣고, 받기가 끝나면 고른 폴더에서 서지를 찾아 이름을 바꿉니다. 지우거나 덮어쓰지 않습니다. 연도·주제 폴더로 옮기지는 않습니다.'
+      noticeCrossref: 'PDF에 DOI가 있으면 DOI만 api.crossref.org로 보냅니다(일반 탭에서 Crossref를 켰기 때문).'
+      noticeNoCrossref: 'Crossref는 일반 탭에서 꺼져 있어 쓰지 않습니다.'
+      noticeBuiltin: 서지를 못 찾으면 이 기기의 내장 AI 모델이 PDF 앞 두 쪽 글을 읽습니다(스캔본은 읽지 못합니다).
+      noticeExternal: "서지를 못 찾으면 PDF 앞 두 쪽 글(스캔본은 첫 쪽 그림)을 {provider}로 보냅니다('자동 실행에 외부 모델 쓰기'가 켜져 있기 때문, 사용 한도가 걸립니다)."
+      downloadList: 이름을 바꾸면 크롬 다운로드 목록에서 그 항목은 "삭제됨"(파일 없음)으로 보입니다. 파일은 고른 폴더에 새 이름으로 있습니다.
+      toggle: 다운로드 후 자동 보정 켜기
+      notReady:
+        noFolder: 먼저 정리할 폴더를 고르세요.
+        noDownloadFolder: "일반 탭의 '저장 폴더'를 고른 폴더 이름({name})으로 정해야 켤 수 있습니다(다운로드 안의 그 폴더에 저장되게)."
+        yearFolder: 저장 폴더에 연도 자리(year)가 있으면 파일마다 폴더가 달라 켤 수 없습니다.
+        mismatch: '저장 폴더({folder})의 마지막 이름이 고른 폴더 이름({name})과 같아야 켤 수 있습니다.'
+      needsPersistent: "폴더 권한이 '방문할 때마다 허용'이 아니면 브라우저를 다시 연 뒤에는 건너뜁니다(위의 안내대로 다시 허용하세요)."
+      recent: 최근 결과
+      renamed: '바꿈 → {name}'
+      unchanged: 지은 이름이 지금 이름과 같아 그대로 둠
+      skip:
+        permission: 폴더 권한이 없어 건너뜀
+        off: 꺼져 있거나 저장 폴더가 바뀌어 건너뜀
+        notInFolder: 고른 폴더에서 이 파일을 찾지 못해 건너뜀(다른 곳에 저장됨)
+        unresolved: 서지를 찾지 못해 그대로 둠
+        needsUser: 키 보관소가 잠겼거나 외부 모델이 필요해 그대로 둠(폴더 정리의 이름 바꾸기에서 할 수 있습니다)
+        renameFailed: 이름을 바꾸지 못함
+        journal: 실행 기록을 남기지 못해 바꾸지 않음
+      undoHint: 바꾼 것은 위 이름 바꾸기의 "되돌리기"로 돌릴 수 있습니다(최근 실행부터).
+      readFailed: 자동 보정 설정을 읽지 못했습니다.
+      saveFailed: 저장하지 못했습니다.
     rename:
       title: 이름 바꾸기
       intro: '폴더와 하위 폴더(4단계까지)의 PDF에서 서지를 찾아, 다운로드와 같은 양식으로 새 이름을 짓습니다. 연도·자료 유형 폴더(예: 2024, 논문)가 있으면 맞는 폴더로 옮기기를 제안합니다. 파일을 지우거나 덮어쓰지 않습니다.'

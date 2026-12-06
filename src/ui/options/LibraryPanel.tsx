@@ -1,4 +1,5 @@
 // 옵션의 "폴더 정리" 탭(PLAN.md 12.4, 6.2): 정리할 폴더 고르기·권한·연결 끊기. 6.5: 이름 바꾸기(FolderRename). 분류는 6.6~6.8에서 더한다.
+// 6.9: 다운로드 후 자동 보정(AutoFixSection).
 // - 폴더 선택 창과 권한 요청은 클릭 처리의 맨 처음에 부른다(크롬은 첫 await에서 사용자 동작을 잃는다).
 // - 다운로드·문서·데스크톱·홈 폴더 자체는 크롬이 막으므로 하위 폴더를 고르게 안내한다(12.1 결과).
 // - "지금 허용"이 지속 권한인지는 브라우저 시작 때의 기록으로만 안다(startup-access).
@@ -8,6 +9,8 @@ import type { FolderAccess, StoredFolder } from '../../core/library/folder-store
 import type { StartupAccess } from '../../core/library/startup-access';
 import { Button } from '../components/Button';
 import { t } from '../i18n';
+import { AutoFixSection } from './AutoFixSection';
+import type { AutoFixApi } from './auto-fix-api';
 import { FolderRename } from './FolderRename';
 import { createBrowserLibraryApi, type LibraryApi } from './library-api';
 import type { RenameApi } from './rename-api';
@@ -27,7 +30,15 @@ interface State {
 
 let defaultApi: LibraryApi | null = null;
 
-export function LibraryPanel({ api, renameApi }: { api?: LibraryApi; renameApi?: RenameApi }) {
+export function LibraryPanel({
+  api,
+  renameApi,
+  autoFixApi,
+}: {
+  api?: LibraryApi;
+  renameApi?: RenameApi;
+  autoFixApi?: AutoFixApi;
+}) {
   const [lib] = useState(() => api ?? (defaultApi ??= createBrowserLibraryApi()));
   const [state, setState] = useState<State | null>(null);
   const [busy, setBusy] = useState(false);
@@ -134,6 +145,7 @@ export function LibraryPanel({ api, renameApi }: { api?: LibraryApi; renameApi?:
         // 다른 폴더를 고르면 처음부터(key)
         <FolderRename key={state.folder.pickedAt} folder={state.folder} api={renameApi} />
       ) : null}
+      {state.folder ? <AutoFixSection folder={state.folder} status={status} api={autoFixApi} /> : null}
     </div>
   );
 }

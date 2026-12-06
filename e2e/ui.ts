@@ -296,7 +296,7 @@ async function main() {
       '폴더 정리: 시작 때도 권한이 있던 폴더는 유지됨',
     );
     await shootBoth(options, 'options-library');
-    await checkFolderRename(b, options, check);
+    await checkFolderRename(b, options, check, shootBoth);
     await b.evalPage(
       options,
       "[...document.querySelectorAll('button')].find((e) => e.textContent === '연결 끊기').click()",
@@ -328,7 +328,12 @@ async function main() {
 // 이 화면의 요청을 가로채 가짜 답을 준다(실제 api.crossref.org를 부르지 않는다. 보낸 주소에 DOI만 있는지 본다). 모델은 없다.
 // 찾기(하위 폴더) → 분석 → Crossref 허락을 한 번 묻기 → 외부 모델 필요 알림 → 미리보기 → 미리보기 뒤에 같은 이름(대소문자 다름)을
 // 만들어 두고 실행 → 덮어쓰지 않고 (2) → OPFS에서 결과를 읽는다.
-async function checkFolderRename(b: Browser, options: Page, check: (ok: unknown, message: string) => void) {
+async function checkFolderRename(
+  b: Browser,
+  options: Page,
+  check: (ok: unknown, message: string) => void,
+  shoot: (page: Page, name: string) => Promise<void>,
+) {
   const crossrefUrls: string[] = [];
   b.cdp.on((msg: Json) => {
     if (msg.sessionId !== options.sessionId || msg.method !== 'Fetch.requestPaused') return;
@@ -465,6 +470,7 @@ async function checkFolderRename(b: Browser, options: Page, check: (ok: unknown,
     ),
     '이름 바꾸기: 근거 Crossref(DOI)',
   );
+  await shoot(options, 'options-library-rename-preview');
   // 미리보기 뒤에 같은 이름(대문자)이 생겼다: 실행 직전에 다시 읽어 덮어쓰지 않아야 한다
   const clash = proposed.toUpperCase().replace(/\.PDF$/, '.pdf');
   await b.evalPage(
@@ -473,6 +479,7 @@ async function checkFolderRename(b: Browser, options: Page, check: (ok: unknown,
   );
   await clickButton('고른 1개 이름 바꾸기');
   if (!(await until("!!document.querySelector('[data-summary]')", '실행 결과'))) return;
+  await shoot(options, 'options-library-rename-done');
   const listing = (await b.evalPage(
     options,
     `(async () => {

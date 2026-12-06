@@ -366,15 +366,6 @@ export function FolderRename({ folder, api }: { folder: StoredFolder; api?: Rena
     const asking = folder.handle.requestPermission({ mode: 'readwrite' }).catch(() => 'denied' as const);
     if (!naming) return;
     const list = jobs;
-    // 미리보기에서 이미 번호를 붙인 줄(실행에서 더 붙으면 결과의 counter)
-    const numbered = new Set(
-      list
-        .filter((job) => {
-          const planned = plan.get(job.id);
-          return planned?.status === 'rename' && planned.counter;
-        })
-        .map((job) => job.id),
-    );
     void asking.then(async (access) => {
       if (access !== 'granted') {
         setMessage({ tone: 'error', text: t('options.library.rename.noPermission') });
@@ -399,7 +390,7 @@ export function FolderRename({ folder, api }: { folder: StoredFolder; api?: Rena
       });
       setSummary({
         ...result,
-        counted: result.outcomes.filter((o) => o.ok && (o.counter || numbered.has(o.id))).length,
+        counted: result.outcomes.filter((o) => o.ok && o.counter).length,
         moved: result.outcomes.filter((o) => o.ok && o.toDirPath).length,
       });
       setPhase('done');

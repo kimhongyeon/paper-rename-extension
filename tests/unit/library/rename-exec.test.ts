@@ -590,3 +590,47 @@ describe('runRenames: 옮기기와 새 폴더(6.6)', () => {
     expect(fake.list()).toEqual(['a.pdf']);
   });
 });
+
+describe('기록의 pending 이름(6.6)', () => {
+  it('실행 직전에 옮길 곳을 다시 읽어 번호까지 정한 이름을 적는다(다른 파일의 이름을 가리키지 않는다). 번호는 바라는 이름과 견준다', async () => {
+    const { fake, root } = fs();
+    fake.put('a.pdf', 'A');
+    fake.put('b.pdf', 'B');
+    fake.put('Title.pdf', 'KEEP');
+    fake.put('2024/Title.pdf', 'KEEP2');
+    const { journal } = memoryJournal();
+    const pending: unknown[] = [];
+    const result = await runRenames(
+      [
+        { id: 'a', dir: root, dirPath: [], current: 'a.pdf', desired: 'title.pdf' },
+        {
+          id: 'b',
+          dir: root,
+          dirPath: [],
+          current: 'b.pdf',
+          desired: 'Other.pdf',
+          to: { dir: fake.dir('2024') as unknown as DirLike, dirPath: ['2024'] },
+        },
+        { id: 'c', dir: root, dirPath: [], current: 'Title.pdf', desired: 'title.pdf' },
+      ],
+      {
+        root,
+        journal: { ...journal, begin: async (entry) => (pending.push([entry.from, entry.to]), journal.begin(entry)) },
+        runId: 'r',
+        pickedAt: 1,
+        limits: LIMITS,
+      },
+    );
+    expect(pending).toEqual([
+      ['a.pdf', 'title (2).pdf'],
+      ['b.pdf', 'Other.pdf'],
+      ['Title.pdf', 'title.pdf'],
+    ]);
+    expect(result.outcomes.map((o) => (o.ok ? [o.to, o.counter] : o.reason))).toEqual([
+      ['title (2).pdf', true],
+      ['Other.pdf', false],
+      'unchanged',
+    ]);
+    expect(fake.read('Title.pdf')).toBe('KEEP');
+  });
+});

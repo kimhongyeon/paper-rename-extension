@@ -243,13 +243,18 @@ export async function runRenames(
       }
       to = { dir: made.dir, dirPath: [...parentPath, made.name] };
     }
+    // 같은 폴더에서 대소문자만 다르면 바꾸지 않으므로(unchanged) 번호를 정하지 않는다
+    const target =
+      !to && nameKey(job.desired) === nameKey(job.current)
+        ? job.desired
+        : await intendedName(job.dir, job.current, job.desired, options.limits, to);
     const entry = {
       runId: options.runId,
       pickedAt: options.pickedAt,
       dir: job.dirPath,
       ...(to ? { toDir: to.dirPath } : {}),
       from: job.current,
-      to: job.desired,
+      to: target,
       at: now(),
     };
     let id: number;
@@ -258,7 +263,9 @@ export async function runRenames(
     } catch {
       return { outcomes, stopped: 'journal' };
     }
-    const result = await renameEntry(job.dir, job.current, job.desired, options.limits, to);
+    const tried = await renameEntry(job.dir, job.current, target, options.limits, to);
+    // 번호는 바라는 이름과 견준다(target에 이미 붙었을 수 있다)
+    const result: RenameResult = tried.ok ? { ...tried, counter: tried.to !== job.desired } : tried;
     try {
       if (result.ok) await options.journal.finish(id, { ...entry, to: result.to, at: now() });
       else await options.journal.drop(id);
@@ -270,6 +277,15 @@ export async function runRenames(
     if (!result.ok && result.reason === 'permission') return { outcomes, stopped: 'permission' };
   }
   return { outcomes, stopped: null };
+}
+
+/** 기록할 이름: 옮길 곳을 다시 읽어 번호까지 정한다(기록의 pending이 다른 파일의 이름을 가리키지 않게). 못 읽으면 바라는 이름 */
+async function intendedName(dir: DirLike, current: string, desired: string, limits: NameLimits, to?: Destination) {
+  try {
+    return uniqueName(desired, takenBy(await listEntries(to?.dir ?? dir), to ? null : current), limits);
+  } catch {
+    return desired;
+  }
 }
 
 /** 옮길 폴더를 찾거나 만든다. 새로 만들 때만 기록(op: mkdir)을 먼저 적는다 */

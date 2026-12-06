@@ -142,8 +142,8 @@ describe('폴더 정리: 이름 바꾸기(6.5)', () => {
     expect(fake.list()).toEqual(['Target Paper.pdf', 'target paper (2).pdf']);
     expect(fake.read('Target Paper.pdf')).toBe('Target Paper.pdf');
     expect(begun).toEqual([
-      // 하려던 이름(번호는 실행이 폴더를 다시 읽어 붙인다). done에는 디스크 이름이 적힌다
-      { runId: 'run-1', pickedAt: 42, dir: [], from: 'a.pdf', to: 'target paper.pdf', at: expect.any(Number) },
+      // 실행 직전에 폴더를 다시 읽어 번호까지 정한 이름(다른 파일의 이름을 가리키지 않는다)
+      { runId: 'run-1', pickedAt: 42, dir: [], from: 'a.pdf', to: 'target paper (2).pdf', at: expect.any(Number) },
     ]);
     expect(within(row('a.pdf')).getByText('바꿈 → target paper (2).pdf')).toBeTruthy();
   });

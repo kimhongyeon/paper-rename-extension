@@ -17,7 +17,8 @@ export interface JournalEntry {
   op?: 'mkdir';
   /** 원래 디스크 이름 */
   from: string;
-  /** pending: 하려던 이름(번호 붙이기 전. 실행이 겹침을 보고 " (2)"…를 붙일 수 있다), done: 바꾼 뒤 디스크에서 읽은 이름 */
+  /** pending: 하려던 이름(실행 직전에 옮길 곳을 다시 읽어 번호까지 정한 이름. 그 뒤 다른 프로그램이 같은 이름을 만들면 실제는 더 번호가
+   *  붙을 수 있다. 되돌리기는 "to가 있다"만으로 바뀌었다고 보지 말고 from이 없어졌는지 함께 본다), done: 바꾼 뒤 디스크에서 읽은 이름 */
   to: string;
   state: 'pending' | 'done';
   at: number;

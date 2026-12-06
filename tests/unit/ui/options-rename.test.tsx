@@ -542,6 +542,8 @@ describe('폴더 정리: 주제 폴더 분류(6.7)', () => {
     expect(input.folders).toEqual([{ id: 'd1', path: '백제유적', samples: ['t-old.pdf'] }]);
     expect(input.files.map((f) => f.title)).toEqual(['백제 토기', '신라 금관']);
     expect(within(row('t-bj.pdf')).getByText('주제 폴더 제안(AI): 백제유적/ — 백제 유적 (고르지 않음)')).toBeTruthy();
+    // 규칙 힌트("주제 폴더에 있는 파일이라…")는 보이지 않는다
+    expect(row('t-bj.pdf').querySelector('[data-hint]')).toBeNull();
     expect(select('t-bj.pdf').value).toBe('');
     expect(screen.getByRole('button', { name: '고른 3개 바꾸기' })).toBeTruthy();
     fireEvent.change(select('t-bj.pdf'), { target: { value: 'f:백제유적' } });
@@ -563,18 +565,45 @@ describe('폴더 정리: 주제 폴더 분류(6.7)', () => {
     expect(document.querySelector('[data-notice="topic"]')?.textContent).toContain('이 기기의 내장 AI 모델이');
   });
 
-  it('규칙이 연도 폴더로 옮기자고 하면 그 아래가 아닌 주제 폴더는 쓰지 않는다', async () => {
+  it('규칙이 미리 고른 연도 폴더는 그대로 두고(그 아래 주제 폴더여도), AI 제안은 힌트로만 보인다', async () => {
     const runTask = vi.fn(async () => reply([{ file: 'f1', folder: 'd1', reason: '주제' }]));
     setup({
-      files: ['t-yr.pdf', '2024/t-keep.pdf', '주제A/t-z.pdf'],
+      files: ['t-yr.pdf', '2024/백제/t-keep.pdf'],
       decide: (path) => resolved(`Y ${path}`, { fields: { titleMain: `Y ${path}`, year: '2024' } }),
       runTask,
     });
-    await analyzeAll(3);
-    await userEvent.click(screen.getByRole('button', { name: '주제 폴더로 분류(AI)' }));
-    await screen.findByText(/파일에 주제 폴더를 제안했습니다|맞는 주제 폴더를 찾지 못했습니다/);
+    await analyzeAll(2);
     expect(select('t-yr.pdf').value).toBe('f:2024');
-    expect(within(row('t-yr.pdf')).queryByText(/주제 폴더 제안\(AI\)/)).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: '주제 폴더로 분류(AI)' }));
+    expect(
+      await screen.findByText('1개 파일에 주제 폴더를 제안했습니다. 미리 고르지 않았으니 줄마다 확인하고 고르세요.'),
+    ).toBeTruthy();
+    expect(select('t-yr.pdf').value).toBe('f:2024');
+    expect(within(row('t-yr.pdf')).getByText('주제 폴더 제안(AI): 2024/백제/ — 주제 (고르지 않음)')).toBeTruthy();
+    const input = runTask.mock.calls[0] as unknown as [string, { files: { title: string }[] }];
+    expect(input[1].files.map((f) => f.title)).toEqual(['Y t-yr.pdf']);
+  });
+
+  it('잠겨서 못 읽은 파일도 있으면 잠금을 풀 때 그것을 먼저 다시 분석한다(주제 분류는 단추로 이어 간다)', async () => {
+    const runTask = vi.fn(async (): Promise<TaskResponse> => ({ ok: false, reason: 'locked' }));
+    let unlocked = false;
+    const { calls, api } = setup({
+      files: ['t-l1.pdf', 't-l2.pdf', '역사/t-l3.pdf'],
+      decide: (path) => (path === 't-l2.pdf' && !unlocked ? { status: 'locked' } : resolved(`K ${path}`)),
+      runTask,
+    });
+    api.unlock = vi.fn(async () => {
+      unlocked = true;
+      return { ok: true } as const;
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'PDF 찾고 분석하기' }));
+    await userEvent.click(await screen.findByRole('button', { name: '주제 폴더로 분류(AI)' }));
+    await screen.findByText(/키 보관소가 잠겨 주제 분류를 하지 못했습니다/);
+    await userEvent.type(screen.getByLabelText(/키 보관소가 잠겨/), 'pw');
+    await userEvent.click(screen.getByRole('button', { name: '잠금 풀고 다시 분석' }));
+    await waitFor(() => expect(calls.filter((c) => c.path === 't-l2.pdf')).toHaveLength(2));
+    expect(runTask).toHaveBeenCalledTimes(1);
+    expect(await screen.findByRole('button', { name: '주제 폴더로 분류(AI)' })).toBeTruthy();
   });
 
   it('외부 모델이 필요하면 알리고, 한도에 걸리면 언제 다시 쓸 수 있는지 함께 알린다', async () => {
@@ -637,7 +666,7 @@ describe('폴더 정리: 주제 폴더 분류(6.7)', () => {
     await userEvent.click(screen.getByRole('button', { name: '주제 폴더로 분류(AI)' }));
     expect(await screen.findByText(/키 보관소가 잠겨 주제 분류를 하지 못했습니다/)).toBeTruthy();
     await userEvent.type(screen.getByLabelText(/키 보관소가 잠겨/), 'pw');
-    await userEvent.click(screen.getByRole('button', { name: '잠금 풀고 다시 분석' }));
+    await userEvent.click(screen.getByRole('button', { name: '잠금 풀고 이어서 분류' }));
     expect(await screen.findByText(/1개 파일에 주제 폴더를 제안했습니다/)).toBeTruthy();
     expect(runTask).toHaveBeenCalledTimes(2);
   });

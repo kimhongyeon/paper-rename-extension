@@ -17,6 +17,7 @@ import {
   wantsTopic,
   type FolderDecision,
   type TopicFile,
+  isTopicMove,
   type TopicStop,
 } from '../../core/library/classify-topic';
 import { TOPIC_MAX_FOLDERS } from '../../core/llm/tasks/classify-topic';
@@ -416,11 +417,13 @@ export function FolderRename({ folder, api }: { folder: StoredFolder; api?: Rena
       return;
     }
     setVaultLocked(false);
-    if (topicStop === 'locked') {
-      void classify();
+    // 잠겨서 못 읽은 파일이 있으면 그것을 먼저 다시 분석한다(주제 분류는 그 뒤 단추를 다시 눌러 이어 간다)
+    if (lockedCount || topicStop !== 'locked') {
+      setTopicStop(null);
+      rerun(unlockable);
       return;
     }
-    rerun(unlockable);
+    void classify();
   };
 
   const folders = useMemo(() => new Map((scan?.folders ?? []).map((f) => [f.key, f])), [scan]);
@@ -643,7 +646,7 @@ export function FolderRename({ folder, api }: { folder: StoredFolder; api?: Rena
           </label>
           <div>
             <Button type="submit" variant="primary" disabled={!password}>
-              {t('options.library.rename.unlock')}
+              {lockedCount ? t('options.library.rename.unlock') : t('options.library.rename.topic.unlock')}
             </Button>
           </div>
         </form>
@@ -718,6 +721,7 @@ export function FolderRename({ folder, api }: { folder: StoredFolder; api?: Rena
                   row={row}
                   planned={plan.get(row.file.id)}
                   decision={decisions.get(row.file.id)}
+                  topic={topics.get(row.file.id) ?? undefined}
                   target={targets.get(row.file.id) ?? STAY}
                   folders={scan?.folders ?? []}
                   disabled={busy || phase === 'done'}
@@ -752,6 +756,7 @@ function RowView({
   row,
   planned,
   decision,
+  topic,
   target,
   folders,
   disabled,
@@ -762,6 +767,7 @@ function RowView({
   row: Row;
   planned: PlannedName | undefined;
   decision: FolderDecision | undefined;
+  topic: TopicPick | undefined;
   target: string;
   folders: readonly ScannedFolder[];
   disabled: boolean;
@@ -828,6 +834,7 @@ function RowView({
           <TargetPicker
             row={row}
             decision={decision}
+            topic={topic}
             target={target}
             folders={folders}
             disabled={disabled}
@@ -851,6 +858,7 @@ function RowView({
 function TargetPicker({
   row,
   decision,
+  topic,
   target,
   folders,
   disabled,
@@ -858,6 +866,7 @@ function TargetPicker({
 }: {
   row: Row;
   decision: FolderDecision | undefined;
+  topic: TopicPick | undefined;
   target: string;
   folders: readonly ScannedFolder[];
   disabled: boolean;
@@ -865,18 +874,21 @@ function TargetPicker({
 }) {
   const here = dirKeyOf(row.file.dirPath);
   const created = decision?.status === 'create' ? joinKey(decision.parentKey, decision.name) : null;
-  const hint =
-    decision?.status === 'move' && 'reason' in decision
-      ? decision.reason
-        ? t('options.library.rename.suggestTopicAi', { path: `${decision.key}/`, reason: decision.reason })
-        : t('options.library.rename.suggestTopicAiNoReason', { path: `${decision.key}/` })
-      : decision?.status === 'ambiguous'
-        ? t('options.library.rename.suggestAmbiguous', { paths: decision.keys.map((k) => `${k}/`).join(', ') })
-        : (decision?.status === 'move' || decision?.status === 'create') && !decision.preselect
-          ? t('options.library.rename.suggestTopic', {
-              path: `${decision.status === 'move' ? decision.key : joinKey(decision.parentKey, decision.name)}/`,
-            })
-          : null;
+  // AI 주제 제안은 결정이 되었든(규칙이 자리를 못 정함) 규칙에 밀렸든 힌트로 보인다
+  const topicHint = topic
+    ? topic.reason
+      ? t('options.library.rename.suggestTopicAi', { path: `${topic.key}/`, reason: topic.reason })
+      : t('options.library.rename.suggestTopicAiNoReason', { path: `${topic.key}/` })
+    : null;
+  const hint = isTopicMove(decision)
+    ? null
+    : decision?.status === 'ambiguous'
+      ? t('options.library.rename.suggestAmbiguous', { paths: decision.keys.map((k) => `${k}/`).join(', ') })
+      : (decision?.status === 'move' || decision?.status === 'create') && !decision.preselect
+        ? t('options.library.rename.suggestTopic', {
+            path: `${decision.status === 'move' ? decision.key : joinKey(decision.parentKey, decision.name)}/`,
+          })
+        : null;
   return (
     <>
       <select
@@ -901,6 +913,11 @@ function TargetPicker({
       {hint ? (
         <span className="block text-text-muted" data-hint>
           {hint}
+        </span>
+      ) : null}
+      {topicHint ? (
+        <span className="block text-text-muted" data-topic-hint>
+          {topicHint}
         </span>
       ) : null}
     </>

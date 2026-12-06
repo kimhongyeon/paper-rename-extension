@@ -240,6 +240,7 @@ options:
       suggestTopicAiNoReason: 'Topic folder suggested (AI): {path} (not selected)'
       topic:
         button: Sort into topic folders (AI)
+        unlock: Unlock and continue sorting
         noticeBuiltin: 'The built-in AI model on this device reads the topic folder paths, a few PDF names in each folder, and the paper titles, journals and years, then suggests a matching topic folder. Files already in a topic folder are not included.'
         noticeExternal: 'Pressing it sends the topic folder paths, a few PDF names in each folder, and the paper titles, journals and years to the external AI model ({provider}), which suggests a matching topic folder (one call per 20 files). Files already in a topic folder are not included.'
         none: If there are topic folders (folders not named after a year or document type), AI can suggest one for each file.
@@ -247,7 +248,7 @@ options:
         done: 'Suggested a topic folder for {count} files. They are not selected; check each row and select them.'
         nothing: No matching topic folder was found.
         truncated: 'There are many topic folders, so only the first {max} were sent.'
-        locked: The key vault is locked, so files could not be sorted by topic. Unlock it to continue.
+        locked: The key vault is locked, so files could not be sorted by topic. Unlock it to continue (files that could not be read while locked are analyzed again first; then press the button again).
         needsExternal: "Sorting by topic needs an external AI model (the built-in model is missing or can't read Korean). Connect one in the AI tab, then press it again."
         quota: 'Sorting by topic stopped because the external AI model usage limit was reached.'
         error: 'Sorting by topic stopped. {reason} Suggestions are shown only for files already sorted.'

@@ -8,6 +8,7 @@
 
 ## 준비
 
+- macOS 또는 리눅스. 하네스는 Windows의 크로미움 경로를 찾지 않고, 프로세스 그룹으로 브라우저를 끈다(POSIX 전용).
 - Node.js 24 이상(하네스는 TypeScript이고 Node가 타입만 지워 그대로 실행한다. 따로 빌드하지 않는다)
 - `openssl`(테스트용 자체 서명 인증서를 처음 한 번 만든다. `e2e/.key.pem`, `e2e/.cert.pem`, 커밋하지 않음)
 - 확장을 올릴 수 있는 크로미움. 정식 Google Chrome 137 이상은 `--load-extension`을 막으므로 Chromium(Chrome for Testing)을 쓴다.
@@ -34,10 +35,11 @@ node e2e/sites.ts --no-allow          # 학교 프록시를 허용하지 않은 
 
 개별 스크립트는 `.output-e2e/chrome-mv3`가 있어야 한다(`pnpm build:e2e`). 다른 빌드를 쓰려면 `--ext <폴더>`.
 
-설치 경고 문구(7.1)는 **운영 빌드**로 잰다(`pnpm build` 뒤). 목표(등록 사이트 접근·다운로드 관리 두 줄)와 다르면 실패한다.
+설치 경고 문구(7.1)와 설치 확인(7.6)은 **운영 빌드**로 한다(`pnpm build` 또는 `pnpm zip` 뒤). 설치 확인은 다른 e2e와 달리 e2e 빌드가 아닌 운영 빌드를 실제로 올려 보는 유일한 검사다. 목표(등록 사이트 접근·다운로드 관리 두 줄)와 다르면 실패한다.
 
 ```bash
 pnpm check:warnings                                  # 한국어·영어 설치 경고
+pnpm check:install                                   # 새 프로필에 운영 빌드를 설치해 워커 시작·팝업·설정 화면에 오류가 없는지(7.6)
 node e2e/warnings.ts --compare <다른 manifest.json>  # 비교용으로 함께 잰다(판정에는 넣지 않음)
 ```
 

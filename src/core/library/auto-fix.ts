@@ -7,7 +7,7 @@
 // - 대상: 등록·허용 사이트에서 받은 PDF만.
 // - 권한이 granted가 아니면 건너뛰고 적는다(팝업 맨 위 알림이 이것을 보인다, D18).
 // 내가 정한 것: 그 자리에서 이름만 바꾼다(연도·주제 폴더로 옮기지 않는다). Crossref는 일반 탭의 Crossref 설정이 켜졌을 때만,
-// 외부 모델은 "자동 실행에 외부 모델 쓰기"를 따른다(사용 한도도 걸린다). 바꾼 것은 실행 기록에 남겨 6.8 되돌리기로 돌릴 수 있다.
+// 외부 모델은 AI 탭의 자동 보강(autoEnrichExternal)을 따른다(사용 한도도 걸린다). 바꾼 것은 실행 기록에 남겨 6.8 되돌리기로 돌릴 수 있다.
 import { isAcademicSite, isRegisteredSiteUrl, isReportSite } from '../sites/site-policy';
 import type { ResolveOutcome } from '../pdf/resolve-bib';
 import type { NamingConfig } from './analyze';

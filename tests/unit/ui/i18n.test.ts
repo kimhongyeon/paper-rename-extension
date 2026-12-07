@@ -21,6 +21,13 @@ describe('화면 문자열 파일(ko·en)', () => {
     for (const [key, value] of [...Object.entries(ko), ...Object.entries(en)])
       expect(value.message, key).not.toMatch(/\$\d/);
   });
+  it('다른 화면을 가리키는 문구는 그 화면의 실제 이름을 쓴다', () => {
+    // 자동 보정 알림이 AI 탭의 자동 보강 토글을 이름으로 가리킨다(옛 이름이 남았던 적이 있다)
+    for (const m of [ko, en])
+      expect(m.options_library_autoFix_noticeExternal!.message).toContain(m.options_ai_autoEnrich!.message);
+    // 키 보관소는 한 이름으로 부른다
+    for (const [key, value] of Object.entries(ko)) expect(value.message, key).not.toContain('열쇠');
+  });
   it('크롬 이름 상한: 이름 75자, 설명 132자', () => {
     for (const m of [ko, en]) {
       expect(m.extName!.message.length).toBeLessThanOrEqual(75);

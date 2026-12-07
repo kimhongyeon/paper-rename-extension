@@ -212,7 +212,7 @@ options:
       noticeCrossref: 'PDF에 DOI가 있으면 DOI만 api.crossref.org로 보냅니다(일반 탭에서 Crossref를 켰기 때문).'
       noticeNoCrossref: 'Crossref는 일반 탭에서 꺼져 있어 쓰지 않습니다.'
       noticeBuiltin: 서지를 못 찾으면 이 기기의 내장 AI 모델이 PDF 앞 두 쪽 글을 읽습니다(스캔본은 읽지 못합니다).
-      noticeExternal: "서지를 못 찾으면 PDF 앞 두 쪽 글(스캔본은 첫 쪽 그림)을 {provider}로 보냅니다('자동 실행에 외부 모델 쓰기'가 켜져 있기 때문, 사용 한도가 걸립니다)."
+      noticeExternal: "서지를 못 찾으면 PDF 앞 두 쪽 글(스캔본은 첫 쪽 그림)을 {provider}로 보냅니다(AI 탭의 '제목·저자를 읽지 못한 논문 페이지를 외부 AI 모델로 자동 보강하기'가 켜져 있기 때문, 사용 한도가 걸립니다)."
       downloadList: 이름을 바꾸면 크롬 다운로드 목록에서 그 항목은 "삭제됨"(파일 없음)으로 보입니다. 파일은 고른 폴더에 새 이름으로 있습니다.
       toggle: 다운로드 후 자동 보정 켜기
       notReady:
@@ -628,7 +628,7 @@ llm:
     unsupportedLanguage: 내장 AI 모델이 아직 한국어를 지원하지 않습니다. 외부 AI 모델을 연결하면 사용할 수 있습니다.
     needsDownload: 내장 AI 모델을 먼저 내려받아야 합니다(설정의 AI 탭).
     downloading: 내장 AI 모델을 내려받는 중입니다. 끝나면 다시 시도해 주세요.
-    locked: 외부 AI 모델의 열쇠 보관소가 잠겨 있습니다. 잠금을 풀고 다시 시도해 주세요.
+    locked: 외부 AI 모델의 키 보관소가 잠겨 있습니다. 잠금을 풀고 다시 시도해 주세요.
     notConfigured: 쓸 수 있는 AI 모델이 없습니다.
     error: AI 모델이 오류를 냈습니다. 잠시 뒤 다시 시도해 주세요.
     invalidOutput: AI 모델의 답을 쓸 수 없었습니다. 다시 시도해 주세요.

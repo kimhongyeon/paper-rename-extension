@@ -204,7 +204,7 @@ options:
       noticeCrossref: If the PDF has a DOI, only the DOI is sent to api.crossref.org (Crossref is on in the General tab).
       noticeNoCrossref: Crossref is off in the General tab, so it isn't used.
       noticeBuiltin: "If no data is found, this device's built-in AI model reads the text of the first two pages (scans can't be read)."
-      noticeExternal: 'If no data is found, the text of the first two pages (for scans, an image of the first page) is sent to {provider} ("Use the external model for automatic runs" is on; usage limits apply).'
+      noticeExternal: 'If no data is found, the text of the first two pages (for scans, an image of the first page) is sent to {provider} ("Automatically fill paper pages whose title or authors couldn''t be read, using the external AI model" in the AI tab is on; usage limits apply).'
       downloadList: 'After renaming, Chrome''s download list shows the item as "Deleted" (file missing). The file is in the chosen folder under its new name.'
       toggle: Fix names after download
       notReady:

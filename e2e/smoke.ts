@@ -41,10 +41,10 @@ async function main() {
     if (!ok) failures.push(message);
   };
   const manifest = JSON.parse(fs.readFileSync(path.join(EXT, 'manifest.json'), 'utf8'));
-  check(
-    !(manifest.host_permissions || []).some((p: string) => /localhost|127\.0\.0\.1/.test(p)),
-    '운영 빌드다(호스트에 localhost가 없다)',
-  );
+  const e2eHosts = (
+    JSON.parse(fs.readFileSync(path.join(import.meta.dirname, '../scripts/e2e-only-hosts.json'), 'utf8')) as string[]
+  ).filter((host) => JSON.stringify(manifest).includes(host));
+  check(e2eHosts.length === 0, `운영 빌드다(e2e 전용 호스트가 없다) ${JSON.stringify(e2eHosts)}`);
   const b = await launch({ extensions: [EXT], downloadDir: dir });
   try {
     let worker;

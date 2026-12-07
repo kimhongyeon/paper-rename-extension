@@ -20,7 +20,8 @@ const EXPECTED = {
 };
 
 // e2e 전용 빌드(WXT_E2E=1)에만 들어가야 하는 테스트용 가짜 호스트.
-const E2E_ONLY_HOSTS = ['openlib.uos.ac.kr', 'univ.ac.kr', 'opaque-univ.ac.kr', 'example.org', 'publisher.example'];
+// wxt.config.ts의 E2E_TEST_HOST_PATTERNS에서 뽑은 호스트. check:zip·check:install도 같은 목록을 쓴다.
+const E2E_ONLY_HOSTS = JSON.parse(fs.readFileSync(new URL('./e2e-only-hosts.json', import.meta.url), 'utf8'));
 
 // 허용 사이트 등록·일회성 주입에 쓰는 콘텐츠 스크립트 경로 상수(src/core/sites/allowed-registration.ts).
 const CONTENT_SCRIPT_FILE = fs

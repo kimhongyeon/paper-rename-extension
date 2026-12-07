@@ -1,7 +1,7 @@
 // 배포 zip(`pnpm zip`의 결과)을 검사한다(PLAN.md 16.6, 7.6). `pnpm zip` 뒤에 실행한다(pnpm check:zip [--zip 파일] [--out 폴더]).
 // - zip 안의 파일이 운영 빌드(.output/chrome-mv3)와 바이트까지 같다. 그래서 check:build(권한·등록 사이트·원격 코드)와
 //   check:warnings(설치 경고)가 운영 빌드에 대해 확인한 것이 zip에도 그대로 맞는다.
-// - 소스맵·소스·시험·픽스처·계획서·숨김 파일·e2e 전용 화면(pdf-check)이 없고, e2e 빌드(localhost 호스트)가 아니다.
+// - 소스맵·소스·시험·픽스처·계획서·숨김 파일·e2e 전용 화면(pdf-check)이 없고, e2e 빌드(시험용 가짜 호스트)가 아니다.
 // - manifest: version이 package.json과 같고, key가 없고, default_locale이 있다. 이름(75자)·설명(132자)이 두 언어에 있고 길이 안이다.
 // - zip 크기와 콘텐츠 스크립트 크기를 보인다.
 // 외부 도구(unzip) 없이 Node만으로 읽는다(원작자의 Windows에서도 돌게).
@@ -117,7 +117,13 @@ check(manifest.version === pkg.version, `version(${manifest.version})이 package
 check(!('key' in manifest), 'manifest에 key가 없다');
 check(Boolean(manifest.default_locale), `default_locale(${manifest.default_locale})이 있다`);
 const manifestText = manifestRaw ? manifestRaw.toString('utf8') : '';
-check(!/localhost|127\.0\.0\.1/.test(manifestText), 'manifest에 localhost가 없다(e2e 빌드가 아니다)');
+// e2e 빌드(WXT_E2E=1)는 시험용 가짜 호스트를 manifest에 넣는다(호스트는 하네스가 127.0.0.1로 돌린다)
+const E2E_ONLY_HOSTS = JSON.parse(fs.readFileSync(new URL('./e2e-only-hosts.json', import.meta.url), 'utf8'));
+const e2eHosts = E2E_ONLY_HOSTS.filter((host) => manifestText.includes(host));
+check(
+  e2eHosts.length === 0,
+  `manifest에 e2e 전용 호스트가 없다(e2e 빌드가 아니다)${e2eHosts.length ? `: ${e2eHosts.join(', ')}` : ''}`,
+);
 
 // 이름·설명(두 언어)
 const messageName = (value) => /^__MSG_(\w+)__$/.exec(String(value ?? ''))?.[1];

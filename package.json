@@ -24,6 +24,7 @@
     "test:e2e": "pnpm build:e2e && node e2e/ui.ts && node e2e/run.ts && node e2e/sites.ts && node e2e/redirect.ts",
     "check:build": "node scripts/check-build.mjs",
     "check:warnings": "node e2e/warnings.ts",
+    "check:zip": "node scripts/check-zip.mjs",
     "eval:llm": "vitest run --config vitest.eval.config.ts"
   },
   "devDependencies": {

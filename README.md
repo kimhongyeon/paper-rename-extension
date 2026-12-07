@@ -166,6 +166,12 @@ pnpm zip
 
 `.output/` 폴더에 `paper-rename-extension-<버전>-chrome.zip`이 생깁니다. 압축을 풀지 않고 그대로 웹스토어에 올리면 됩니다. 빌드에 들어가는 파일만 담기며 테스트·문서·아이콘 원본은 빠집니다. Windows·macOS·리눅스에서 같은 명령으로 동작합니다(예전의 `tools/build-zip.bat`은 이것으로 대체했습니다).
 
+올리기 전에 zip을 점검하려면 아래 명령을 차례로 실행합니다. 권한과 설치 경고가 정해진 대로인지, zip이 방금 만든 빌드와 똑같은지, 버전이 맞는지, 들어가면 안 되는 파일(소스맵·시험 등)이 없는지 확인합니다.
+
+```bash
+pnpm zip && pnpm check:build && pnpm check:warnings && pnpm check:zip
+```
+
 ---
 
 ## 🧪 테스트 실행

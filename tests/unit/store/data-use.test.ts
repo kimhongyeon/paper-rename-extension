@@ -35,7 +35,7 @@ describe('다루는 데이터와 외부 전송(7.3)', () => {
   it('네트워크를 부르는 곳은 같은 출처 상세 화면·Crossref·외부 AI 세 군데뿐이다', () => {
     // 전역 fetch를 부르거나 넘기는 곳, 그 밖의 전송 API
     const pattern =
-      /(?<![.\w$])fetch\s*\(|\?\s*fetch\b|XMLHttpRequest|sendBeacon|new\s+WebSocket|new\s+EventSource|navigator\.connect/;
+      /(?<![.\w$])fetch\s*\(|\?\s*fetch\b|\b(?:globalThis|self|window)\.fetch\b|XMLHttpRequest|sendBeacon|new\s+WebSocket|new\s+EventSource|navigator\.connect/;
     const hits = files.filter((file) => pattern.test(code(file))).sort();
     expect(hits).toEqual(
       [
@@ -63,7 +63,8 @@ describe('다루는 데이터와 외부 전송(7.3)', () => {
         names.add(String(m[1]).replace(/^(sync|local|session):/, ''));
     }
     expect(names.size).toBeGreaterThan(20);
-    const missing = [...names].filter((name) => !doc.includes(`\`${name}`));
+    // 이름 뒤가 ` 또는 <(자리 표시)여야 한다: `vault`가 빠져도 `vaultUnlocked`로 통과하지 않게
+    const missing = [...names].filter((name) => !doc.includes(`\`${name}\``) && !doc.includes(`\`${name}<`));
     expect(missing).toEqual([]);
   });
 

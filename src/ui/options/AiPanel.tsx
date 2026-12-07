@@ -454,6 +454,8 @@ export function AiPanel({ api = browserAiApi }: { api?: AiApi }) {
           <li>{t('options.ai.sendExtract', { chars: LLM_PAGE_TEXT_MAX_CHARS })}</li>
           <li>{t('options.ai.sendLearn')}</li>
           <li>{t('options.ai.sendPreset')}</li>
+          <li>{t('options.ai.sendLibrary')}</li>
+          <li>{t('options.ai.sendTest')}</li>
           <li>{t('options.ai.sendAuto')}</li>
         </ul>
       </section>

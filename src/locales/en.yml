@@ -415,6 +415,8 @@ options:
     sendExtract: 'Estimate with AI: the start of the page text (up to {chars} characters) and the address'
     sendLearn: 'Learn this site: an outline of the page elements (tags, classes, text starts) and the address'
     sendPreset: "Make from a sentence: the sentence, only when it couldn't be read without AI"
+    sendLibrary: "Folder cleanup and fixing after download: for PDFs whose citation wasn't found, the text of the first two pages (for scans, an image of the first page). Topic sorting sends the topic folder paths, a few PDF names per folder, and each paper's title, journal and year. Those screens also tell you before sending"
+    sendTest: 'Connection test: only the word "ping"'
     sendAuto: Automatic runs send to the external model only when automatic filling is on. Otherwise only the built-in model on this device is used.
     usage:
       title: External AI usage limits

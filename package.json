@@ -25,6 +25,7 @@
     "check:build": "node scripts/check-build.mjs",
     "check:warnings": "node e2e/warnings.ts",
     "check:zip": "node scripts/check-zip.mjs",
+    "check:install": "node e2e/smoke.ts",
     "eval:llm": "vitest run --config vitest.eval.config.ts"
   },
   "devDependencies": {

@@ -12,7 +12,7 @@ import {
 } from '../../../src/core/extract/standard/extractors';
 import { fromSourced } from '../../../src/core/model/bib-item';
 import type { Extractor } from '../../../src/core/extract/types';
-import { isScholarlyPage } from '../../../src/core/extract/scholarly';
+import { isScholarlyPage, singleScholarlyFrame } from '../../../src/core/extract/scholarly';
 
 const input = (head: string, body = '') => ({
   document: new DOMParser().parseFromString(`<html><head>${head}</head><body>${body}</body></html>`, 'text/html'),
@@ -169,4 +169,23 @@ describe('논문 페이지 판정 isScholarlyPage (4.3)', () => {
       ),
     ).toBe(false);
   });
+});
+
+it('접근 가능한 논문 프레임이 하나일 때만 그 문서를 고른다', () => {
+  const root = input('').document;
+  const article = input(
+    '<meta name="citation_title" content="Pottery at the coast"><meta name="citation_author" content="Alex Smith"><meta name="citation_journal_title" content="Antiquity">',
+  ).document;
+  const frames = [null, input('<title>News</title>').document, article].map((child) => {
+    const frame = root.createElement('iframe');
+    Object.defineProperty(frame, 'contentDocument', { value: child });
+    return frame;
+  });
+  const query = root.querySelectorAll.bind(root);
+  Object.defineProperty(root, 'querySelectorAll', {
+    value: (selector: string) => (selector === 'iframe' ? frames : query(selector)),
+  });
+  expect(singleScholarlyFrame(root)).toBe(article);
+  frames.push(frames[2]!);
+  expect(singleScholarlyFrame(root)).toBeNull();
 });

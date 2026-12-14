@@ -25,7 +25,7 @@ import { isUsableTitle, normalizeSpaces } from '../extract/text';
 import { extractDcollectionId } from '../match/paper-match';
 import { detectSource, isAcademicListPage, pathSignatureSource } from '../sites/paper-source';
 import type { ChromeApi } from '../browser/chrome-api';
-import { isScholarlyPage as isScholarlyDocument } from '../extract/scholarly';
+import { isScholarlyPage as isScholarlyDocument, singleScholarlyFrame } from '../extract/scholarly';
 import { pageUserAdapter, setPageUserAdapter } from '../sites/user-adapter-store';
 import { isAnchoredSelector } from '../sites/user-adapter';
 import { readAdapterValue } from '../extract/sites/adapter-fields';
@@ -202,12 +202,12 @@ export function startPaperContent() {
     }
   }
 
-  function citationPdfUrl() {
-    const element = document.querySelector('meta[name="citation_pdf_url" i]');
+  function citationPdfUrl(doc = document) {
+    const element = doc.querySelector('meta[name="citation_pdf_url" i]');
     const value = element && element.getAttribute('content');
     if (!value) return '';
     try {
-      return new URL(value, pageUrl()).href;
+      return new URL(value, doc.baseURI || pageUrl()).href;
     } catch (_error) {
       return '';
     }
@@ -630,11 +630,26 @@ export function startPaperContent() {
           return false;
         }
         try {
-          sendResponse({
-            success: true,
-            academic: isScholarlyPage(),
-            metadata: isScholarlyPage() ? getCurrentMetadata() : null,
-          });
+          const academic = isScholarlyPage();
+          const url = pageUrl();
+          // activeTab의 최상위 문서에 서지가 없을 때만 읽는다. 프레임에 스크립트를 넣거나 권한을 추가하지 않는다.
+          const child =
+            !academic && window.top === window && !isBlacklistedSite(url) && !isLoginPage()
+              ? singleScholarlyFrame(document)
+              : null;
+          const metadata = academic ? getCurrentMetadata() : child ? extractPaperMetadata(child, url) : null;
+          if (child && metadata?.titleMain && isUsableTitle(metadata.titleMain)) {
+            sendContext({
+              metadata,
+              pageUrl: url,
+              scholarly: true,
+              downloadUrl: citationPdfUrl(child),
+              originalFilename: '',
+              source: metadata.source,
+              capturedAt: Date.now(),
+            });
+          }
+          sendResponse({ success: true, academic: academic || !!child, metadata });
         } catch (error) {
           sendResponse({
             success: false,

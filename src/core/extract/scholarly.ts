@@ -24,3 +24,16 @@ export function isScholarlyPage(document: ParentNodeLike | null | undefined): bo
   const { item } = runExtractors(input, [highwireExtractor, dublinCoreExtractor]);
   return hasScholarlyIdentity(item, isUsableTitle) || hasScholarlyArticleJsonLd(document);
 }
+
+// 일회성 팝업에서만 쓴다. 브라우저가 다른 출처의 contentDocument는 null로 가린다.
+// 여러 논문이 있는 목록에서 어느 논문인지 추측하지 않는다.
+export function singleScholarlyFrame(doc: Document): Document | null {
+  let found: Document | null = null;
+  for (const frame of doc.querySelectorAll('iframe')) {
+    const child = frame.contentDocument;
+    if (!child || !isScholarlyPage(child)) continue;
+    if (found) return null;
+    found = child;
+  }
+  return found;
+}

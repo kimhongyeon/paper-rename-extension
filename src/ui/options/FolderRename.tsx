@@ -34,6 +34,7 @@ import type { CrossrefConsent, ResolveOutcome, UnresolvedReason } from '../../co
 import type { VaultProvider } from '../../core/vault/vault';
 import { Button } from '../components/Button';
 import { t } from '../i18n';
+import { ModelDownloadLink } from '../llm/ModelDownloadLink';
 import { llmReasonText } from '../llm/reason';
 import { quotaBlockMessage } from '../llm/usage';
 import { createBrowserRenameApi, type RenameApi, type RenameSession } from './rename-api';
@@ -555,6 +556,12 @@ export function FolderRename({ folder, api }: { folder: StoredFolder; api?: Rena
   const count = (status: ResolveOutcome['status']) => rows.filter((row) => row.outcome?.status === status).length;
   const consentCount = count('needs-crossref-consent');
   const lockedCount = rows.filter((row) => row.outcome && unlockable(row.outcome)).length;
+  const modelDownload = rows.find(
+    ({ outcome }) =>
+      outcome?.status === 'unresolved' &&
+      outcome.reason === 'llm-failed' &&
+      (outcome.detail === 'needs-download' || outcome.detail === 'downloading'),
+  )?.outcome;
   const externalCount = vaultLocked ? 0 : count('needs-external-model');
   const quotaCount = rows.filter((row) => row.outcome && isQuota(row.outcome)).length;
   // 분석이 끝났을 때 한도에 걸린 줄이 있으면(이번에 다시 분석하지 않은 줄 포함) 언제 다시 쓸 수 있는지 한 번 묻는다(배너 하나)
@@ -657,6 +664,9 @@ export function FolderRename({ folder, api }: { folder: StoredFolder; api?: Rena
           </div>
         </form>
       ) : null}
+      {phase === 'ready' && modelDownload?.status === 'unresolved' && (
+        <ModelDownloadLink reason={modelDownload.detail} />
+      )}
       {phase === 'ready' && externalCount ? (
         <div className="flex flex-col gap-2 rounded-md border border-border p-3" data-ask="external">
           <p className="text-sm text-text">{t('options.library.rename.askExternal', { count: externalCount })}</p>

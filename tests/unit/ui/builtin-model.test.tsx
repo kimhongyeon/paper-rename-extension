@@ -1,5 +1,5 @@
 // 5.2(PLAN.md 11.4): 옵션의 크롬 내장 모델 칸. 상태별 안내, 내려받기는 버튼을 눌렀을 때만(사용자 동작) 시작한다.
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { LanguageModelApi, LanguageModelAvailability } from '../../../src/core/llm/providers/chrome-builtin';
@@ -19,7 +19,7 @@ function fakeApi(states: LanguageModelAvailability[], createImpl?: LanguageModel
 describe('BuiltinModelSection', () => {
   it.each([
     ['unavailable', '이 기기에서는 내장 AI 모델을 쓸 수 없습니다'],
-    ['downloading', '모델을 내려받는 중입니다(0%).'],
+    ['downloading', '내장 AI 모델을 내려받는 중입니다.'],
     ['available', '내장 AI 모델을 쓸 수 있습니다.'],
   ] as const)('%s 상태를 안내한다(내려받기 단추 없음)', async (state, text) => {
     const api = fakeApi([state]);
@@ -27,6 +27,25 @@ describe('BuiltinModelSection', () => {
     expect(await screen.findByText(new RegExp(text.replace(/[().]/g, '\\$&')))).toBeTruthy();
     expect(screen.queryByRole('button', { name: '모델 내려받기' })).toBeNull();
     expect(api.create).not.toHaveBeenCalled();
+  });
+
+  it('다른 탭에서 시작한 다운로드가 끝나면 사용 가능으로 바뀐다', async () => {
+    const api = fakeApi(['downloading', 'available']);
+    vi.useFakeTimers();
+    try {
+      render(<BuiltinModelSection api={() => api} />);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(10);
+      });
+      expect(screen.getByRole('status').textContent).not.toContain('0%');
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(3100);
+      });
+      expect(screen.getByRole('status').textContent).toContain('쓸 수 있습니다');
+      expect(api.create).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('LanguageModel이 없으면 크롬 버전 안내', async () => {

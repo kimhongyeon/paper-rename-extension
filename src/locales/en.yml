@@ -498,6 +498,7 @@ options:
     aiNoApi: This version of Chrome can't use the built-in AI model (Chrome 138 or later is required).
     aiUnavailable: The built-in AI model isn't available on this device. Connecting an external AI model will make AI features available.
     aiDownloadable: The built-in AI model hasn't been downloaded yet.
+    aiDownloadSettings: Open built-in model download settings
     aiDownloadButton: Download model
     aiDownloading: 'Downloading the model ({percent}%).'
     aiAvailable: The built-in AI model is available.

@@ -27,7 +27,7 @@ interface DownloadMonitor {
 
 export function BuiltinModelSection({ api = globalLanguageModel }: { api?: () => LanguageModelApi | undefined }) {
   const [state, setState] = useState<State>('checking');
-  const [progress, setProgress] = useState(0);
+  const [progress, setProgress] = useState<number | null>(null);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
@@ -40,10 +40,26 @@ export function BuiltinModelSection({ api = globalLanguageModel }: { api?: () =>
     };
   }, [api]);
 
+  // 다른 화면이나 이전 세션에서 시작한 다운로드에는 진행률 이벤트가 없다.
+  useEffect(() => {
+    if (state !== 'downloading' || progress !== null) return;
+    let active = true;
+    const timer = setInterval(() => {
+      void checkState(api).then((next) => {
+        if (active) setState(next);
+      });
+    }, 3000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [api, state, progress]);
+
   const download = async () => {
     const model = api();
     if (!model) return;
     setFailed(false);
+    setProgress(0);
     setState('downloading');
     try {
       // 클릭 안에서 바로 부른다(사용자 동작이 필요하다). 세션은 내려받기를 위한 것이라 곧 해제한다.
@@ -57,6 +73,7 @@ export function BuiltinModelSection({ api = globalLanguageModel }: { api?: () =>
       setFailed(true);
     }
     setState(await checkState(api));
+    setProgress(null);
   };
 
   const message = (() => {
@@ -70,6 +87,7 @@ export function BuiltinModelSection({ api = globalLanguageModel }: { api?: () =>
       case 'downloadable':
         return t('options.general.aiDownloadable');
       case 'downloading':
+        if (progress === null) return t('llm.reason.downloading');
         return t('options.general.aiDownloading', { percent: Math.round(progress * 100) });
       case 'available':
         return t('options.general.aiAvailable');

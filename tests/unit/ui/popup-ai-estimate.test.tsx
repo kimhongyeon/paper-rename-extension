@@ -85,6 +85,9 @@ describe('AI로 서지 추정(5.4)', () => {
     const button = await screen.findByRole('button', { name: 'AI로 서지 추정' });
     // 상태를 확인하는 동안에도 비활성이므로, 확인이 끝난 안내가 뜬 뒤 버튼을 검사한다.
     expect(await screen.findByText('내장 AI 모델을 먼저 내려받아야 합니다(설정의 AI 탭).')).toBeTruthy();
+    expect(screen.getByRole('link', { name: '내장 모델 다운로드 설정 열기' }).getAttribute('href')).toBe(
+      'options.html#ai',
+    );
     expect((button as HTMLButtonElement).disabled).toBe(true);
   });
 

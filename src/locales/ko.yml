@@ -506,6 +506,7 @@ options:
     aiNoApi: 이 크롬에서는 내장 AI 모델을 쓸 수 없습니다(크롬 138 이상이 필요합니다).
     aiUnavailable: 이 기기에서는 내장 AI 모델을 쓸 수 없습니다. 외부 AI 모델을 연결하면 AI 기능을 쓸 수 있습니다.
     aiDownloadable: 내장 AI 모델을 아직 내려받지 않았습니다.
+    aiDownloadSettings: 내장 모델 다운로드 설정 열기
     aiDownloadButton: 모델 내려받기
     aiDownloading: '모델을 내려받는 중입니다({percent}%).'
     aiAvailable: 내장 AI 모델을 쓸 수 있습니다.

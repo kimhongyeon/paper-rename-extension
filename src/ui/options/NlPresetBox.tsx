@@ -7,6 +7,7 @@ import { NL_PRESET_TEXT_MAX, groundedPreset, type NlPreset, type NlPresetOutput 
 import { LLM_MESSAGES } from '../../core/messaging/messages';
 import { Button } from '../components/Button';
 import { t } from '../i18n';
+import { ModelDownloadLink } from '../llm/ModelDownloadLink';
 import { llmReasonMessage } from '../llm/reason';
 
 export interface NlPresetApi {
@@ -127,6 +128,7 @@ export function NlPresetBox({
       <p className="text-xs text-text-muted" role="status">
         {message || (unavailable ? t('options.nlPreset.hintNoModel') : t('options.nlPreset.hint'))}
       </p>
+      {unavailable && <ModelDownloadLink reason={status?.reason} />}
     </section>
   );
 }

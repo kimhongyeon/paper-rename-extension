@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import type { LearnableField, LearnedAdapter } from '../../core/sites/user-adapter';
 import { Button } from '../components/Button';
 import { t } from '../i18n';
+import { ModelDownloadLink } from '../llm/ModelDownloadLink';
 import { llmReasonMessage } from '../llm/reason';
 import type { ActiveTab, LearnResult, LearnState, LlmAvailability, PopupApi } from './api';
 
@@ -130,7 +131,10 @@ export function LearnSite({ api, tab, missing, onChanged, showStatus }: LearnSit
         </div>
       )}
       {draft ? null : llm && !llm.available ? (
-        <p className="text-xs text-text-muted">{llmReasonMessage(llm.reason ?? 'not-configured')}</p>
+        <>
+          <p className="text-xs text-text-muted">{llmReasonMessage(llm.reason ?? 'not-configured')}</p>
+          {!missing && <ModelDownloadLink reason={llm.reason} />}
+        </>
       ) : (
         <p className="text-xs text-text-muted">
           {state.learned ? t('popup.learn.learnedHint') : t('popup.learn.hint')}

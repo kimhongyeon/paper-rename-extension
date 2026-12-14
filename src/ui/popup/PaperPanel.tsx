@@ -33,6 +33,7 @@ import { LearnSite } from './LearnSite';
 import { NormalizeTools } from './NormalizeTools';
 import { Notice, OutputField, PresetSelect, SourceBadge, Switch, TruncatedBadge, useStatus } from './parts';
 import { t } from '../i18n';
+import { ModelDownloadLink } from '../llm/ModelDownloadLink';
 
 export interface PaperPanelProps {
   api: PopupApi;
@@ -304,7 +305,10 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
             </Button>
           </div>
           {llm && !llm.available ? (
-            <p className="text-xs text-text-muted">{llmReasonMessage(llm.reason ?? 'not-configured')}</p>
+            <>
+              <p className="text-xs text-text-muted">{llmReasonMessage(llm.reason ?? 'not-configured')}</p>
+              <ModelDownloadLink reason={llm.reason} />
+            </>
           ) : (
             <p className="text-xs text-text-muted">{t('popup.paper.aiHint')}</p>
           )}

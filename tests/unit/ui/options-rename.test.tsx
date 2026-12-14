@@ -274,6 +274,9 @@ describe('폴더 정리: 이름 바꾸기(6.5)', () => {
     });
     await userEvent.click(await screen.findByRole('button', { name: 'PDF 찾고 분석하기' }));
     expect(await screen.findByText(/내장 AI 모델을 먼저 내려받아야/)).toBeTruthy();
+    expect(screen.getByRole('link', { name: '내장 모델 다운로드 설정 열기' }).getAttribute('href')).toBe(
+      'options.html#ai',
+    );
     expect(await screen.findByText(/내장 AI 모델을 내려받는 중/)).toBeTruthy();
   });
 

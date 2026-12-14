@@ -243,3 +243,44 @@ it('a one-shot page whose address is hidden still names downloads started from i
   });
   assert.ok(name && name.includes('고구려 산성의 축조 기법'), String(name));
 });
+
+it.each(['hidden', 'visible', 'reload'])(
+  'discards one-shot downloads on %s navigation even after worker restart',
+  async (mode) => {
+    const pageUrl = 'https://journal.unlisted.example/article/2';
+    const item = { id: 9, url: pageUrl + '/pdf', referrer: pageUrl, filename: 'article.pdf', mime: 'application/pdf' };
+    const worker = start({ tabs: [{ id: 40, windowId: 1, active: true }] });
+    worker.message(
+      {
+        type: 'paper-rename-download-context',
+        context: { metadata: meta, scholarly: true, pageUrl, downloadUrl: item.url, capturedAt: Date.now() - 1000 },
+      },
+      { tab: { id: 40 }, frameId: 0 },
+    );
+    updated(worker, 40, { status: 'loading' });
+    assert.ok(await suggestedName(worker, item));
+    const woken = start({ data: structuredClone(worker.stores.session), asyncStorage: true });
+    if (mode === 'visible') updated(woken, 40, { url: RISS_PAGE });
+    else updated(woken, 40, { status: 'complete' }, mode === 'reload' ? { id: 40, url: pageUrl } : { id: 40 });
+    await wait(80);
+    assert.equal(await suggestedName(woken, item), null);
+  },
+);
+
+it('does not reuse saved metadata after a site permission is revoked', async () => {
+  const pageUrl = 'https://journal.unlisted.example/article/2';
+  const url = pageUrl + '/pdf';
+  const context = {
+    metadata: meta,
+    scholarly: true,
+    pageUrl,
+    downloadUrl: url,
+    capturedAt: Date.now(),
+    trust: 'allowed',
+  };
+  const worker = start({ data: { paperRenameRecentContexts: [{ tabId: 40, frameId: 0, context }] } });
+  assert.equal(
+    await suggestedName(worker, { id: 10, url, referrer: pageUrl, filename: 'article.pdf', mime: 'application/pdf' }),
+    null,
+  );
+});

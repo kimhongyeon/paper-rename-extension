@@ -7,6 +7,8 @@ import {
   academicSourceUrl,
   isAcademicSite,
   isKnownAcademicSite,
+  isAllowedSiteUrl,
+  isAllowedProxyUrl,
   looksLikeReportSite,
   sameUrl,
 } from '../sites/site-policy';
@@ -91,9 +93,17 @@ export function createPaperMatcher(store: ContextStore, deps: PaperMatchDeps) {
     );
   }
 
+  // 권한을 거둔 뒤 다른 탭이나 세션에 남은 이전 서지도 다운로드 후보에서 제외한다.
+  function stillAllowed(context: StoredContext): boolean {
+    if (context.trust === 'allowed') return isAllowedSiteUrl(context.pageUrl);
+    if (context.trust === 'proxy') return isAllowedProxyUrl(context.pageUrl);
+    return true;
+  }
+
   function isTrustedPaperContext(context: StoredContext | null | undefined): boolean {
     return Boolean(
       context &&
+      stillAllowed(context) &&
       !isBlacklistedSite(context.pageUrl) &&
       (isKnownAcademicSite(context.pageUrl) || context.scholarly === true) &&
       deps.hasContextMetadata(context) &&
@@ -488,7 +498,9 @@ export function createPaperMatcher(store: ContextStore, deps: PaperMatchDeps) {
     };
     const candidates = (!knownAcademicDownload && explicit.length ? explicit : store.pendingContexts).filter(
       (entry) =>
-        !conflictingPaperIds(downloadPaperId, contextIdForEntry(entry)) && (!fromOutsideDetail || strongMatch(entry)),
+        stillAllowed(entry.context) &&
+        !conflictingPaperIds(downloadPaperId, contextIdForEntry(entry)) &&
+        (!fromOutsideDetail || strongMatch(entry)),
     );
     for (const entry of candidates) {
       const score = contextScore(entry, downloadItem, now, focusInfo);

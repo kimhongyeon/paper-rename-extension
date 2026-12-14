@@ -756,16 +756,27 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
     }
     const now = Number(at) || Date.now();
     tabGraph.recordHiddenTop(graph, tabId, now);
-    // 팝업에 보여 줄 "지금 페이지 정보"는 그 탭이 떠난 페이지의 것이므로 비운다. 다운로드 매칭용 정보는 남긴다.
-    // 서비스 워커가 이 이벤트로 막 깨어났으면 저장본이 아직 복원되지 않았다. 복원이 끝난 뒤에 지워야 저장본이 되살리지 않는다.
-    restoreContexts(() => {
-      const before = store.pageContexts.length;
-      store.pageContexts = store.pageContexts.filter(
-        (entry) => !entry || entry.tabId !== tabId || !entry.context || entry.context.capturedAt > now,
-      );
-      if (before !== store.pageContexts.length) persistContexts();
-    });
+    clearPreviousPage(tabId, now);
     persistTabGraphSoon();
+  }
+
+  // 등록·허용 사이트는 원문 뷰어에서도 다운로드 정보를 쓰지만 일회성 정보는 그 문서에서만 쓴다.
+  // 워커가 이동 이벤트로 깨어나면 복원된 정보도 지우고, 복원 중 새로 온 정보는 남긴다.
+  function clearPreviousPage(tabId: number, at: number, url?: string, completed = false) {
+    const clear = () => {
+      const previous = (entry: ContextEntry) =>
+        entry.tabId === tabId &&
+        entry.context.capturedAt <= at &&
+        (!url || !sameUrl(entry.context.pageUrl, url) || (completed && entry.context.trust === 'one-shot'));
+      const before = store.pageContexts.length + store.pendingContexts.length;
+      store.pageContexts = store.pageContexts.filter((entry) => !previous(entry));
+      store.pendingContexts = store.pendingContexts.filter(
+        (entry) => entry.context.trust !== 'one-shot' || !previous(entry),
+      );
+      if (before !== store.pageContexts.length + store.pendingContexts.length) persistContexts();
+    };
+    if (store.contextsRestored) clear();
+    else restoreContexts(clear);
   }
 
   function chooseContextEntry(
@@ -1036,14 +1047,11 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
       // 살아남아 "됐다가 안 됐다가"의 주원인이 됐다. 이제는 지우지 않고 주소 이동 시각만 기록한다.
       chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
         if (changeInfo && changeInfo.url) {
-          // 팝업에 보여줄 "지금 페이지 정보"만 비운다. 다운로드 매칭용 정보는 남긴다.
-          const before = store.pageContexts.length;
-          store.pageContexts = store.pageContexts.filter(
-            (entry) =>
-              !entry || entry.tabId !== tabId || sameUrl(entry.context && entry.context.pageUrl, changeInfo.url),
-          );
-          if (before !== store.pageContexts.length) persistContexts();
+          clearPreviousPage(tabId, Date.now(), changeInfo.url);
           recordTabTop(tabId, changeInfo.url, Date.now());
+        } else if (changeInfo?.status === 'complete' && tab?.url) {
+          // 같은 주소 새로고침은 url 변경 없이 완료될 수 있다. 현재 문서에서 수집한 일반 서지는 유지한다.
+          clearPreviousPage(tabId, Date.now(), tab.url, true);
         } else if (changeInfo && changeInfo.status === 'complete' && tab && !tab.url) {
           // 2.10b: 허용 범위 밖의 페이지가 다 떴다(주소가 보이지 않는다). 링크를 누르는 순간의 loading으로는 판단하지 않는다.
           recordHiddenTop(tabId, Date.now());

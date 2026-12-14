@@ -88,9 +88,20 @@ it('LLM 서지 추출 평가', async () => {
   const chrome = await launchEvalChrome(CHROME, profile, EXT);
   progress(`크롬 ${chrome.version}`);
   const records: RunRecord[] = [];
-  let status: unknown;
+  let status: { available: boolean; reason?: string };
   try {
-    status = await chrome.evaluate(`chrome.runtime.sendMessage({ type: 'llm-status' })`);
+    const readyBy = Date.now() + REQUEST_TIMEOUT_MS;
+    for (;;) {
+      status = await chrome.evaluate(`chrome.runtime.sendMessage({ type: 'llm-status' })`);
+      if (PREFER || status?.available) break;
+      // 시작 직후 이미 설치된 모델도 잠시 downloading으로 보인다. 이때 실행하면
+      // 모델이 답하기도 전에 수십 건이 오답으로 집계된다.
+      if (status?.reason !== 'downloading' || Date.now() >= readyBy) {
+        throw new Error(`평가할 모델이 준비되지 않았습니다 (${status?.reason ?? 'no response'}).`);
+      }
+      progress('내장 모델 준비 대기');
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+    }
     console.log('llm-status', JSON.stringify(status));
     for (const c of cases) {
       for (let run = 1; run <= RUNS; run++) {

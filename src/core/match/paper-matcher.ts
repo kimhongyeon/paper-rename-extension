@@ -485,6 +485,9 @@ export function createPaperMatcher(store: ContextStore, deps: PaperMatchDeps) {
     // 후보는 앞서 본 다른 논문뿐이다(아카데미아 논문 → 같은 탭 프로필 → 다른 첨부에 앞 논문의 이름이 붙었다).
     // 리서치게이트·아카데미아만 해당한다. 다른 사이트의 짝짓기는 그대로다.
     const fromOutsideDetail = isOutsideDetailReferrer(downloadItem && downloadItem.referrer);
+    // 허용한 일반 사이트에는 뉴스·블로그도 있다. 다른 페이지에서 같은 파일명으로
+    // 받은 첨부에 직전 논문의 서지가 넘어가지 않게 출발 페이지나 PDF 주소를 대조한다.
+    const fromOptionalSite = isAllowedSiteUrl(downloadItem?.referrer) && !isKnownAcademicSite(downloadItem?.referrer);
     const itemPaperId = itemIdForDownload(downloadItem);
     const strongMatch = (entry: ContextEntry) => {
       const contextId = contextIdForEntry(entry);
@@ -500,6 +503,10 @@ export function createPaperMatcher(store: ContextStore, deps: PaperMatchDeps) {
       (entry) =>
         stillAllowed(entry.context) &&
         !conflictingPaperIds(downloadPaperId, contextIdForEntry(entry)) &&
+        (!fromOptionalSite ||
+          sameUrl(entry.context.pageUrl, downloadItem?.referrer) ||
+          sameUrl(entry.context.downloadUrl, downloadItem?.url) ||
+          sameUrl(entry.context.downloadUrl, downloadItem?.finalUrl)) &&
         (!fromOutsideDetail || strongMatch(entry)),
     );
     for (const entry of candidates) {

@@ -75,3 +75,40 @@ describe('영어 논문 페이지(4.4)', () => {
     expect(renderPaperBibtex(withoutLanguage)).not.toContain('(JAS)');
   });
 });
+
+it('허용한 같은 사이트의 뉴스 첨부는 직전 논문과 파일명이 같아도 원래 이름을 유지한다', async () => {
+  const origin = 'https://journal.example.org';
+  const w = createWorker({ fastTimeouts: true, data: { allowedSites: [{ kind: 'site', origin }] } });
+  workers.push(w);
+  const pageUrl = origin + '/article';
+  const downloadUrl = pageUrl + '.pdf';
+  w.message(
+    {
+      type: 'paper-rename-download-context',
+      context: {
+        scholarly: true,
+        metadata: englishMetadata(),
+        pageUrl,
+        downloadUrl,
+        originalFilename: 'notice.pdf',
+        capturedAt: Date.now(),
+      },
+    },
+    { tab: { id: 22, url: pageUrl }, url: pageUrl, frameId: 0 },
+  );
+  const name = async (id: number, referrer: string) => {
+    const url = referrer + '.pdf';
+    const result = (await w.download({
+      id,
+      referrer,
+      url,
+      finalUrl: url,
+      filename: 'notice.pdf',
+      mime: 'application/pdf',
+      tabId: -1,
+    })) as ({ filename: string } | undefined)[];
+    return result[0]?.filename;
+  };
+  expect(await name(1, pageUrl)).toContain('Energy = Mass');
+  expect(await name(2, origin + '/news')).toBeUndefined();
+});

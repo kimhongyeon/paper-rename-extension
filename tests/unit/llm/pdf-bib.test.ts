@@ -154,7 +154,49 @@ describe('ocr-bib', () => {
 });
 
 describe('자료 유형(6.6)', () => {
-  it('type은 글과 대조하지 않고 남긴다. 목록 밖 값은 없는 것으로 보고 서지는 버리지 않는다', () => {
+  it.each(['other', 'report', 'book', 'thesis', undefined])(
+    '권호와 한영 표제·서명이 있는 학술논문을 %s로 오분류하면 교정한다',
+    (type) => {
+      const title = '백제 煙家에 대하여';
+      const text =
+        '김 용 민 문화재청매장문화재과\nⅠ. 머리말\nⅡ. 자료소개\nⅢ. 맺음말\n' +
+        title +
+        '\nA study on YEON-GA\n59삼십오호\nⅠ. 머리말\n조사';
+      const value = { title, authors: ['김용민'], type };
+      for (const issue of ['59삼십오호', '제35호', '59 제 35 호']) {
+        expect(pdfBib.postProcess?.(value, { text: text.replace('59삼십오호', issue) })).toMatchObject({
+          type: 'article',
+        });
+      }
+      expect(
+        pdfBib.postProcess?.({ ...value, type: 'report' }, { text: text.replace('59삼십오호', '') }),
+      ).toMatchObject({ type: 'report' });
+    },
+  );
+
+  it.each([
+    ['文學碩士學位論文', '서울市立大學校 大學院', '國 史 學 科'],
+    ['석사학위논문', '가상대학교 일반대학원', '고고학과'],
+    ['박사 학위 논문', '가상대학교', '역사학부'],
+    ['박사학위논문', '가상대학교 대학원', '한국사전공'],
+  ])('학위 표지 %s는 학교와 대학원까지만 남긴다', (degree, school, dept) => {
+    const title = '백제 한성기의 고분 연구';
+    const text = [degree, title, school, dept, '김연구'].join('\n');
+    const result = pdfBib.postProcess?.(
+      { title, authors: ['김연구'], type: 'article', publisher: school + ' ' + dept, containerTitle: school },
+      { text },
+    );
+    expect(result).toMatchObject({ type: 'thesis', publisher: school });
+    expect(result).not.toHaveProperty('containerTitle');
+    expect(
+      pdfBib.postProcess?.(
+        { title, authors: [], type: 'report', publisher: school + ' ' + dept },
+        { text: text.replace(degree, '조사보고서') },
+      ),
+    ).toMatchObject({ type: 'report', publisher: school + ' ' + dept });
+  });
+
+  it('근거가 부족하면 모델 유형을 남긴다. 목록 밖 값은 없는 것으로 보고 서지는 버리지 않는다', () => {
     const good = PdfBibOutput.parse({ title: '백제 한성기 토기의 편년 연구', authors: [], type: 'thesis' });
     expect(pdfBib.postProcess?.(good, { text: TEXT })).toMatchObject({ type: 'thesis' });
     const bad = PdfBibOutput.parse({ title: '백제 한성기 토기의 편년 연구', authors: [], type: 'banana' });

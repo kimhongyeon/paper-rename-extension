@@ -15,7 +15,7 @@ import {
 import { defineTask } from './task';
 
 /**
- * 6.6: PDF 작업의 출력은 extract-bib 칸 + 자료 유형(type). type은 글과 대조하지 않고(글에 "thesis"라고 적혀 있지 않다)
+ * 6.6: PDF 작업의 출력은 extract-bib 칸 + 자료 유형(type). 유형은 표지·학술지 근거가 뚜렷할 때만 교정하고
  * 목록 밖 값은 없는 것으로 본다(서지 전체를 버리지 않는다). extract-bib(5.4)의 출력은 바꾸지 않는다.
  */
 export const PdfBibOutput = ExtractBibOutput.extend({
@@ -81,7 +81,7 @@ function pdfSource(text: string) {
   const byline =
     second &&
     source.match(
-      /^([가-힣](?: [가-힣]){2,3}) ([가-힣]{2,40}(?:과|부|원|관|학교))\r?\n\s*\r?\n([^\n]{1,150})\r?\n([A-Za-z][^\n]{1,200})(?:\r?\n\d{1,4}[가-힣]+호)?\s*$/,
+      /^([가-힣](?: [가-힣]){2,3}) ([가-힣]{2,40}(?:과|부|원|관|학교))\r?\n\s*\r?\n([^\n]{1,150})\r?\n([A-Za-z][^\n]{1,200})(?:\r?\n((?:\d{1,4}[ \t]*)?(?:제[ \t]*)?(?:[일이삼사오육칠팔구십백천]+|\d{1,4})[ \t]*호))?\s*$/,
     );
   const prompt = byline ? [byline[3], byline[4], byline[1], byline[2]].join('\n') : source;
   return { source, prompt, byline, adapted: pages !== withoutThesis };
@@ -104,6 +104,28 @@ function onlySectionHeading(title: string, text: string): boolean {
   return matched;
 }
 
+// 표지의 독립된 학위 표제와 학교를 함께 본다. 본문에 인용된 학위논문은 제외한다.
+function hasThesisCover(source: string) {
+  const lines = source
+    .normalize('NFKC')
+    .split('\n')
+    .map((line) => line.replace(/\s/g, ''));
+  return (
+    lines.some((line) =>
+      /^(?:\d{4}년)?[가-힣一-龥]{0,12}(?:석사|박사|碩士|博士)(?:학위|學位)?(?:논문|論文)$/.test(line),
+    ) && lines.some((line) => /^.{1,60}(?:대학교|大學校|대학원|大學院)/.test(line))
+  );
+}
+
+// 기존 PDF 규칙대로 수여 기관은 대학원까지 보존한다. 띄어 쓴 한자 학과명도 제거한다.
+function thesisInstitution(value: string) {
+  const school =
+    value.match(/^(.+?(?:대\s*학\s*원|大\s*學\s*院))/) ?? value.match(/^(.+?(?:대\s*학\s*교|大\s*學\s*校))/);
+  if (!school) return value;
+  const rest = value.slice(school[0].length).replace(/\s/g, '');
+  return /학과|학부|전공|學科|學部|專攻/.test(rest) ? school[0] : value;
+}
+
 export const pdfBib = defineTask<PdfBibInput, PdfBibOutput>({
   name: 'pdf-bib',
   input: PdfBibInput,
@@ -120,17 +142,26 @@ export const pdfBib = defineTask<PdfBibInput, PdfBibOutput>({
       ...(value.subtitle ? { subtitle: value.subtitle.replace(heading, '') } : {}),
     };
     if (onlySectionHeading(candidate.title, input.text)) return null;
+    let type = adapted && value.type === 'thesis' ? undefined : value.type;
+    if (!adapted && hasThesisCover(source)) type = 'thesis';
+    // 발행 호수가 찍힌 쪽머리, 목차, 한영 표제와 서명이 모두 확인된 경우.
+    else if (byline?.[5] && candidate.title.trim() === byline[3]) type = 'article';
     const grounded = groundExtraction(candidate, source, {
       ignoreSpaces: true,
-      ...(value.type ? { report: value.type === 'report' } : {}),
+      ...(type ? { report: type === 'report' } : {}),
     });
     if (!grounded) return null;
-    if (
-      value.type === 'thesis' &&
-      grounded.containerTitle &&
-      (grounded.publisher === grounded.containerTitle || grounded.publisher?.startsWith(grounded.containerTitle + ' '))
-    )
-      delete grounded.containerTitle;
+    if (type === 'thesis' && grounded.publisher) {
+      grounded.publisher = thesisInstitution(grounded.publisher);
+      if (grounded.containerTitle) {
+        const school = thesisInstitution(grounded.containerTitle).replace(/\s/g, '');
+        if (
+          grounded.publisher === grounded.containerTitle ||
+          (/(?:대학교|大學校|대학원|大學院)$/.test(school) && grounded.publisher.replace(/\s/g, '').startsWith(school))
+        )
+          delete grounded.containerTitle;
+      }
+    }
     // 반복된 목차, 소속 앞의 성명과 국·영문 제목이 함께 있는 한 명의 서명이다.
     // 실제 표제와 일치할 때만 누락된 저자를 보완하고 소속을 발행처로 쓰지 않는다.
     if (byline?.[1] && grounded.title === byline[3]) {
@@ -149,7 +180,7 @@ export const pdfBib = defineTask<PdfBibInput, PdfBibOutput>({
           .replace(/[·・,]/g, '');
         if (byline === compact(grounded.authors.join(''))) delete grounded.subtitle;
       }
-      if (grounded.containerTitle && value.type === 'article') {
+      if (grounded.containerTitle && type === 'article') {
         const journal = compact(grounded.containerTitle);
         if (
           /^【?(?:국문|영문)?초록】?$/.test(journal) ||
@@ -164,7 +195,7 @@ export const pdfBib = defineTask<PdfBibInput, PdfBibOutput>({
         return /^[가-힣](?: [가-힣]){1,3}$/.test(name) ? name.replaceAll(' ', '') : name;
       });
     }
-    return withType(refineExtraction(grounded), adapted && value.type === 'thesis' ? undefined : value.type);
+    return withType(refineExtraction(grounded), type);
   },
 });
 

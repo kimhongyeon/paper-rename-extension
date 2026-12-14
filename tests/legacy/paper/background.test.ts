@@ -1262,3 +1262,21 @@ it('KCI 리디렉션 뒤 최종 URL에 artiId가 없어도 원래 요청과 다�
   assert.equal(background.chooseContextEntry(item, now + 50), null);
   assert.ok(background.chooseContextEntry({ ...item, url: pageUrl }, now + 100));
 });
+
+it('PDF 주소에 ID가 없고 실제 출발 페이지의 논문 ID가 다르면 직전 탭의 서지를 쓰지 않는다', () => {
+  background._state.reset();
+  const now = Date.now();
+  const pageUrl =
+    'https://www.kci.go.kr/kciportal/ci/sereArticleSearch/ciSereArtiView.kci?sereArticleSearchBean.artiId=ART1';
+  background.rememberContext(
+    { pageUrl, metadata: { ...fullMeta, pageUrl, source: 'KCI' }, capturedAt: now },
+    { tab: { id: 3 }, frameId: 0 },
+  );
+  const item = {
+    url: 'https://www.kci.go.kr/sample.pdf',
+    referrer: pageUrl.replace('ART1', 'ART2'),
+    filename: 'sample.pdf',
+  };
+  assert.equal(background.chooseContextEntry(item, now + 50), null);
+  assert.ok(background.chooseContextEntry({ ...item, referrer: pageUrl }, now + 100));
+});

@@ -73,6 +73,8 @@ export function parseKciDom(doc: ParentNodeLike): PaperFields {
   }
 
   const authorText = qAll(doc, ".author a, .author, [class*='author'] a")
+    // 저자 링크와 각주를 함께 읽으면 로마자 이름 끝에 소속 번호가 붙는다.
+    .filter((el) => !el.querySelector?.('a + sup') || !el.querySelector('a')?.textContent?.includes('/'))
     .map(textOf)
     // KCI 형식 "타케우치 칸타 /Takeuchi Kanta"의 로마자 표기는 별도 저자로 섞이므로
     // 한국어 표기가 있는 경우 앞부분만 남긴다.

@@ -12,6 +12,28 @@ const page = (name: string) => {
 const URL = 'https://journal.example.org/article/1';
 
 describe('englishParallel', () => {
+  it('KCI 상세의 영문 제목과 저자별 링크에서 각주 번호 없이 로마자 이름을 읽는다', () => {
+    const doc = new DOMParser().parseFromString(
+      `<meta name="citation_title" content="백제 한성기 몽촌토성의 성격과 기능">
+       <meta name="citation_author" content="이차원">
+       <h4 class="content-h4"><strong id="artiTitle">백제 한성기 몽촌토성의 성격과 기능</strong>
+         <small class="eng">The Nature and Functions of Mongchontoseong</small></h4>
+       <div class="author"><a>이차원 /Lee ChaWon</a><sup>1</sup></div>`,
+      'text/html',
+    );
+    expect(
+      extractPaperMetadata(
+        doc,
+        'https://www.kci.go.kr/kciportal/ci/sereArticleSearch/ciSereArtiView.kci?sereArticleSearchBean.artiId=ART003238959',
+      ),
+    ).toMatchObject({
+      titleMain: '백제 한성기 몽촌토성의 성격과 기능',
+      authors: ['이차원'],
+      titleEn: 'The Nature and Functions of Mongchontoseong',
+      authorsEn: ['Lee ChaWon'],
+    });
+  });
+
   it('대등제목·학술지 괄호 병기·한 값에 함께 적힌 로마자 이름', () => {
     const meta = extractPaperMetadata(page('ko-parallel-title'), URL);
     expect(meta).toMatchObject({

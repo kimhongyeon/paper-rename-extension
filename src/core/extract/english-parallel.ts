@@ -6,6 +6,7 @@
 // - authorsEn: 저자마다의 로마자 이름(저자 목록과 같은 순서, 모르면 ''). "Lee Younghee 이영희"처럼 한 값에 함께 있거나,
 //   한국어 저자의 로마자 표기로 보이는 따로 된 저자 값(isRomanizedDuplicate). 이미 로마자인 저자는 그대로.
 // 콘텐츠 스크립트에서 돈다: zod·템플릿 엔진을 가져오지 않는다.
+import { PAPER_SOURCES } from '../config/sources';
 import { isRomanizedDuplicate } from '../locale/ko/romanized';
 import { cleanAuthorName } from '../locale/ko/text';
 import { cleanValue, qAll, type ParentNodeLike } from './text';
@@ -39,7 +40,7 @@ export function englishTail(value: string): string {
   return '';
 }
 
-function englishTitle(doc: ParentNodeLike, titleMain: string): string {
+function englishTitle(doc: ParentNodeLike, titleMain: string, kci: boolean): string {
   const raw = [
     ...metaValues(doc, ['citation_title', 'dc.title', 'dcterms.title', 'og:title']),
     String((doc as { title?: string }).title ?? ''),
@@ -52,6 +53,12 @@ function englishTitle(doc: ParentNodeLike, titleMain: string): string {
     ...metaValues(doc, ['citation_title', 'dc.title'], 'en'),
     ...metaValues(doc, ['dc.title.alternative', 'dcterms.alternative']),
   ];
+  if (kci) {
+    for (const el of qAll(doc, '#artiTitle + small.eng')) {
+      const title = cleanValue(el.textContent);
+      if (/[A-Za-z]/.test(title)) alternatives.push(title);
+    }
+  }
   return alternatives.find((value) => !HANGUL.test(value) && LATIN.test(value) && value !== titleMain) ?? '';
 }
 
@@ -64,10 +71,15 @@ function englishJournal(doc: ParentNodeLike): string {
 }
 
 /** 저자마다의 로마자 이름. 하나도 모르면 빈 배열 */
-function englishAuthors(doc: ParentNodeLike, authors: readonly string[]): string[] {
+function englishAuthors(doc: ParentNodeLike, authors: readonly string[], kci: boolean): string[] {
   const raw = metaValues(doc, ['citation_author', 'dc.creator', 'dcterms.creator']);
+  // KCI는 저자 링크 안에 두 이름을 함께 쓰고, 소속 각주는 링크 밖에 둔다.
+  const pairs = kci ? qAll(doc, '.author a').map((el) => cleanValue(el.textContent).split(/\s*\/\s*/)) : [];
   const result = authors.map((author) => {
     if (!HANGUL.test(author)) return LATIN.test(author) ? author : '';
+    for (const [ko, en, extra] of pairs) {
+      if (ko === author && en && extra === undefined && /^[A-Za-z][A-Za-z\s.,’'-]*$/.test(en)) return en;
+    }
     for (const value of raw) {
       // 한 값에 함께: "Lee Younghee 이영희", "이영희(Lee, Younghee)"
       if (HANGUL.test(value) && cleanAuthorName(value) === author) {
@@ -90,16 +102,17 @@ function englishAuthors(doc: ParentNodeLike, authors: readonly string[]): string
 /** 한국어 논문(제목에 한글)일 때만 영어 병기를 찾는다 */
 export function englishParallel(
   doc: ParentNodeLike,
-  metadata: { titleMain?: string; authors?: string[] },
+  metadata: { source?: string; titleMain?: string; authors?: string[] },
 ): EnglishParallel {
   const titleMain = String(metadata.titleMain ?? '');
   if (!HANGUL.test(titleMain)) return {};
   const out: EnglishParallel = {};
-  const titleEn = englishTitle(doc, titleMain);
+  const kci = metadata.source === PAPER_SOURCES.KCI;
+  const titleEn = englishTitle(doc, titleMain, kci);
   if (titleEn) out.titleEn = titleEn.slice(0, 500);
   const journalEn = englishJournal(doc);
   if (journalEn) out.journalEn = journalEn.slice(0, 300);
-  const authorsEn = englishAuthors(doc, metadata.authors ?? []);
+  const authorsEn = englishAuthors(doc, metadata.authors ?? [], kci);
   if (authorsEn.length) out.authorsEn = authorsEn.map((name) => name.slice(0, 120));
   return out;
 }

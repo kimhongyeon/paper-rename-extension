@@ -94,15 +94,14 @@ export function createVaultBackground(api: VaultBackgroundApi, options: { iterat
 
   async function scheduleAutoLock(): Promise<void> {
     if (!api.alarms) return;
-    const minutes = await autoLockMinutes();
-    const { unlocked } = await vault.status();
-    if (minutes > 0 && unlocked) api.alarms.create(AUTO_LOCK_ALARM, { delayInMinutes: minutes });
+    const delayInMinutes = await vault.remainingLockMinutes(await autoLockMinutes());
+    if (delayInMinutes !== null) api.alarms.create(AUTO_LOCK_ALARM, { delayInMinutes });
     else await Promise.resolve(api.alarms.clear(AUTO_LOCK_ALARM)).catch(() => undefined);
   }
 
   // 알람이 울리면: 정한 시간 동안 쓰지 않았으면 status가 잠근다. 그새 썼으면(5.9 제공자) 남은 시간으로 다시 건다.
   api.alarms?.onAlarm.addListener((alarm) => {
-    if (alarm.name === AUTO_LOCK_ALARM) void vault.status().then(() => scheduleAutoLock());
+    if (alarm.name === AUTO_LOCK_ALARM) void scheduleAutoLock().catch(() => undefined);
   });
 
   async function handle(message: Record<string, unknown>): Promise<unknown> {

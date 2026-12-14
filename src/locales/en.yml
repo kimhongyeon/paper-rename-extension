@@ -373,7 +373,7 @@ options:
     priorityExternal: Uses your connected external model first. Charges may apply. If it is locked or disconnected, Chrome’s model is used. Automatic submissions also require the separate automatic enrichment setting.
     priority: Chrome’s built-in model runs first. A connected external model is used only for an explicit external retry or when the built-in model cannot handle the task. Scanned pages require external OCR.
     externalTitle: Connect an external AI model
-    dedicatedKey: Create a new API key just for this extension, with a usage limit. The key stays on this device, encrypted with a lock password, and is sent only to the provider you choose.
+    dedicatedKey: External providers process the document content you send and may charge for requests. Use a separate API key for this extension and set usage limits with the provider.
     provider: Provider
     providerNone: Don't use
     providerOpenai: OpenAI
@@ -398,6 +398,11 @@ options:
     connected: Saved the connection settings.
     removeKey: Remove key
     keyRemoved: Removed the key.
+    permissionMissing: 'Chrome no longer allows access to {origin}. Restore access without re-entering your saved key.'
+    restorePermission: Restore access
+    permissionRestored: Access to the provider has been restored.
+    lockRecommendation: Set auto-lock to 5 minutes.
+    vaultSafety: Your API key is stored encrypted on this device. While the vault is unlocked, Chrome holds the decrypted key in memory. A compromised device could expose it. Choose “Lock now” when you finish.
     vaultTitle: Key vault
     unlocked: Unlocked.
     locked: Locked. Unlock to use external AI models.
@@ -508,7 +513,7 @@ options:
     aiChecking: Checking…
     aiNoApi: This version of Chrome can't use the built-in AI model (Chrome 138 or later is required).
     aiUnavailable: The built-in AI model is unavailable on this device.
-    aiRecommended: We recommend Chrome’s built-in model for most bibliography tasks. It works on this device without an API key and keeps document content on your device.
+    aiRecommended: We recommend Chrome’s built-in model for most bibliography tasks. It runs on this device without an API key. Try it first. Consider an external model only if the results fall short or this device cannot run the built-in model.
     aiFallback: Update Chrome and check your available disk space first. If the built-in model is still unavailable, you can connect an external model below.
     aiCheckFailed: Could not check the built-in model. Reopen the AI tab in a moment.
     aiOpenSettings: Open AI settings
@@ -643,7 +648,7 @@ llm:
     aborted: Cancelled.
     unknownTask: This AI task isn't supported.
     invalidInput: The input for this AI task isn't valid.
-    noPermission: No permission to reach the external AI model's address. Reconnect it on the AI tab in Settings.
+    noPermission: Provider access is missing. In Settings → AI → Key vault, choose “Restore access”.
     authFailed: The external AI model didn't accept the API key. Check the key.
     rateLimited: The external AI model's usage limit was reached. Try again shortly.
     quota: 'Not sent: the external AI model usage limit set in this extension was reached. See when you can use it again, and the limits, in the AI tab of the settings.'

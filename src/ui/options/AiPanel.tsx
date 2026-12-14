@@ -66,7 +66,7 @@ export function aiReasonMessage(reason: string): string {
 const providerLabel = (provider: string): string =>
   provider in PROVIDER_KEYS ? t(PROVIDER_KEYS[provider as VaultProvider]) : provider;
 
-const AUTO_LOCK_CHOICES = [0, 15, 30, 60, 240];
+const AUTO_LOCK_CHOICES = [0, 5, 15, 30, 60, 240];
 const inputClass =
   'rounded-md border border-border bg-surface-raised px-2 py-1 text-sm text-text focus-visible:outline-2 focus-visible:outline-focus';
 
@@ -121,6 +121,13 @@ export function AiPanel({ api = browserAiApi }: { api?: AiApi }) {
     };
   }, [api]);
 
+  useEffect(() => {
+    const refresh = () => void reload();
+    window.addEventListener('focus', refresh);
+    return () => window.removeEventListener('focus', refresh);
+  }, [reload]);
+
+  const permission = state?.permission;
   const fail = (reason: string) => setMessage({ tone: 'error', text: aiReasonMessage(reason) });
   const vault = state?.vault;
   const stored = provider && vault ? vault.items[provider] : undefined;
@@ -138,7 +145,7 @@ export function AiPanel({ api = browserAiApi }: { api?: AiApi }) {
       if (!isStrongPassword(password)) return fail('weak-password');
       if (password !== password2) return fail('password-mismatch');
     } else if (vault && !vault.unlocked) return fail('locked');
-    const granted = api.requestPermission(origin);
+    const granted = permission?.origin === origin && permission.granted ? true : api.requestPermission(origin);
     setBusy(true);
     void (async () => {
       try {
@@ -186,6 +193,7 @@ export function AiPanel({ api = browserAiApi }: { api?: AiApi }) {
   const testConnection = async () => {
     setBusy(true);
     const result = await api.testConnection();
+    if (!result.ok && result.reason === 'no-permission') await reload();
     setUsageRevision((n) => n + 1);
     setBusy(false);
     setMessage(
@@ -338,6 +346,25 @@ export function AiPanel({ api = browserAiApi }: { api?: AiApi }) {
             {t('options.ai.vaultTitle')}
           </h2>
           <p className="text-sm text-text">{vault.unlocked ? t('options.ai.unlocked') : t('options.ai.locked')}</p>
+          {permission && !permission.granted ? (
+            <div className="flex flex-col items-start gap-2 rounded-md border border-border p-3">
+              <p className="text-sm text-text">{t('options.ai.permissionMissing', { origin: permission.origin })}</p>
+              <Button
+                disabled={busy}
+                onClick={() =>
+                  void run(
+                    async () =>
+                      (await api.requestPermission(permission.origin))
+                        ? { ok: true }
+                        : { ok: false, reason: 'no-permission' },
+                    t('options.ai.permissionRestored'),
+                  )
+                }
+              >
+                {t('options.ai.restorePermission')}
+              </Button>
+            </div>
+          ) : null}
           {vault.unlocked ? (
             <div className="flex flex-wrap gap-2">
               <Button disabled={busy} onClick={() => void run(() => api.lock(), t('options.ai.lockedNow'))}>
@@ -427,6 +454,10 @@ export function AiPanel({ api = browserAiApi }: { api?: AiApi }) {
               ))}
             </select>
           </label>
+          <div className="space-y-1 rounded-md border border-border p-3 text-sm text-text">
+            <p className="font-semibold">{t('options.ai.lockRecommendation')}</p>
+            <p className="text-xs leading-relaxed text-text-muted">{t('options.ai.vaultSafety')}</p>
+          </div>
           {confirmReset ? (
             <div className="flex flex-col gap-1 rounded-md border border-border p-2">
               <p className="text-sm text-danger">{t('options.ai.resetConfirmText')}</p>

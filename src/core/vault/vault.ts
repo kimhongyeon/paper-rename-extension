@@ -153,7 +153,7 @@ export function createVault(deps: VaultDeps) {
     const value = (await deps.session.get(VAULT_SESSION_KEY))[VAULT_SESSION_KEY] as Unlocked | undefined;
     if (!value || typeof value.key !== 'string') return null;
     const minutes = deps.autoLockMinutes ? await deps.autoLockMinutes() : 0;
-    if (minutes > 0 && now() - Number(value.lastUsed) > minutes * 60_000) {
+    if (minutes > 0 && now() - Number(value.lastUsed) >= minutes * 60_000) {
       await lock();
       return null;
     }
@@ -331,7 +331,14 @@ export function createVault(deps: VaultDeps) {
     return { ok: true, key };
   }
 
-  return { status, setup, unlock, lock, setKey, removeKey, changePassword, reset, getKey };
+  // 상태 조회는 키 사용이 아니다. 알람을 다시 걸 때도 마지막 사용 시각을 기준으로 한다.
+  async function remainingLockMinutes(minutes: number): Promise<number | null> {
+    const session = await readUnlocked();
+    if (!session || !minutes) return null;
+    return Math.max(0, minutes - (now() - session.lastUsed) / 60_000);
+  }
+
+  return { remainingLockMinutes, status, setup, unlock, lock, setKey, removeKey, changePassword, reset, getKey };
 }
 
 export type Vault = ReturnType<typeof createVault>;

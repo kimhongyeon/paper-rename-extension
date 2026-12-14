@@ -6,13 +6,14 @@ import type { UsageStatus } from '../../core/llm/usage/ledger';
 import type { SettingsProblem, UsageSettings } from '../../core/llm/usage/limits';
 import { LLM_PERMISSION_INTENT_KEY, llmPermissionPatterns } from '../../core/sites/llm-permission';
 import { LLM_MESSAGES } from '../../core/messaging/messages';
-import type { VaultProvider, VaultStatus } from '../../core/vault/vault';
+import { originFor, type VaultProvider, type VaultStatus } from '../../core/vault/vault';
 
 export type AiResult = { ok: true } | { ok: false; reason: string };
 
 export interface AiState {
   vault: VaultStatus;
   config: LlmConfig;
+  permission?: { origin: string; granted: boolean };
 }
 
 export interface ConfigPatch {
@@ -66,9 +67,14 @@ export const browserAiApi: AiApi = {
         status?: VaultStatus;
         config?: LlmConfig;
       } | null;
-      return response?.ok && response.status && response.config
-        ? { vault: response.status, config: response.config }
-        : null;
+      if (!response?.ok || !response.status || !response.config) return null;
+      const { status: vault, config } = response;
+      const provider = config.activeExternal;
+      if (!provider) return { vault, config };
+      const origin = originFor(provider, config.compatibleBaseUrl);
+      if (!origin || vault.items[provider]?.origin !== origin) return { vault, config };
+      const granted = await browser.permissions.contains({ origins: llmPermissionPatterns(origin) });
+      return { vault, config, permission: { origin, granted } };
     } catch {
       return null;
     }

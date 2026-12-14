@@ -165,6 +165,33 @@ describe('AI 탭(5.10)', () => {
     expect(api.requestPermission).not.toHaveBeenCalled();
   });
 
+  it('접근 권한만 복구할 때는 잠금을 풀거나 키와 연결 설정을 다시 저장하지 않는다', async () => {
+    const origin = 'https://api.openai.com';
+    let granted = false;
+    const { api } = fakeApi(
+      {},
+      {
+        state: async () => ({
+          vault: { exists: true, unlocked: false, items: { openai: { origin, last4: '1234' } } },
+          config: { ...DEFAULT_LLM_CONFIG, activeExternal: 'openai' },
+          permission: { origin, granted },
+        }),
+        requestPermission: vi.fn(async () => {
+          granted = true;
+          return true;
+        }),
+      },
+    );
+    render(<AiPanel api={api} />);
+    await userEvent.click(await screen.findByRole('button', { name: '접근 다시 허용' }));
+    await waitFor(() => expect(screen.queryByText('접근 다시 허용')).toBeNull());
+    expect(api.requestPermission).toHaveBeenCalledWith(origin);
+    expect(api.setKey).not.toHaveBeenCalled();
+    expect(api.saveConfig).not.toHaveBeenCalled();
+    expect(api.unlock).not.toHaveBeenCalled();
+    expect(api.testConnection).not.toHaveBeenCalled();
+  });
+
   it('잠겨 있으면 잠금 풀기, 틀린 암호는 이유를 보인다', async () => {
     const { api } = fakeApi({ exists: true, unlocked: false });
     render(<AiPanel api={api} />);
@@ -176,6 +203,11 @@ describe('AI 탭(5.10)', () => {
     await userEvent.type(screen.getByLabelText('잠금 암호'), 'Correct-Horse-9');
     await userEvent.click(screen.getByRole('button', { name: '잠금 풀기' }));
     expect(await screen.findByText('잠금이 풀려 있습니다.')).toBeTruthy();
+    expect(api.requestPermission).not.toHaveBeenCalled();
+    expect(screen.queryByText('접근 다시 허용')).toBeNull();
+    expect(screen.getByText(/자동 잠금은 5분/)).toBeTruthy();
+    await userEvent.selectOptions(screen.getByLabelText(/쓰지 않으면 자동으로 잠그기/), '5');
+    expect(api.setAutoLock).toHaveBeenCalledWith(5);
   });
 
   it('초기화는 두 단계로만, 연결 시험 실패는 이유를 보인다', async () => {
@@ -205,7 +237,7 @@ describe('AI 탭(5.10)', () => {
     expect(await screen.findByText(/시간당 외부 10회, 내장 30회/)).toBeTruthy();
     cleanup();
     useUiLanguage('en');
-    const english = fakeApi();
+    const english = fakeApi({ exists: true });
     render(<AiPanel api={english.api} />);
     await userEvent.selectOptions(await screen.findByLabelText('Provider'), 'openai_compatible');
     const text = document.body.textContent ?? '';

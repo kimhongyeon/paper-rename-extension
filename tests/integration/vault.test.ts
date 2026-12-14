@@ -115,7 +115,10 @@ describe('키 보관소 메시지(5.8)', () => {
     await send(w, { type: 'llm-vault-set-auto-lock', minutes: 10 });
     await send(w, { type: 'llm-vault-set-key', provider: 'openai', apiKey: KEY });
     expect(w.alarms.get('vault-auto-lock')).toEqual({ delayInMinutes: 10 });
-    vi.setSystemTime(Date.now() + 11 * 60_000);
+    vi.setSystemTime(Date.now() + 8 * 60_000);
+    await send(w, { type: 'llm-vault-status' });
+    expect(w.alarms.get('vault-auto-lock')).toEqual({ delayInMinutes: 2 });
+    vi.setSystemTime(Date.now() + 2 * 60_000);
     w.fireAlarm('vault-auto-lock');
     await vi.waitFor(() => expect(JSON.stringify(w.stores.session)).not.toContain(KEY));
     expect((await send(w, { type: 'llm-vault-status' })).status.unlocked).toBe(false);

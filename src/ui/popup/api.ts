@@ -444,15 +444,16 @@ async function copyText(text: string): Promise<boolean> {
   }
 }
 
-/**
- * 글자 파일을 내려받는다. downloads API를 써서 팝업이 먼저 닫혀도 저장이 끝난다.
- * (서비스 워커에는 URL.createObjectURL이 없어 팝업에서 만든다.)
- */
+// 확장 자체가 onDeterminingFilename을 구독하면 downloads.download에 넘긴 이름이
+// 사라지고 blob 식별자.txt로 저장될 수 있다. 링크의 download 속성으로 원래 이름을 지정한다.
 async function saveTextFile(filename: string, text: string): Promise<boolean> {
   if (!text) return false;
   const url = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
   try {
-    await browser.downloads.download({ url, filename, conflictAction: 'uniquify' });
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    link.click();
     return true;
   } catch {
     return false;

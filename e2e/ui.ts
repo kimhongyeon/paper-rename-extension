@@ -150,6 +150,32 @@ async function main() {
     check(s.theme === 'dark', `설정을 어둡게 바꾸면 팝업이 따라간다 (${s.theme})`);
     await shoot('popup-paper-dark');
 
+    // M38: downloads.download가 성공해도 실제 파일이 임의 이름의 .txt일 수 있다.
+    await b.evalPage(
+      popup,
+      `(() => {
+      const title = document.querySelector('#paper-field-titleMain');
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(title, '서지 내보내기');
+      title.dispatchEvent(new Event('input', { bubbles: true }));
+    })()`,
+    );
+    for (const extension of ['bib', 'ris']) {
+      await b.evalPage(
+        popup,
+        `[...document.querySelectorAll('button')].find(el => el.innerText === '.${extension} 저장').click()`,
+      );
+      const exported = () =>
+        fs
+          .readdirSync(dir)
+          .find((name) => name.normalize().includes('서지 내보내기') && name.endsWith('.' + extension));
+      for (let i = 0; i < 40 && !exported(); i++) await sleep(100);
+      const file = exported();
+      check(
+        file && fs.readFileSync(path.join(dir, file), 'utf8').includes('서지 내보내기'),
+        `팝업 .${extension} 저장 결과 (${fs.readdirSync(dir)})`,
+      );
+    }
+
     await clickTab('보고서');
     await sleep(500);
     s = await state();

@@ -25,7 +25,8 @@ export function pageText(items: readonly PdfTextItem[]): PageText {
   let unreadableWidth = 0;
   let readableWidth = 0;
   for (const item of items) {
-    const str = typeof item.str === 'string' ? item.str : '';
+    // Chrome이 인쇄한 한글 PDF에서 pdf.js가 낱말 사이 공백을 U+0001로 돌려주기도 한다.
+    const str = typeof item.str === 'string' ? item.str.replaceAll('\u0001', ' ') : '';
     const width = Number.isFinite(item.width) ? Math.max(0, item.width as number) : 0;
     const y = item.transform?.[5];
     if (str.trim()) readableWidth += width;

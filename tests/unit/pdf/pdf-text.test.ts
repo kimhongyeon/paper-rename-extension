@@ -9,6 +9,16 @@ const item = (str: string, y: number, width = str.length * 5, hasEOL = false) =>
 });
 
 describe('쪽 글 만들기(6.3)', () => {
+  it('Chrome 인쇄 PDF의 공백 글리프를 제목과 기관명에서 복원한다', () => {
+    const page = pageText([
+      item('한국', 700),
+      item('\u0001', 700),
+      item('고전 서사', 700),
+      item('가상대학교\u0001대학원', 680),
+    ]);
+    expect(page.text).toBe('한국 고전 서사\n가상대학교 대학원');
+  });
+
   it('줄 바꿈 표시와 높이 변화로 줄을 나누고, 빈 조각의 폭은 읽지 못한 글자로 센다', () => {
     const page = pageText([item('제목', 700), item(' 입니다', 700, 30, true), item('둘째 줄', 680), item('', 660, 50)]);
     expect(page.text).toBe('제목 입니다\n둘째 줄');

@@ -238,7 +238,14 @@ export function AiPanel({ api = browserAiApi }: { api?: AiApi }) {
           <select
             id={ids.provider}
             value={provider}
-            onChange={(event) => setProvider(event.target.value as VaultProvider | '')}
+            disabled={busy}
+            onChange={(event) => {
+              const next = event.target.value as VaultProvider | '';
+              setProvider(next);
+              setModel(next ? (state?.config.models[next] ?? '') : '');
+              setApiKey('');
+              setMessage(null);
+            }}
             className={inputClass}
           >
             <option value="">{t('options.ai.providerNone')}</option>

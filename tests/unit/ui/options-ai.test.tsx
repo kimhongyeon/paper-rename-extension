@@ -90,6 +90,22 @@ async function chooseOpenai() {
 }
 
 describe('AI 탭(5.10)', () => {
+  it('제공자를 바꾸면 해당 모델만 불러오고 입력 중인 키를 넘기지 않는다', async () => {
+    const { api } = fakeApi();
+    vi.mocked(api.state).mockResolvedValue({
+      vault: { exists: true, unlocked: true, items: {} },
+      config: { ...DEFAULT_LLM_CONFIG, activeExternal: 'google', models: { google: 'gemini-test' } },
+    });
+    render(<AiPanel api={api} />);
+    await screen.findByDisplayValue('gemini-test');
+    await userEvent.type(screen.getByLabelText(/^API 키/), KEY);
+    await userEvent.selectOptions(screen.getByLabelText('제공자'), 'anthropic');
+    expect((screen.getByLabelText('모델 ID') as HTMLInputElement).value).toBe('');
+    expect((screen.getByLabelText(/^API 키/) as HTMLInputElement).value).toBe('');
+    await userEvent.selectOptions(screen.getByLabelText('제공자'), 'google');
+    expect((screen.getByLabelText('모델 ID') as HTMLInputElement).value).toBe('gemini-test');
+  });
+
   it('내장 모델 사용 가능 시 외부 연결을 접고 외부 우선만 선택할 수 있다', async () => {
     vi.stubGlobal('LanguageModel', { availability: async () => 'available' });
     try {

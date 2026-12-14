@@ -665,10 +665,12 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
     if (!downloadItem || isBlacklistedDownload(downloadItem)) {
       return false;
     }
-    // RISS 내보내기에는 일반 문서로도 쓰이는 .xls와 .txt가 포함된다.
+    // 서지 내보내기에도 일반 첨부와 같은 .xls·.xlsx·.txt가 쓰이므로 해당 경로만 제외한다.
     if (
-      [downloadItem.url, downloadItem.finalUrl].some((url) =>
-        /^https?:\/\/(?:www\.)?riss\.kr\/ExportApply\.do(?:[?#]|$)/i.test(url ?? ''),
+      [downloadItem.url, downloadItem.finalUrl].some(
+        (url) =>
+          /^https?:\/\/(?:www\.)?riss\.kr\/ExportApply\.do(?:[?#]|$)/i.test(url ?? '') ||
+          /^https?:\/\/(?:www\.)?dbpia\.(?:co\.kr|com)\/mylib\/quoteExcelDownload\/?(?:[?#]|$)/i.test(url ?? ''),
       )
     )
       return false;

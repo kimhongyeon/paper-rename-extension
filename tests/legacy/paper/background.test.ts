@@ -53,6 +53,17 @@ it('RISS 서지 내보내기는 Excel과 텍스트도 원래 이름을 유지한
   );
 });
 
+it('DBpia Excel 인용 내보내기만 제외하고 일반 첨부는 이름을 바꾼다', () => {
+  const url = 'https://www.dbpia.co.kr/mylib/quoteExcelDownload';
+  const filename = 'dbpia_metadata_20261214.xlsx';
+  assert.ok(!background.isPotentialPaperDownload({ url, filename }));
+  assert.ok(
+    !background.isPotentialPaperDownload({ url: 'https://www.dbpia.co.kr/link', finalUrl: url + '?id=1', filename }),
+  );
+  assert.ok(background.isPotentialPaperDownload({ url: url + 'Attachment', filename }));
+  assert.ok(background.isPotentialPaperDownload({ url: 'https://www.dbpia.co.kr/journal/download', filename }));
+});
+
 it('background chooses the nearest same-tab context', () => {
   background._state.reset();
   const now = Date.now();

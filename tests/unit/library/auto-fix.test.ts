@@ -158,6 +158,24 @@ describe('autoFixDownload', () => {
     ]);
   });
 
+  it('백그라운드에서 목적지 핸들이 필요한 경우에도 같은 폴더에서 고친다', async () => {
+    const { fake, deps } = setup({ hooks: { requireMoveDirectory: true } });
+    fake.put('download.pdf', 'PDFBYTES');
+    expect(await autoFixDownload(download(), deps)).toMatchObject({ status: 'renamed' });
+    expect(fake.read('A Study of Shells.pdf')).toBe('PDFBYTES');
+  });
+
+  it('분석 중 같은 크기의 다른 파일로 교체되면 이름을 바꾸지 않는다', async () => {
+    const { fake, deps, resolve } = setup();
+    fake.put('download.pdf', 'PDFBYTES');
+    resolve.mockImplementationOnce(async () => {
+      fake.put('download.pdf', 'REPLACED');
+      return resolved('Wrong');
+    });
+    expect(await autoFixDownload(download(), deps)).toMatchObject({ reason: 'not-in-folder' });
+    expect(fake.read('download.pdf')).toBe('REPLACED');
+  });
+
   it('같은 이름이 있으면 덮어쓰지 않고 (2)', async () => {
     const { fake, deps } = setup();
     fake.put('download.pdf', 'PDFBYTES');

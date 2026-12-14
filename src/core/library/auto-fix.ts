@@ -204,12 +204,13 @@ export async function autoFixDownload(
   if (access !== 'granted') return skip('permission');
   const root = folder.handle as DirLike;
   // 맨 위에서 디스크 이름 그대로, 크기까지 같은 파일만(같은 이름의 다른 파일을 고치지 않는다)
-  let found: FileLike | undefined;
+  let found: File | undefined;
   try {
     const match = (await listEntries(root)).find(([name, handle]) => name === file && handle.kind === 'file');
     if (match) {
       const handle = match[1] as FileLike;
-      if ((await handle.getFile()).size === download.fileSize) found = handle;
+      const snapshot = await handle.getFile();
+      if (snapshot.size === download.fileSize) found = snapshot;
     }
   } catch {
     return skip('permission');
@@ -224,6 +225,18 @@ export async function autoFixDownload(
   const naming = await deps.naming();
   const desired = proposeName(outcome.fields, file, naming);
   if (!desired || nameKey(desired) === nameKey(file)) return entry('unchanged');
+
+  // 서지를 찾는 동안 사용자가 폴더를 바꾸거나 같은 이름의 파일을 교체했을 수 있다.
+  const latest = await deps.loadFolder().catch(() => null);
+  if (!latest || latest.pickedAt !== folder.pickedAt || (await deps.readiness(latest)) !== 'ready') return skip('off');
+  if ((await root.queryPermission({ mode: 'readwrite' }).catch(() => 'denied')) !== 'granted')
+    return skip('permission');
+  const current = await root
+    .getFileHandle(file)
+    .then((handle) => handle.getFile())
+    .catch(() => null);
+  if (!current || current.size !== found.size || current.lastModified !== found.lastModified)
+    return skip('not-in-folder');
 
   const runId = `auto-${download.id}-${now()}`;
   const record = { runId, pickedAt: folder.pickedAt, dir: [], from: file, to: desired, at: now() };

@@ -95,7 +95,9 @@ export async function renameEntry(
   if (typeof file.move === 'function') {
     const target = uniqueName(desired, takenBy(destEntries, self), limits);
     try {
-      await (to ? file.move(dest, target) : file.move(target));
+      // Chrome은 사용자 동작이 없는 자동 보정에서 move(이름)을 거절한다.
+      // 같은 폴더 안에서도 쓰기 권한을 받은 목적지 핸들을 명시한다.
+      await file.move(dest, target);
       const name = await landed(dir, dest, current, target);
       return name ? success(name, target, 'move') : fail('error');
     } catch (error) {

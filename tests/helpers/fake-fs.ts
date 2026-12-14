@@ -34,6 +34,8 @@ interface DirNode {
 export interface FakeFsHooks {
   /** move()가 없는 크롬처럼 */
   noMove?: boolean;
+  /** Chrome 백그라운드에서는 move(이름)만으로는 목적지 쓰기 권한을 확인할 수 없다. */
+  requireMoveDirectory?: boolean;
   /** move를 이 오류로 실패시킨다(이름 → 오류) */
   moveError?: (from: string, to: string) => Error | null;
   /** removeEntry를 실패시킨다(다른 프로그램이 연 파일) */
@@ -118,6 +120,7 @@ export function createFakeFs(hooks: FakeFsHooks = {}) {
     };
     if (!hooks.noMove)
       handle.move = async (nameOrDir: string | FakeDir, name?: string) => {
+        if (hooks.requireMoveDirectory && typeof nameOrDir === 'string') throw domError('NotAllowedError');
         const to = typeof nameOrDir === 'string' ? nameOrDir : (name as string);
         const destNode = typeof nameOrDir === 'string' ? dir : nodeOf.get(nameOrDir);
         if (!destNode) throw domError('TypeMismatchError');

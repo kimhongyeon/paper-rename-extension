@@ -13,6 +13,7 @@ export interface LlmConfig {
   compatibleBaseUrl?: string;
   /** 자동 실행에 외부 모델을 쓸지(기본 꺼짐, 과금) */
   autoEnrichExternal: boolean;
+  preferExternal: boolean;
   /** 키 보관소 자동 잠금(분, 5.8). 0이면 끔. 저장된 값이 없으면 기본 60분(잠금이 풀린 채 오래 남지 않게) */
   autoLockMinutes: number;
 }
@@ -21,6 +22,7 @@ export const DEFAULT_LLM_CONFIG: LlmConfig = {
   activeExternal: null,
   models: {},
   autoEnrichExternal: false,
+  preferExternal: false,
   autoLockMinutes: 60,
 };
 
@@ -48,6 +50,7 @@ export function parseLlmConfig(value: unknown): LlmConfig {
       ? { compatibleBaseUrl: raw.compatibleBaseUrl }
       : {}),
     autoEnrichExternal: raw.autoEnrichExternal === true,
+    preferExternal: raw.preferExternal === true,
     autoLockMinutes:
       Number.isInteger(minutes) && minutes >= 0 && minutes <= AUTO_LOCK_MAX_MINUTES
         ? minutes

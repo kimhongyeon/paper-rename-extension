@@ -152,6 +152,19 @@ describe('startBackground', () => {
     expect(suggest).toHaveBeenCalledWith({ filename: '논문.pdf', conflictAction: 'uniquify' });
   });
 
+  it('끄기로 한 사이트에서는 서지 판정과 다운로드 후 자동 보정 모두 건너뛴다', async () => {
+    const { api, listeners } = fakeApi();
+    const paper = side(PAPER),
+      report = side(REPORT);
+    const route = vi.fn(),
+      suggest = vi.fn();
+    startBackground(api, { paper, report }, { skip: async () => true, route, onChanged: vi.fn() });
+    listeners.determining!({ url: 'https://www.riss.kr/x.pdf' }, suggest);
+    await vi.waitFor(() => expect(suggest).toHaveBeenCalledWith(undefined));
+    expect(paper.decide).not.toHaveBeenCalled();
+    expect(report.decide).not.toHaveBeenCalled();
+    expect(route).not.toHaveBeenCalled();
+  });
   it('6.9: 이름을 정한 뒤 hooks.route가 마지막 제안을 정하고, 다운로드 변화는 hooks.onChanged로 간다', async () => {
     const { api, listeners } = fakeApi();
     let changed: ((delta: { id: number; state?: { current?: string } }) => void) | undefined;

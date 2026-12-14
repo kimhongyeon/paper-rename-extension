@@ -8,13 +8,14 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function run(html: string, url: string): Loose[] {
+function run(html: string, url: string, disabledBuiltinSites: string[] = []): Loose[] {
   (window as unknown as { happyDOM: { setURL(url: string): void } }).happyDOM.setURL(url);
   const parsed = new DOMParser().parseFromString(html, 'text/html');
   document.head.replaceChildren(...[...parsed.head.childNodes].map((node) => document.importNode(node, true)));
   document.body.replaceChildren(...[...parsed.body.childNodes].map((node) => document.importNode(node, true)));
   const messages: Loose[] = [];
   vi.stubGlobal('chrome', {
+    storage: { sync: { get: (_keys: string[], cb: (items: unknown) => void) => cb({ disabledBuiltinSites }) } },
     runtime: {
       id: 'ext',
       sendMessage(message: Loose, cb?: () => void) {
@@ -44,6 +45,11 @@ describe('자동 실행 글 넘기기', () => {
     expect(sent[0].text).toContain('백제 한성기 몽촌토성의 축조 목적과 기능');
   });
 
+  it('이 사이트에서 끄면 자동 추정을 요청하지 않는다', () => {
+    const html = '<html><head><title>KCI</title></head><body><p>학술 논문 자료</p></body></html>';
+    expect(run(html, KCI, ['kci'])).toHaveLength(0);
+    expect(run(html, KCI, ['riss'])).toHaveLength(1);
+  });
   it('제목과 저자를 다 읽은 페이지는 넘기지 않는다', () => {
     const html = `<html><head><title>논문</title><meta name="citation_title" content="고려 청자 상감 기법"><meta name="citation_author" content="정해인"><meta name="citation_publication_date" content="2023"><meta name="citation_journal_title" content="미술사학연구"></head><body><p>본문</p></body></html>`;
     expect(run(html, KCI)).toHaveLength(0);

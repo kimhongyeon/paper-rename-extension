@@ -30,8 +30,8 @@ describe('enabledFrom', () => {
   });
 });
 
-it('gateKeys·touchesGate: 통합 설정과 그 기능의 옛 키만 본다', () => {
-  expect(gateKeys('paper')).toEqual(['settings', 'paperRenameSettings']);
+it('gateKeys·touchesGate: 통합 설정과 사이트별 설정, 해당 기능의 옛 키를 본다', () => {
+  expect(gateKeys('paper')).toEqual(['settings', 'paperRenameSettings', 'disabledBuiltinSites']);
   expect(touchesGate({ settings: {} }, 'report')).toBe(true);
   expect(touchesGate({ paperRenameSettings: {} }, 'report')).toBe(false);
   expect(touchesGate({ archReportSettings: {} }, 'report')).toBe(true);

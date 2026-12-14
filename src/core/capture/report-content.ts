@@ -23,6 +23,7 @@ import { REPORT_SOURCES } from '../config/sources';
 import { REPORT_TIMING } from '../config/timing';
 import * as extractors from '../extract/report/page-extractors';
 import { deriveAttachmentTitle, withDerivedContext } from '../format/report-context';
+import { frameDisabled } from '../sites/site-preferences';
 import { enabledFrom, gateKeys, touchesGate } from '../config/enabled-gate';
 import type { ChromeApi } from '../browser/chrome-api';
 
@@ -133,7 +134,7 @@ export function startReportContent() {
 
   // 3.10: 통합 설정의 enabled.report(없으면 옛 키)를 본다(core/config/enabled-gate).
   function applyStoredSettings(items: Record<string, unknown> | undefined) {
-    extensionEnabled = enabledFrom(items, 'report');
+    extensionEnabled = enabledFrom(items, 'report') && !frameDisabled(items);
   }
 
   function loadExtensionSettings(callback?: () => void) {

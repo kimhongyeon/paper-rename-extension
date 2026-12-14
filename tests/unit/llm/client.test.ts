@@ -39,7 +39,7 @@ describe('chooseProvider(11.3 규칙)', () => {
     string | null,
   ];
   const cases: Row[] = [
-    ['사용자 실행: 외부가 있으면 외부', { trigger: 'user' }, B, E, false, 'external', null],
+    ['사용자 실행: 내장 우선, 지원하지 않는 언어만 외부로', { trigger: 'user' }, B, E, false, 'builtin', 'external'],
     ['사용자 실행: 외부가 잠겼으면 내장', { trigger: 'user' }, B, Elocked, false, 'builtin', null],
     ['사용자 실행: 외부가 없으면 내장', { trigger: 'user' }, B, undefined, false, 'builtin', null],
     [
@@ -209,10 +209,44 @@ describe('createLlmClient', () => {
     ).toEqual({ ok: false, reason: 'aborted' });
   });
 
+  it('외부 우선은 상태와 수동 실행에 반영하고 자동 실행은 전송 동의를 별도로 확인한다', async () => {
+    const builtin = fakeProvider({ replies: ['{"title":"내장"}'] });
+    const external = fakeProvider({ kind: 'external', replies: ['{"title":"외부"}'] });
+    let allow = false;
+    const client = createLlmClient({
+      providers: { builtin, external },
+      preferExternal: () => true,
+      autoExternal: () => allow,
+    });
+    expect(await client.status()).toMatchObject({ provider: 'openai' });
+    expect(await client.generateObject(request())).toMatchObject({ provider: 'openai' });
+    expect(await client.generateObject(request({ trigger: 'auto' }))).toMatchObject({ provider: 'chrome-builtin' });
+    allow = true;
+    expect(await client.generateObject(request({ trigger: 'auto' }))).toMatchObject({ provider: 'openai' });
+    expect(external.calls).toHaveLength(2);
+  });
+  it('수동 요청도 내장 우선이며 잘못된 답을 외부에 보내지 않는다', async () => {
+    const builtin = fakeProvider({ replies: ['{"title":"내장"}', 'bad', 'bad'] });
+    const external = fakeProvider({ kind: 'external', replies: ['{"title":"외부"}'] });
+    const client = createLlmClient({ providers: { builtin, external } });
+    expect(await client.status()).toMatchObject({ provider: 'chrome-builtin', externalAvailable: true });
+    expect(await client.generateObject(request())).toMatchObject({ ok: true, provider: 'chrome-builtin' });
+    expect(await client.generateObject(request())).toEqual({ ok: false, reason: 'invalid-output' });
+    expect(external.calls).toHaveLength(0);
+    expect(await client.generateObject(request({ prefer: 'external' }))).toMatchObject({
+      ok: true,
+      provider: 'openai',
+    });
+  });
   it('내장이 한국어를 거부하면 사용자 실행은 외부로 넘긴다, 자동 실행은 넘기지 않는다', async () => {
     const builtin = fakeProvider({ replies: [unsupportedLanguage()] });
     const external = fakeProvider({ kind: 'external', available: true, replies: ['{"title":"외부"}'] });
-    // 사용자 실행은 외부가 먼저라 내장을 부르지 않는다. 외부 실패를 흉내 내지 않고 순서를 보려고 외부가 잠긴 경우와 나눠 본다.
+    const manual = createLlmClient({ providers: { builtin, external } });
+    expect(await manual.generateObject(request())).toMatchObject({ ok: true, provider: 'openai' });
+    expect(builtin.calls).toHaveLength(1);
+    expect(external.calls).toHaveLength(1);
+    builtin.calls.length = 0;
+
     const autoWithBoost = createLlmClient({ providers: { builtin, external }, autoExternal: () => true });
     expect(await autoWithBoost.generateObject(request({ trigger: 'auto' }))).toEqual({
       ok: true,

@@ -73,6 +73,7 @@ export function AiPanel({ api = browserAiApi }: { api?: AiApi }) {
     pw2: useId(),
     unlock: useId(),
   };
+  const [unsupported, setUnsupported] = useState(false);
   const [state, setState] = useState<AiState | null>(null);
   const [provider, setProvider] = useState<VaultProvider | ''>('');
   const [model, setModel] = useState('');
@@ -185,14 +186,29 @@ export function AiPanel({ api = browserAiApi }: { api?: AiApi }) {
     );
   };
 
-  return (
-    <div className="flex flex-col gap-6">
-      <BuiltinModelSection />
-
+  const externalSettings = (
+    <div className="mt-4 flex flex-col gap-6">
       <section className="flex flex-col gap-3" aria-labelledby={`${ids.provider}-title`}>
         <h2 id={`${ids.provider}-title`} className="text-sm font-semibold text-text">
           {t('options.ai.externalTitle')}
         </h2>
+        <label className="flex items-start gap-2 text-sm text-text">
+          <input
+            type="checkbox"
+            disabled={busy || !state}
+            checked={Boolean(state?.config.preferExternal)}
+            onChange={(event) => {
+              const preferExternal = event.target.checked;
+              void run(() => api.saveConfig({ preferExternal }), t('options.ai.saved'));
+            }}
+          />
+          <span>
+            {t('options.ai.preferExternal')}
+            <span className="block text-xs text-text-muted">
+              {state?.config.preferExternal ? t('options.ai.priorityExternal') : t('options.ai.priority')}
+            </span>
+          </span>
+        </label>
         <p className="text-xs text-text-muted">{t('options.ai.dedicatedKey')}</p>
         <label htmlFor={ids.provider} className="flex flex-col gap-1 text-sm text-text">
           {t('options.ai.provider')}
@@ -459,6 +475,19 @@ export function AiPanel({ api = browserAiApi }: { api?: AiApi }) {
           <li>{t('options.ai.sendAuto')}</li>
         </ul>
       </section>
+    </div>
+  );
+
+  return (
+    <div className="flex flex-col gap-6">
+      <BuiltinModelSection onUnsupported={setUnsupported} />
+      <details
+        open={unsupported || Boolean(vault?.exists || state?.config.activeExternal || state?.config.preferExternal)}
+        className="rounded-lg border border-border p-3"
+      >
+        <summary className="cursor-pointer text-sm font-semibold text-text">{t('options.ai.externalSettings')}</summary>
+        {externalSettings}
+      </details>
     </div>
   );
 }

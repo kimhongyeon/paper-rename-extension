@@ -170,6 +170,7 @@ describe('연결 설정 저장(5.10)', () => {
         model: { provider: 'openai_compatible', id: 'llama3' },
         compatibleBaseUrl: 'http://localhost:11434/v1',
         autoEnrichExternal: true,
+        preferExternal: true,
       }),
     ).toEqual({ ok: true });
     const status = await send(w, { type: 'llm-vault-status' });
@@ -178,6 +179,7 @@ describe('연결 설정 저장(5.10)', () => {
       models: { openai_compatible: 'llama3' },
       compatibleBaseUrl: 'http://localhost:11434/v1',
       autoEnrichExternal: true,
+      preferExternal: true,
       autoLockMinutes: 15,
     });
     expect(await send(w, { type: 'llm-vault-save-config', compatibleBaseUrl: 'http://evil.example/v1' })).toEqual({

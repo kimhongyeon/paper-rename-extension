@@ -17,6 +17,7 @@ import { LLM_MESSAGES, LLM_PAGE_TEXT_MAX_CHARS, PAPER_MESSAGES } from '../messag
 import { PAPER_SOURCES } from '../config/sources';
 import { isAcademicSite, isKnownAcademicSite, looksLikeReportSite, sameUrl } from '../sites/site-policy';
 import { paperFilenameFromUrl } from '../format/file-name-parts';
+import { frameDisabled } from '../sites/site-preferences';
 import { enabledFrom, gateKeys, touchesGate } from '../config/enabled-gate';
 import { extractPaperMetadata } from '../extract/paper-document';
 import { blankMetadata, type PaperMetadata as FullPaperMetadata } from '../extract/paper-metadata';
@@ -68,9 +69,16 @@ export function startPaperContent() {
   const waitingForSettings: Array<() => void> = [];
   // 3.10: 통합 설정의 enabled.paper(없으면 옛 키)를 본다(core/config/enabled-gate).
   function applyPaperSettings(items: Record<string, unknown> | undefined) {
-    paperEnabled = enabledFrom(items, 'paper');
+    const wasDisabled = paperEnabled === false;
+    paperEnabled = enabledFrom(items, 'paper') && !frameDisabled(items);
     const queued = waitingForSettings.splice(0);
     if (paperEnabled) queued.forEach((fn) => fn());
+    if (wasDisabled && paperEnabled) {
+      initialFingerprint = '';
+      if (isAcademicSite(pageUrl())) loadUserAdapter(sendInitialContext);
+      sendInitialContext();
+      requestAutoExtract();
+    }
   }
   function whenPaperEnabled(fn: () => void) {
     if (paperEnabled === null) {
@@ -719,7 +727,7 @@ export function startPaperContent() {
 
   let initialFingerprint = '';
   function sendInitialContext() {
-    if (paperEnabled === false || !activate()) {
+    if (!paperEnabled || !activate()) {
       return;
     }
     const metadata = getCurrentMetadata();
@@ -754,7 +762,7 @@ export function startPaperContent() {
   // LLM은 부르지 않는다(백그라운드가 사이트·화면 종류를 다시 보고 내장 모델로만 돌린다). 페이지마다 한 번, 맨 위 프레임에서만.
   let autoExtractSentFor = '';
   function requestAutoExtract() {
-    if (paperEnabled === false || !activate() || window.top !== window || !canUseRuntimeMessaging()) return;
+    if (!paperEnabled || !activate() || window.top !== window || !canUseRuntimeMessaging()) return;
     const metadata = getCurrentMetadata();
     const url = pageUrl();
     const hasAuthors = Array.isArray(metadata.authors) && metadata.authors.length > 0;
@@ -801,8 +809,8 @@ export function startPaperContent() {
 
   whenPaperEnabled(() => {
     if (isAcademicSite(pageUrl())) loadUserAdapter();
+    if (activate()) getCurrentMetadata();
   });
-  if (activate()) getCurrentMetadata();
   [500, 1500, 4000].forEach((delay) => setTimeout(sendInitialContext, delay));
   setTimeout(requestAutoExtract, 1500);
 }

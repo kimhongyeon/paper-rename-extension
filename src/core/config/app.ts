@@ -7,8 +7,9 @@ export const APP_NAMES = {
 } as const;
 export const APP_NAME = APP_NAMES.ko;
 
-/** 툴바 배지(PLAN.md 6.13). 논문·보고서 기능이 둘 다 꺼졌을 때만 OFF로 표시한다. */
+/** 툴바 배지(PLAN.md 6.13). 논문·보고서 기능이 둘 다 꺼지면 기본 배지가 OFF이고 사이트별 배지는 탭마다 따로 정한다. */
 export const ACTION_STATE = {
+  ON_BADGE_COLOR: '#14764a',
   OFF_BADGE_TEXT: 'OFF',
   OFF_BADGE_COLOR: '#5f6368',
 } as const;

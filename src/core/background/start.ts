@@ -146,6 +146,7 @@ export function needsAllowedSites(item: DownloadItemLike): boolean {
 
 /** 6.9: 이름 정하기 뒤(정하지 못한 PDF를 저장 폴더로)와 다운로드가 끝났을 때(자동 보정) */
 export interface DownloadHooks {
+  skip?(item: DownloadItemLike): Promise<boolean>;
   route(item: DownloadItemLike, suggestion: FilenameSuggestion | undefined): Promise<FilenameSuggestion | undefined>;
   onChanged(delta: { id: number; state?: { current?: string } }): unknown;
 }
@@ -158,8 +159,12 @@ export function startBackground(api: ExtensionApi, sides: Sides, hooks?: Downloa
       ? waitForAllowedSites(allowedSitesReady, ALLOWED_SITES_WAIT_MS)
       : Promise.resolve();
     ready
-      .then(() => decideFilename(item, sides))
-      .then((suggestion) => (hooks ? hooks.route(item, suggestion).catch(() => suggestion) : suggestion))
+      .then(async () => {
+        if (await hooks?.skip?.(item)) return undefined;
+        const suggestion = await decideFilename(item, sides);
+        return hooks ? hooks.route(item, suggestion).catch(() => suggestion) : suggestion;
+      })
+      .catch(() => undefined)
       .then((suggestion) => {
         try {
           suggest(suggestion);

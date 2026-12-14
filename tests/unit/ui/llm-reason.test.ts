@@ -23,9 +23,9 @@ const REASONS: LlmRunReason[] = [
 afterEach(() => useUiLanguage('ko'));
 
 describe('llmReasonMessage', () => {
-  it('한국어 거부는 외부 모델 연결을 안내한다(11.4.1)', () => {
+  it('지원하지 않는 언어는 업데이트를 안내한다(11.4.1)', () => {
     expect(llmReasonMessage('unsupported-language')).toBe(
-      '내장 AI 모델이 아직 한국어를 지원하지 않습니다. 외부 AI 모델을 연결하면 사용할 수 있습니다.',
+      '이 기기의 내장 AI 모델이 입력 언어를 지원하지 않습니다. 크롬 업데이트를 확인해 주세요.',
     );
   });
 

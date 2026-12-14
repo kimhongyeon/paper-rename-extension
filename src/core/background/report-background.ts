@@ -52,6 +52,7 @@ function withReportSettings(partial: unknown): ReportSettings {
 }
 
 interface CreateReportBackgroundOptions {
+  siteDisabled?: (url: unknown) => boolean;
   onEnabledChange?: (enabled: boolean) => void;
 }
 type DownloadItemLike = ZipItemLike & { byExtensionId?: string; byExtensionName?: string };
@@ -586,7 +587,7 @@ export function createReportBackground(options: CreateReportBackgroundOptions = 
       }
 
       const entry = chooseContextEntry(downloadItem);
-      if (!entry || !entry.context) {
+      if (!entry || !entry.context || options.siteDisabled?.(entry.context.pageUrl)) {
         safeSuggest();
         return;
       }

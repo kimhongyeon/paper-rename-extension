@@ -122,6 +122,7 @@ interface DiagnosticInput {
   [key: string]: unknown;
 }
 interface CreatePaperBackgroundOptions {
+  siteDisabled?: (url: unknown) => boolean;
   onEnabledChange?: (enabled: boolean) => void;
 }
 
@@ -1244,7 +1245,13 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
               downloadItem,
               (entry) => {
                 if (finished) return;
-                if (settingsCache.enabled === false || !entry || !entry.context || !entry.context.metadata) {
+                if (
+                  settingsCache.enabled === false ||
+                  !entry ||
+                  !entry.context ||
+                  !entry.context.metadata ||
+                  options.siteDisabled?.(entry.context.pageUrl)
+                ) {
                   recordDownloadDiagnostic({ status: 'no-context', reason: 'no-matching-metadata', downloadItem });
                   done();
                   return;

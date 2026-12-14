@@ -117,7 +117,9 @@ popup:
     checking: 확인하는 중…
     currentTab: 현재 탭
     unsupported: 웹 페이지가 아니라 이 탭에서는 쓸 수 없습니다.
-    registered: 기본으로 지원하는 사이트입니다. 따로 허용하지 않아도 자동으로 이름을 바꿉니다.
+    registered: 기본 지원 사이트입니다. 사이트 스위치와 논문·보고서 중 해당 기능이 모두 켜져야 자동으로 동작합니다.
+    autoSite: '{domain} 자동 이름 바꾸기'
+    defaults: 기본 지원 사이트 관리
     allowedHere: '허용한 {kind}입니다({origin}). 자동으로 이름을 바꿉니다.'
     removeAllow: 허용 해제
     otherDevice: '다른 기기에서 허용한 {kind}입니다. 이 기기에서도 허용해야 동작합니다.'
@@ -214,7 +216,7 @@ options:
       noticeCrossref: 'PDF에 DOI가 있으면 DOI만 api.crossref.org로 보냅니다(일반 탭에서 Crossref를 켰기 때문).'
       noticeNoCrossref: 'Crossref는 일반 탭에서 꺼져 있어 쓰지 않습니다.'
       noticeBuiltin: 서지를 못 찾으면 이 기기의 내장 AI 모델이 PDF 앞 두 쪽 글을 읽습니다(스캔본은 읽지 못합니다).
-      noticeExternal: "서지를 못 찾으면 PDF 앞 두 쪽 글(스캔본은 첫 쪽 그림)을 {provider}로 보냅니다(AI 탭의 '제목·저자를 읽지 못한 논문 페이지를 외부 AI 모델로 자동 보강하기'가 켜져 있기 때문, 사용 한도가 걸립니다)."
+      noticeExternal: "외부 모델 우선이거나 내장 모델을 쓸 수 없으면 PDF 앞 두 쪽 글(스캔본은 첫 쪽 그림)을 {provider}로 보냅니다(AI 탭의 '제목·저자를 읽지 못한 논문 페이지를 외부 AI 모델로 자동 보강하기'가 켜져 있기 때문, 사용 한도가 걸립니다)."
       downloadList: 이름을 바꾸면 크롬 다운로드 목록에서 그 항목은 "삭제됨"(파일 없음)으로 보입니다. 파일은 고른 폴더에 새 이름으로 있습니다.
       toggle: 다운로드 후 자동 보정 켜기
       notReady:
@@ -241,7 +243,7 @@ options:
       title: 이름 바꾸기
       intro: '폴더와 하위 폴더(4단계까지)의 PDF에서 서지를 찾아, 다운로드와 같은 양식으로 새 이름을 짓습니다. 연도·자료 유형 폴더(예: 2024, 논문)가 있으면 맞는 폴더로 옮기기를 제안합니다. 파일을 지우거나 덮어쓰지 않습니다.'
       noticeBuiltin: '분석하면 DOI가 있는 파일은 DOI만 api.crossref.org로 보내 서지를 가져옵니다(허락한 경우). 서지를 못 찾은 파일은 이 기기의 내장 AI 모델이 PDF 앞 두 쪽 글을 읽습니다. 스캔본은 외부 AI 모델이 있어야 읽습니다.'
-      noticeExternal: '분석하면 DOI가 있는 파일은 DOI만 api.crossref.org로 보내 서지를 가져옵니다(허락한 경우). 서지를 못 찾은 파일은 PDF 앞 두 쪽 글이, 스캔본은 첫 쪽 그림이 외부 AI 모델({provider})로 전송됩니다.'
+      noticeExternal: '분석하면 DOI가 있는 파일은 DOI만 api.crossref.org로 보내 서지를 가져옵니다(허락한 경우). 외부 모델 우선이거나 내장 모델을 쓸 수 없을 때는 PDF 앞 두 쪽 글이, 스캔본은 첫 쪽 그림이 외부 AI 모델({provider})로 전송됩니다.'
       provider:
         openai: OpenAI
         anthropic: Anthropic
@@ -285,7 +287,7 @@ options:
         button: 주제 폴더로 분류(AI)
         unlock: 잠금 풀고 이어서 분류
         noticeBuiltin: '이 기기의 내장 AI 모델이 주제 폴더 경로·폴더마다 PDF 이름 몇 개와 논문 제목·학술지·연도를 읽고, 맞는 주제 폴더를 제안합니다. 주제 폴더에 이미 있는 파일은 묻지 않습니다.'
-        noticeExternal: '누르면 주제 폴더 경로·폴더마다 PDF 이름 몇 개와 논문 제목·학술지·연도가 외부 AI 모델({provider})로 전송되고, 맞는 주제 폴더를 제안합니다(파일 20개마다 호출 한 번). 주제 폴더에 이미 있는 파일은 묻지 않습니다.'
+        noticeExternal: '외부 모델 우선이거나 내장 모델을 쓸 수 없을 때는 주제 폴더 경로·폴더마다 PDF 이름 몇 개와 논문 제목·학술지·연도가 외부 AI 모델({provider})로 전송되고, 맞는 주제 폴더를 제안합니다(파일 20개마다 호출 한 번). 주제 폴더에 이미 있는 파일은 묻지 않습니다.'
         none: 주제 폴더(연도·자료 유형이 아닌 이름의 폴더)가 있으면 AI로 주제 폴더를 제안할 수 있습니다.
         progress: '주제 분류 중… {done} / {total}'
         done: '{count}개 파일에 주제 폴더를 제안했습니다. 미리 고르지 않았으니 줄마다 확인하고 고르세요.'
@@ -371,6 +373,10 @@ options:
           journal: 기록을 지우지 못해 멈췄습니다.
           aborted: 멈췄습니다. 나머지는 되돌리지 않았습니다.
   ai:
+    externalSettings: 외부 AI 설정 (선택 사항)
+    preferExternal: 외부 모델 우선
+    priorityExternal: 연결한 외부 모델을 먼저 사용하며 요금이 발생할 수 있습니다. 연결이 없거나 잠겨 있으면 내장 모델을 사용합니다. 자동 전송은 아래 자동 보강까지 켜야 합니다.
+    priority: 내장 모델을 먼저 사용합니다. 직접 외부 재시도를 선택하거나 내장 모델로 처리할 수 없는 경우에만 연결한 외부 모델로 보냅니다. 스캔본의 글자 인식은 외부 모델이 필요합니다.
     externalTitle: 외부 AI 모델 연결
     dedicatedKey: 사용 한도를 걸어 둔 이 확장 전용 API 키를 새로 발급해 쓰세요. 키는 이 기기 안에 잠금 암호로 암호화해 두고, 고른 제공자 주소로만 보냅니다.
     provider: 제공자
@@ -506,14 +512,18 @@ options:
     aiTitle: 크롬 내장 AI 모델
     aiChecking: 확인하는 중…
     aiNoApi: 이 크롬에서는 내장 AI 모델을 쓸 수 없습니다(크롬 138 이상이 필요합니다).
-    aiUnavailable: 이 기기에서는 내장 AI 모델을 쓸 수 없습니다. 외부 AI 모델을 연결하면 AI 기능을 쓸 수 있습니다.
+    aiUnavailable: 이 기기에서는 내장 AI 모델을 쓸 수 없습니다.
+    aiRecommended: 대부분의 서지 추출에는 크롬 내장 모델을 권장합니다. API 키 없이 이 기기에서 처리하며 문서 내용을 외부로 보내지 않습니다.
+    aiFallback: 먼저 크롬을 업데이트하고 기기의 여유 공간을 확인하세요. 그래도 내장 모델을 쓸 수 없으면 아래에서 외부 AI를 연결할 수 있습니다.
+    aiCheckFailed: 내장 모델 상태를 확인하지 못했습니다. 잠시 후 AI 탭을 다시 열어 주세요.
+    aiOpenSettings: AI 설정 열기
     aiDownloadable: 내장 AI 모델을 아직 내려받지 않았습니다.
     aiDownloadSettings: 내장 모델 다운로드 설정 열기
     aiDownloadButton: 모델 내려받기
     aiDownloading: '모델을 내려받는 중입니다({percent}%).'
     aiAvailable: 내장 AI 모델을 쓸 수 있습니다.
     aiDownloadFailed: 내려받지 못했습니다. 잠시 뒤 다시 시도해 주세요.
-    aiHint: 모델은 기기 안에서만 돌며 내용을 밖으로 보내지 않습니다. 처음 한 번 수 GB를 내려받고, 크롬 프로필이 있는 디스크에 22GB 이상 여유가 있어야 합니다.
+    aiHint: 처음 한 번 수 GB를 내려받고, 크롬 프로필이 있는 디스크에 22GB 이상 여유가 있어야 합니다.
   presets:
     saved: 저장했습니다.
     deleted: 지웠습니다.
@@ -628,7 +638,7 @@ options:
 llm:
   reason:
     unsupported: 이 기기나 크롬에서는 내장 AI 모델을 쓸 수 없습니다.
-    unsupportedLanguage: 내장 AI 모델이 아직 한국어를 지원하지 않습니다. 외부 AI 모델을 연결하면 사용할 수 있습니다.
+    unsupportedLanguage: 이 기기의 내장 AI 모델이 입력 언어를 지원하지 않습니다. 크롬 업데이트를 확인해 주세요.
     needsDownload: 내장 AI 모델을 먼저 내려받아야 합니다(설정의 AI 탭).
     downloading: 내장 AI 모델을 내려받는 중입니다. 끝나면 다시 시도해 주세요.
     locked: 외부 AI 모델의 키 보관소가 잠겨 있습니다. 잠금을 풀고 다시 시도해 주세요.

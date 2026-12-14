@@ -297,6 +297,10 @@ export function guardMessage(message: unknown, sender: SenderLike, runtimeId: st
           return { ok: false, reason: 'bad-payload' };
         out.compatibleBaseUrl = compatibleBaseUrl;
       }
+      if (message.preferExternal !== undefined) {
+        if (typeof message.preferExternal !== 'boolean') return { ok: false, reason: 'bad-payload' };
+        out.preferExternal = message.preferExternal;
+      }
       if (autoEnrichExternal !== undefined) {
         if (typeof autoEnrichExternal !== 'boolean') return { ok: false, reason: 'bad-payload' };
         out.autoEnrichExternal = autoEnrichExternal;

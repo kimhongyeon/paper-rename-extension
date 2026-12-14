@@ -73,7 +73,7 @@ export type ProviderChoice =
 
 /**
  * 제공자 고르기(11.3). 순수 함수라 표로 시험한다.
- * - 사용자가 누른 실행: 외부를 쓸 수 있으면(설정되고 잠금이 풀림) 외부, 아니면 내장.
+ * - 사용자가 누른 실행도 내장 우선. 내장을 쓸 수 없고 외부 연결이 준비된 경우에만 외부로 넘긴다.
  * - 자동 실행: 내장. "외부 모델 자동 보강"(autoExternal)을 켰을 때만 외부를 쓸 수 있다.
  * - prefer 'external': 외부만. 없으면 not-configured, 잠겨 있으면 그 이유.
  * - 내장이 unsupported-language를 내면 외부를 쓸 수 있을 때 외부로(자동 실행은 위 규칙대로).
@@ -83,6 +83,7 @@ export function chooseProvider(
   builtin: Candidate | undefined,
   external: Candidate | undefined,
   autoExternal: boolean,
+  preferExternal = false,
 ): ProviderChoice {
   const externalAllowed = request.trigger === 'user' || autoExternal;
   const externalReady = external && external.status.available ? external : undefined;
@@ -93,7 +94,8 @@ export function chooseProvider(
     if (!externalAllowed) return { ok: false, reason: 'not-configured' };
     return { ok: true, primary: externalReady };
   }
-  if (request.trigger === 'user' && externalReady) return { ok: true, primary: externalReady };
+  // 외부 우선은 자동 전송 동의를 대신하지 않는다. 명시적인 외부 재시도와 달리 잠기면 내장을 쓴다.
+  if (preferExternal && externalAllowed && externalReady) return { ok: true, primary: externalReady };
   if (builtinReady) {
     const fallback = externalAllowed ? externalReady : undefined;
     return fallback
@@ -109,6 +111,7 @@ export interface LlmClientOptions {
   providers: { builtin?: LlmProvider; external?: LlmProvider };
   /** "외부 모델 자동 보강"(설정, 기본 꺼짐. 5.10에서 저장한다) */
   autoExternal?: () => boolean | Promise<boolean>;
+  preferExternal?: () => boolean | Promise<boolean>;
 }
 
 async function statusOf(provider: LlmProvider | undefined): Promise<Candidate | undefined> {
@@ -181,7 +184,7 @@ export function createLlmClient(options: LlmClientOptions): LlmClient {
   return {
     async status() {
       const { builtin, external } = await candidates();
-      const choice = chooseProvider({ trigger: 'user' }, builtin, external, false);
+      const choice = chooseProvider({ trigger: 'user' }, builtin, external, false, await options.preferExternal?.());
       const externalAvailable = Boolean(external?.status.available);
       if (!choice.ok)
         return {
@@ -202,7 +205,7 @@ export function createLlmClient(options: LlmClientOptions): LlmClient {
     async generateObject<T>(req: LlmRequest<T>): Promise<LlmResult<T>> {
       if (req.signal?.aborted) return { ok: false, reason: 'aborted' };
       const { builtin, external } = await candidates();
-      const choice = chooseProvider(req, builtin, external, await autoExternal());
+      const choice = chooseProvider(req, builtin, external, await autoExternal(), await options.preferExternal?.());
       if (!choice.ok) return { ok: false, reason: choice.reason };
       const result = await runWith(choice.primary, req);
       if (!result.ok && result.reason === 'unsupported-language' && choice.onUnsupportedLanguage) {

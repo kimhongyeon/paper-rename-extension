@@ -69,6 +69,7 @@ function fakeApi(initial: Partial<VaultStatus> = {}, overrides: Partial<AiApi> =
       order.push('saveConfig');
       config = {
         ...config,
+        ...(typeof patch.preferExternal === 'boolean' ? { preferExternal: patch.preferExternal } : {}),
         ...(patch.activeExternal !== undefined ? { activeExternal: patch.activeExternal as never } : {}),
       };
       return { ok: true as const };
@@ -89,6 +90,22 @@ async function chooseOpenai() {
 }
 
 describe('AI 탭(5.10)', () => {
+  it('내장 모델 사용 가능 시 외부 연결을 접고 외부 우선만 선택할 수 있다', async () => {
+    vi.stubGlobal('LanguageModel', { availability: async () => 'available' });
+    try {
+      const { api } = fakeApi();
+      render(<AiPanel api={api} />);
+      await screen.findByText(/내장 모델을 권장/);
+      const summary = screen.getByText('외부 AI 설정 (선택 사항)');
+      expect(summary.closest('details')?.open).toBe(false);
+      await userEvent.click(summary);
+      await userEvent.click(screen.getByRole('checkbox', { name: /외부 모델 우선/ }));
+      expect(api.saveConfig).toHaveBeenCalledWith({ preferExternal: true });
+      await screen.findByText(/연결한 외부 모델을 먼저/);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
   it('처음 연결: 권한 요청이 맨 처음, 그다음 잠금 암호 설정 → 키 저장 → 설정 저장, 키 칸은 비우고 화면에 키가 없다', async () => {
     const { api, order } = fakeApi();
     render(<AiPanel api={api} />);

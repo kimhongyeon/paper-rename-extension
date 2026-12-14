@@ -11,6 +11,9 @@ import {
   type AllowedSiteKind,
 } from '../../core/sites/site-policy';
 import { proxyAllowHint, type ProxyAllowHint } from '../../core/sites/proxy-hint';
+import { builtinSite, disabledIds, DISABLED_SITES_KEY } from '../../core/sites/site-preferences';
+import { SITES, type SiteEntry } from '../../core/sites/registry';
+import { Switch } from './parts';
 import { Button } from '../components/Button';
 import { t } from '../i18n';
 import type { ActiveTab } from './api';
@@ -20,13 +23,16 @@ const kindLabel = (kind: AllowedSiteKind): string =>
   t(kind === 'proxy' ? 'popup.site.kindProxy' : 'popup.site.kindSite');
 
 interface SiteState {
+  disabled: string[];
   sites: AllowedSite[];
   granted: Map<string, boolean>;
   access: SiteAccess;
 }
 
 export async function readSiteState(tab: ActiveTab): Promise<SiteState> {
-  const items = await browser.storage.sync.get(ALLOWED_SITES_KEY).catch(() => ({}) as Record<string, unknown>);
+  const items = await browser.storage.sync
+    .get([ALLOWED_SITES_KEY, DISABLED_SITES_KEY])
+    .catch(() => ({}) as Record<string, unknown>);
   const sites = normalizeAllowedSites((items as Record<string, unknown>)[ALLOWED_SITES_KEY]);
   const entries = await Promise.all(
     sites.map(
@@ -38,7 +44,12 @@ export async function readSiteState(tab: ActiveTab): Promise<SiteState> {
     ),
   );
   const granted = new Map(entries);
-  return { sites, granted, access: siteAccessFor(tab.url, sites, (origin) => granted.get(origin) === true) };
+  return {
+    disabled: disabledIds(items),
+    sites,
+    granted,
+    access: siteAccessFor(tab.url, sites, (origin) => granted.get(origin) === true),
+  };
 }
 
 function hostOf(url: string | undefined): string {
@@ -66,9 +77,16 @@ export function SitePanel({
   onAccess?: (access: SiteAccess) => void;
   mode?: 'popup' | 'options';
 }) {
-  const [state, setState] = useState<SiteState | null>(null);
-  // 바뀐 뒤 다시 읽게 하는 표식
   const [version, setVersion] = useState(0);
+  const [siteError, setSiteError] = useState(false);
+  useEffect(() => {
+    const changed = (changes: Record<string, unknown>, area: string) => {
+      if (area === 'sync' && DISABLED_SITES_KEY in changes) setVersion((v) => v + 1);
+    };
+    browser.storage.onChanged.addListener(changed);
+    return () => browser.storage.onChanged.removeListener(changed);
+  }, []);
+  const [state, setState] = useState<SiteState | null>(null);
   const refresh = () => setVersion((value) => value + 1);
 
   useEffect(() => {
@@ -106,18 +124,58 @@ export function SitePanel({
   if (!state) return <p className="text-sm text-text-muted">{t('popup.site.checking')}</p>;
   const { access, sites, granted } = state;
   const host = hostOf(tab.url);
+  const current = builtinSite(
+    tab.url,
+    sites.filter((site) => granted.get(site.origin)),
+  );
+  const setEnabled = async (id: string, enabled: boolean) => {
+    setSiteError(false);
+    try {
+      const disabled = new Set(disabledIds(await browser.storage.sync.get(DISABLED_SITES_KEY)));
+      if (enabled) disabled.delete(id);
+      else disabled.add(id);
+      await browser.storage.sync.set({ [DISABLED_SITES_KEY]: [...disabled] });
+    } catch {
+      setSiteError(true);
+    }
+  };
+  const siteSwitch = (site: SiteEntry) => (
+    <Switch
+      key={site.id}
+      checked={!state.disabled.includes(site.id)}
+      label={t('popup.site.autoSite', { domain: site.domains[0] ?? site.id })}
+      onChange={(value) => void setEnabled(site.id, value)}
+    />
+  );
 
   return (
     <div className="flex flex-col gap-4 text-sm" aria-live="polite">
+      {siteError && (
+        <p role="alert" className="text-danger">
+          {t('common.saveFailed')}
+        </p>
+      )}
       {mode === 'options' ? (
-        <AddSiteForm onAllow={requestAllow} />
+        <>
+          <AddSiteForm onAllow={requestAllow} />
+          <details>
+            <summary className="cursor-pointer font-medium">{t('popup.site.defaults')}</summary>
+            <p className="my-2 text-xs text-text-muted">{t('popup.site.registered')}</p>
+            <div className="flex flex-col gap-3">{SITES.filter((site) => site.pages !== false).map(siteSwitch)}</div>
+          </details>
+        </>
       ) : (
         <section className="flex flex-col gap-2">
           <h2 className="font-medium text-text">
             {access.state === 'unsupported' || !host ? t('popup.site.currentTab') : host}
           </h2>
           {access.state === 'unsupported' ? <p className="text-text-muted">{t('popup.site.unsupported')}</p> : null}
-          {access.state === 'registered' ? <p className="text-text-muted">{t('popup.site.registered')}</p> : null}
+          {current ? (
+            <>
+              {siteSwitch(current)}
+              <p className="text-text-muted">{t('popup.site.registered')}</p>
+            </>
+          ) : null}
           {access.state === 'allowed' && access.entry ? (
             <>
               <p className="text-text-muted">

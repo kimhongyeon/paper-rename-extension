@@ -89,3 +89,14 @@ describe('옵션 사이트 탭: 학교 프록시 주소를 적을 때', () => {
     );
   });
 });
+
+it('기본 등록 사이트의 자동 동작만 껐다가 다시 켠다', async () => {
+  render(<SitePanel tab={{ id: 2, url: 'https://www.kci.go.kr/paper' }} />);
+  const toggle = await screen.findByRole('switch', { name: /kci.go.kr/ });
+  await userEvent.click(toggle);
+  await waitFor(() => expect(toggle.getAttribute('aria-checked')).toBe('false'));
+  expect(await browser.storage.sync.get('disabledBuiltinSites')).toMatchObject({ disabledBuiltinSites: ['kci'] });
+  await userEvent.click(toggle);
+  await waitFor(() => expect(toggle.getAttribute('aria-checked')).toBe('true'));
+  expect(fakePermissions().request).not.toHaveBeenCalled();
+});

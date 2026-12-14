@@ -20,6 +20,7 @@ export interface ConfigPatch {
   model?: { provider: VaultProvider; id: string };
   compatibleBaseUrl?: string;
   autoEnrichExternal?: boolean;
+  preferExternal?: boolean;
 }
 
 /** 한도 저장 결과. 칸이 틀리면 problem(어느 칸인지) */

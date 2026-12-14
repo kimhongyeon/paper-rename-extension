@@ -374,7 +374,7 @@ describe('사용 한도(6.6b, 11.10)', () => {
       countTokens: async () => 1,
       generate: vi.fn(async () => '{"title":"내장","authors":[]}'),
     };
-    const client = createLlmClient({ providers: { builtin, external } });
+    const client = createLlmClient({ providers: { builtin, external }, preferExternal: () => true });
     expect(await runLlmTask(client, LLM_TASKS, { task: 'extract-bib', input: { text: '본문' } })).toEqual({
       ok: false,
       reason: 'quota',

@@ -2,6 +2,7 @@ import '../core/config/zod-jitless';
 import { defineBackground } from '#imports';
 import { viewerKey, viewerSuggestion } from '../core/download/viewer-pdf';
 import { browser } from 'wxt/browser';
+import { startSiteControls } from '../core/background/site-badge';
 import { createActionState, startBackground, type ExtensionApi } from '../core/background/start';
 import { createPaperBackground } from '../core/background/paper-background';
 import { createReportBackground } from '../core/background/report-background';
@@ -31,8 +32,15 @@ import { filenameByteLimit } from '../core/format/byte-limit';
 export default defineBackground(() => {
   const api = browser as unknown as ExtensionApi;
   const action = createActionState(api);
-  const paper = createPaperBackground({ onEnabledChange: (enabled: boolean) => action.report('paper', enabled) });
-  const report = createReportBackground({ onEnabledChange: (enabled: boolean) => action.report('report', enabled) });
+  const sites = startSiteControls();
+  const paper = createPaperBackground({
+    siteDisabled: sites.disabled,
+    onEnabledChange: (enabled: boolean) => action.report('paper', enabled),
+  });
+  const report = createReportBackground({
+    siteDisabled: sites.disabled,
+    onEnabledChange: (enabled: boolean) => action.report('report', enabled),
+  });
   // 5.1(PLAN.md 11.3): LLM 래퍼와 메시지 경로. 5.2: 크롬 내장 모델(서비스 워커에서 바로 쓴다). 5.9: 외부 모델.
   // 5.4: 자동 실행의 AI 추정은 논문 쪽 저장소에 넣는다(논문 쪽은 core/llm을 모른다).
   // 5.8: 키 보관소. 시작할 때마다 storage.local을 확장 화면 전용으로 막는다(vault-background).
@@ -54,7 +62,11 @@ export default defineBackground(() => {
       browser.permissions.contains({ origins: llmPermissionPatterns(origin) }).catch(() => false),
   });
   const autoExternal = async () => (await readConfig()).autoEnrichExternal;
-  const client = createLlmClient({ providers: { builtin: createChromeBuiltinProvider(), external }, autoExternal });
+  const client = createLlmClient({
+    providers: { builtin: createChromeBuiltinProvider(), external },
+    preferExternal: async () => (await readConfig()).preferExternal,
+    autoExternal,
+  });
   const llm = createLlmBackground({
     client,
     tasks: LLM_TASKS,
@@ -68,7 +80,9 @@ export default defineBackground(() => {
     },
     estimates: {
       keyFor: (pageUrl, doi, title) =>
-        paperKeyOf({ pageUrl, metadata: { doi, titleMain: title } }, paper.extractPaperId),
+        sites.disabled(pageUrl)
+          ? ''
+          : paperKeyOf({ pageUrl, metadata: { doi, titleMain: title } }, paper.extractPaperId),
       has: paper.hasLlmEstimate,
       save: (key, fields, callback, provider) => paper.saveLlmEstimate(key, fields, callback, provider),
     },
@@ -142,6 +156,7 @@ export default defineBackground(() => {
     { paper, report, llm },
     {
       ...autoFix,
+      skip: async (item) => item.byExtensionId !== browser.runtime.id && sites.skip(item),
       async route(item, suggestion) {
         if (item.byExtensionId === browser.runtime.id && item.url?.startsWith('http')) {
           const key = await viewerKey(item.url);

@@ -98,7 +98,7 @@ describe('AI로 서지 추정(5.4)', () => {
     });
     renderPaper(api);
     await userEvent.click(await screen.findByRole('button', { name: 'AI로 서지 추정' }));
-    expect(await screen.findByText(/내장 AI 모델이 아직 한국어를 지원하지 않습니다/)).toBeTruthy();
+    expect(await screen.findByText(/이 기기의 내장 AI 모델이 입력 언어를 지원하지 않습니다/)).toBeTruthy();
     expect((screen.getByLabelText('제목') as HTMLInputElement).value).toBe('');
     expect(api.saveEstimate).not.toHaveBeenCalled();
   });

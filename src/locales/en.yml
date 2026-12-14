@@ -112,7 +112,9 @@ popup:
     checking: Checking…
     currentTab: Current tab
     unsupported: This is not a web page, so it can't be used in this tab.
-    registered: This site is supported by default. Downloads are renamed automatically without allowing it.
+    registered: This site is supported by default. Automatic renaming requires both the site switch and the corresponding paper or report switch.
+    autoSite: 'Auto-rename on {domain}'
+    defaults: Manage built-in sites
     allowedHere: 'You allowed this {kind} ({origin}). Downloads are renamed automatically.'
     removeAllow: Remove permission
     otherDevice: 'You allowed this {kind} on another device. Allow it on this device too for it to work.'
@@ -206,7 +208,7 @@ options:
       noticeCrossref: If the PDF has a DOI, only the DOI is sent to api.crossref.org (Crossref is on in the General tab).
       noticeNoCrossref: Crossref is off in the General tab, so it isn't used.
       noticeBuiltin: "If no data is found, this device's built-in AI model reads the text of the first two pages (scans can't be read)."
-      noticeExternal: 'If no data is found, the text of the first two pages (for scans, an image of the first page) is sent to {provider} ("Automatically fill paper pages whose title or authors couldn''t be read, using the external AI model" in the AI tab is on; usage limits apply).'
+      noticeExternal: 'If you prefer an external model or the built-in model is unavailable, the text of the first two pages (for scans, an image of the first page) is sent to {provider} ("Automatically fill paper pages whose title or authors couldn''t be read, using the external AI model" in the AI tab is on; usage limits apply).'
       downloadList: 'After renaming, Chrome''s download list shows the item as "Deleted" (file missing). The file is in the chosen folder under its new name.'
       toggle: Fix names after download
       notReady:
@@ -233,7 +235,7 @@ options:
       title: Rename
       intro: 'Finds the bibliography of PDFs in the folder and its subfolders (up to 4 levels) and names them with the same template as downloads. If there are year or document-type folders (such as 2024 or Papers), it suggests moving files into the matching one. Nothing is deleted or overwritten.'
       noticeBuiltin: 'Analyzing sends only the DOI of files that have one to api.crossref.org to get the bibliography (if you allow it). For files without one, the built-in AI model on this device reads the text of the first two pages. Scanned PDFs need an external AI model.'
-      noticeExternal: 'Analyzing sends only the DOI of files that have one to api.crossref.org to get the bibliography (if you allow it). For files without one, the text of the first two pages, or the first-page image of scanned PDFs, is sent to the external AI model ({provider}).'
+      noticeExternal: 'Analyzing sends only the DOI of files that have one to api.crossref.org to get the bibliography (if you allow it). If you prefer an external model or the built-in model is unavailable, the text of the first two pages, or the first-page image of scanned PDFs, is sent to the external AI model ({provider}).'
       provider:
         openai: OpenAI
         anthropic: Anthropic
@@ -277,7 +279,7 @@ options:
         button: Sort into topic folders (AI)
         unlock: Unlock and continue sorting
         noticeBuiltin: 'The built-in AI model on this device reads the topic folder paths, a few PDF names in each folder, and the paper titles, journals and years, then suggests a matching topic folder. Files already in a topic folder are not included.'
-        noticeExternal: 'Pressing it sends the topic folder paths, a few PDF names in each folder, and the paper titles, journals and years to the external AI model ({provider}), which suggests a matching topic folder (one call per 20 files). Files already in a topic folder are not included.'
+        noticeExternal: 'If you prefer an external model or the built-in model is unavailable, pressing this sends the topic folder paths, a few PDF names in each folder, and the paper titles, journals and years to the external AI model ({provider}), which suggests a matching topic folder (one call per 20 files). Files already in a topic folder are not included.'
         none: If there are topic folders (folders not named after a year or document type), AI can suggest one for each file.
         progress: 'Sorting by topic… {done} / {total}'
         done: 'Suggested a topic folder for {count} files. They are not selected; check each row and select them.'
@@ -363,6 +365,10 @@ options:
           journal: "Stopped because a record couldn't be removed."
           aborted: Stopped. The rest weren't undone.
   ai:
+    externalSettings: External AI settings (optional)
+    preferExternal: Prefer external model
+    priorityExternal: Uses your connected external model first. Charges may apply. If it is locked or disconnected, Chrome’s model is used. Automatic submissions also require the separate automatic enrichment setting.
+    priority: Chrome’s built-in model runs first. A connected external model is used only for an explicit external retry or when the built-in model cannot handle the task. Scanned pages require external OCR.
     externalTitle: Connect an external AI model
     dedicatedKey: Create a new API key just for this extension, with a usage limit. The key stays on this device, encrypted with a lock password, and is sent only to the provider you choose.
     provider: Provider
@@ -498,14 +504,18 @@ options:
     aiTitle: Chrome built-in AI model
     aiChecking: Checking…
     aiNoApi: This version of Chrome can't use the built-in AI model (Chrome 138 or later is required).
-    aiUnavailable: The built-in AI model isn't available on this device. Connecting an external AI model will make AI features available.
+    aiUnavailable: The built-in AI model is unavailable on this device.
+    aiRecommended: We recommend Chrome’s built-in model for most bibliography tasks. It works on this device without an API key and keeps document content on your device.
+    aiFallback: Update Chrome and check your available disk space first. If the built-in model is still unavailable, you can connect an external model below.
+    aiCheckFailed: Could not check the built-in model. Reopen the AI tab in a moment.
+    aiOpenSettings: Open AI settings
     aiDownloadable: The built-in AI model hasn't been downloaded yet.
     aiDownloadSettings: Open built-in model download settings
     aiDownloadButton: Download model
     aiDownloading: 'Downloading the model ({percent}%).'
     aiAvailable: The built-in AI model is available.
     aiDownloadFailed: The download didn't finish. Try again in a moment.
-    aiHint: The model runs only on this device and sends nothing out. It downloads several GB the first time and needs at least 22 GB free on the disk with your Chrome profile.
+    aiHint: The model downloads several GB the first time and needs at least 22 GB free on the disk with your Chrome profile.
   presets:
     saved: Saved.
     deleted: Deleted.
@@ -618,7 +628,7 @@ options:
 llm:
   reason:
     unsupported: The built-in AI model isn't available on this device or in this version of Chrome.
-    unsupportedLanguage: The built-in AI model doesn't support Korean yet. Connecting an external AI model will make this available.
+    unsupportedLanguage: The built-in model on this device cannot process this language. Check for Chrome updates.
     needsDownload: Download the built-in AI model first (AI tab in settings).
     downloading: The built-in AI model is downloading. Try again when it finishes.
     locked: The key vault for external AI models is locked. Unlock it and try again.

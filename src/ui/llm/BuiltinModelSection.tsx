@@ -5,7 +5,7 @@ import type { LanguageModelApi, LanguageModelAvailability } from '../../core/llm
 import { Button } from '../components/Button';
 import { t } from '../i18n';
 
-type State = LanguageModelAvailability | 'no-api' | 'checking';
+type State = LanguageModelAvailability | 'no-api' | 'checking' | 'check-error';
 
 function globalLanguageModel(): LanguageModelApi | undefined {
   return (globalThis as { LanguageModel?: LanguageModelApi }).LanguageModel;
@@ -17,7 +17,7 @@ async function checkState(api: () => LanguageModelApi | undefined): Promise<Stat
   try {
     return await model.availability();
   } catch {
-    return 'unavailable';
+    return 'check-error';
   }
 }
 
@@ -25,8 +25,18 @@ interface DownloadMonitor {
   addEventListener(type: 'downloadprogress', listener: (event: { loaded: number }) => void): void;
 }
 
-export function BuiltinModelSection({ api = globalLanguageModel }: { api?: () => LanguageModelApi | undefined }) {
+export function BuiltinModelSection({
+  api = globalLanguageModel,
+  onUnsupported,
+}: {
+  api?: () => LanguageModelApi | undefined;
+  onUnsupported?: (unsupported: boolean) => void;
+}) {
   const [state, setState] = useState<State>('checking');
+  const unsupported = state === 'no-api' || state === 'unavailable';
+  useEffect(() => {
+    onUnsupported?.(unsupported);
+  }, [unsupported, onUnsupported]);
   const [progress, setProgress] = useState<number | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -78,6 +88,8 @@ export function BuiltinModelSection({ api = globalLanguageModel }: { api?: () =>
 
   const message = (() => {
     switch (state) {
+      case 'check-error':
+        return t('options.general.aiCheckFailed');
       case 'checking':
         return t('options.general.aiChecking');
       case 'no-api':
@@ -110,7 +122,14 @@ export function BuiltinModelSection({ api = globalLanguageModel }: { api?: () =>
         </div>
       )}
       {failed && <p className="text-xs text-danger">{t('options.general.aiDownloadFailed')}</p>}
-      <p className="text-xs text-text-muted">{t('options.general.aiHint')}</p>
+      {unsupported ? (
+        <p className="text-sm text-text">{t('options.general.aiFallback')}</p>
+      ) : state === 'checking' || state === 'check-error' ? null : (
+        <>
+          <p className="text-sm text-text">{t('options.general.aiRecommended')}</p>
+          {state !== 'available' && <p className="text-xs text-text-muted">{t('options.general.aiHint')}</p>}
+        </>
+      )}
     </section>
   );
 }

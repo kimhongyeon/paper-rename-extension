@@ -124,6 +124,7 @@ export function createVaultBackground(api: VaultBackgroundApi, options: { iterat
           if (!originFor('openai_compatible', message.compatibleBaseUrl)) return { ok: false, reason: 'bad-origin' };
           next.compatibleBaseUrl = message.compatibleBaseUrl;
         }
+        if (typeof message.preferExternal === 'boolean') next.preferExternal = message.preferExternal;
         if (typeof message.autoEnrichExternal === 'boolean') next.autoEnrichExternal = message.autoEnrichExternal;
         // 검사한 모양으로만 저장한다(모르는 칸·잘못된 값은 버린다)
         await local.set({ [LLM_CONFIG_STORAGE_KEY]: parseLlmConfig(next) });

@@ -2,6 +2,7 @@
 // → 인용문 복사, BibTeX·RIS 복사·저장. 켜짐 스위치와 프리셋 고르기.
 // 고친 값은 바로 백그라운드에 보내 그 논문의 다운로드 이름에 쓰이게 한다(B11). 팝업이 닫혀도 남는다(session).
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { isRissThesis } from '../../core/download/riss-viewer';
 import type { Settings } from '../../core/config/settings';
 import type { Template } from '../../core/format/template';
 import {
@@ -341,6 +342,14 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
         onCopy={() => void copy(preview, t('common.nameWord'))}
         rows={2}
       />
+      {info?.academic && !info.pdfViewer && settings.enabled.paper && isRissThesis(tab.url) && api.openSites ? (
+        <Notice>
+          {t('popup.paper.thesisHint')}{' '}
+          <button type="button" className="underline" onClick={api.openSites}>
+            {t('popup.paper.openSites')}
+          </button>
+        </Notice>
+      ) : null}
       {info?.pdfViewer && info.academic && settings.enabled.paper && preview ? (
         <Button
           size="sm"

@@ -2,6 +2,7 @@
 // 원본: legacy-paper/src/content.js → src/legacy/paper/content-core.ts(1단계) → 여기(2.18, 타입을 붙여 옮김).
 // 상태 없는 컨트롤 판정과 상세 페이지 가져오기는 core/capture/paper-capture에 있다. 리스너 등록 순서는 그대로 둔다
 // (켜짐 확인이 클릭 리스너보다 먼저). 서지 추출은 core/extract/paper-document·result-rows(4.14에 legacy metadata에서 옮김)를 그대로 가져온다.
+import { isRissThesis, thesisResourceId } from '../download/riss-viewer';
 import { scholarListRowFor } from '../extract/sites/scholar-row';
 import { isOutsideDetailPages } from '../sites/adapter-match';
 import {
@@ -657,7 +658,12 @@ export function startPaperContent() {
               capturedAt: Date.now(),
             });
           }
-          sendResponse({ success: true, academic: academic || !!child, metadata });
+          sendResponse({
+            success: true,
+            academic: academic || !!child,
+            metadata,
+            ...(academic && isRissThesis(url) ? { thesisId: thesisResourceId(document), detailUrl: url } : {}),
+          });
         } catch (error) {
           sendResponse({
             success: false,

@@ -58,6 +58,8 @@ popup:
     copyBibtex: Copy BibTeX
     copyRis: Copy RIS
     saveBib: Save .bib
+    thesisHint: If the PDF opens in a university dCollection window, allow that site and reopen this popup. Keep the PDF window open.
+    openSites: Open site settings
     savePdf: Download PDF with this name
     pdfStarted: PDF download started.
     saveRis: Save .ris

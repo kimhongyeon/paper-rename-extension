@@ -419,6 +419,22 @@ describe('뷰어에서 PDF 받기', () => {
     await user.click(screen.getByRole('button', { name: '이 이름으로 PDF 받기' }));
     expect(api.saveViewerPdf).toHaveBeenCalledWith(TAB, expect.stringContaining('수정 제목'));
   });
+  it('RISS 학위논문에서 원문이 보이지 않으면 대학 사이트 설정을 안내한다', async () => {
+    const openSites = vi.fn();
+    const tab = { ...TAB, url: TAB.url + '&p_mat_type=be54d9b8bc7cdb09' };
+    render(
+      <PaperPanel
+        api={fakeApi({ openSites })}
+        tab={tab}
+        settings={DEFAULT_SETTINGS}
+        onSettingsChange={vi.fn()}
+        userPresets={[]}
+      />,
+    );
+    await userEvent.setup().click(await screen.findByRole('button', { name: '사이트 설정 열기' }));
+    expect(openSites).toHaveBeenCalledOnce();
+    expect(screen.queryByRole('button', { name: '이 이름으로 PDF 받기' })).toBeNull();
+  });
   it('일반 상세에서는 받기 버튼을 숨긴다', async () => {
     renderPaper(fakeApi());
     await screen.findByDisplayValue('잘못 읽은 제목');

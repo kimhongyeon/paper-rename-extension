@@ -60,7 +60,7 @@
 
 - 쓰는 곳:
   - 사용자가 허용한 사이트(학교 프록시·출판사)에 콘텐츠 스크립트를 등록하고 지운다(`registerContentScripts`, `src/core/sites/allowed-registration.ts`).
-  - 팝업에서 원문을 받을 때 열려 있는 문서가 PDF인지와 주소가 일치하는지 확인한다(`public/pdf-viewer.js`).
+  - 팝업에서 원문을 받을 때 열려 있는 문서가 PDF인지와 주소가 일치하는지 확인한다(`public/pdf-viewer.js`). RISS 학위논문은 원문을 연 탭과 UCI 자료 번호가 모두 일치하는 대학 dCollection PDF만 연결한다. RISS 쪽에서 별도 창을 찾으려면 해당 대학 사이트 접근 권한이 필요하다.
   - 위 `activeTab`의 한 번 읽기(`executeScript`).
 - 사유: 사용자가 고른 사이트에서만 동작하게 하기 위해서다.
 

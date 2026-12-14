@@ -5,6 +5,7 @@ import {
   collectionViewerId,
   matchesCollectionViewer,
 } from '../../core/download/viewer-pdf';
+import { campusPdfId, isRissThesis } from '../../core/download/riss-viewer';
 import { browser } from 'wxt/browser';
 import { fieldSources, type DisplaySource, type EditablePaperField, type UserEdits } from '../../core/match/user-edits';
 import { LLM_MESSAGES, PAPER_MESSAGES, REPORT_MESSAGES } from '../../core/messaging/messages';
@@ -34,6 +35,7 @@ import { createFolderStore, folderAccess } from '../../core/library/folder-store
 import { isUsableReportMeta, type PaperMeta, type ReportMeta } from './format';
 
 export interface ActiveTab {
+  openerTabId?: number;
   id?: number;
   url?: string;
 }
@@ -106,6 +108,7 @@ export interface PopupApi {
   autoFixAlert?(): Promise<{ skipped: number } | null>;
   /** 옵션의 "폴더 정리" 탭을 연다 */
   openLibrary?(): void;
+  openSites?(): void;
 }
 
 const EMPTY: PaperMeta = { authors: [] };
@@ -179,7 +182,34 @@ async function findViewer(tab: ActiveTab, pageUrl: string): Promise<ActiveTab | 
   return viewer && (await isViewerPdf(viewer)) ? { id: viewer.id, url: viewer.url } : undefined;
 }
 
+// 원문에서 팝업을 열면 activeTab으로 충분하다. RISS에서 열면 Chrome이 주소를
+// 공개한 대학 PDF 창만 검사한다. 호스트 권한을 새로 요청하지 않는다.
+async function rissPair(tab: ActiveTab) {
+  const fromPdf = !!campusPdfId(tab.url);
+  const detail = fromPdf && tab.openerTabId !== undefined ? await browser.tabs.get(tab.openerTabId) : tab;
+  if (detail.id === undefined || !isRissThesis(detail.url)) return;
+  const candidates = fromPdf ? [tab] : await browser.tabs.query({ url: 'https://*.ac.kr/public_resource/pdf/*' });
+  const opened = candidates.filter((t) => t.openerTabId === detail.id && campusPdfId(t.url));
+  if (!opened.length) return;
+  const response = await browser.tabs.sendMessage(detail.id, { type: PAPER_MESSAGES.GET_PAGE_INFO }, { frameId: 0 });
+  if (!response?.thesisId || !sameUrl(response.detailUrl, detail.url)) return;
+  const matches = opened.filter((t) => campusPdfId(t.url) === response.thesisId);
+  const viewer = matches[0];
+  if (matches.length !== 1 || !viewer || !(await isViewerPdf(viewer))) return;
+  return { detail, viewer: { id: viewer.id, url: viewer.url } };
+}
+
 async function paperInfo(tab: ActiveTab): Promise<PaperInfo> {
+  const pair = await rissPair(tab).catch(() => undefined);
+  if (pair) {
+    const info = await readPaperInfo(pair.detail);
+    if (info.academic && sameUrl(info.pageUrl, pair.detail.url)) return { ...info, pdfViewer: pair.viewer };
+    if (pair.detail === tab) return info;
+  }
+  return readPaperInfo(tab);
+}
+
+async function readPaperInfo(tab: ActiveTab): Promise<PaperInfo> {
   const url = tab.url || '';
   const manual: PaperInfo = {
     original: { ...EMPTY, pageUrl: url },
@@ -520,7 +550,7 @@ export const browserPopupApi: PopupApi = {
   async activeTab() {
     try {
       const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
-      return { id: tab?.id, url: tab?.url };
+      return { id: tab?.id, url: tab?.url, openerTabId: tab?.openerTabId };
     } catch {
       return {};
     }
@@ -551,6 +581,9 @@ export const browserPopupApi: PopupApi = {
       access: folder ? await folderAccess(folder.handle) : 'error',
       log: parseAutoFixLog(local[AUTO_FIX_LOG_KEY]),
     });
+  },
+  openSites() {
+    void browser.tabs.create({ url: browser.runtime.getURL('/options.html#sites') });
   },
   openLibrary() {
     void browser.tabs.create({ url: browser.runtime.getURL('/options.html#library') });

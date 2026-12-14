@@ -178,10 +178,13 @@ export function SitePanel({
           ) : null}
           {access.state === 'allowed' && access.entry ? (
             <>
-              <p className="text-text-muted">
-                {t('popup.site.allowedHere', { kind: kindLabel(access.entry.kind), origin: access.entry.origin })}
-              </p>
-              {access.proxyHint ? <KindMismatch access={access} onAllow={requestAllow} /> : null}
+              {access.proxyHint ? (
+                <KindMismatch access={access} onAllow={requestAllow} />
+              ) : (
+                <p className="text-text-muted">
+                  {t('popup.site.allowedHere', { kind: kindLabel(access.entry.kind), origin: access.entry.origin })}
+                </p>
+              )}
               <div>
                 <Button size="sm" onClick={() => void removeSite(access.entry as AllowedSite)}>
                   {t('popup.site.removeAllow')}
@@ -212,7 +215,7 @@ export function SitePanel({
                   variant="primary"
                   onClick={() => requestAllow((access.proxyHint as ProxyAllowHint).origin, 'proxy')}
                 >
-                  {t('popup.site.allowProxy', { domain: displayOrigin(access.proxyHint.origin) })}
+                  {proxyLabel(access.proxyHint.origin)}
                 </Button>
                 {access.siteOrigin && access.siteOrigin !== access.proxyHint.origin ? (
                   <Button size="sm" variant="ghost" onClick={() => requestAllow(access.siteOrigin as string, 'site')}>
@@ -273,6 +276,11 @@ export function SitePanel({
       </section>
     </div>
   );
+}
+
+function proxyLabel(origin: string) {
+  const domain = displayOrigin(origin);
+  return domain.startsWith('*.') ? t('popup.site.allowProxy', { domain }) : t('popup.site.allowProxyHost', { domain });
 }
 
 const displayOrigin = (origin: string) => origin.replace(/^https?:\/\//, '');
@@ -349,7 +357,7 @@ function AddSiteForm({ onAllow }: { onAllow: (origin: string, kind: AllowedSiteK
           {t('popup.site.allowOnlySite')}
         </Button>
         <Button size="sm" variant={hint ? 'primary' : undefined} onClick={() => allow('proxy')}>
-          {t('popup.site.allowAsProxy')}
+          {hint ? proxyLabel(hint.origin) : t('popup.site.allowAsProxy')}
         </Button>
       </div>
     </section>

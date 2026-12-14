@@ -23,7 +23,7 @@ describe('팝업 사이트 탭: 학교 프록시 주소', () => {
   it('허용하지 않은 경로형 프록시: 그 호스트 하나를 프록시로 허용하는 단추가 먼저다', async () => {
     render(<SitePanel tab={{ id: 5, url: WRAPPER }} />);
     expect(await screen.findByText(/학교 프록시를 거친 krm\.or\.kr 주소로 보입니다/)).toBeTruthy();
-    const proxy = screen.getByRole('button', { name: '학교 프록시로 허용 (libproxy.univ.ac.kr 전체)' });
+    const proxy = screen.getByRole('button', { name: '학교 프록시로 허용 (libproxy.univ.ac.kr만)' });
     expect(screen.getAllByRole('button')[0]).toBe(proxy);
     await userEvent.click(proxy);
     expect(fakePermissions().request).toHaveBeenCalledWith({
@@ -48,6 +48,7 @@ describe('팝업 사이트 탭: 학교 프록시 주소', () => {
     fakePermissions().grant(allowedSitePatterns('https://libproxy.univ.ac.kr'));
     render(<SitePanel tab={{ id: 5, url: WRAPPER }} />);
     expect(await screen.findByText(/사이트로 허용했지만 학교 프록시를 거친 krm\.or\.kr 주소로 보입니다/)).toBeTruthy();
+    expect(screen.queryByText(/자동으로 이름을 바꿉니다/)).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: '학교 프록시로 바꾸기' }));
     await waitFor(async () =>
       expect(await stored()).toEqual([{ origin: 'https://libproxy.univ.ac.kr', kind: 'proxy' }]),
@@ -68,6 +69,8 @@ describe('팝업 사이트 탭: 학교 프록시 주소', () => {
         { origin: 'https://*.openlib.uos.ac.kr', kind: 'proxy' },
       ]),
     );
+    expect(await screen.findByText(/허용한 학교 프록시입니다/)).toBeTruthy();
+    expect(screen.queryByText(/사이트로 허용했지만/)).toBeNull();
   });
 
   it('프록시가 아닌 미등록 사이트는 예전과 같다(사이트 허용이 먼저)', async () => {
@@ -83,7 +86,7 @@ describe('옵션 사이트 탭: 학교 프록시 주소를 적을 때', () => {
     await userEvent.click(await screen.findByRole('tab', { name: '사이트' }));
     await userEvent.type(await screen.findByLabelText('주소'), WRAPPER);
     expect(screen.getByText(/libproxy\.univ\.ac\.kr을\(를\) 허용합니다/)).toBeTruthy();
-    await userEvent.click(screen.getByRole('button', { name: '학교 프록시로 허용(하위 주소 전체)' }));
+    await userEvent.click(screen.getByRole('button', { name: '학교 프록시로 허용 (libproxy.univ.ac.kr만)' }));
     await waitFor(async () =>
       expect(await stored()).toEqual([{ origin: 'https://libproxy.univ.ac.kr', kind: 'proxy' }]),
     );

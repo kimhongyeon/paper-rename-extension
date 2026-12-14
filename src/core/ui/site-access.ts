@@ -85,8 +85,11 @@ export function siteAccessFor(
   const proxyOrigin = proxyOriginFor(tabUrl);
   if (isRegisteredSiteUrl(tabUrl))
     return { state: 'registered', siteOrigin, proxyOrigin, entry: null, proxyHint: null };
-  const entry = allowedEntryForUrl(tabUrl, sites);
   const hint = proxyAllowHint(tabUrl);
+  // 단일 사이트를 먼저 등록해도 이 기기에서 허용한 학교 프록시가 있으면 그 상태를 표시한다.
+  const activeProxy =
+    hint && sites.find((site) => site.kind === 'proxy' && site.origin === hint.origin && granted(site.origin));
+  const entry = activeProxy ?? allowedEntryForUrl(tabUrl, sites);
   const proxyHint = hint && !(entry && entry.kind === 'proxy') ? hint : null;
   if (!entry) return { state: 'not-allowed', siteOrigin, proxyOrigin, entry: null, proxyHint };
   const state = granted(entry.origin) ? 'allowed' : 'needs-device-permission';

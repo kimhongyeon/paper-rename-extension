@@ -123,6 +123,7 @@ popup:
     allowOnDevice: Allow on this device
     notAllowed: This site is not on the supported list. Allow it to rename papers downloaded from it automatically. Even without allowing it, you can check and copy the citation in the Paper tab.
     allowSite: Rename automatically on this site
+    allowProxyHost: 'Allow as a school proxy ({domain} only)'
     allowProxy: 'Allow as a school proxy (all of {domain})'
     allowedList: Allowed sites
     needsDevice: ' · needs permission on this device'

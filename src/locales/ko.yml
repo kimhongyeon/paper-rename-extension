@@ -128,6 +128,7 @@ popup:
     allowOnDevice: 이 기기에서 허용
     notAllowed: 지원 목록에 없는 사이트입니다. 허용하면 이 사이트에서 받은 논문도 자동으로 이름을 바꿉니다. 허용하지 않아도 논문 탭에서 서지 확인·복사는 됩니다.
     allowSite: 이 사이트에서 자동으로 이름 바꾸기
+    allowProxyHost: '학교 프록시로 허용 ({domain}만)'
     allowProxy: '학교 프록시로 허용 ({domain} 전체)'
     allowedList: 허용한 사이트
     needsDevice: ' · 이 기기에서 허용 필요'

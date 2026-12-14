@@ -1241,3 +1241,24 @@ it('viewer popup can download multiple times from the same parent paper without 
   );
   assert.equal(unrelatedViewer, null);
 });
+
+it('KCI 리디렉션 뒤 최종 URL에 artiId가 없어도 원래 요청과 다른 논문은 쓰지 않는다', () => {
+  background._state.reset();
+  const now = Date.now();
+  const pageUrl =
+    'https://www.kci.go.kr/kciportal/ci/sereArticleSearch/ciSereArtiView.kci?sereArticleSearchBean.artiId=ART003238966';
+  background.rememberContext(
+    { pageUrl, metadata: { ...fullMeta, pageUrl, source: 'KCI' }, capturedAt: now },
+    { tab: { id: 3 }, frameId: 0 },
+  );
+  const item = {
+    tabId: 3,
+    url: 'https://www.kci.go.kr/kciportal/ci/sereArticleSearch/ciSereArtiOrteServHistIFrame.kci?sereArticleSearchBean.artiId=ART003238973&sereArticleSearchBean.orteFileId=KCI_FI003238973',
+    finalUrl:
+      'https://www.kci.go.kr/kciportal/co/download/popup/poDownload.kci?storFileBean.orteFileId=KCI_FI003238973',
+    referrer: pageUrl.replace('ART003238966', 'ART003238973'),
+    filename: 'KCI_FI003238973.pdf',
+  };
+  assert.equal(background.chooseContextEntry(item, now + 50), null);
+  assert.ok(background.chooseContextEntry({ ...item, url: pageUrl }, now + 100));
+});

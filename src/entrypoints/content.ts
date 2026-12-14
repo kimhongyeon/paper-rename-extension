@@ -15,7 +15,8 @@ export const CONTENT_STARTED_MARK = '__paperRenameContentStarted';
 export default defineContentScript({
   matches: registeredMatchPatterns(),
   allFrames: true,
-  runAt: 'document_idle',
+  // 느린 회선에서도 이미지 로드가 끝나기 전에 원문 클릭과 초기 서지를 포착한다.
+  runAt: 'document_end',
   matchAboutBlank: true,
   matchOriginAsFallback: true,
   main() {

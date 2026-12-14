@@ -353,11 +353,12 @@ export function createPaperMatcher(store: ContextStore, deps: PaperMatchDeps) {
     // 강한 근거(논문 ID·URL·같은 탭·원본 파일명 일치)는 그대로 인정한다.
     const weakEvidenceAllowed = isActiveTabEntry(entry, focusInfo);
 
-    const itemId = extractPaperId(itemUrl) || extractPaperId(itemReferrer);
+    const downloadId = downloadUrlPaperId(downloadItem);
+    const itemId = downloadId || extractPaperId(itemReferrer);
     const contextId = extractPaperId(pageUrl) || extractPaperId(contextUrl);
     if (itemId && contextId && itemId === contextId) {
       score += 12;
-    } else if (conflictingPaperIds(extractPaperId(itemUrl), contextId)) {
+    } else if (conflictingPaperIds(downloadId, contextId)) {
       // 다운로드 URL이 다른 논문 ID를 가리키면 어떤 가산점으로도 이 정보를 쓰지 않는다.
       return -100;
     }
@@ -441,9 +442,14 @@ export function createPaperMatcher(store: ContextStore, deps: PaperMatchDeps) {
     return extractPaperId(entry.context.pageUrl) || extractPaperId(entry.context.downloadUrl);
   }
 
+  // KCI는 최초 요청에만 artiId가 있고 리디렉션 뒤에는 파일 번호만 남는다.
+  function downloadUrlPaperId(item: DownloadLike | null | undefined): string {
+    return extractPaperId(item?.finalUrl || '') || extractPaperId(item?.url || '');
+  }
+
   function itemIdForDownload(downloadItem: DownloadLike | null | undefined): string {
     return (
-      extractPaperId((downloadItem && (downloadItem.finalUrl || downloadItem.url)) || '') ||
+      downloadUrlPaperId(downloadItem) ||
       extractPaperId((downloadItem && (downloadItem.referrer || downloadItem.tabUrl)) || '')
     );
   }
@@ -463,7 +469,7 @@ export function createPaperMatcher(store: ContextStore, deps: PaperMatchDeps) {
     // The public download handler gates unknown hosts on an explicit match first.
     // Preserve legacy viewer matching for callers already carrying academic evidence.
     // 다운로드 주소가 다른 논문 ID를 가리키는 정보는 어떤 폴백에서도 후보가 아니다.
-    const downloadPaperId = extractPaperId((downloadItem && (downloadItem.finalUrl || downloadItem.url)) || '');
+    const downloadPaperId = downloadUrlPaperId(downloadItem);
     // 4.10: 상세 화면 규칙(pages.detail)을 적은 사이트의 상세 아닌 화면(프로필·검색 …)에서 시작된 다운로드면, 같은 논문이라는
     // 강한 근거(논문 ID 일치, 다운로드 주소가 정확히 같음)가 있는 정보만 후보다. 그 화면은 일부러 정보를 담지 않아서, 남은
     // 후보는 앞서 본 다른 논문뿐이다(아카데미아 논문 → 같은 탭 프로필 → 다른 첨부에 앞 논문의 이름이 붙었다).

@@ -7,6 +7,7 @@ export type LlmProviderId = 'chrome-builtin' | 'openai' | 'anthropic' | 'google'
 
 /** 쓸 수 없는 이유(상태). 화면이 이유마다 안내를 보인다(5.10) */
 export type LlmUnavailableReason =
+  | 'no-vision'
   | 'unsupported'
   | 'unsupported-language'
   | 'needs-download'

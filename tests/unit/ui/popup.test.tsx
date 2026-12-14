@@ -44,6 +44,7 @@ function fakeApi(overrides: Partial<PopupApi> = {}): PopupApi & { [K in keyof Po
     paperInfo: vi.fn(async () => structuredClone(PAPER)),
     saveEdits: vi.fn(async () => true),
     llmStatus: vi.fn(async () => ({ available: false, reason: 'not-configured' })),
+    unlockVault: vi.fn(async () => true),
     estimateBib: vi.fn(async () => ({ ok: false, reason: 'not-configured' })),
     saveEstimate: vi.fn(async () => true),
     learnState: vi.fn(async () => ({ access: 'unsupported' as const, learned: false })),

@@ -125,7 +125,7 @@ export function createChromeBuiltinProvider(
         // 입력 한도를 쓰는 쪽이 미리 알도록(11.3: 호출자가 줄여서 보낸다) 실제 창 크기를 한 번 읽어 둔다.
         await withSession('', false, async () => undefined).catch(() => undefined);
       }
-      const vision = state === 'available' && (await availability(true)) === 'available';
+      const vision = state === 'available' && (await availability(true).catch(() => 'unavailable')) === 'available';
       const capabilities = { vision, maxInputTokens: contextWindow ?? DEFAULT_CONTEXT_WINDOW };
       if (state === 'available') return { available: true, capabilities };
       return { available: false, reason: AVAILABILITY_REASON[state], capabilities };

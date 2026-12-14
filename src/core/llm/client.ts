@@ -19,13 +19,15 @@ export interface LlmStatus {
   available: boolean;
   /** 5.11: 외부 모델을 쓸 수 있는가("외부 모델로 다시 시도"를 보일지) */
   externalAvailable: boolean;
+  externalLocked?: boolean;
+  preferExternal?: boolean;
   provider: LlmProviderId | null;
   reason?: LlmUnavailableReason;
   capabilities: LlmCapabilities;
 }
 
 /** 실패 이유(닫힌 목록). 상태의 이유에 더해 실행에서만 나는 것들. 화면은 이유마다 안내를 정한다(5.10) */
-export type LlmFailureReason = LlmUnavailableReason | 'invalid-output' | 'too-long' | 'no-vision' | 'aborted' | 'quota';
+export type LlmFailureReason = LlmUnavailableReason | 'invalid-output' | 'too-long' | 'aborted' | 'quota';
 
 export interface LlmRequest<T> {
   /** 'extract-bib' 등. 기록·평가용 */
@@ -39,7 +41,7 @@ export interface LlmRequest<T> {
   /** capabilities.vision이 참일 때만. 아니면 no-vision으로 실패한다(버리지 않는다) */
   images?: LlmImage[];
   /** "외부 모델로 다시 시도" */
-  prefer?: 'default' | 'external';
+  prefer?: 'default' | 'external' | 'builtin';
   /** 서지 원문과 대조한 뒤 쓸 수 없는 내장 모델 응답만 같은 호출 한도에서 다시 시도한다. */
   retryBuiltinIf?: (value: T) => boolean;
   /** 자동 실행의 재시도도 시간당 호출 상한에 포함한다. */
@@ -80,7 +82,7 @@ export type ProviderChoice =
  * - 내장이 unsupported-language를 내면 외부를 쓸 수 있을 때 외부로(자동 실행은 위 규칙대로).
  */
 export function chooseProvider(
-  request: { trigger: 'user' | 'auto'; prefer?: 'default' | 'external' },
+  request: Pick<LlmRequest<unknown>, 'trigger' | 'prefer' | 'images'>,
   builtin: Candidate | undefined,
   external: Candidate | undefined,
   autoExternal: boolean,
@@ -89,11 +91,25 @@ export function chooseProvider(
   const externalAllowed = request.trigger === 'user' || autoExternal;
   const externalReady = external && external.status.available ? external : undefined;
   const builtinReady = builtin && builtin.status.available ? builtin : undefined;
+  if (request.prefer === 'builtin') {
+    return builtinReady
+      ? { ok: true, primary: builtinReady }
+      : { ok: false, reason: builtin?.status.reason ?? 'unsupported' };
+  }
   if (request.prefer === 'external') {
     if (!external) return { ok: false, reason: 'not-configured' };
     if (!externalReady) return { ok: false, reason: external.status.reason ?? 'not-configured' };
     if (!externalAllowed) return { ok: false, reason: 'not-configured' };
     return { ok: true, primary: externalReady };
+  }
+  if (request.images?.length) {
+    const localVision = builtinReady?.status.capabilities.vision;
+    const remoteVision = externalAllowed && externalReady?.status.capabilities.vision;
+    if (localVision && !(preferExternal && remoteVision)) return { ok: true, primary: builtinReady };
+    if (remoteVision) return { ok: true, primary: externalReady };
+    if (externalAllowed && external && !external.status.available && external.status.reason !== 'not-configured')
+      return { ok: false, reason: external.status.reason ?? 'unsupported' };
+    return { ok: false, reason: 'no-vision' };
   }
   // 외부 우선은 자동 전송 동의를 대신하지 않는다. 명시적인 외부 재시도와 달리 잠기면 내장을 쓴다.
   if (preferExternal && externalAllowed && externalReady) return { ok: true, primary: externalReady };
@@ -186,12 +202,16 @@ export function createLlmClient(options: LlmClientOptions): LlmClient {
   return {
     async status() {
       const { builtin, external } = await candidates();
-      const choice = chooseProvider({ trigger: 'user' }, builtin, external, false, await options.preferExternal?.());
+      const preferExternal = await options.preferExternal?.();
+      const locked =
+        external?.status.reason === 'locked' ? { externalLocked: true, preferExternal: Boolean(preferExternal) } : {};
+      const choice = chooseProvider({ trigger: 'user' }, builtin, external, false, preferExternal);
       const externalAvailable = Boolean(external?.status.available);
       if (!choice.ok)
         return {
           available: false,
           externalAvailable,
+          ...locked,
           provider: null,
           reason: choice.reason,
           capabilities: NO_CAPABILITIES,
@@ -199,6 +219,7 @@ export function createLlmClient(options: LlmClientOptions): LlmClient {
       return {
         available: true,
         externalAvailable,
+        ...locked,
         provider: choice.primary.provider.id,
         capabilities: choice.primary.status.capabilities,
       };

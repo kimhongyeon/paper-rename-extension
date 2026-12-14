@@ -17,7 +17,7 @@ export interface LlmTask<I = unknown, O = unknown> {
   buildPrompt(input: I): string;
   /** 6.4: 이미지 입력(vision 제공자만. 아니면 래퍼가 no-vision으로 끝낸다) */
   images?(input: I): LlmImage[];
-  /** 6.4: 'external'이면 메시지의 prefer와 상관없이 외부 모델만 쓴다(스캔본 OCR) */
+  /** 6.4: 'external'이면 메시지의 prefer와 상관없이 외부 모델만 쓴다 */
   provider?: 'external';
   /** 검증을 통과한 출력의 후처리. null이면 쓸 수 없는 출력(invalid-output)이다 */
   postProcess?(value: O, input: I): O | null;

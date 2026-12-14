@@ -36,6 +36,7 @@ function fakeApi(info: PaperInfo = INFO) {
     paperInfo: vi.fn(async () => structuredClone(info)),
     saveEdits: vi.fn(async () => true),
     llmStatus: vi.fn(async () => ({ available: true })),
+    unlockVault: vi.fn(async () => true),
     estimateBib: vi.fn(async () => ({ ok: false as const, reason: 'error' as const })),
     saveEstimate: vi.fn(async () => true),
     learnState: vi.fn(async () => ({ access: 'unsupported' as const, learned: false })),

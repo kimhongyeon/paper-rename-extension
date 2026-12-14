@@ -70,6 +70,8 @@ export interface LlmAvailability {
   reason?: LlmRunReason;
   /** 5.11: 외부 모델을 쓸 수 있는가 */
   externalAvailable?: boolean;
+  externalLocked?: boolean;
+  preferExternal?: boolean;
 }
 
 /** "AI로 서지 추정" 결과: 저장할 칸(논문 메타데이터 이름) 또는 이유. no-text는 페이지 글을 읽지 못함 */
@@ -92,8 +94,9 @@ export interface PopupApi {
   paperInfo(tab: ActiveTab): Promise<PaperInfo>;
   saveEdits(target: EditTarget, edits: UserEdits): Promise<boolean>;
   llmStatus(): Promise<LlmAvailability>;
+  unlockVault(password: string): Promise<boolean>;
   /** prefer 'external'(5.11): 외부 모델로만 */
-  estimateBib(tab: ActiveTab, prefer?: 'external'): Promise<EstimateResult>;
+  estimateBib(tab: ActiveTab, prefer?: 'external' | 'builtin'): Promise<EstimateResult>;
   saveEstimate(target: EditTarget, fields: LlmEstimates, provider?: EstimateProvider): Promise<boolean>;
   learnState(tab: ActiveTab): Promise<LearnState>;
   learnSite(tab: ActiveTab): Promise<LearnResult>;
@@ -303,6 +306,8 @@ async function llmStatus(): Promise<LlmAvailability> {
           available: Boolean(status.available),
           ...(status.reason ? { reason: status.reason } : {}),
           externalAvailable: Boolean(status.externalAvailable),
+          externalLocked: Boolean(status.externalLocked),
+          preferExternal: Boolean(status.preferExternal),
         }
       : { available: false, reason: 'error' };
   } catch {
@@ -311,7 +316,7 @@ async function llmStatus(): Promise<LlmAvailability> {
 }
 
 /** 페이지 글(맨 위 프레임) → llm-run(서지 추출) → 저장할 칸. 모델은 백그라운드가 부른다(사용자 실행) */
-async function estimateBib(tab: ActiveTab, prefer?: 'external'): Promise<EstimateResult> {
+async function estimateBib(tab: ActiveTab, prefer?: 'external' | 'builtin'): Promise<EstimateResult> {
   if (!Number.isInteger(tab.id)) return { ok: false, reason: 'no-text' };
   let text: string;
   try {
@@ -558,6 +563,16 @@ export const browserPopupApi: PopupApi = {
   paperInfo,
   saveEdits,
   llmStatus,
+  async unlockVault(password) {
+    try {
+      const result = (await browser.runtime.sendMessage({ type: LLM_MESSAGES.VAULT_UNLOCK, password })) as {
+        ok?: boolean;
+      } | null;
+      return Boolean(result?.ok);
+    } catch {
+      return false;
+    }
+  },
   estimateBib,
   saveEstimate,
   learnState,

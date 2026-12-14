@@ -1,6 +1,6 @@
 // LLM 작업 두 개(PLAN.md 12.3, 6.4): PDF 서지 결정 사슬에서 DOI·Crossref로 서지를 얻지 못했을 때 쓴다.
 // - pdf-bib: PDF 앞 두 쪽 글 → 서지. 출력은 메타 없는 페이지 추출(extract-bib)과 같은 칸이고, 같은 대조(grounding)·다듬기를 거친다.
-// - ocr-bib: 스캔본·깨진 글자 층 PDF의 첫 쪽 그림 → 서지. 외부 모델만 쓴다(12.3). 대조할 글이 없어 지어낸 값을 거를 수 없으므로
+// - ocr-bib: 스캔본·깨진 글자 층 PDF의 첫 쪽 그림 → 서지. 이미지를 지원하는 내장 모델을 먼저 쓴다. 대조할 글이 없어 지어낸 값을 거를 수 없으므로
 //   결과는 "확인 안 됨"으로 보인다(사슬이 via 'ocr'로 표시하고, 6.5 미리보기에서 사용자가 본다).
 import { z } from 'zod';
 import { DOC_KINDS, type DocKind } from '../../model/doc-kind';
@@ -218,6 +218,7 @@ export type OcrBibInput = z.infer<typeof OcrBibInput>;
 const OCR_SYSTEM = [
   'The image is the first page of a scanned PDF (a journal article, thesis, or report).',
   'Read the bibliographic record printed on the page.',
+  'For a report, copy the series line above the title into containerTitle. The institution at the bottom is the publisher. Leave authors empty unless explicitly credited as authors or editors.',
   'Copy values exactly as printed; do not translate, romanize, or invent anything.',
   'title: the main title only. subtitle: the subtitle if the title has one. authors: personal or corporate authors, in order, without affiliations or marks.',
   'year: the 4-digit publication year. containerTitle: the journal or series name. publisher: the publisher, issuing institution, or degree-granting university.',
@@ -252,8 +253,9 @@ export const ocrBib = defineTask<OcrBibInput, PdfBibOutput>({
   input: OcrBibInput,
   output: PdfBibOutput,
   system: OCR_SYSTEM,
-  provider: 'external',
-  buildPrompt: () => 'Read the bibliographic record from the attached page image.',
+  builtinConstraint: () => ExtractBibOutput.required().extend({ type: z.enum(DOC_KINDS) }),
+  buildPrompt: () =>
+    'Read the attached page from top to bottom. Include the top line as containerTitle if it is a numbered series. Copy the main title and year. For reports, credit the bottom institution as publisher only. Return empty authors unless a byline is present.',
   images: (input) => [{ mediaType: input.image.mediaType, base64: input.image.base64 }],
   postProcess: (value) => cleanOcr(value),
 });

@@ -121,8 +121,8 @@ describe('pdf-bib', () => {
 describe('ocr-bib', () => {
   const image = { mediaType: 'image/jpeg' as const, base64: '/9j/4AAQSkZJRg==' };
 
-  it('외부 모델만 쓰고, 그림을 이미지로 넘기며, 프롬프트에는 그림을 넣지 않는다', () => {
-    expect(ocrBib.provider).toBe('external');
+  it('외부 모델로 고정하지 않고, 그림을 이미지로 넘기며, 프롬프트에는 그림을 넣지 않는다', () => {
+    expect(ocrBib.provider).toBeUndefined();
     expect(ocrBib.images?.({ image })).toEqual([image]);
     expect(ocrBib.buildPrompt({ image })).not.toContain(image.base64);
   });

@@ -62,8 +62,9 @@ export default defineBackground(() => {
       browser.permissions.contains({ origins: llmPermissionPatterns(origin) }).catch(() => false),
   });
   const autoExternal = async () => (await readConfig()).autoEnrichExternal;
+  const builtin = createChromeBuiltinProvider();
   const client = createLlmClient({
-    providers: { builtin: createChromeBuiltinProvider(), external },
+    providers: { builtin, external },
     preferExternal: async () => (await readConfig()).preferExternal,
     autoExternal,
   });
@@ -140,7 +141,7 @@ export default defineBackground(() => {
     },
     journal: createRenameJournal(),
     keepRuns: KEEP_RUNS,
-    autoExternal,
+    canReadImage: async () => (await autoExternal()) || (await builtin.status()).capabilities.vision,
     pdf: {
       read: (name) => offscreen.read(name),
       render: (name) => offscreen.render(name),

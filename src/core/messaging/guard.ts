@@ -181,7 +181,7 @@ export function guardMessage(message: unknown, sender: SenderLike, runtimeId: st
       const { task, input, prefer, runId } = message;
       if (typeof task !== 'string' || !/^[a-z0-9-]{1,64}$/.test(task)) return { ok: false, reason: 'bad-payload' };
       if (runId !== undefined && !isRunId(runId)) return { ok: false, reason: 'bad-payload' };
-      if (prefer !== undefined && prefer !== 'default' && prefer !== 'external')
+      if (prefer !== undefined && prefer !== 'default' && prefer !== 'external' && prefer !== 'builtin')
         return { ok: false, reason: 'bad-payload' };
       let size: number;
       try {

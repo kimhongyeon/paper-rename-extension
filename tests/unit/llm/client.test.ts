@@ -178,6 +178,40 @@ describe('createLlmClient', () => {
     expect(builtin.calls).toHaveLength(0);
   });
 
+  it.each([
+    ['user', true, false, false, 'chrome-builtin'],
+    ['user', false, false, false, 'openai'],
+    ['user', true, true, false, 'openai'],
+    ['auto', true, true, false, 'chrome-builtin'],
+    ['auto', false, true, false, 'no-vision'],
+    ['auto', false, false, true, 'openai'],
+  ] as const)('이미지 선택 %s vision=%s 외부 우선=%s 자동 허용=%s', async (trigger, vision, prefer, auto, expected) => {
+    const replies = ['{"title":"test"}'];
+    const builtin = fakeProvider({ vision, replies });
+    const external = fakeProvider({ kind: 'external', vision: true, replies });
+    const client = createLlmClient({
+      providers: { builtin, external },
+      preferExternal: () => prefer,
+      autoExternal: () => auto,
+    });
+    const result = await client.generateObject(
+      request({ trigger, images: [{ mediaType: 'image/png', base64: 'AAAA' }] }),
+    );
+    expect(result.ok ? result.provider : result.reason).toBe(expected);
+    expect(external.calls).toHaveLength(expected === 'openai' ? 1 : 0);
+  });
+
+  it('내장 모델로 계속하면 외부 우선이나 언어 오류가 있어도 페이지를 전송하지 않는다', async () => {
+    const builtin = fakeProvider({ replies: [new LlmProviderError('unsupported-language')] });
+    const external = fakeProvider({ kind: 'external' });
+    const client = createLlmClient({ providers: { builtin, external }, preferExternal: () => true });
+    expect(await client.generateObject(request({ prefer: 'builtin' }))).toEqual({
+      ok: false,
+      reason: 'unsupported-language',
+    });
+    expect(external.calls).toHaveLength(0);
+  });
+
   it('이미지는 vision이 있을 때만: 없으면 버리지 않고 no-vision', async () => {
     const images = [{ mediaType: 'image/png', base64: 'AAAA' }];
     const blind = fakeProvider({ vision: false });

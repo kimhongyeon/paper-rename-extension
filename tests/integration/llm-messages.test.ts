@@ -94,15 +94,15 @@ describe('LLM 메시지', () => {
     expect(builtin.calls).toHaveLength(0);
   });
 
-  it('6.4: 이미지 작업(ocr-bib)만 큰 입력을 받고, 늘 외부 모델로 보낸다(외부가 없으면 not-configured)', async () => {
-    const builtin = fakeProvider({ vision: true, replies: ['{"title":"x","authors":[]}'] });
+  it('6.4: 이미지 작업(ocr-bib)만 큰 입력을 받고, 이미지를 지원하는 내장 모델로 보낸다', async () => {
+    const builtin = fakeProvider({ vision: true, replies: ['{"title":"가상 보고서 표지","authors":[]}'] });
     worker = createWorker({
       llm: createLlmBackground({ client: createLlmClient({ providers: { builtin } }), tasks: LLM_TASKS }),
     });
     const base64 = 'A'.repeat(1_000_000);
     expect(
       await ask({ type: 'llm-run', task: 'ocr-bib', input: { image: { mediaType: 'image/jpeg', base64 } } }, POPUP),
-    ).toEqual({ ok: false, reason: 'not-configured' });
+    ).toMatchObject({ ok: true, provider: 'chrome-builtin' });
     expect(await ask({ type: 'llm-run', task: 'pdf-bib', input: { text: base64 } }, POPUP)).toBe(NO_RESPONSE);
     expect(
       await ask(
@@ -114,7 +114,7 @@ describe('LLM 메시지', () => {
         POPUP,
       ),
     ).toBe(NO_RESPONSE);
-    expect(builtin.calls).toHaveLength(0);
+    expect(builtin.calls).toHaveLength(1);
   });
 
   it('6.4: runId를 붙인 실행은 llm-cancel로 멈추고(제공자 호출에 중단 신호가 간다), 이상한 runId는 받지 않는다', async () => {

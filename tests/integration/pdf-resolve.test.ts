@@ -1,6 +1,6 @@
 // @vitest-environment node
 // 6.4(PLAN.md 12.3): 코드로 만든 PDF를 실제 pdf.js로 읽고 서지 결정 사슬에 넣는다. Crossref는 가짜 fetch, 모델은 실제 작업 정의와
-// 래퍼(runLlmTask·createLlmClient)에 가짜 제공자를 넣는다(대조·다듬기·외부 전용 규칙까지 함께 본다).
+// 래퍼(runLlmTask·createLlmClient)에 가짜 제공자를 넣는다(대조·다듬기·이미지 지원 규칙까지 함께 본다).
 import { describe, expect, it } from 'vitest';
 import * as pdfjsModule from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { createLlmClient } from '../../src/core/llm/client';
@@ -150,22 +150,19 @@ describe('PDF 서지 결정 사슬(실제 pdf.js, 6.4)', () => {
     ).toMatchObject({ status: 'resolved', via: 'text', fields: { titleMain: title } });
   });
 
-  it('스캔본은 첫 쪽 그림으로 외부 모델 OCR. 외부가 없으면 내장이 이미지를 받아도 "외부 모델 필요"', async () => {
+  it('스캔본은 내장 OCR 우선, 이미지 미지원 시 외부 모델 사용', async () => {
     const read = await readPdf(buildPdf({ pages: [{ image: true }, { image: true }] }), { pdfjs });
     expect(read).toMatchObject({ ok: true, textStatus: 'scanned' });
     const image = { mediaType: 'image/jpeg' as const, base64: '/9j/4AAQ' };
-    const builtin = fakeProvider({ vision: true, replies: ['{"title":"x","authors":[]}'] });
+    const builtin = fakeProvider({ vision: true, replies: ['{"title":"가상 보고서 표지","authors":[]}'] });
     const base = {
       crossrefConsent: 'granted' as const,
       crossref: async () => ({ ok: false, reason: 'error' }) as const,
     };
     expect(
       await resolveBib(read, { ...base, runTask: model({ builtin }), renderFirstPage: async () => image }),
-    ).toEqual({
-      status: 'needs-external-model',
-      reason: 'not-configured',
-    });
-    expect(builtin.calls).toHaveLength(0);
+    ).toMatchObject({ status: 'resolved', via: 'ocr', checked: false, provider: 'chrome-builtin' });
+    expect(builtin.calls[0]?.images).toEqual([image]);
 
     const external = fakeProvider({
       kind: 'external',
@@ -174,7 +171,7 @@ describe('PDF 서지 결정 사슬(실제 pdf.js, 6.4)', () => {
     });
     const outcome = await resolveBib(read, {
       ...base,
-      runTask: model({ builtin, external }),
+      runTask: model({ builtin: fakeProvider({ vision: false }), external }),
       renderFirstPage: async () => image,
     });
     expect(outcome).toMatchObject({

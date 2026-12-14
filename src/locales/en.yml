@@ -44,6 +44,9 @@ popup:
     aiDone: AI filled the empty fields. Please check that they are right.
     aiNothing: AI found nothing to fill in the empty fields.
     aiNoText: This page's text can't be read.
+    unlockHint: The key vault is locked. Unlocking and continuing sends the text of this page to the external model and may incur charges.
+    unlockEstimate: Unlock and use external AI
+    useBuiltin: Continue with built-in model
     aiRetryExternal: Retry with external model
     aiRetryExternalHint: 'The "AI estimate" fields were filled by the built-in model on this device. You can refill them with the connected external model (the page text is sent out).'
     saveEditsFailed: Could not save your edits
@@ -210,7 +213,7 @@ options:
       intro: "When on, PDFs downloaded from registered or allowed sites whose bibliographic data wasn't found (so they kept their original name) are saved under their original name in the General tab's save folder ({folder}). When the download finishes, the extension finds the bibliographic data in the chosen folder and renames the file. Nothing is deleted or overwritten. Files aren't moved into year or topic folders."
       noticeCrossref: If the PDF has a DOI, only the DOI is sent to api.crossref.org (Crossref is on in the General tab).
       noticeNoCrossref: Crossref is off in the General tab, so it isn't used.
-      noticeBuiltin: "If no data is found, this device's built-in AI model reads the text of the first two pages (scans can't be read)."
+      noticeBuiltin: "If no data is found, this device's built-in AI model reads the text of the first two pages. If it supports images, it also reads the first page of scans."
       noticeExternal: 'If you prefer an external model or the built-in model is unavailable, the text of the first two pages (for scans, an image of the first page) is sent to {provider} ("Automatically fill paper pages whose title or authors couldn''t be read, using the external AI model" in the AI tab is on; usage limits apply).'
       downloadList: 'After renaming, Chrome''s download list shows the item as "Deleted" (file missing). The file is in the chosen folder under its new name.'
       toggle: Fix names after download
@@ -237,7 +240,7 @@ options:
     rename:
       title: Rename
       intro: 'Finds the bibliography of PDFs in the folder and its subfolders (up to 4 levels) and names them with the same template as downloads. If there are year or document-type folders (such as 2024 or Papers), it suggests moving files into the matching one. Nothing is deleted or overwritten.'
-      noticeBuiltin: 'Analyzing sends only the DOI of files that have one to api.crossref.org to get the bibliography (if you allow it). For files without one, the built-in AI model on this device reads the text of the first two pages. Scanned PDFs need an external AI model.'
+      noticeBuiltin: 'Analyzing sends only the DOI of files that have one to api.crossref.org to get the bibliography (if you allow it). For files without one, the built-in AI model on this device reads the text of the first two pages. If it supports images, it also reads the first page of scans.'
       noticeExternal: 'Analyzing sends only the DOI of files that have one to api.crossref.org to get the bibliography (if you allow it). If you prefer an external model or the built-in model is unavailable, the text of the first two pages, or the first-page image of scanned PDFs, is sent to the external AI model ({provider}).'
       provider:
         openai: OpenAI
@@ -263,7 +266,7 @@ options:
       askQuota: '{count} files were not sent because the external AI model usage limit was reached (files found by DOI were still named).'
       quotaNow: "You can use it again now. Press 'Find and analyze again'."
       quotaSettings: See and change the limits in the AI tab of the settings.
-      askExternal: "{count} files need an external AI model (scanned PDFs, or text the built-in model can't read). Connect an external model in the AI tab, then come back here and press 'Find and analyze again' (files already analyzed aren't read again)."
+      askExternal: "{count} files need an external AI model (images or text the built-in model cannot read). Connect an external model in the AI tab, then come back here and press 'Find and analyze again' (files already analyzed aren't read again)."
       selectAll: Select all
       selectRow: 'Select {name}'
       editRow: 'New name for {name}'
@@ -371,7 +374,7 @@ options:
     externalSettings: External AI settings (optional)
     preferExternal: Prefer external model
     priorityExternal: Uses your connected external model first. Charges may apply. If it is locked or disconnected, Chrome’s model is used. Automatic submissions also require the separate automatic enrichment setting.
-    priority: Chrome’s built-in model runs first. A connected external model is used only for an explicit external retry or when the built-in model cannot handle the task. Scanned pages require external OCR.
+    priority: Chrome’s built-in model runs first. A connected external model is used only for an explicit external retry or when the built-in model cannot handle the task. The built-in model also reads scans if it supports image input.
     externalTitle: Connect an external AI model
     dedicatedKey: External providers process the document content you send and may charge for requests. Use a separate API key for this extension and set usage limits with the provider.
     provider: Provider

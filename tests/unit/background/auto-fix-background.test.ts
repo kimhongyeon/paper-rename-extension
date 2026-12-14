@@ -76,7 +76,7 @@ function setup(
     journal: createRenameJournal(new IDBFactory()),
     keepRuns: 20,
     pdf,
-    autoExternal: async () => false,
+    canReadImage: async () => false,
     runTask: vi.fn(async () => ({ ok: false as const, reason: 'unavailable' })),
     crossref,
     now: options.clock ?? (() => 1000),
@@ -126,7 +126,7 @@ describe('route', () => {
 });
 
 describe('onChanged', () => {
-  it('외부 자동 보강이 꺼져 있으면 스캔본은 이미지 생성 없이 외부 모델 필요로 남긴다', async () => {
+  it('이미지를 읽을 수 없으면 스캔본은 이미지 생성 없이 외부 모델 필요로 남긴다', async () => {
     const { fix, fake, downloads, local, pdf, deps } = setup({ useCrossref: false });
     pdf.read.mockResolvedValueOnce({ ...TEXT_READ, textStatus: 'scanned', pages: [''] } as never);
     await fix.route(ITEM, undefined);

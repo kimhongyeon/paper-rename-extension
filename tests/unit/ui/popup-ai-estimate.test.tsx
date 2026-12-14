@@ -28,6 +28,7 @@ function fakeApi(overrides: Partial<PopupApi> = {}) {
     paperInfo: vi.fn(async () => structuredClone(NO_TITLE)),
     saveEdits: vi.fn(async () => true),
     llmStatus: vi.fn(async () => ({ available: true })),
+    unlockVault: vi.fn(async () => true),
     estimateBib: vi.fn(async () => ({
       ok: true as const,
       fields: { titleMain: 'AI 제목', authors: ['다른 사람'] },
@@ -50,6 +51,40 @@ const renderPaper = (api: PopupApi) =>
   render(<PaperPanel api={api} tab={TAB} settings={DEFAULT_SETTINGS} onSettingsChange={vi.fn()} userPresets={[]} />);
 
 describe('AI로 서지 추정(5.4)', () => {
+  it('외부 우선이면 잠금 해제 전에는 보내지 않고 내장 모델로 계속할 수 있다', async () => {
+    const api = fakeApi({ llmStatus: async () => ({ available: true, externalLocked: true, preferExternal: true }) });
+    renderPaper(api);
+    await userEvent.click(await screen.findByRole('button', { name: 'AI로 서지 추정' }));
+    expect(api.estimateBib).not.toHaveBeenCalled();
+    await userEvent.click(await screen.findByRole('button', { name: '내장 모델로 계속' }));
+    expect(api.unlockVault).not.toHaveBeenCalled();
+    expect(api.estimateBib).toHaveBeenCalledWith(TAB, 'builtin');
+  });
+
+  it('외부 재시도에서 암호 오류 뒤 재입력하고 한 번만 전송한다', async () => {
+    const api = fakeApi({
+      llmStatus: async () => ({ available: true, externalLocked: true }),
+      paperInfo: async () => ({
+        ...NO_TITLE,
+        original: { ...NO_TITLE.original, titleMain: '내장 제목' },
+        sources: { ...NO_TITLE.sources, titleMain: 'llm' },
+        estimateProvider: 'builtin',
+      }),
+      unlockVault: async (password) => password === 'correct',
+    });
+    renderPaper(api);
+    await userEvent.click(await screen.findByRole('button', { name: '외부 모델로 다시 시도' }));
+    const input = (await screen.findByLabelText('잠금 암호')) as HTMLInputElement;
+    await userEvent.type(input, 'wrong{Enter}');
+    await screen.findByRole('alert');
+    expect(input.value).toBe('');
+    expect(api.estimateBib).not.toHaveBeenCalled();
+    await userEvent.type(input, 'correct{Enter}');
+    await waitFor(() => expect(api.estimateBib).toHaveBeenCalledWith(TAB, 'external'));
+    expect(api.estimateBib).toHaveBeenCalledTimes(1);
+    expect(screen.queryByLabelText('잠금 암호')).toBeNull();
+  });
+
   it('제목이 비면 단추가 보이고, 누르면 빈 칸만 채워 "AI 추정"으로 보이며 백그라운드에 저장한다', async () => {
     const api = fakeApi();
     renderPaper(api);

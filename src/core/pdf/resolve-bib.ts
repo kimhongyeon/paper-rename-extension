@@ -30,7 +30,7 @@ export interface ResolveDeps {
     input: { text: string } | { image: PageImage },
     signal?: AbortSignal,
   ): Promise<TaskResponse>;
-  /** 자동 보정에서 외부 전송을 허용하지 않으면 OCR 전용 이미지를 만들지 않는다. */
+  /** 자동 보정에서 이미지를 읽을 수 있는 모델이 없으면 OCR 전용 이미지를 만들지 않는다. */
   allowOcr?: boolean;
   /** 첫 쪽 그림(스캔본·깨진 글자 층). 그리지 못하면 null */
   renderFirstPage(signal?: AbortSignal): Promise<PageImage | null>;

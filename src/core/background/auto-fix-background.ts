@@ -1,3 +1,4 @@
+import type { PdfJob } from './model-resume';
 // 6.9(PLAN.md 12.5): 다운로드 후 자동 보정의 서비스 워커 배선.
 // - 이름 정하기(onDeterminingFilename) 뒤: 두 쪽 모두 이름을 정하지 못했고 켜져 있으면 PDF를 저장 폴더 안 원래 이름으로 보내고
 //   다운로드 ID를 session에 적는다(끝날 때까지 워커가 다시 떠도 남는다).
@@ -51,7 +52,8 @@ export interface AutoFixBackgroundDeps {
     release(): Promise<void>;
   };
   canReadImage(): Promise<boolean>;
-  offerDownload?: (scan: boolean) => void;
+  offerDownload?: (job: PdfJob) => void;
+  resumeTask?: ResolveDeps['runTask'];
   runTask: ResolveDeps['runTask'];
   crossref: ResolveDeps['crossref'];
   now?(): number;
@@ -70,6 +72,23 @@ export function createAutoFixBackground(deps: AutoFixBackgroundDeps) {
     return autoFixReadiness((await deps.settings()).downloadFolder, folder);
   }
 
+  let writing = Promise.resolve();
+  function changePending(id: number, add: boolean) {
+    const op = writing.then(async () => {
+      const list = await pending();
+      if (add) list[String(id)] = now();
+      else if (String(id) in list) delete list[String(id)];
+      else return false;
+      await deps.session.set({ [AUTO_FIX_PENDING_KEY]: list });
+      return true;
+    });
+    writing = op.then(
+      () => {},
+      () => {},
+    );
+    return op;
+  }
+
   async function pending(): Promise<Pending> {
     const raw = (await deps.session.get(AUTO_FIX_PENDING_KEY))[AUTO_FIX_PENDING_KEY];
     const list: Pending = raw && typeof raw === 'object' ? { ...(raw as Pending) } : {};
@@ -79,7 +98,12 @@ export function createAutoFixBackground(deps: AutoFixBackgroundDeps) {
     return list;
   }
 
-  async function resolve(name: string, signal?: AbortSignal): Promise<ResolveOutcome> {
+  async function resolve(
+    job: Omit<PdfJob, 'scan'>,
+    retry: boolean,
+    name: string,
+    signal?: AbortSignal,
+  ): Promise<ResolveOutcome> {
     // 파일을 못 찾았거나 권한이 없으면 resolveBib가 읽기 실패(read-failed, 그 이유)로 돌려준다
     const read = (await deps.pdf.read(name)) as PdfReadResult;
     const { useCrossref } = await deps.settings();
@@ -89,32 +113,42 @@ export function createAutoFixBackground(deps: AutoFixBackgroundDeps) {
         // 백그라운드는 물을 수 없다: 일반 탭에서 켰을 때만
         crossrefConsent: useCrossref ? 'granted' : 'denied',
         crossref: deps.crossref,
-        runTask: deps.runTask,
+        runTask: retry ? deps.resumeTask! : deps.runTask,
         allowOcr: read.ok && read.textStatus !== 'text' && (await deps.canReadImage().catch(() => false)),
         renderFirstPage: () => deps.pdf.render(name),
       },
       signal,
     );
-    if (!signal?.aborted && read.ok) {
+    if (!retry && !signal?.aborted && read.ok) {
       const scan = read.textStatus !== 'text';
       if (
-        (outcome.status === 'unresolved' && outcome.detail === 'needs-download') ||
+        (outcome.status === 'unresolved' &&
+          (outcome.detail === 'needs-download' || outcome.detail === 'downloading')) ||
         (scan && outcome.status === 'needs-external-model' && ['no-vision', 'not-configured'].includes(outcome.reason))
       )
-        deps.offerDownload?.(scan);
+        deps.offerDownload?.({ ...job, scan });
     }
     return outcome;
   }
 
-  async function run(id: number) {
+  async function run(id: number, retry?: PdfJob) {
     const item = await deps.searchDownload(id).catch(() => undefined);
     if (!item?.filename || typeof item.fileSize !== 'number' || item.fileSize < 0) return;
+    if (
+      retry &&
+      (!deps.resumeTask ||
+        item.state !== 'complete' ||
+        item.filename !== retry.filename ||
+        item.fileSize !== retry.fileSize)
+    )
+      return;
+    const download = { id, filename: item.filename, fileSize: item.fileSize };
     const entry = await autoFixDownload(
-      { id, filename: item.filename, fileSize: item.fileSize },
+      { ...download, expected: retry },
       {
         loadFolder: deps.loadFolder,
         readiness,
-        resolve,
+        resolve: (name, signal, snapshot) => resolve({ kind: 'pdf', ...download, ...snapshot }, !!retry, name, signal),
         naming: deps.naming,
         journal: deps.journal,
         keepRuns: deps.keepRuns,
@@ -125,7 +159,17 @@ export function createAutoFixBackground(deps: AutoFixBackgroundDeps) {
     await deps.local.set({ [AUTO_FIX_LOG_KEY]: appendAutoFixLog(log, entry) });
   }
 
+  function enqueue(id: number, retry?: PdfJob) {
+    running++;
+    const job = queue.then(() => run(id, retry)).catch(() => undefined);
+    queue = job.then(async () => {
+      running--;
+      if (running === 0) await deps.pdf.release().catch(() => undefined);
+    });
+    return queue;
+  }
   return {
+    resume: (job: PdfJob) => enqueue(job.id, job),
     /** 이름 정하기 뒤에 부른다. 정한 이름이 있으면 그대로, 없으면 맡을지 본다 */
     async route(
       item: DownloadLike,
@@ -138,9 +182,7 @@ export function createAutoFixBackground(deps: AutoFixBackgroundDeps) {
         const filename = routedFilename((await deps.settings()).downloadFolder, item);
         const routed = filename ? validSuggestion({ filename, conflictAction: 'uniquify' }) : null;
         if (!routed) return undefined;
-        const list = await pending();
-        list[String(item.id)] = now();
-        await deps.session.set({ [AUTO_FIX_PENDING_KEY]: list });
+        await changePending(item.id, true);
         return routed;
       } catch {
         // 맡지 못하면 지금처럼(원래 이름, 기본 위치)
@@ -152,18 +194,8 @@ export function createAutoFixBackground(deps: AutoFixBackgroundDeps) {
       const state = delta.state?.current;
       if (state !== 'complete' && state !== 'interrupted') return Promise.resolve();
       return (async () => {
-        const list = await pending();
-        if (!(String(delta.id) in list)) return;
-        delete list[String(delta.id)];
-        await deps.session.set({ [AUTO_FIX_PENDING_KEY]: list });
-        if (state !== 'complete') return;
-        running++;
-        const job = queue.then(() => run(delta.id)).catch(() => undefined);
-        queue = job.then(async () => {
-          running--;
-          if (running === 0) await deps.pdf.release();
-        });
-        await queue;
+        if (!(await changePending(delta.id, false)) || state !== 'complete') return;
+        await enqueue(delta.id);
       })().catch(() => undefined);
     },
   };

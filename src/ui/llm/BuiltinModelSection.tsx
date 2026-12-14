@@ -1,3 +1,4 @@
+import { signalResume } from './resume';
 // 크롬 내장 모델 상태와 내려받기(PLAN.md 11.4, 5.2). 모델 내려받기는 사용자 동작(클릭)이 있어야 시작할 수 있어서
 // 이 화면의 버튼에서 LanguageModel.create()를 바로 부른다. 자동으로 내려받지 않는다. 연결 화면 전체는 5.10에서 만든다.
 import { useEffect, useState } from 'react';
@@ -32,7 +33,7 @@ export function BuiltinModelSection({
   offer,
 }: {
   api?: () => LanguageModelApi | undefined;
-  offer?: { scan: boolean; dismiss(): void };
+  offer?: { scan: boolean; dismiss(): void; start?(): void };
   onUnsupported?: (unsupported: boolean) => void;
 }) {
   const scan = offer?.scan ?? false;
@@ -72,6 +73,8 @@ export function BuiltinModelSection({
   const download = async () => {
     const model = api();
     if (!model) return;
+    if (offer?.start) offer.start();
+    else void signalResume('start');
     setFailed(false);
     setProgress(0);
     setState('downloading');
@@ -84,6 +87,7 @@ export function BuiltinModelSection({
         },
       });
       session.destroy();
+      void signalResume('ready');
     } catch {
       setFailed(true);
     }
@@ -117,6 +121,7 @@ export function BuiltinModelSection({
         <p role="status" className="text-sm leading-relaxed">
           {state === 'downloadable' ? t('popup.modelOffer.hint') : message}
         </p>
+        {state === 'downloading' && <p className="text-xs text-text-muted">{t('popup.modelOffer.resume')}</p>}
         {failed && (
           <p role="alert" className="text-xs">
             {t('options.general.aiDownloadFailed')}
@@ -127,7 +132,13 @@ export function BuiltinModelSection({
             {t('options.general.aiDownloadButton')}
           </Button>
         )}
-        <Button variant="ghost" onClick={offer.dismiss}>
+        <Button
+          variant="ghost"
+          onClick={() => {
+            if (state === 'downloadable' && !offer.start) void signalResume('cancel');
+            offer.dismiss();
+          }}
+        >
           {state === 'downloadable' ? t('popup.modelOffer.later') : t('popup.modelOffer.close')}
         </Button>
       </div>

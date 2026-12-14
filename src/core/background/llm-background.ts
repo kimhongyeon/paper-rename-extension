@@ -29,7 +29,7 @@ export interface LlmBackgroundOptions {
   tasks: readonly LlmTask[];
   /** 없으면 자동 실행을 받지 않는다 */
   estimates?: EstimateStore;
-  offerDownload?: (pageUrl: string, tabId: number) => void;
+  offerDownload?: (pageUrl: string, tabId: number, key: string) => void;
   requestAccess?: (pageUrl: string, tabId: number) => Promise<boolean>;
   onAutoExtractDone?: (key: string, saved: boolean) => void;
   /** 5.8 키 보관소(llm-vault-* 메시지) */
@@ -131,7 +131,8 @@ export function createLlmBackground({
             result = await extract(true);
           }
           if (!result.ok) {
-            if (result.reason === 'needs-download' && tabId !== undefined) offerDownload?.(pageUrl, tabId);
+            if ((result.reason === 'needs-download' || result.reason === 'downloading') && tabId !== undefined)
+              offerDownload?.(pageUrl, tabId, key);
             return done(false);
           }
           const fields = estimateFieldsOf(result.value as ExtractBibResult);
@@ -153,6 +154,7 @@ export function createLlmBackground({
   const cancellable = new Map<string, AbortController>();
 
   return {
+    takeAutoSlot,
     onMessage(message: unknown, _sender: unknown, sendResponse: SendResponse): boolean {
       const type = (message as { type?: unknown }).type;
       if (vault) {

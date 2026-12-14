@@ -168,7 +168,11 @@ export interface AutoFixDeps {
   /** 지금 설정과 저장 폴더(맡은 뒤에 꺼졌거나 바뀌었으면 하지 않는다) */
   readiness(folder: StoredFolder): Promise<AutoFixReadiness | 'disabled'>;
   /** 고른 폴더의 그 이름 파일로 서지를 결정한다(offscreen이 읽는다) */
-  resolve(name: string, signal?: AbortSignal): Promise<ResolveOutcome>;
+  resolve(
+    name: string,
+    signal: AbortSignal | undefined,
+    snapshot: { pickedAt: number; lastModified: number },
+  ): Promise<ResolveOutcome>;
   naming(): Promise<NamingConfig>;
   journal: RenameJournal & { trimRuns(keep: number): Promise<number> };
   keepRuns: number;
@@ -177,7 +181,12 @@ export interface AutoFixDeps {
 
 /** 끝난 다운로드 하나(크롬의 최종 경로와 크기)를 고친다. 결과는 기록용 */
 export async function autoFixDownload(
-  download: { id: number; filename: string; fileSize: number },
+  download: {
+    id: number;
+    filename: string;
+    fileSize: number;
+    expected?: { pickedAt: number; lastModified: number } | undefined;
+  },
   deps: AutoFixDeps,
   signal?: AbortSignal,
 ): Promise<AutoFixLogEntry> {
@@ -217,7 +226,13 @@ export async function autoFixDownload(
   }
   if (!found) return skip('not-in-folder');
 
-  const outcome = await deps.resolve(file, signal);
+  const snapshot = { pickedAt: folder.pickedAt, lastModified: found.lastModified };
+  if (
+    download.expected &&
+    (snapshot.pickedAt !== download.expected.pickedAt || snapshot.lastModified !== download.expected.lastModified)
+  )
+    return skip('not-in-folder');
+  const outcome = await deps.resolve(file, signal, snapshot);
   if (outcome.status === 'locked' || outcome.status === 'needs-external-model')
     return skip('needs-user', outcome.status);
   if (outcome.status === 'needs-crossref-consent') return skip('unresolved', 'crossref-off');

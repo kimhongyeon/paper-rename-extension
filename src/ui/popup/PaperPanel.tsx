@@ -1,3 +1,4 @@
+import { ResumeAction, useResumedResult } from './ResumeAction';
 // 팝업의 논문 화면 (PLAN.md 9.5, 3.10): 현재 탭의 서지(필드별로 고칠 수 있고 출처를 보인다) → 다운로드 이름 미리보기
 // → 인용문 복사, BibTeX·RIS 복사·저장. 켜짐 스위치와 프리셋 고르기.
 // 고친 값은 바로 백그라운드에 보내 그 논문의 다운로드 이름에 쓰이게 한다(B11). 팝업이 닫혀도 남는다(session).
@@ -17,7 +18,7 @@ import { applyLlmEstimates } from '../../core/match/llm-estimates';
 import { AccessDialog } from '../llm/AccessDialog';
 import { Button } from '../components/Button';
 import { llmReasonMessage } from '../llm/reason';
-import type { ActiveTab, EditTarget, LlmAvailability, PaperInfo, PopupApi } from './api';
+import type { ActiveTab, EditTarget, EstimateResult, LlmAvailability, PaperInfo, PopupApi } from './api';
 import {
   exportFilename,
   fieldText,
@@ -174,11 +175,8 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
     send(next);
   };
 
-  const estimate = async (prefer?: 'external' | 'builtin') => {
+  async function applyEstimate(result: EstimateResult, prefer?: 'builtin' | 'external', resumed = false) {
     if (!info) return;
-    setEstimating(true);
-    const result = await api.estimateBib(tab, prefer);
-    setEstimating(false);
     if (!result.ok) {
       if (result.reason === 'locked' || result.reason === 'no-permission') {
         setLlm(await api.llmStatus());
@@ -219,10 +217,21 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
       return next;
     });
     // 백그라운드에 저장해 이 논문의 다운로드 이름에도 쓰이게 한다(페이지 정보가 있는 논문). 없으면 화면·복사·내보내기에만 쓴다.
-    if (target) await api.saveEstimate(target, result.fields, result.provider);
+    if (target && !resumed) await api.saveEstimate(target, result.fields, result.provider);
     showStatus(t('popup.paper.aiDone'));
-  };
+  }
 
+  const estimate = async (prefer?: 'external' | 'builtin') => {
+    if (!info) return;
+    setEstimating(true);
+    const result = await api.estimateBib(tab, prefer);
+    setEstimating(false);
+    await applyEstimate(result, prefer);
+  };
+  useResumedResult('estimate', tab, !!info, (result) => {
+    setLlm(null);
+    void applyEstimate(result, 'builtin', true);
+  });
   const startEstimate = async (retry = false) => {
     setProviderError(null);
     setEstimating(true);
@@ -459,6 +468,7 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
           {llm && !llm.available && !llm.externalLocked && !llm.missingOrigin ? (
             <>
               <p className="text-xs text-text-muted">{llmReasonMessage(llm.reason ?? 'not-configured')}</p>
+              <ResumeAction tab={tab} kind="estimate" reason={llm.reason} target={target} />
               <ModelDownloadLink reason={llm.reason} />
             </>
           ) : (

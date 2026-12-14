@@ -117,5 +117,6 @@ it('자동 분석에서 모델을 받을 수 있을 때만 해당 탭의 안내�
     });
     expect(builtin.calls).toHaveLength(0);
   }
-  expect(offerDownload).toHaveBeenCalledExactlyOnceWith(PAGE(1), 13);
+  expect(offerDownload).toHaveBeenCalledTimes(2);
+  expect(offerDownload).toHaveBeenCalledWith(PAGE(1), 13, PAGE(1));
 });

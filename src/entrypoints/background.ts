@@ -9,7 +9,16 @@ import { createReportBackground } from '../core/background/report-background';
 import { startAllowedRegistration, type RegistrationApi } from '../core/sites/allowed-registration';
 import { migrateLegacySettings } from '../core/config/migrate-legacy';
 import { ACCESS_PORT, createAutoAccess, createDownloadOffer, type AccessTask } from '../core/background/auto-access';
-import { createLlmBackground } from '../core/background/llm-background';
+import { estimateBib, learnSite } from '../core/background/page-tasks';
+import {
+  createModelResume,
+  RESUME_ALARM,
+  RESUME_SIGNAL,
+  type ManualRequest,
+  type PageJob,
+  type ResumeJob,
+} from '../core/background/model-resume';
+import { createLlmBackground, isAutoExtractPage } from '../core/background/llm-background';
 import { createVaultBackground, promiseArea, type VaultBackgroundApi } from '../core/background/vault-background';
 import { LLM_CONFIG_STORAGE_KEY, llmPermissionPatterns, parseLlmConfig } from '../core/llm/llm-config';
 import { createExternalProvider } from '../core/llm/providers/external/provider';
@@ -25,7 +34,7 @@ import { createAutoFixBackground } from '../core/background/auto-fix-background'
 import { createOffscreenPdfClient, OFFSCREEN_PATH } from '../core/library/offscreen-pdf';
 import { createRenameJournal, KEEP_RUNS } from '../core/library/rename-journal';
 import { loadRuntimeConfig, type RuntimeConfig } from '../core/config/runtime-settings';
-import { runLlmTask } from '../core/llm/run-task';
+import { runLlmTask, type LlmRunPayload } from '../core/llm/run-task';
 import { createCrossrefSession } from '../core/pdf/resolve-bib';
 import { fetchCrossrefWork } from '../core/net/crossref-fetch';
 import { filenameByteLimit } from '../core/format/byte-limit';
@@ -98,7 +107,7 @@ export default defineBackground(() => {
     );
   }
   const llm = createLlmBackground({
-    offerDownload: (url, id) => void offerDownload(() => currentPage(url, id)),
+    offerDownload: (url, tabId, key) => void defer({ kind: 'page', url, tabId, key }).catch(() => undefined),
     requestAccess: (url, id) => requestAccess('page', url, id),
     client,
     tasks: LLM_TASKS,
@@ -172,11 +181,9 @@ export default defineBackground(() => {
     },
     journal: createRenameJournal(),
     keepRuns: KEEP_RUNS,
-    offerDownload: (scan) =>
-      void offerDownload(
-        async () => !scan || (await globalLanguageModel()?.availability(imageInputs)) === 'downloadable',
-        scan,
-      ),
+    offerDownload: (job) => void defer(job).catch(() => undefined),
+    resumeTask: (task, input, signal) =>
+      runLlmTask(client, LLM_TASKS, { task, input, prefer: 'builtin' }, signal, 'auto'),
     canReadImage: async () => (await autoExternal()) || (await builtin.status()).capabilities.vision,
     pdf: {
       read: (name) => offscreen.read(name),
@@ -200,6 +207,83 @@ export default defineBackground(() => {
     },
     crossref: createCrossrefSession((doi, signal) => fetchCrossrefWork(doi, { signal })),
   });
+  const availability = async (scan: boolean) =>
+    (await globalLanguageModel()?.availability(scan ? imageInputs : {})) ?? 'unavailable';
+  async function validPage(job: PageJob) {
+    return (
+      (await browser.tabs.get(job.tabId)).url === job.url &&
+      !(await sites.skip({ url: job.url })) &&
+      (job.kind !== 'page' || (isAutoExtractPage(job.url) && (await runtimeConfig()).settings.enabled.paper))
+    );
+  }
+  async function resumePage(job: PageJob) {
+    if (!(await validPage(job))) return;
+    const tab = { id: job.tabId, url: job.url };
+    const auto = job.kind === 'page';
+    const hasEstimate = () => new Promise<boolean>((resolve) => paper.hasLlmEstimate(job.key, resolve));
+    if (auto && (await hasEstimate())) return;
+    const run = (payload: LlmRunPayload) =>
+      runLlmTask(
+        client,
+        LLM_TASKS,
+        { ...payload, prefer: 'builtin' },
+        undefined,
+        auto ? 'auto' : 'user',
+        auto ? llm.takeAutoSlot : undefined,
+      );
+    const result = job.kind === 'learn' ? await learnSite(tab, run) : await estimateBib(tab, 'builtin', run);
+    if (!(await validPage(job))) return;
+    if (result.ok && 'fields' in result && job.key && !(await hasEstimate())) {
+      await new Promise<boolean>((resolve) => paper.saveLlmEstimate(job.key, result.fields, resolve, 'builtin'));
+    }
+    if (!auto)
+      await session.set({ ['builtinResult:' + job.kind + ':' + job.tabId]: { url: job.url, result, at: Date.now() } });
+  }
+  const resume = createModelResume({
+    session,
+    availability,
+    async watch(active) {
+      if (!active) await browser.alarms.clear(RESUME_ALARM);
+      else if (!(await browser.alarms.get(RESUME_ALARM)))
+        await browser.alarms.create(RESUME_ALARM, { periodInMinutes: 0.5 });
+    },
+    async run(job) {
+      if (job.kind !== 'pdf') return resumePage(job);
+      const [item] = await browser.downloads.search({ id: job.id });
+      if (item && !(await sites.skip(item))) await autoFix.resume(job);
+    },
+  });
+  async function defer(job: ResumeJob) {
+    const scan = job.kind === 'pdf' && job.scan;
+    const state = await availability(scan);
+    if (state === 'unavailable') return;
+    // 사용자가 내려받기를 시작하기 전에는 워커를 주기적으로 깨우지 않는다.
+    await resume.add(job, state !== 'downloadable' || job.kind === 'estimate' || job.kind === 'learn');
+    if (state === 'downloadable' && (job.kind === 'page' || job.kind === 'pdf'))
+      await offerDownload(async () => job.kind === 'pdf' || currentPage(job.url, job.tabId), scan);
+  }
+  browser.alarms.onAlarm.addListener((alarm) => {
+    if (alarm.name === RESUME_ALARM) void resume.check().catch(() => undefined);
+  });
+  browser.storage.onChanged.addListener((changes, area) => {
+    if (area !== 'session') return;
+    const signal = changes[RESUME_SIGNAL]?.newValue as { action: string; job?: ManualRequest } | undefined;
+    if (!signal) return;
+    const request = signal.job;
+    const work =
+      signal.action === 'cancel'
+        ? resume.cancel()
+        : request
+          ? defer({
+              kind: request.kind,
+              url: request.url,
+              tabId: request.tabId,
+              key: paper.estimateKeyOf(request.target),
+            })
+          : resume.start();
+    void work.catch(() => undefined);
+  });
+
   startBackground(
     api,
     { paper, report, llm },

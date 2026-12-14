@@ -28,6 +28,10 @@ common:
 # 팝업
 popup:
   modelOffer:
+    estimate: 다운로드 후 서지 추정
+    learn: 다운로드 후 사이트 학습
+    waiting: 모델 준비 중
+    resume: 팝업을 닫아도 다운로드가 끝나면 작업을 이어갑니다. 논문 탭은 열어 두세요.
     title: Chrome 내장 AI를 사용해 보세요
     hint: 이 기기에서 논문 정보를 찾습니다. 처음 한 번 수 GB를 내려받습니다. 나중에 설정 → AI에서도 받을 수 있습니다.
     later: 나중에

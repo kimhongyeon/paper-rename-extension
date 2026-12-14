@@ -23,6 +23,10 @@ common:
 
 popup:
   modelOffer:
+    estimate: Estimate after download
+    learn: Learn after download
+    waiting: Waiting for model
+    resume: Work resumes after download, even if you close this popup. Keep the paper tab open.
     title: Try Chrome’s built-in AI
     hint: Find paper details on this device. The one-time download is several GB. You can also download it later in Settings → AI.
     later: Not now

@@ -1359,6 +1359,7 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
     onMessage,
     decide: decidePaperFilename,
     saveLlmEstimate,
+    estimateKeyOf,
     hasLlmEstimate,
   };
 }

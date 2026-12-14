@@ -134,7 +134,8 @@ describe('onChanged', () => {
     fake.put('download.pdf', 'PDF!');
     downloads.set(5, { filename: '/d/download.pdf', fileSize: 4 });
     await fix.onChanged({ id: 5, state: { current: 'complete' } });
-    if (reason === 'needs-download') expect(deps.offerDownload).toHaveBeenCalledExactlyOnceWith(false);
+    if (reason !== 'unsupported')
+      expect(deps.offerDownload).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ scan: false }));
     else expect(deps.offerDownload).not.toHaveBeenCalled();
     expect(fake.list()).toEqual(['download.pdf']);
   });
@@ -146,7 +147,7 @@ describe('onChanged', () => {
     fake.put('download.pdf', 'PDF!');
     downloads.set(5, { filename: '/d/download.pdf', fileSize: 4 });
     await fix.onChanged({ id: 5, state: { current: 'complete' } });
-    expect(deps.offerDownload).toHaveBeenCalledWith(true);
+    expect(deps.offerDownload).toHaveBeenCalledWith(expect.objectContaining({ scan: true }));
     expect(pdf.render).not.toHaveBeenCalled();
     expect(deps.runTask).not.toHaveBeenCalled();
     expect(local.items[AUTO_FIX_LOG_KEY]).toEqual([
@@ -251,4 +252,25 @@ describe('onChanged', () => {
     expect(most).toBe(1);
     expect(fake.list()).toEqual(['Shell Middens of the West Coast (2).pdf', 'Shell Middens of the West Coast.pdf']);
   });
+});
+
+it.each([false, true])('모델 준비 후 같은 파일만 재분석한다 (같은 크기로 교체 %s)', async (changed) => {
+  const { fix, fake, downloads, deps, pdf } = setup({ useCrossref: false });
+  deps.runTask = async () => ({ ok: false, reason: 'downloading' });
+  deps.resumeTask = vi.fn(async () => ({
+    ok: true as const,
+    value: { title: 'Recovered', authors: [], ungrounded: [] },
+    provider: 'chrome-builtin' as const,
+  }));
+  await fix.route(ITEM, undefined);
+  fake.put('download.pdf', 'PDF!');
+  const download = { filename: '/d/download.pdf', fileSize: 4, state: 'complete' };
+  downloads.set(5, download);
+  await fix.onChanged({ id: 5, state: { current: 'complete' } });
+  const [job] = vi.mocked(deps.offerDownload!).mock.calls[0]!;
+  if (changed) fake.put('download.pdf', 'NEW!');
+  await fix.resume(job);
+  expect(pdf.read).toHaveBeenCalledTimes(changed ? 1 : 2);
+  expect(deps.resumeTask).toHaveBeenCalledTimes(changed ? 0 : 1);
+  expect(fake.list()).toEqual([changed ? 'download.pdf' : 'Recovered.pdf']);
 });

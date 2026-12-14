@@ -1,3 +1,4 @@
+import { ResumeAction, useResumedResult } from './ResumeAction';
 // 팝업의 "이 사이트 학습"(PLAN.md 11.6의 2, 5.5). 등록 사이트·사용자가 허용한 사이트에서만 한다(허용하지 않은 사이트는
 // 사이트 탭에서 먼저 허용하도록 안내한다). 모델이 고른 요소로 확장이 규칙을 만들고, 이 페이지에서 읽은 값을 보인 뒤
 // 사용자가 저장해야 쓴다. 저장한 규칙은 그 뒤 모델 없이 돈다. 고치기·지우기는 옵션의 "학습한 사이트"에서도 한다.
@@ -60,6 +61,18 @@ export function LearnSite({ api, tab, missing, onChanged, showStatus }: LearnSit
     };
   }, [api, tab]);
 
+  function applyDraft(result: LearnResult) {
+    if (!result.ok) {
+      showStatus(failureMessage(result.reason));
+      return;
+    }
+    setDraft({ adapter: result.adapter, preview: result.preview });
+  }
+
+  useResumedResult('learn', tab, state?.access === 'learnable', (result) => {
+    void api.llmStatus().then(setLlm);
+    applyDraft(result);
+  });
   if (!state || state.access === 'unsupported') return null;
   if (state.access === 'not-allowed')
     return missing ? <p className="text-xs text-text-muted">{t('popup.learn.allowFirst')}</p> : null;
@@ -68,13 +81,8 @@ export function LearnSite({ api, tab, missing, onChanged, showStatus }: LearnSit
     setLearning(true);
     const result = await api.learnSite(tab);
     setLearning(false);
-    if (!result.ok) {
-      showStatus(failureMessage(result.reason));
-      return;
-    }
-    setDraft({ adapter: result.adapter, preview: result.preview });
+    applyDraft(result);
   };
-
   const save = async () => {
     if (!draft) return;
     const ok = await api.saveLearned(tab, draft.adapter);
@@ -133,6 +141,7 @@ export function LearnSite({ api, tab, missing, onChanged, showStatus }: LearnSit
       {draft ? null : llm && !llm.available ? (
         <>
           <p className="text-xs text-text-muted">{llmReasonMessage(llm.reason ?? 'not-configured')}</p>
+          <ResumeAction tab={tab} kind="learn" reason={llm.reason} />
           {!missing && <ModelDownloadLink reason={llm.reason} />}
         </>
       ) : (

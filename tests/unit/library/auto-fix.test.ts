@@ -143,7 +143,11 @@ describe('autoFixDownload', () => {
       status: 'renamed',
       to: 'A Study of Shells.pdf',
     });
-    expect(resolve).toHaveBeenCalledWith('download.pdf', undefined);
+    expect(resolve).toHaveBeenCalledWith(
+      'download.pdf',
+      undefined,
+      expect.objectContaining({ pickedAt: expect.any(Number), lastModified: expect.any(Number) }),
+    );
     expect(fake.list()).toEqual(['A Study of Shells.pdf']);
     expect((await journal.records()).map((r) => r.entry)).toEqual([
       {

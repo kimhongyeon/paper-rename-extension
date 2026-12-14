@@ -42,6 +42,7 @@ export async function runLlmTask(
     task: task.name,
     trigger,
     schema: task.output,
+    ...(task.builtinConstraint ? { builtinConstraint: task.builtinConstraint(input.data) } : {}),
     system: task.system,
     prompt: task.buildPrompt(input.data),
     ...(images.length ? { images } : {}),

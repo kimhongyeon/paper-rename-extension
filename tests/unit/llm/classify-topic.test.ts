@@ -102,3 +102,24 @@ describe('classify-topic', () => {
     expect(classifyTopic.provider).toBeUndefined();
   });
 });
+
+it('내장 모델의 생성 후보는 이번 묶음의 파일·폴더 ID와 none으로 제한한다', async () => {
+  const builtin = fakeProvider({ replies: ['{"items":[]}'] });
+  const client = createLlmClient({ providers: { builtin } });
+  const input = { ...INPUT, files: [INPUT.files[1]] };
+  await runLlmTask(client, LLM_TASKS, { task: 'classify-topic', input });
+  expect(builtin.calls[0]?.jsonSchema).toMatchObject({
+    properties: {
+      items: {
+        items: {
+          properties: {
+            file: { enum: ['f2'] },
+            folder: { enum: ['d1', 'd2', 'none'] },
+          },
+        },
+      },
+    },
+  });
+  const { builtin: external } = await run('{"items":[]}');
+  expect(external.calls[0]?.jsonSchema).toEqual(z.toJSONSchema(ClassifyTopicOutput));
+});

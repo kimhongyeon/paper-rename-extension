@@ -33,6 +33,7 @@ export interface LlmRequest<T> {
   /** 사용자가 누른 실행인지 자동 실행인지. 제공자 고르기에 쓴다 */
   trigger: 'user' | 'auto';
   schema: z.ZodType<T>;
+  builtinConstraint?: z.ZodType<T>;
   system: string;
   prompt: string;
   /** capabilities.vision이 참일 때만. 아니면 no-vision으로 실패한다(버리지 않는다) */
@@ -158,7 +159,8 @@ export function createLlmClient(options: LlmClientOptions): LlmClient {
       if (isAbort(error, req.signal)) return { ok: false, reason: 'aborted' };
       return { ok: false, reason: error instanceof LlmProviderError ? error.reason : 'error' };
     }
-    const jsonSchema = z.toJSONSchema(req.schema) as Record<string, unknown>;
+    const constraint = provider.kind === 'builtin' ? req.builtinConstraint : undefined;
+    const jsonSchema = z.toJSONSchema(constraint ?? req.schema) as Record<string, unknown>;
     for (let call = 0; call < MAX_CALLS[provider.kind]; call++) {
       if (req.signal?.aborted) return { ok: false, reason: 'aborted' };
       let text: string;

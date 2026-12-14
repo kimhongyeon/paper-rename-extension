@@ -113,13 +113,29 @@ function buildPrompt(input: ClassifyTopicInput): string {
         .join(' | '),
     )
     .join('\n');
-  return ['Folders:', untrusted(folders), 'Documents:', untrusted(files)].join('\n');
+  return [
+    'Folders:',
+    untrusted(folders),
+    'Documents:',
+    untrusted(files),
+    'Return only document IDs for file and folder IDs or "none" for folder. Use matching topic words in the title and folder as evidence.',
+  ].join('\n');
 }
 
 export const classifyTopic = defineTask<ClassifyTopicInput, ClassifyTopicOutput>({
   name: CLASSIFY_TOPIC_NAME,
   input: ClassifyTopicInput,
   output: ClassifyTopicOutput,
+  // Chrome이 f1.pdf나 실제 경로로 답하면 파일을 식별할 수 없다. 이 묶음의 ID만 생성하게 한다.
+  builtinConstraint: ({ files, folders }) =>
+    z.object({
+      items: z.array(
+        Item.extend({
+          file: z.enum(files.map(({ id }) => id)),
+          folder: z.enum([...folders.map(({ id }) => id), TOPIC_NONE]),
+        }),
+      ),
+    }),
   system: SYSTEM,
   buildPrompt,
   postProcess: (value, input) => topicPicks(value, input),

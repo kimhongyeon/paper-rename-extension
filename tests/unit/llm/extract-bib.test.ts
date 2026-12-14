@@ -174,3 +174,12 @@ describe('refineExtraction(제품 규칙으로 다듬기)', () => {
     });
   });
 });
+
+it('한국어·영어 독자 댓글의 제목과 저자를 모델 입력과 대조 근거에서 제외한다', () => {
+  const input = { text: '학술지 2025\n연구의 제목\n김연구\n댓글: 바뀐 제목\nReader comment: John Doe' };
+  const prompt = extractBib.buildPrompt(input);
+  expect(prompt).toContain('연구의 제목');
+  expect(prompt).not.toContain('바뀐 제목');
+  expect(prompt).not.toContain('John Doe');
+  expect(extractBib.postProcess?.({ title: '바뀐 제목', authors: ['John Doe'] }, input)).toBeNull();
+});

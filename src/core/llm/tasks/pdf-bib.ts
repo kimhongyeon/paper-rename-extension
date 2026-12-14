@@ -45,15 +45,66 @@ const PDF_SYSTEM = [
   'Ignore running headers, page numbers, copyright lines, abstracts, and reference lists. Leave a field empty ("" or []) when it is not in the text.',
 ].join(' ');
 
+// 학위논문을 수정해 발표한 논문에는 첫 쪽 각주에 원 학위논문의 제목·학교·연도가 함께 적힌다.
+// 모델 입력과 출력 대조 양쪽에서 그 인용만 제외한다. 학위논문 표지 자체는 보존한다.
+function pdfSource(text: string) {
+  // 주제어 뒤 본문에 있는 인용 문헌의 출판사·연도는 이 논문의 서지가 아니다.
+  const pages = text
+    .slice(0, EXTRACT_BIB_MAX_CHARS)
+    .replace(/^(?:주제어|핵심어)\s*[:：][^\n]*\s+(?:Ⅰ|I|1)\.\s*(?:머리말|서론|들어가며)[\s\S]*/m, '');
+  const withoutThesis = pages.replace(
+    /^[ \t]*[*＊]+[ \t]*(?:이|본)\s*(?:논문|글|연구)[은는]?\s*[^*＊]{0,80}?학위\s*논문[^*＊]{0,400}?(?:수정|보완|재구성)[^.\n]{0,60}다\./gm,
+    '',
+  );
+  // 소속·지원 각주를 발행기관·발행연도로, 연속된 목차를 부제로 오인하지 않게 한다.
+  const source = withoutThesis
+    .replace(/^[ \t]*[*＊]+[ \t]*(?:이|본)\s*(?:논문|글|연구)[은는]\s*[^*＊.]{1,160}지원[^*＊.]{0,80}다\./gm, '')
+    .replace(
+      /^[ \t]*[*＊]+[ \t]*(?:(?:주저자|제1저자|교신저자)[, :：].*|.{1,100}[ \t](?:연구원|선임연구원|교수|강사|학예연구사)[ \t]*)$/gm,
+      '',
+    )
+    .replace(/^Ⅰ\.[ \t]+(?=[^\n]*[가-힣])[^\n]*\r?\nⅡ\.[ \t]+[^\n]*(?:\r?\n[Ⅲ-Ⅻ]\.[ \t]+[^\n]*)*/gm, '');
+  return { source, adapted: pages !== withoutThesis };
+}
+
 export const pdfBib = defineTask<PdfBibInput, PdfBibOutput>({
   name: 'pdf-bib',
   input: PdfBibInput,
   output: PdfBibOutput,
   system: PDF_SYSTEM,
-  buildPrompt: (input) => ['PDF text (first pages):', untrusted(input.text.slice(0, EXTRACT_BIB_MAX_CHARS))].join('\n'),
+  buildPrompt: (input) => ['PDF text (first pages):', untrusted(pdfSource(input.text).source)].join('\n'),
   postProcess: (value, input) => {
-    const grounded = groundExtraction(value, input.text.slice(0, EXTRACT_BIB_MAX_CHARS), { ignoreSpaces: true });
-    return withType(grounded ? refineExtraction(grounded) : null, value.type);
+    const { source, adapted } = pdfSource(input.text);
+    const grounded = groundExtraction(value, source, { ignoreSpaces: true });
+    if (!grounded) return null;
+    if (grounded.year && !/^\d{4}$/.test(grounded.year)) delete grounded.year;
+    if (/[가-힣]/.test(grounded.title)) {
+      grounded.title = grounded.title.replace(/\s*[*＊]+$/, '');
+      if (grounded.subtitle) grounded.subtitle = grounded.subtitle.replace(/\s*[*＊]+$/, '');
+      // 논문 제목 전체가 학술지에도 복제되면 공통 정리 단계에서 실제 제목이 사라진다.
+      const compact = (s: string) => s.normalize('NFKC').replace(/[\s*-]/g, '');
+      if (grounded.subtitle && grounded.authors.length) {
+        const byline = compact(grounded.subtitle)
+          .replace(/^\d+\)/, '')
+          .replace(/[·・,]/g, '');
+        if (byline === compact(grounded.authors.join(''))) delete grounded.subtitle;
+      }
+      if (grounded.containerTitle && value.type === 'article') {
+        const journal = compact(grounded.containerTitle);
+        if (
+          /^【?(?:국문|영문)?초록】?$/.test(journal) ||
+          journal === compact(grounded.title) ||
+          journal === compact(grounded.title + (grounded.subtitle ?? ''))
+        ) {
+          delete grounded.containerTitle;
+        }
+      }
+      grounded.authors = grounded.authors.map((author) => {
+        const name = author.replace(/\s*[*＊]+$/, '');
+        return /^[가-힣](?: [가-힣]){1,3}$/.test(name) ? name.replaceAll(' ', '') : name;
+      });
+    }
+    return withType(refineExtraction(grounded), adapted && value.type === 'thesis' ? undefined : value.type);
   },
 });
 

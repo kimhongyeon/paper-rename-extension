@@ -16,6 +16,23 @@ import { docKindFromCrossref } from '../../../src/core/model/doc-kind';
 const TEXT = '한국고고학보 제120집\\n백제 한성기 토기의 편년 연구\\n김연구·이조사\\n2021';
 
 describe('pdf-bib', () => {
+  it('한국어 목차와 소속·연구비 각주는 부제·발행처·연도 근거에서 제외한다', () => {
+    const input = {
+      text: '토기 편년 연구\n김연구*\nⅠ. 머리말\nⅡ. 분석\nⅢ. 맺음말\n* 이 연구는 2024년도 연구 사업의 지원을\n받아 수행되었다.\n** 가상대학교 연구원\n* 교신저자, 토기박물관 학예사\n한국고고학보',
+    };
+    const prompt = pdfBib.buildPrompt(input);
+    expect(prompt).not.toMatch(/머리말|맺음말|가상대학교|2024|토기박물관/);
+    expect(prompt).toContain('한국고고학보');
+    const result = pdfBib.postProcess?.(
+      { title: '토기 편년 연구', authors: ['김연구'], subtitle: 'Ⅰ. 머리말', year: '2024', publisher: '가상대학교' },
+      input,
+    );
+    expect(result).toMatchObject({ title: '토기 편년 연구', authors: ['김연구'] });
+    expect(result).not.toHaveProperty('publisher');
+    expect(result).not.toHaveProperty('year');
+    expect(result).not.toHaveProperty('subtitle');
+  });
+
   it('PDF 글에 있는 값만 남기고(대조), 프롬프트에 글을 구분자 안에 넣는다', () => {
     const value = pdfBib.postProcess?.(
       {
@@ -119,5 +136,92 @@ describe('자료 유형(6.6)', () => {
         docKindFromCrossref,
       ),
     ).toEqual(['article', 'article', 'thesis', 'report', 'book', 'other', undefined, undefined]);
+  });
+});
+
+describe('한국어 학술지 PDF의 각주', () => {
+  it.each(['국문초록', '토기 편년 연구*'])('저자 줄과 잘못된 학술지명 %s를 버린다', (containerTitle) => {
+    const record = pdfBib.postProcess?.(
+      {
+        title: '토기 편년 연구',
+        subtitle: '22)김연구* ･ 이조사',
+        authors: ['김연구', '이조사'],
+        containerTitle,
+        type: 'article',
+      },
+      { text: '토기 편년 연구*\n22)김연구* ･ 이조사**\n【국문초록】' },
+    );
+    expect(record).toMatchObject({ title: '토기 편년 연구' });
+    expect(record).not.toHaveProperty('subtitle');
+    expect(record).not.toHaveProperty('containerTitle');
+  });
+
+  it('주제어 다음 본문에서 인용한 책의 출판사와 연도를 제외한다', () => {
+    const input = {
+      text: '토기 편년 연구\n김연구\n한국고고학보\n주제어 : 토기, 편년\n\nⅠ. 머리말\n1) 홍길동, 2010, 고고학, 가상출판사',
+    };
+    expect(pdfBib.buildPrompt(input)).not.toContain('가상출판사');
+    const record = pdfBib.postProcess?.(
+      { title: '토기 편년 연구', authors: ['김연구'], year: '2010', publisher: '가상출판사' },
+      input,
+    );
+    expect(record).not.toHaveProperty('publisher');
+    expect(record).not.toHaveProperty('year');
+  });
+
+  it.each(['', '－경기지역을 중심으로－'])('학술지에 중복된 논문 제목을 보존한다 (%s)', (subtitle) => {
+    const title = '토기 편년 연구';
+    const input = { text: title + '\n' + subtitle };
+    const result = pdfBib.postProcess?.(
+      { title, subtitle, authors: [], containerTitle: title + subtitle, type: 'article' },
+      input,
+    );
+    expect(result).toMatchObject({ title });
+    expect(result).not.toHaveProperty('containerTitle');
+  });
+
+  it('별표와 벌어진 자간을 정리하고 각주 번호는 발행 연도로 쓰지 않는다', () => {
+    const input = { text: '토기 편년 연구*\n22)이 차 원**' };
+    const record = pdfBib.postProcess?.({ title: '토기 편년 연구*', authors: ['이 차 원'], year: '22' }, input);
+    expect(record).toMatchObject({ title: '토기 편년 연구', authors: ['이차원'] });
+    expect(record).not.toHaveProperty('year');
+  });
+
+  it('원 논문을 소개하는 각주를 학술지명·발행처로 쓰지 않는다', () => {
+    const input = {
+      text: '토기 편년 연구*\n김연구\n* 이 논문은 필자의 석사학위논문(김연구, 2020, 「백제 토기의 제작」,\n가상대학교 대학원 석사학위논문)을 수정·보완한 것이다.\n한국고고학보',
+    };
+    const prompt = pdfBib.buildPrompt(input);
+    expect(prompt).not.toContain('가상대학교 대학원');
+    expect(prompt).toContain('한국고고학보');
+    const record = pdfBib.postProcess?.(
+      {
+        title: '토기 편년 연구',
+        authors: ['김연구'],
+        containerTitle: '백제 토기의 제작',
+        publisher: '가상대학교 대학원',
+        type: 'thesis',
+      },
+      input,
+    );
+    expect(record).not.toHaveProperty('containerTitle');
+    expect(record).not.toHaveProperty('publisher');
+    expect(record).not.toHaveProperty('type');
+  });
+
+  it('학위논문 자체의 대학원과 정상 연도는 보존한다', () => {
+    const input = { text: '2021년 석사학위논문\n토기 편년 연구\n가상대학교 대학원\n김연구' };
+    expect(
+      pdfBib.postProcess?.(
+        {
+          title: '토기 편년 연구',
+          authors: ['김연구'],
+          year: '2021년',
+          publisher: '가상대학교 대학원',
+          type: 'thesis',
+        },
+        input,
+      ),
+    ).toMatchObject({ year: '2021', publisher: '가상대학교 대학원', type: 'thesis' });
   });
 });

@@ -166,17 +166,22 @@ export function estimateFieldsOf(result: ExtractBibResult): Record<string, unkno
   return fields;
 }
 
+// 명시적으로 표시된 독자 댓글은 입력과 대조 양쪽에서 뺀다. 같은 글이 본문에도 있으면 대조할 수 있다.
+function pageSource(text: string): string {
+  return text.slice(0, EXTRACT_BIB_MAX_CHARS).replace(/^[ \t]*(?:reader comment|독자 의견|댓글)[ \t]*[:：].*$/gim, '');
+}
+
 export const extractBib = defineTask<ExtractBibInput, ExtractBibOutput>({
   name: 'extract-bib',
   input: ExtractBibInput,
   output: ExtractBibOutput,
   system: SYSTEM,
   buildPrompt: (input) =>
-    [input.url ? `Page URL: ${input.url}` : '', 'Page text:', untrusted(input.text.slice(0, EXTRACT_BIB_MAX_CHARS))]
+    [input.url ? `Page URL: ${input.url}` : '', 'Page text:', untrusted(pageSource(input.text))]
       .filter(Boolean)
       .join('\n'),
   postProcess: (value, input) => {
-    const grounded = groundExtraction(value, input.text.slice(0, EXTRACT_BIB_MAX_CHARS));
+    const grounded = groundExtraction(value, pageSource(input.text));
     return grounded ? refineExtraction(grounded) : null;
   },
 });

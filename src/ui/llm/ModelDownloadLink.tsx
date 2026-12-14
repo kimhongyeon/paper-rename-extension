@@ -2,11 +2,11 @@
 import { t } from '../i18n';
 
 export function ModelDownloadLink({ reason }: { reason?: string | undefined }) {
-  const unsupported = reason === 'unsupported';
-  if (!unsupported && reason !== 'needs-download' && reason !== 'downloading') return null;
+  const openSettings = reason === 'unsupported' || reason === 'auth-failed';
+  if (!openSettings && reason !== 'needs-download' && reason !== 'downloading') return null;
   return (
     <a href="options.html#ai" target="_blank" rel="noopener" className="text-xs text-primary underline">
-      {unsupported ? t('options.general.aiOpenSettings') : t('options.general.aiDownloadSettings')}
+      {openSettings ? t('options.general.aiOpenSettings') : t('options.general.aiDownloadSettings')}
     </a>
   );
 }

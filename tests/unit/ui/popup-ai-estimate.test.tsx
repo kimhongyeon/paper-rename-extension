@@ -52,6 +52,19 @@ const renderPaper = (api: PopupApi) =>
   render(<PaperPanel api={api} tab={TAB} settings={DEFAULT_SETTINGS} onSettingsChange={vi.fn()} userPresets={[]} />);
 
 describe('AI로 서지 추정(5.4)', () => {
+  it('인증 거부 시 AI 설정 링크와 키 교체 안내를 유지하고 다음 추정에서 지운다', async () => {
+    const api = fakeApi();
+    vi.mocked(api.estimateBib).mockResolvedValueOnce({ ok: false, reason: 'auth-failed' });
+    renderPaper(api);
+    const estimate = await screen.findByRole('button', { name: 'AI로 서지 추정' });
+    await userEvent.click(estimate);
+    expect((await screen.findByRole('alert')).textContent).toContain('만료되거나 폐기');
+    expect(screen.getByRole('link', { name: 'AI 설정 열기' }).getAttribute('href')).toBe('options.html#ai');
+    expect(api.estimateBib).toHaveBeenCalledTimes(1);
+    await userEvent.click(estimate);
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+  });
+
   it.each([true, false])('권한 요청을 거절하면 중단하고 허용하면 외부 추정을 이어간다 (잠김 %s)', async (locked) => {
     const origin = 'https://api.openai.com';
     let granted = false;

@@ -231,7 +231,7 @@ describe('AI 탭(5.10)', () => {
     });
     render(<AiPanel api={configured.api} />);
     await userEvent.click(await screen.findByRole('button', { name: '연결 시험' }));
-    expect(await screen.findByText('외부 AI 모델이 API 키를 받아들이지 않았습니다. 키를 확인해 주세요.')).toBeTruthy();
+    expect(await screen.findByText(/API 키가 만료되거나 폐기.*저장하고 연결/)).toBeTruthy();
   });
 
   it('자동 보강 안내에 시간당 상한이 들어가고, 영어 화면에 한글이 없다', async () => {

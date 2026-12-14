@@ -37,7 +37,7 @@
 | `import(…_noWasmFilename)`, `qcms_bg.wasm`, `WebAssembly.instantiate` | pdf.js 워커               | 그림 해독용 wasm을 불러온다                                | `wasmUrl`을 주지 않는다(기본값 없음). 파일도 없고 부르지 않는다                                          |
 | `new WebAssembly.Module(n)`                                           | pdf.js 워커               | PDF 안의 PostScript 함수를 그 자리에서 wasm으로 컴파일한다 | `useWasm: false`로 끈다(`src/core/pdf/reader.ts`). pdf.js가 같은 함수를 JS로 계산한다                    |
 | ``createElement(`script`)``                                           | React DOM                 | 화면에 `<script src>`를 그리면 문서 머리로 옮긴다          | 화면에 script를 그리지 않는다                                                                            |
-| `executeScript({files:[…]})`                                          | 이 확장                   | 허용한 사이트와 한 번 읽기에 콘텐츠 스크립트를 넣는다      | 번들 파일만 넘긴다                                                                                       |
+| `executeScript({files:[…]})`                                          | 이 확장                   | 허용 사이트·한 번 읽기와 열린 PDF 확인에 사용한다          | 번들 파일만 넘긴다                                                                                       |
 
 `new WebAssembly.Module(n)`은 PDF 내용에서 코드를 만드는 일이라 7.2에서 껐다. 확장 파일에 없는 코드를 실행하는 것으로 볼 수 있다. 끈 뒤에도 PDF 글 읽기와 첫 쪽 그리기 시험(단위·e2e)은 그대로 통과한다. PostScript 함수는 pdf.js가 JS로 계산하는데, 이 함수가 든 시험 PDF는 없어 그 길은 따로 확인하지 않았다. 이 함수는 음영·색에만 쓰여 글 읽기에는 닿지 않는다.
 

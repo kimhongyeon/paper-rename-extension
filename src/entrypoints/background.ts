@@ -1,5 +1,6 @@
 import '../core/config/zod-jitless';
 import { defineBackground } from '#imports';
+import { viewerKey, viewerSuggestion } from '../core/download/viewer-pdf';
 import { browser } from 'wxt/browser';
 import { createActionState, startBackground, type ExtensionApi } from '../core/background/start';
 import { createPaperBackground } from '../core/background/paper-background';
@@ -136,7 +137,23 @@ export default defineBackground(() => {
     runTask: (task, input, signal) => runLlmTask(client, LLM_TASKS, { task, input }, signal, 'auto'),
     crossref: createCrossrefSession((doi, signal) => fetchCrossrefWork(doi, { signal })),
   });
-  startBackground(api, { paper, report, llm }, autoFix);
+  startBackground(
+    api,
+    { paper, report, llm },
+    {
+      ...autoFix,
+      async route(item, suggestion) {
+        if (item.byExtensionId === browser.runtime.id && item.url?.startsWith('http')) {
+          const key = await viewerKey(item.url);
+          const pending = (await browser.storage.session.get(key))[key];
+          const filename = viewerSuggestion(pending, item.mime);
+          if (pending) await browser.storage.session.remove(key);
+          return filename ?? suggestion;
+        }
+        return autoFix.route(item, suggestion);
+      },
+    },
+  );
   // 3.10(PLAN.md 9.4): 통합 설정이 없으면 옛 키에서 한 번 만든다. 끝나기 전의 다운로드는 런타임이 옛 키에서
   // 같은 규칙으로 읽으므로(core/config/runtime-settings) 기다리지 않는다. 실패하면 다음 시작에서 다시 한다.
   void migrateLegacySettings().catch(() => undefined);

@@ -58,6 +58,8 @@ popup:
     copyBibtex: Copy BibTeX
     copyRis: Copy RIS
     saveBib: Save .bib
+    savePdf: Download PDF with this name
+    pdfStarted: PDF download started.
     saveRis: Save .ris
   normalize:
     title: Tidy notation

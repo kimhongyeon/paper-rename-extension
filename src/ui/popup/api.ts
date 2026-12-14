@@ -1,4 +1,10 @@
 // 팝업이 쓰는 브라우저 기능 (PLAN.md 9.5, 3.10). 화면 컴포넌트는 이 인터페이스만 알고, 테스트는 가짜를 넘긴다.
+import {
+  viewerKey,
+  viewerSuggestion,
+  collectionViewerId,
+  matchesCollectionViewer,
+} from '../../core/download/viewer-pdf';
 import { browser } from 'wxt/browser';
 import { fieldSources, type DisplaySource, type EditablePaperField, type UserEdits } from '../../core/match/user-edits';
 import { LLM_MESSAGES, PAPER_MESSAGES, REPORT_MESSAGES } from '../../core/messaging/messages';
@@ -43,6 +49,7 @@ export interface PaperInfo {
   paperKey?: string;
   /** 학술 페이지로 판정했는가(아니면 직접 입력 안내) */
   academic: boolean;
+  pdfViewer?: ActiveTab;
   /** 5.11: AI 추정을 만든 쪽(내장이면 "외부 모델로 다시 시도"를 보인다) */
   estimateProvider?: EstimateProvider;
 }
@@ -92,6 +99,7 @@ export interface PopupApi {
   saveLearned(tab: ActiveTab, adapter: LearnedAdapter | null): Promise<boolean>;
   reportInfo(tab: ActiveTab): Promise<ReportMeta | null>;
   copyText(text: string): Promise<boolean>;
+  saveViewerPdf(tab: ActiveTab, filename: string): Promise<boolean>;
   saveTextFile(filename: string, text: string): Promise<boolean>;
   openOptions(): void;
   /** 6.9 자동 보정이 켜져 있는데 폴더 권한이 없으면 알림(없으면 null). 시험 가짜는 빼도 된다 */
@@ -131,6 +139,47 @@ async function askPage(tabId: number): Promise<{ academic?: boolean; success?: b
   return null;
 }
 
+async function isViewerPdf(tab: ActiveTab) {
+  if (tab.id === undefined || !tab.url || !/^https?:\/\//i.test(tab.url)) return false;
+  try {
+    const [frame] = await browser.scripting.executeScript({
+      target: { tabId: tab.id },
+      files: ['/pdf-viewer.js'],
+    });
+    return frame?.result === tab.url;
+  } catch {
+    return false;
+  }
+}
+
+async function saveViewerPdf(tab: ActiveTab, filename: string) {
+  if (!(await isViewerPdf(tab)) || !tab.url) return false;
+  const url = tab.url.split('#')[0]!;
+  const pending = { filename, time: Date.now() };
+  if (!viewerSuggestion(pending, 'application/pdf')) return false;
+  const key = await viewerKey(url);
+  try {
+    await browser.storage.session.set({ [key]: pending });
+    await browser.downloads.download({ url, conflictAction: 'uniquify', saveAs: false });
+    return true;
+  } catch {
+    await browser.storage.session.remove(key).catch(() => undefined);
+    return false;
+  }
+}
+
+async function findViewer(tab: ActiveTab, pageUrl: string): Promise<ActiveTab | undefined> {
+  if (matchesCollectionViewer(pageUrl, tab.url) || pageUrl === tab.url) {
+    return (await isViewerPdf(tab)) ? tab : undefined;
+  }
+  if (!/^https:\/\/(?:[\w-]+\.)*dcollection\.net\/srch\/srchDetail\/\d+$/.test(pageUrl)) return undefined;
+  const { origin } = new URL(pageUrl);
+  if (!tab.url?.startsWith(origin + '/')) return undefined;
+  const tabs = await browser.tabs.query({ url: origin + '/public_resource/pdf/*' }).catch(() => []);
+  const viewer = tabs.find((t) => matchesCollectionViewer(pageUrl, t.url));
+  return viewer && (await isViewerPdf(viewer)) ? { id: viewer.id, url: viewer.url } : undefined;
+}
+
 async function paperInfo(tab: ActiveTab): Promise<PaperInfo> {
   const url = tab.url || '';
   const manual: PaperInfo = {
@@ -144,7 +193,11 @@ async function paperInfo(tab: ActiveTab): Promise<PaperInfo> {
   const tabId = tab.id as number;
   // 1) 백그라운드가 모아 둔 정보(고친 값·출처 포함)
   try {
-    const stored = (await browser.runtime.sendMessage({ type: PAPER_MESSAGES.GET_TAB_PAGE_INFO, tabId })) as {
+    const stored = (await browser.runtime.sendMessage({
+      type: PAPER_MESSAGES.GET_TAB_PAGE_INFO,
+      tabId,
+      ...(collectionViewerId(url) ? { viewerUrl: url } : {}),
+    })) as {
       success?: boolean;
       original?: PaperMeta;
       metadata?: PaperMeta;
@@ -163,6 +216,7 @@ async function paperInfo(tab: ActiveTab): Promise<PaperInfo> {
         pageUrl: stored.pageUrl || String(original.pageUrl || url),
         paperKey: stored.paperKey,
         academic: true,
+        pdfViewer: await findViewer(tab, stored.pageUrl || String(original.pageUrl || url)),
         ...(isEstimateProvider(stored.estimateProvider) ? { estimateProvider: stored.estimateProvider } : {}),
       };
     }
@@ -482,6 +536,7 @@ export const browserPopupApi: PopupApi = {
   reportInfo,
   copyText,
   saveTextFile,
+  saveViewerPdf,
   openOptions() {
     void browser.runtime.openOptionsPage();
   },

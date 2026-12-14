@@ -91,6 +91,7 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
   const [status, showStatus] = useStatus();
   // 5.4: AI로 서지 추정(제목이나 저자가 빌 때). 모델을 쓸 수 없어도 단추를 숨기지 않고 이유를 보인다(11.6).
   const [llm, setLlm] = useState<LlmAvailability | null>(null);
+  const [savingPdf, setSavingPdf] = useState(false);
   const [estimating, setEstimating] = useState(false);
   // 5.5: 학습한 규칙을 저장·지우면 페이지 정보를 다시 읽는다
   const [reload, setReload] = useState(0);
@@ -340,6 +341,21 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
         onCopy={() => void copy(preview, t('common.nameWord'))}
         rows={2}
       />
+      {info?.pdfViewer && info.academic && settings.enabled.paper && preview ? (
+        <Button
+          size="sm"
+          disabled={savingPdf}
+          onClick={async () => {
+            if (!info.pdfViewer) return;
+            setSavingPdf(true);
+            const started = await api.saveViewerPdf(info.pdfViewer, preview);
+            setSavingPdf(false);
+            showStatus(started ? t('popup.paper.pdfStarted') : t('common.saveFailed'));
+          }}
+        >
+          {t('popup.paper.savePdf')}
+        </Button>
+      ) : null}
       <OutputField
         label={t('common.citation')}
         value={citation}

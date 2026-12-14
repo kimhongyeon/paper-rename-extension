@@ -51,6 +51,7 @@ function fakeApi(overrides: Partial<PopupApi> = {}): PopupApi & { [K in keyof Po
     saveLearned: vi.fn(async () => true),
     reportInfo: vi.fn(async () => null),
     copyText: vi.fn(async () => true),
+    saveViewerPdf: vi.fn(async () => true),
     saveTextFile: vi.fn(async () => true),
     openOptions: vi.fn(),
     ...overrides,
@@ -404,5 +405,23 @@ describe('팝업 도우미', () => {
     expect(fieldValueFromText('titleMain', ' 제목 ')).toBe(' 제목 ');
     expect(filenameByteLimit('Windows')).toBe(0);
     expect(filenameByteLimit('macOS')).toBe(235);
+  });
+});
+
+describe('뷰어에서 PDF 받기', () => {
+  it('뷰어에서 고친 제목을 포함한 미리보기 이름으로 받는다', async () => {
+    const api = fakeApi({ paperInfo: async () => ({ ...PAPER, pdfViewer: TAB }) });
+    renderPaper(api);
+    const user = userEvent.setup();
+    const title = await screen.findByDisplayValue('잘못 읽은 제목');
+    await user.clear(title);
+    await user.type(title, '수정 제목');
+    await user.click(screen.getByRole('button', { name: '이 이름으로 PDF 받기' }));
+    expect(api.saveViewerPdf).toHaveBeenCalledWith(TAB, expect.stringContaining('수정 제목'));
+  });
+  it('일반 상세에서는 받기 버튼을 숨긴다', async () => {
+    renderPaper(fakeApi());
+    await screen.findByDisplayValue('잘못 읽은 제목');
+    expect(screen.queryByRole('button', { name: '이 이름으로 PDF 받기' })).toBeNull();
   });
 });

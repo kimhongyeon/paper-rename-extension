@@ -89,6 +89,7 @@ function fakeApi(): PopupApi {
     saveLearned: vi.fn(async () => true),
     reportInfo: vi.fn(async () => null),
     copyText: vi.fn(async () => true),
+    saveViewerPdf: vi.fn(async () => true),
     saveTextFile: vi.fn(async () => true),
     openOptions: vi.fn(),
   } as never;

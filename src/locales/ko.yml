@@ -63,6 +63,8 @@ popup:
     copyBibtex: BibTeX 복사
     copyRis: RIS 복사
     saveBib: '.bib 저장'
+    savePdf: 이 이름으로 PDF 받기
+    pdfStarted: PDF 다운로드를 시작했습니다.
     saveRis: '.ris 저장'
   normalize:
     title: 표기 정리

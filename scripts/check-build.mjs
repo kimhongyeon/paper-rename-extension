@@ -245,6 +245,13 @@ const KNOWN_CODE = [
     3,
   ],
   [
+    'scripting.executeScript: 팝업에서 번들의 PDF 문서 확인 파일만',
+    'executeScript',
+    /executeScript\(\{target:\{tabId:[\w$.]+\},files:\[`\/pdf-viewer\.js`\]\}\)/,
+    1,
+    'popup',
+  ],
+  [
     'scripting.executeScript: 번들의 콘텐츠 스크립트 파일만',
     'executeScript',
     /executeScript\(\{target:\{tabId:[\w$.]+(?:,allFrames:!0)?\},files:\[[\w$]+\]\}\)/,
@@ -252,6 +259,7 @@ const KNOWN_CODE = [
   ],
 ];
 const KNOWN_FILE = {
+  popup: (_, file) => /^chunks[\\/]popup-[^\\/]*\.js$/.test(file),
   pdf: (code) => code.includes('PDFWorker'),
   worker: (code, file) => /^assets[\\/]pdf\.worker[^\\/]*\.mjs$/.test(file),
 };

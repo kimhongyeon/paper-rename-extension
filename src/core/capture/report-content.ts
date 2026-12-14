@@ -185,6 +185,12 @@ export function startReportContent() {
     );
   }
 
+  // 국가유산청 발굴보고서 목록과 상세는 같은 외부 페이지 안에서 iframe만 이동한다.
+  // 모든 프레임에 보낸 팝업 요청에 사이트 로고가 먼저 응답하지 않게 한다.
+  function hostsEminwonReports() {
+    return Boolean(document.querySelector('iframe[src*="e-minwon.go.kr/ge/ee/getListEcexmRptp.do"]'));
+  }
+
   function isEminwonContextFrame() {
     return usesEminwonQueue() || bridgedEminwonContexts.length > 0 || hasRaonUploadControls(document);
   }
@@ -688,7 +694,9 @@ export function startReportContent() {
     }
 
     stopDownloadEvent(event);
-    runEminwonDownloadQueue(plan, { immediateFirstClick: true });
+    // 선택 다운로드는 원래 버튼을 다시 쓴다. 같은 버튼의 click()이 끝나기 전에
+    // 다시 click()하면 Chrome이 무시해 첫 파일이 빠지고 두 번째에 1번이 붙는다.
+    runEminwonDownloadQueue(plan, { immediateFirstClick: control !== plan.downloadButton });
     return true;
   }
 
@@ -968,6 +976,7 @@ export function startReportContent() {
     // B6(PLAN.md 8절): 팝업은 탭의 모든 프레임에 묻고 먼저 온 답을 쓴다. 줄 정보가 없는 프레임이 빈 답을 먼저 보내
     // 인용문이 비는 일이 있었다. 줄 정보가 있을 때만 답한다. 아무도 답하지 않으면 팝업은 저장된 정보로 넘어간다.
     if (message && message.type === GET_REPORT_TITLE_TYPE) {
+      if (hostsEminwonReports()) return;
       if (isEminwonContextFrame()) {
         const metadata = eminwonMetadataFromContext(buildEminwonContexts()[0]);
         if (metadata && metadata.reportTitle) sendResponse(metadata);
@@ -979,7 +988,7 @@ export function startReportContent() {
   });
 
   function extractAndReportMetadata() {
-    if (!extensionEnabled || !chrome.runtime || !chrome.runtime.sendMessage) {
+    if (!extensionEnabled || !chrome.runtime || !chrome.runtime.sendMessage || hostsEminwonReports()) {
       return;
     }
 

@@ -85,3 +85,12 @@ it('a frame with a report title answers the popup', () => {
   const ask = startOnPage('https://www.heritage.go.kr/heri/report/view.do?id=2', '울산 서하리 240-1번지 유적');
   expect(ask()).toEqual([{ reportTitle: '울산 서하리 240-1번지 유적' }]);
 });
+
+it('국가유산청의 발굴보고서 외부 틀은 제목 응답을 e-minwon 상세 프레임에 맡긴다', () => {
+  const ask = startOnPage('https://www.khs.go.kr/html/HtmlPage.do?pg=/seek/svmnctrdlist03.jsp', '국가유산청');
+  const frame = document.createElement('iframe');
+  frame.srcdoc = '<p></p>';
+  frame.src = 'https://www.e-minwon.go.kr/ge/ee/getListEcexmRptp.do';
+  document.body.append(frame);
+  expect(ask()).toEqual([]);
+});

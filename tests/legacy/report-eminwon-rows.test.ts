@@ -5,6 +5,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { startReportContent } from '../../src/core/capture/report-content';
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -29,13 +30,15 @@ it('visible e-minwon file rows become contexts for the queue', () => {
   document.head.replaceChildren();
   document.body.replaceChildren(table);
   const listeners: Array<(message: unknown, sender: unknown, sendResponse: (value: unknown) => void) => unknown> = [];
+  const sendMessage = vi.fn();
   vi.stubGlobal('chrome', {
-    runtime: { id: 'test-id', sendMessage() {}, onMessage: { addListener: (fn: never) => listeners.push(fn) } },
+    runtime: { id: 'test-id', sendMessage, onMessage: { addListener: (fn: never) => listeners.push(fn) } },
     storage: {
       sync: { get: (_key: string, cb: (result: Record<string, unknown>) => void) => cb({}) },
       onChanged: { addListener() {} },
     },
   });
+  vi.useFakeTimers();
   startReportContent();
   const responses: Array<{ contexts?: Array<{ fileTitle?: string }> }> = [];
   listeners.forEach((fn) =>
@@ -45,5 +48,44 @@ it('visible e-minwon file rows become contexts for the queue', () => {
   expect(contexts.map((context) => context.fileTitle)).toEqual([
     '울산 서하리 240-1번지 유적 1권.pdf',
     '울산 서하리 240-1번지 유적 2권.pdf',
+  ]);
+
+  const boxes = Array.from(table.querySelectorAll('input'));
+  boxes.forEach((box) => {
+    box.checked = true;
+  });
+  const button = document.createElement('button');
+  button.id = 'button_download';
+  button.textContent = '다운로드';
+  document.body.append(button);
+  const started: boolean[][] = [];
+  button.addEventListener('click', () => started.push(boxes.map((box) => box.checked)));
+  // Chrome은 같은 요소의 click()이 끝나기 전 다시 호출한 click()을 무시한다.
+  const click = button.click.bind(button);
+  let clicking = false;
+  button.click = () => {
+    if (clicking) return;
+    clicking = true;
+    try {
+      click();
+    } finally {
+      clicking = false;
+    }
+  };
+  button.click();
+  vi.advanceTimersByTime(200);
+  expect(started).toEqual([[true, false]]);
+  const first = sendMessage.mock.calls.map(([msg]) => msg.context).find((ctx) => ctx?.queueOrder === '1');
+  listeners.forEach((fn) =>
+    fn(
+      { type: 'arch-report-eminwon-queue-download-started', queueBatchId: first.queueBatchId, queueOrder: '1' },
+      {},
+      () => {},
+    ),
+  );
+  vi.advanceTimersByTime(600);
+  expect(started).toEqual([
+    [true, false],
+    [false, true],
   ]);
 });

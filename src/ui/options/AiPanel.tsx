@@ -42,6 +42,7 @@ const VAULT_REASON_KEYS = {
   'no-key': 'options.ai.reasonNoKey',
 } as const;
 const LLM_REASONS = new Set<string>([
+  'connection-failed',
   'auth-failed',
   'rate-limited',
   'timeout',

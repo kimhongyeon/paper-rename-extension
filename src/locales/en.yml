@@ -661,6 +661,7 @@ llm:
     unknownTask: This AI task isn't supported.
     invalidInput: The input for this AI task isn't valid.
     noPermission: Provider access is missing. In Settings → AI → Key vault, choose “Restore access”.
+    connectionFailed: Could not connect to the external AI server. Check your network connection. If you run the server, make sure it is running and verify the address and port in Settings → AI.
     authFailed: External AI authentication failed. Your API key may have expired or been revoked. Check the key and its permissions. If you need a replacement, enter the new key in Settings → AI and select “Save and connect”.
     rateLimited: The external AI model's usage limit was reached. Try again shortly.
     quota: 'Not sent: the external AI model usage limit set in this extension was reached. See when you can use it again, and the limits, in the AI tab of the settings.'

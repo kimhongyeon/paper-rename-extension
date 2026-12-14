@@ -252,6 +252,12 @@ describe('외부 제공자(AI SDK, 5.9)', () => {
     expect(calls).toHaveLength(1);
   });
 
+  it('브라우저가 연결에 실패하면 응답 오류와 구분하고 재시도하지 않는다', async () => {
+    const { external, calls } = await setup('openai_compatible', { replies: [new TypeError('Failed to fetch')] });
+    expect(await external.ping()).toEqual({ ok: false, reason: 'connection-failed' });
+    expect(calls).toHaveLength(1);
+  });
+
   it('시간 초과는 timeout', async () => {
     const { external } = await setup('openai_compatible', { hang: true, timeoutMs: 30 });
     await expect(external.generate(REQUEST)).rejects.toMatchObject({ reason: 'timeout' });

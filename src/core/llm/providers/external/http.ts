@@ -3,7 +3,7 @@
 //   그대로 보낸다. 리다이렉트를 막아 키가 다른 곳으로 가지 않게 한다. 쿠키·리퍼러는 보내지 않는다.
 // - 요청 주소의 출처가 키의 출처와 다르면 보내지 않는다(키 보관소의 출처 검사를 요청마다 한 번 더).
 // - 60초 제한(서비스 워커는 긴 요청 중 끝날 수 있다)과 부르는 쪽의 중단 신호를 함께 쓴다.
-import type { LlmProviderErrorReason } from '../../provider';
+import { LlmProviderError, type LlmProviderErrorReason } from '../../provider';
 
 export const PROVIDER_TIMEOUT_MS = 60_000;
 
@@ -34,6 +34,10 @@ export function secureFetch(
       referrerPolicy: 'no-referrer',
       cache: 'no-store',
       signal,
+    }).catch((error: unknown) => {
+      // Chrome은 연결 거부 등 응답을 받기 전의 네트워크 오류를 TypeError로만 알린다.
+      if (error instanceof TypeError && !signal.aborted) throw new LlmProviderError('connection-failed');
+      throw error;
     });
   };
 }

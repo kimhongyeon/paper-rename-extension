@@ -96,7 +96,7 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
   const [savingPdf, setSavingPdf] = useState(false);
   const [unlockPrompt, setUnlockPrompt] = useState<'estimate' | 'retry' | null>(null);
   const [accessError, setAccessError] = useState('');
-  const [authFailed, setAuthFailed] = useState(false);
+  const [providerError, setProviderError] = useState<'auth-failed' | 'connection-failed' | null>(null);
   const [estimating, setEstimating] = useState(false);
   // 5.5: 학습한 규칙을 저장·지우면 페이지 정보를 다시 읽는다
   const [reload, setReload] = useState(0);
@@ -183,8 +183,8 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
         setUnlockPrompt(prefer === 'external' ? 'retry' : 'estimate');
         return;
       }
-      if (result.reason === 'auth-failed') {
-        setAuthFailed(true);
+      if (result.reason === 'auth-failed' || result.reason === 'connection-failed') {
+        setProviderError(result.reason);
         return;
       }
       showStatus(result.reason === 'no-text' ? t('popup.paper.aiNoText') : llmReasonMessage(result.reason));
@@ -218,7 +218,7 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
   };
 
   const startEstimate = async (retry = false) => {
-    setAuthFailed(false);
+    setProviderError(null);
     setEstimating(true);
     const latest = await api.llmStatus();
     setLlm(latest);
@@ -330,12 +330,12 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
 
   return (
     <div className="flex flex-col gap-3">
-      {authFailed ? (
+      {providerError ? (
         <Notice tone="warn">
           <p role="alert" className="mb-2 text-sm">
-            {llmReasonMessage('auth-failed')}
+            {llmReasonMessage(providerError)}
           </p>
-          <ModelDownloadLink reason="auth-failed" />
+          <ModelDownloadLink reason={providerError} />
         </Notice>
       ) : null}
       {missingIdentity && !unlockPrompt ? (

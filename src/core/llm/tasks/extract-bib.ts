@@ -98,12 +98,60 @@ function refineSeries(result: ExtractBibResult, lines: string[], report: boolean
     result.containerTitle &&
     (generic.test(result.containerTitle.replace(number, '').replace(/\s/g, '')) ||
       result.containerTitle === result.publisher ||
+      /^(?:자료실|자료 상세|발간자료|소장자료)$/.test(result.containerTitle) ||
+      (result.title.includes(result.containerTitle) && /(?:보고서|자료집)$/.test(result.containerTitle)) ||
       AGENCY_LABEL.test(result.containerTitle) ||
       lines.some((line) => AGENCY_LABEL.test(line) && line.includes(result.containerTitle!)))
   ) {
     delete result.containerTitle;
     result.ungrounded.push('containerTitle');
   }
+}
+
+// 사이트 머리말이 제목으로 선택되면 원문의 명확한 표제 근거만 사용한다.
+// 여러 보고서가 나오는 목록에서는 첫 항목을 임의로 고르지 않는다.
+function refineReportTitle(result: ExtractBibResult, source: string) {
+  const rows = source.split('\n').map(clean).filter(Boolean);
+  const labels = rows.flatMap((row) => {
+    const match = row.match(/^보고서명(?:\s*[:：]\s*|\s+)([^|]+)$/);
+    return match ? [match[1]!.trim()] : [];
+  });
+  const titles = labels.length
+    ? labels
+    : rows.flatMap((row, index) => {
+        if (/[:：>›|]/.test(row)) return [];
+        // 표지에서 줄표로 둘러싸인 보고서 부제 바로 위에 본제, 아래에 발행기관이 있는 경우.
+        if (
+          !result.title &&
+          /^[-–—]\s*.+보고서\s*[-–—]$/.test(rows[index + 1] ?? '') &&
+          AGENCY_LABEL.test(rows[index + 2] ?? '') &&
+          !AGENCY_LABEL.test(row)
+        )
+          return [row];
+        if (
+          row.endsWith('학술자료집') &&
+          AGENCY_LABEL.test(rows[index + 1] ?? '') &&
+          /^(?:자료 상세|상세 정보)$/.test(rows[index - 1] ?? '')
+        )
+          return [row];
+        const series = row.match(/^(.+?)[(（]([^()（）]+총서[^()（）]*)[)）]$/);
+        if (series && result.containerTitle && series[2]!.normalize('NFKC').startsWith(result.containerTitle))
+          return [series[1]!.trim()];
+        if (row.endsWith('보고서') && /\s(?:편|편저|엮음)$/.test(rows[index + 1] ?? '')) return [row];
+        return [];
+      });
+  if (titles.length !== 1) return;
+  const title = titles[0]!;
+  if (title.length > 500 || !isUsableTitle(title) || isSiteNameTitle(title)) return;
+  if (
+    !labels.length &&
+    result.title &&
+    !result.title.includes(title) &&
+    !rows.slice(0, 2).some((row) => row.includes('|') && row.includes(result.title)) &&
+    !result.title.endsWith('소장자료')
+  )
+    return;
+  result.title = title;
 }
 
 // 보고서는 발행처와 편자가 같을 수도 있다. 기관명 자체가 원문에 있는 것과
@@ -114,6 +162,12 @@ function refineReport(result: ExtractBibResult, source: string, report?: boolean
   const isReport = report || REPORT_TITLE.test(source);
   if (isReport || source.includes('총서')) refineSeries(result, lines, !!isReport);
   if (!isReport) return;
+  refineReportTitle(result, source);
+  // 발행기관 행은 부제가 아니다. 본제에 붙은 실제 부제는 이후 splitTitle에서 분리한다.
+  if (result.subtitle && AGENCY_LABEL.test(result.subtitle) && lines.includes(result.subtitle.normalize('NFKC'))) {
+    delete result.subtitle;
+    result.ungrounded.push('subtitle');
+  }
   if (
     !report &&
     !REPORT_TITLE.test(result.title) &&
@@ -127,6 +181,18 @@ function refineReport(result: ExtractBibResult, source: string, report?: boolean
   );
   if (years.size === 1) result.year = [...years][0]!;
 
+  // 표제 직후에 발행처가 편자로 명시된 경우에만 누락된 편자를 보완한다.
+  if (
+    !result.authors.length &&
+    result.publisher &&
+    result.title &&
+    lines.some(
+      (line, index) =>
+        line === result.title.normalize('NFKC') && lines[index + 1] === result.publisher!.normalize('NFKC') + ' 편',
+    )
+  ) {
+    result.authors = [result.publisher];
+  }
   if (!result.authors.length) return;
   const creditLabel =
     /^(?:저자|저술|편자|편저자|편저|집필자?|글쓴이|연구진|연구책임자|작성자|지은이|엮은이|편찬)(?:\s*:\s*|\s+|$)/;

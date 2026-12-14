@@ -249,8 +249,55 @@ describe('한국어 보고서의 총서명', () => {
       containerTitle: '성곽 연구총서',
     });
   });
+  it('자료실 메뉴와 자료집 표제는 총서에서 제외한다', () => {
+    expect(read('시청 > 자료실', '자료실')?.containerTitle).toBeUndefined();
+    const name = '조선왕실 가봉태실 근현대 학술자료집';
+    const source = '디지털 아카이브\n자료 상세\n' + name + '\n생산기관 문화연구원';
+    const result = groundExtraction(
+      { title: '디지털 아카이브 자료 상세 ' + name, authors: [], containerTitle: name },
+      source,
+    );
+    expect(result?.title).toBe(name);
+    expect(result?.containerTitle).toBeUndefined();
+  });
+  it('발간 기관 행을 부제로 오인하면 표제 자체의 부제를 살린다', () => {
+    const title = '양주 회암사지 Ⅷ - 2019~2021년 발굴조사 보고서';
+    const subtitle = '발간 경기도자박물관·양주시';
+    const result = extractBib.postProcess?.({ title, subtitle, authors: [] }, { text: title + ' -\n' + subtitle });
+    expect(result).toMatchObject({ title: '양주 회암사지 Ⅷ', subtitle: '2019~2021년 발굴조사 보고서' });
+  });
   it('일반 명칭과 기관은 총서가 아니다', () => {
     expect(read('학술조사보고서 ; 제9책', '학술조사보고서')?.containerTitle).toBeUndefined();
     expect(read('생산기관 역사문화연구원', '역사문화연구원')?.containerTitle).toBeUndefined();
+  });
+});
+
+describe('보고서 머리말과 표제를 구분한다', () => {
+  const title = '왕궁리 성벽 조사 보고서';
+  it('보고서명이 하나일 때만 제출 메뉴 대신 표제를 쓴다', () => {
+    const value = { title: '조사 보고서 제출', authors: [] };
+    const text = value.title + '\n보고서명: ' + title;
+    expect(groundExtraction(value, text)?.title).toBe(title);
+    expect(groundExtraction(value, text + '\n보고서명: 다른 조사 보고서')?.title).toBe(value.title);
+  });
+  it('본제를 놓쳤을 때 줄표로 둘러싼 부제와 발행기관 사이의 구조를 확인한다', () => {
+    const value = { title: '해당없음', authors: [] };
+    const text = '성벽 유적 Ⅱ\n- 2021년 발굴조사 보고서 -';
+    expect(groundExtraction(value, text)).toBeNull();
+    expect(groundExtraction(value, text + '\n발행기관: 문화재단')?.title).toBe('성벽 유적 Ⅱ');
+  });
+  it('제목 뒤의 총서를 사이트명과 구분한다', () => {
+    const text = '자료 포털 | 발간자료\n왕궁리 연구(유적 연구총서 2)\n분류 연구보고서';
+    expect(groundExtraction({ title: '자료 포털 | 발간자료', authors: [] }, text)).toMatchObject({
+      title: '왕궁리 연구',
+      containerTitle: '유적 연구총서',
+    });
+  });
+  it('소장자료 머리말과 발행처 편자 표기를 구분한다', () => {
+    const publisher = '문화유산연구소';
+    const value = { title: '도서관 소장자료', authors: [], publisher };
+    const text = value.title + '\n' + title + '\n' + publisher;
+    expect(groundExtraction(value, text + ' 편')).toMatchObject({ title, authors: [publisher] });
+    expect(groundExtraction({ ...value, title }, text)?.authors).toEqual([]);
   });
 });

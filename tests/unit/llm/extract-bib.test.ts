@@ -250,6 +250,10 @@ describe('한국어 보고서의 총서명', () => {
     });
   });
   it('자료실 메뉴와 자료집 표제는 총서에서 제외한다', () => {
+    const archive = '지역 디지털 아카이브';
+    expect(
+      groundExtraction({ title, authors: [], containerTitle: archive }, archive + '\n' + title)?.containerTitle,
+    ).toBeUndefined();
     expect(read('시청 > 자료실', '자료실')?.containerTitle).toBeUndefined();
     const name = '조선왕실 가봉태실 근현대 학술자료집';
     const source = '디지털 아카이브\n자료 상세\n' + name + '\n생산기관 문화연구원';
@@ -284,6 +288,12 @@ describe('보고서 머리말과 표제를 구분한다', () => {
     const value = { title: '해당없음', authors: [] };
     const text = '성벽 유적 Ⅱ\n- 2021년 발굴조사 보고서 -';
     expect(groundExtraction(value, text)).toBeNull();
+    expect(
+      groundExtraction(
+        { title: '발굴조사보고서', authors: [] },
+        '발굴조사보고서 상세\n' + text + '\n발행기관: 문화재단',
+      )?.title,
+    ).toBe('성벽 유적 Ⅱ');
     expect(groundExtraction(value, text + '\n발행기관: 문화재단')?.title).toBe('성벽 유적 Ⅱ');
   });
   it('제목 뒤의 총서를 사이트명과 구분한다', () => {

@@ -99,6 +99,7 @@ function refineSeries(result: ExtractBibResult, lines: string[], report: boolean
     (generic.test(result.containerTitle.replace(number, '').replace(/\s/g, '')) ||
       result.containerTitle === result.publisher ||
       /^(?:자료실|자료 상세|발간자료|소장자료)$/.test(result.containerTitle) ||
+      (result.containerTitle === lines[0] && /디지털 아카이브$/.test(result.containerTitle)) ||
       (result.title.includes(result.containerTitle) && /(?:보고서|자료집)$/.test(result.containerTitle)) ||
       AGENCY_LABEL.test(result.containerTitle) ||
       lines.some((line) => AGENCY_LABEL.test(line) && line.includes(result.containerTitle!)))
@@ -122,7 +123,7 @@ function refineReportTitle(result: ExtractBibResult, source: string) {
         if (/[:：>›|]/.test(row)) return [];
         // 표지에서 줄표로 둘러싸인 보고서 부제 바로 위에 본제, 아래에 발행기관이 있는 경우.
         if (
-          !result.title &&
+          (!result.title || /^(?:발굴|시굴|정밀발굴)?조사보고서$/.test(result.title.replace(/\s/g, ''))) &&
           /^[-–—]\s*.+보고서\s*[-–—]$/.test(rows[index + 1] ?? '') &&
           AGENCY_LABEL.test(rows[index + 2] ?? '') &&
           !AGENCY_LABEL.test(row)
@@ -148,7 +149,8 @@ function refineReportTitle(result: ExtractBibResult, source: string) {
     result.title &&
     !result.title.includes(title) &&
     !rows.slice(0, 2).some((row) => row.includes('|') && row.includes(result.title)) &&
-    !result.title.endsWith('소장자료')
+    !result.title.endsWith('소장자료') &&
+    !/^(?:발굴|시굴|정밀발굴)?조사보고서$/.test(result.title.replace(/\s/g, ''))
   )
     return;
   result.title = title;

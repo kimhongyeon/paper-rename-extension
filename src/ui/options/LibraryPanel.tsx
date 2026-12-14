@@ -46,19 +46,20 @@ export function LibraryPanel({
 
   // 설정 탭이 워커의 시작 시 권한 검사보다 먼저 열릴 수 있다. 이전 조회가
   // 늦게 끝나더라도 새 권한이나 연결 해제 상태를 덮지 않는다.
-  const generation = useRef(0);
+  const requests = useRef({ generation: 0 });
   const reload = useCallback(async () => {
-    const current = ++generation.current;
+    const current = ++requests.current.generation;
     const folder = await lib.load();
     const [access, startup] = await Promise.all([folder ? lib.access(folder.handle) : null, lib.startup()]);
-    if (current === generation.current) setState({ folder, access, startup });
+    if (current === requests.current.generation) setState({ folder, access, startup });
   }, [lib]);
 
   useEffect(() => {
+    const pending = requests.current;
     const stop = lib.watchStartup?.(() => void reload());
     void reload();
     return () => {
-      generation.current++;
+      pending.generation++;
       stop?.();
     };
   }, [lib, reload]);

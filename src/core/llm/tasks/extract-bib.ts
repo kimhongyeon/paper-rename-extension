@@ -68,7 +68,7 @@ const PUBLICATION_YEAR = /^(?:발행|발간)(?:연도|년도|일자?)\s*:?\s*((?
 
 // 총서 표시, 제목 끝의 괄호, 번호가 붙은 독립 행만 근거로 삼는다.
 // 발행처나 자료 유형을 총서로 쓰거나 여러 자료의 총서를 섞지 않는다.
-function refineSeries(result: ExtractBibResult, lines: string[], report: boolean) {
+export function refineSeries(result: ExtractBibResult, lines: string[], report: boolean) {
   const candidates = new Set<string>();
   const label = /^총서(?:명|사항)?(?:\s*:\s*|\s+|$)/;
   const number = /\s*[,;]?\s*제?\s*\d+\s*(?:집|권|책|호|번)?$/;

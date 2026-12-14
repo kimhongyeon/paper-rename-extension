@@ -10,6 +10,7 @@ import {
   ExtractBibOutput,
   groundExtraction,
   refineExtraction,
+  refineSeries,
   type ExtractBibResult,
 } from './extract-bib';
 import { defineTask } from './task';
@@ -241,6 +242,8 @@ export function cleanOcr(value: PdfBibOutput): PdfBibResult | null {
   if (year) result.year = year;
   if (containerTitle) result.containerTitle = containerTitle;
   if (publisher) result.publisher = publisher;
+  // OCR에는 원문 줄이 없어 모델이 읽은 보고서 총서 칸만 정리한다.
+  if (value.type === 'report' && containerTitle) refineSeries(result, [containerTitle], true);
   return withType(result.title || result.authors.length ? refineExtraction(result) : null, value.type);
 }
 

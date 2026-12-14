@@ -144,6 +144,15 @@ describe('ocr-bib', () => {
     expect(PAYLOAD_LIMITS.LLM_INPUT).toBeLessThan(PAYLOAD_LIMITS.LLM_IMAGE_INPUT);
   });
 
+  it('스캔 보고서에서 총서 번호와 일반 명칭을 제외하고, 다른 자료의 이름은 보존한다', () => {
+    const report = { title: '가상 유적 발굴조사 보고서', authors: [], type: 'report' as const };
+    expect(cleanOcr({ ...report, containerTitle: '가상문화재단 학술조사총서 제58책' })?.containerTitle).toBe(
+      '가상문화재단 학술조사총서',
+    );
+    expect(cleanOcr({ ...report, containerTitle: '학술조사보고서 ; 제9책' })?.containerTitle).toBeUndefined();
+    expect(cleanOcr({ ...report, type: 'article', containerTitle: '연구총서 2' })?.containerTitle).toBe('연구총서 2');
+  });
+
   it('결과 정리: 공백을 줄이고 연도 모양만 남기며, 제목·저자가 없으면 null', () => {
     expect(
       cleanOcr({ title: '  조선 후기  궁궐 의례 ', authors: [' 김연구 ', ''], year: '2019년 3월', publisher: '' }),

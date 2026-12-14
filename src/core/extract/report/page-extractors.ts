@@ -416,7 +416,13 @@ function extractReportTitleFromDocument(doc: Document | null | undefined): strin
   for (const selector of REPORT_TITLE_SELECTOR_CANDIDATES) {
     const elements = Array.from(doc.querySelectorAll(selector));
     for (const element of elements) {
-      const text = normalizeSpaces(element.textContent);
+      // 지식이음은 제목 안에 AI 발간자료 버튼과 접근성 안내를 함께 둔다.
+      let heading = element;
+      if (element.querySelector?.('.btn-ai-report')) {
+        heading = element.cloneNode(true) as Element;
+        heading.querySelectorAll('.btn-ai-report').forEach((button) => button.remove());
+      }
+      const text = normalizeSpaces(heading.textContent);
       if (isUsableReportTitle(text)) {
         return text;
       }

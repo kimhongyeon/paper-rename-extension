@@ -126,7 +126,9 @@ function nrichDetail() {
     '',
     `
 <main id="contents">
-  <h3>경주 월성 발굴조사 보고서 - C지구 가구역</h3>
+  <h3>경주 월성 발굴조사 보고서 - C지구 가구역
+    <a class="btn-ai-report" style="display:none"><span>AI 발간자료</span><span class="webaccess-menu-tag">메뉴</span></a>
+  </h3>
   <dl><dt>발행년도</dt><dd>2025 년</dd><dt>저작권자</dt><dd>국립경주문화유산연구소</dd></dl>
   <div class="detail_list1"><ul><li>
     <a href="javascript:void(0);" title="선택 시 [경주 월성 발굴조사 보고서 - C지구 가구역.pdf] PDF 원본을 새창으로 보실 수 있습니다."><span>경주 월성 발굴조사 보고서 - C지구 가구역.pdf</span></a>

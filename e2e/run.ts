@@ -313,7 +313,7 @@ const SCENARIOS: Scenario[] = [
       await b.click(p, '#nrich-dl');
       return p;
     },
-    expect: (name) => name.includes('경주 월성 발굴조사 보고서') && !name.startsWith('download'),
+    expect: (name) => name === '국립경주문화유산연구소, 2025, 경주 월성 발굴조사 보고서 - C지구 가구역.pdf',
   },
   {
     name: 'nrich-report-worker-asleep',
@@ -324,7 +324,7 @@ const SCENARIOS: Scenario[] = [
       await b.click(p, '#nrich-dl');
       return p;
     },
-    expect: (name) => name.includes('경주 월성 발굴조사 보고서') && !name.startsWith('download'),
+    expect: (name) => name === '국립경주문화유산연구소, 2025, 경주 월성 발굴조사 보고서 - C지구 가구역.pdf',
   },
   {
     name: 'heritage-report',
@@ -558,7 +558,7 @@ const SCENARIOS: Scenario[] = [
       await b.click(p, '#nrich-dl');
       return p;
     },
-    expect: (name) => name.includes('경주 월성 발굴조사 보고서') && !name.startsWith('download'),
+    expect: (name) => name === '국립경주문화유산연구소, 2025, 경주 월성 발굴조사 보고서 - C지구 가구역.pdf',
   },
   {
     // 2.10b: viewer.unlisted.example은 e2e 빌드도 권한이 없어 운영처럼 뷰어 탭의 주소가 보이지 않는다.

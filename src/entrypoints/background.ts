@@ -8,6 +8,7 @@ import { createPaperBackground } from '../core/background/paper-background';
 import { createReportBackground } from '../core/background/report-background';
 import { startAllowedRegistration, type RegistrationApi } from '../core/sites/allowed-registration';
 import { migrateLegacySettings } from '../core/config/migrate-legacy';
+import { ACCESS_PORT, createAutoAccess, type AccessTask } from '../core/background/auto-access';
 import { createLlmBackground } from '../core/background/llm-background';
 import { createVaultBackground, promiseArea, type VaultBackgroundApi } from '../core/background/vault-background';
 import { LLM_CONFIG_STORAGE_KEY, llmPermissionPatterns, parseLlmConfig } from '../core/llm/llm-config';
@@ -68,7 +69,35 @@ export default defineBackground(() => {
     preferExternal: async () => (await readConfig()).preferExternal,
     autoExternal,
   });
+  const access = createAutoAccess(async () => browser.action.openPopup());
+  browser.runtime.onConnect.addListener((port) => {
+    if (
+      port.name !== ACCESS_PORT ||
+      port.sender?.id !== browser.runtime.id ||
+      port.sender.url !== browser.runtime.getURL('/popup.html')
+    )
+      return;
+    access.connect(port);
+  });
+  async function requestAccess(task: AccessTask, pageUrl?: string, tabId?: number) {
+    const config = await readConfig();
+    if (!config.autoEnrichExternal || !config.activeExternal) return false;
+    const current = async () => {
+      if (task !== 'page') return true;
+      const [tab] = await browser.tabs.query({ active: true, lastFocusedWindow: true });
+      return tab?.id === tabId && tab?.url === pageUrl && !!pageUrl && !sites.disabled(pageUrl);
+    };
+    if (!(await current()) || !(await access.request(task))) return false;
+    const latest = await readConfig();
+    return (
+      latest.autoEnrichExternal &&
+      config.activeExternal === latest.activeExternal &&
+      config.compatibleBaseUrl === latest.compatibleBaseUrl &&
+      (await current())
+    );
+  }
   const llm = createLlmBackground({
+    requestAccess: (url, id) => requestAccess('page', url, id),
     client,
     tasks: LLM_TASKS,
     vault,
@@ -150,7 +179,18 @@ export default defineBackground(() => {
         await browser.offscreen.closeDocument().catch(() => undefined);
       },
     },
-    runTask: (task, input, signal) => runLlmTask(client, LLM_TASKS, { task, input }, signal, 'auto'),
+    async runTask(task, input, signal) {
+      const result = await runLlmTask(client, LLM_TASKS, { task, input }, signal, 'auto');
+      if (
+        !result.ok &&
+        (result.reason === 'locked' || result.reason === 'no-permission') &&
+        !signal?.aborted &&
+        (await requestAccess(task === 'ocr-bib' ? 'scan' : 'pdf'))
+      ) {
+        return runLlmTask(client, LLM_TASKS, { task, input, prefer: 'external' }, signal, 'auto');
+      }
+      return result;
+    },
     crossref: createCrossrefSession((doi, signal) => fetchCrossrefWork(doi, { signal })),
   });
   startBackground(

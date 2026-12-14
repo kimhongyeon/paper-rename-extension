@@ -32,6 +32,7 @@ import type { QuotaBlock } from '../../core/llm/usage/limits';
 import type { DocKind } from '../../core/model/doc-kind';
 import type { CrossrefConsent, ResolveOutcome, UnresolvedReason } from '../../core/pdf/resolve-bib';
 import type { VaultProvider } from '../../core/vault/vault';
+import { AccessDialog } from '../llm/AccessDialog';
 import { Button } from '../components/Button';
 import { t } from '../i18n';
 import { ModelDownloadLink } from '../llm/ModelDownloadLink';
@@ -205,6 +206,11 @@ export function FolderRename({ folder, api }: { folder: StoredFolder; api?: Rena
   const [externalName, setExternalName] = useState<VaultProvider | null>(null);
   /** 외부 모델을 연결했지만 키 보관소가 잠겼다(그러면 글 PDF는 내장 모델로 가서 "외부 모델 필요"·"AI 오류"로 끝난다) */
   const [missingOrigin, setMissingOrigin] = useState('');
+  const [accessDismissed, setAccessDismissed] = useState(false);
+  const dismissAccess = () => {
+    setPassword('');
+    setAccessDismissed(true);
+  };
   const [restoring, setRestoring] = useState(false);
   const [vaultLocked, setVaultLocked] = useState(false);
   const [password, setPassword] = useState('');
@@ -250,6 +256,7 @@ export function FolderRename({ folder, api }: { folder: StoredFolder; api?: Rena
   async function analyze(files: ScannedPdf[], config: NamingConfig, folders: readonly ScannedFolder[]) {
     const controller = new AbortController();
     abort.current = controller;
+    setAccessDismissed(false);
     setPhase('analyzing');
     setProgress({ done: 0, total: files.length });
     setQuotaBlock(undefined);
@@ -287,6 +294,7 @@ export function FolderRename({ folder, api }: { folder: StoredFolder; api?: Rena
     if (scan) resetYearFolderChoice();
     setMessage(null);
     setSummary(null);
+    setAccessDismissed(false);
     setPhase('analyzing');
     setProgress({ done: 0, total: 0 });
     // 전송 알림·잠금 안내가 지금 설정을 따르게 분석마다 다시 읽는다
@@ -364,6 +372,7 @@ export function FolderRename({ folder, api }: { folder: StoredFolder; api?: Rena
     }
     const controller = new AbortController();
     abort.current = controller;
+    setAccessDismissed(false);
     setPhase('classifying');
     setProgress({ done: 0, total: ask.length });
     let result: Awaited<ReturnType<typeof classifyTopics>>;
@@ -604,6 +613,8 @@ export function FolderRename({ folder, api }: { folder: StoredFolder; api?: Rena
   const permissionCount = missingOrigin ? rows.filter((row) => row.outcome && needsPermission(row.outcome)).length : 0;
   const externalCount = vaultLocked ? 0 : count('needs-external-model') - permissionCount;
   const needsPassword = lockedCount > 0 || topicStop === 'locked';
+  const askAccess =
+    phase === 'ready' && Boolean(needsPassword || permissionCount || (topicStop === 'needs-external' && missingOrigin));
   const quotaCount = rows.filter((row) => row.outcome && isQuota(row.outcome)).length;
   // 분석이 끝났을 때 한도에 걸린 줄이 있으면(이번에 다시 분석하지 않은 줄 포함) 언제 다시 쓸 수 있는지 한 번 묻는다(배너 하나)
   const askQuota = phase === 'ready' && quotaCount > 0 && quotaBlock === undefined;
@@ -679,44 +690,59 @@ export function FolderRename({ folder, api }: { folder: StoredFolder; api?: Rena
           </div>
         </div>
       ) : null}
-      {phase === 'ready' && (needsPassword || permissionCount || (topicStop === 'needs-external' && missingOrigin)) ? (
-        <form
-          className="flex flex-col gap-2 rounded-md border border-border p-3"
-          data-ask="locked"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (!restoring) void unlock();
-          }}
-        >
-          {missingOrigin ? (
-            <p className="text-sm text-text">{t('options.ai.accessHint', { origin: missingOrigin })}</p>
-          ) : null}
-          {needsPassword && !missingOrigin ? (
-            <label className="flex flex-col gap-1 text-sm text-text">
-              {t('options.library.rename.askUnlock', { count: lockedCount || topicFileCount })}
-              <input
-                type="password"
-                autoComplete="current-password"
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                className="rounded-md border border-border bg-surface-raised px-2 py-1.5 text-sm text-text"
-              />
-            </label>
-          ) : null}
-          <div>
-            <Button
-              type="submit"
-              variant="primary"
-              disabled={restoring || (!missingOrigin && needsPassword && !password)}
-            >
-              {missingOrigin
-                ? t('options.ai.grantContinue')
-                : lockedCount
-                  ? t('options.library.rename.unlock')
-                  : t('options.library.rename.topic.unlock')}
-            </Button>
-          </div>
-        </form>
+      {askAccess && accessDismissed ? (
+        <Button onClick={() => setAccessDismissed(false)}>
+          {missingOrigin ? t('options.ai.permissionTitle') : t('options.ai.unlockTitle')}
+        </Button>
+      ) : null}
+      {askAccess && !accessDismissed ? (
+        <AccessDialog origin={missingOrigin} busy={restoring} onCancel={dismissAccess}>
+          <form
+            className="flex flex-col gap-3"
+            data-ask="locked"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (!restoring) void unlock();
+            }}
+          >
+            {missingOrigin ? (
+              <p className="text-sm text-text">{t('options.ai.accessHint', { origin: missingOrigin })}</p>
+            ) : null}
+            {needsPassword && !missingOrigin ? (
+              <label className="flex flex-col gap-1 text-sm text-text">
+                {t('options.library.rename.askUnlock', { count: lockedCount || topicFileCount })}
+                <input
+                  type="password"
+                  autoComplete="current-password"
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  className="rounded-md border border-border bg-surface-raised px-2 py-1.5 text-sm text-text"
+                />
+              </label>
+            ) : null}
+            {message?.tone === 'error' ? (
+              <p role="alert" className="text-sm text-danger">
+                {message.text}
+              </p>
+            ) : null}
+            <div className="flex flex-col gap-2">
+              <Button
+                type="submit"
+                variant="primary"
+                disabled={restoring || (!missingOrigin && needsPassword && !password)}
+              >
+                {missingOrigin
+                  ? t('options.ai.grantContinue')
+                  : lockedCount
+                    ? t('options.library.rename.unlock')
+                    : t('options.library.rename.topic.unlock')}
+              </Button>
+              <Button variant="ghost" disabled={restoring} onClick={dismissAccess}>
+                {t('options.ai.cancel')}
+              </Button>
+            </div>
+          </form>
+        </AccessDialog>
       ) : null}
       {phase === 'ready' && modelDownload?.status === 'unresolved' && (
         <ModelDownloadLink reason={modelDownload.detail} />
@@ -813,7 +839,7 @@ export function FolderRename({ folder, api }: { folder: StoredFolder; api?: Rena
         </div>
       ) : null}
       {summary ? <Summary summary={summary} /> : null}
-      {message ? (
+      {message && (!askAccess || accessDismissed || message.tone !== 'error') ? (
         <p role="status" className={`text-sm ${message.tone === 'error' ? 'text-danger' : 'text-text'}`}>
           {message.text}
         </p>

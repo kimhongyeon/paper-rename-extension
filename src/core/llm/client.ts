@@ -120,6 +120,8 @@ export function chooseProvider(
       : { ok: true, primary: builtinReady };
   }
   if (externalAllowed && externalReady) return { ok: true, primary: externalReady };
+  if (externalAllowed && (external?.status.reason === 'locked' || external?.status.reason === 'no-permission'))
+    return { ok: false, reason: external.status.reason };
   return { ok: false, reason: builtin?.status.reason ?? (builtin ? 'unsupported' : 'not-configured') };
 }
 
@@ -228,12 +230,21 @@ export function createLlmClient(options: LlmClientOptions): LlmClient {
     async generateObject<T>(req: LlmRequest<T>): Promise<LlmResult<T>> {
       if (req.signal?.aborted) return { ok: false, reason: 'aborted' };
       const { builtin, external } = await candidates();
-      const choice = chooseProvider(req, builtin, external, await autoExternal(), await options.preferExternal?.());
+      const allowExternal = await autoExternal();
+      const choice = chooseProvider(req, builtin, external, allowExternal, await options.preferExternal?.());
       if (!choice.ok) return { ok: false, reason: choice.reason };
       const result = await runWith(choice.primary, req);
       if (!result.ok && result.reason === 'unsupported-language' && choice.onUnsupportedLanguage) {
         return runWith(choice.onUnsupportedLanguage, req);
       }
+      if (
+        !result.ok &&
+        result.reason === 'unsupported-language' &&
+        req.prefer !== 'builtin' &&
+        (req.trigger === 'user' || allowExternal) &&
+        (external?.status.reason === 'locked' || external?.status.reason === 'no-permission')
+      )
+        return { ok: false, reason: external.status.reason };
       return result;
     },
   };

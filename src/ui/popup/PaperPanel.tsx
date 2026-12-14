@@ -14,6 +14,7 @@ import {
   type UserEdits,
 } from '../../core/match/user-edits';
 import { applyLlmEstimates } from '../../core/match/llm-estimates';
+import { AccessDialog } from '../llm/AccessDialog';
 import { Button } from '../components/Button';
 import { llmReasonMessage } from '../llm/reason';
 import type { ActiveTab, EditTarget, LlmAvailability, PaperInfo, PopupApi } from './api';
@@ -94,10 +95,6 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
   const [llm, setLlm] = useState<LlmAvailability | null>(null);
   const [savingPdf, setSavingPdf] = useState(false);
   const [unlockPrompt, setUnlockPrompt] = useState<'estimate' | 'retry' | null>(null);
-  const accessForm = useRef<HTMLFormElement>(null);
-  useEffect(() => {
-    if (unlockPrompt) accessForm.current?.scrollIntoView({ block: 'nearest' });
-  }, [unlockPrompt, llm?.missingOrigin]);
   const [accessError, setAccessError] = useState('');
   const [estimating, setEstimating] = useState(false);
   // 5.5: 학습한 규칙을 저장·지우면 페이지 정보를 다시 읽는다
@@ -327,6 +324,110 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
 
   return (
     <div className="flex flex-col gap-3">
+      {missingIdentity && !unlockPrompt ? (
+        <div className="flex flex-col gap-2 rounded-lg border border-primary bg-primary-soft p-3">
+          <div>
+            <Button
+              variant="primary"
+              className="w-full"
+              onClick={() => void startEstimate()}
+              disabled={estimating || llm === null || (!llm.available && !llm.externalLocked && !llm.missingOrigin)}
+            >
+              {estimating ? t('popup.paper.aiEstimating') : t('popup.paper.aiEstimate')}
+            </Button>
+          </div>
+          {llm && !llm.available && !llm.externalLocked && !llm.missingOrigin ? (
+            <>
+              <p className="text-xs text-text-muted">{llmReasonMessage(llm.reason ?? 'not-configured')}</p>
+              <ModelDownloadLink reason={llm.reason} />
+            </>
+          ) : (
+            <p className="text-xs text-text-muted">{t('popup.paper.aiHint')}</p>
+          )}
+        </div>
+      ) : null}
+
+      {builtinEstimate && !unlockPrompt && (llm?.externalAvailable || llm?.externalLocked || llm?.missingOrigin) ? (
+        <div className="flex flex-col gap-2 rounded-lg border border-primary bg-primary-soft p-3">
+          <div>
+            <Button variant="primary" className="w-full" onClick={() => void startEstimate(true)} disabled={estimating}>
+              {estimating ? t('popup.paper.aiEstimating') : t('popup.paper.aiRetryExternal')}
+            </Button>
+          </div>
+          <p className="text-xs text-text-muted">{t('popup.paper.aiRetryExternalHint')}</p>
+        </div>
+      ) : null}
+
+      {unlockPrompt ? (
+        <AccessDialog origin={llm?.missingOrigin} busy={estimating} onCancel={() => setUnlockPrompt(null)}>
+          <form
+            className="flex flex-col gap-3"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (!estimating) void unlockAndEstimate(event.currentTarget);
+            }}
+          >
+            {llm?.missingOrigin ? (
+              <p className="text-sm leading-relaxed text-text">
+                {t('options.ai.accessHint', { origin: llm.missingOrigin })}
+              </p>
+            ) : null}
+            <p className="text-sm leading-relaxed text-text">{t('popup.paper.unlockHint')}</p>
+            {llm?.externalLocked && !llm.missingOrigin ? (
+              <label className="flex flex-col gap-1 text-sm text-text">
+                {t('options.ai.password')}
+                <input
+                  name="password"
+                  type="password"
+                  aria-label={t('options.ai.password')}
+                  autoComplete="off"
+                  required
+                  disabled={estimating}
+                  className="rounded-md border border-border bg-surface px-3 py-2 text-sm text-text focus-visible:outline-2 focus-visible:outline-focus"
+                />
+              </label>
+            ) : null}
+            {accessError ? (
+              <p role="alert" className="text-xs text-danger">
+                {accessError}
+              </p>
+            ) : null}
+            <div className="flex flex-col gap-2">
+              {llm?.missingOrigin ? (
+                <Button
+                  key="permission"
+                  type="button"
+                  variant="primary"
+                  disabled={estimating}
+                  onClick={() => llm.missingOrigin && void grantAccess(llm.missingOrigin)}
+                >
+                  {t('options.ai.grantContinue')}
+                </Button>
+              ) : (
+                <Button key="unlock" type="submit" variant="primary" disabled={estimating}>
+                  {t('popup.paper.unlockEstimate')}
+                </Button>
+              )}
+              {unlockPrompt === 'estimate' && llm?.available ? (
+                <Button
+                  size="sm"
+                  disabled={estimating}
+                  onClick={() => {
+                    setUnlockPrompt(null);
+                    void estimate('builtin');
+                  }}
+                >
+                  {t('popup.paper.useBuiltin')}
+                </Button>
+              ) : null}
+              <Button variant="ghost" size="sm" disabled={estimating} onClick={() => setUnlockPrompt(null)}>
+                {t('options.ai.cancel')}
+              </Button>
+            </div>
+          </form>
+        </AccessDialog>
+      ) : null}
+
       <Switch
         label={t('popup.paper.switchLabel')}
         checked={settings.enabled.paper}
@@ -360,106 +461,6 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
           );
         })}
       </section>
-
-      {missingIdentity && !unlockPrompt ? (
-        <div className="flex flex-col gap-1">
-          <div>
-            <Button
-              size="sm"
-              onClick={() => void startEstimate()}
-              disabled={estimating || llm === null || (!llm.available && !llm.externalLocked && !llm.missingOrigin)}
-            >
-              {estimating ? t('popup.paper.aiEstimating') : t('popup.paper.aiEstimate')}
-            </Button>
-          </div>
-          {llm && !llm.available && !llm.externalLocked && !llm.missingOrigin ? (
-            <>
-              <p className="text-xs text-text-muted">{llmReasonMessage(llm.reason ?? 'not-configured')}</p>
-              <ModelDownloadLink reason={llm.reason} />
-            </>
-          ) : (
-            <p className="text-xs text-text-muted">{t('popup.paper.aiHint')}</p>
-          )}
-        </div>
-      ) : null}
-
-      {builtinEstimate && !unlockPrompt && (llm?.externalAvailable || llm?.externalLocked || llm?.missingOrigin) ? (
-        <div className="flex flex-col gap-1">
-          <div>
-            <Button size="sm" onClick={() => void startEstimate(true)} disabled={estimating}>
-              {estimating ? t('popup.paper.aiEstimating') : t('popup.paper.aiRetryExternal')}
-            </Button>
-          </div>
-          <p className="text-xs text-text-muted">{t('popup.paper.aiRetryExternalHint')}</p>
-        </div>
-      ) : null}
-
-      {unlockPrompt ? (
-        <form
-          ref={accessForm}
-          className="flex flex-col gap-2 rounded-md border border-border p-2"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (!estimating) void unlockAndEstimate(event.currentTarget);
-          }}
-        >
-          {llm?.missingOrigin ? (
-            <p className="text-xs text-text">{t('options.ai.accessHint', { origin: llm.missingOrigin })}</p>
-          ) : null}
-          <p className="text-xs text-text">{t('popup.paper.unlockHint')}</p>
-          {llm?.externalLocked && !llm.missingOrigin ? (
-            <label className="flex flex-col gap-1 text-sm text-text">
-              {t('options.ai.password')}
-              <input
-                name="password"
-                type="password"
-                aria-label={t('options.ai.password')}
-                autoComplete="off"
-                required
-                disabled={estimating}
-                className="rounded-md border border-border bg-surface-raised px-2 py-1 text-sm text-text"
-              />
-            </label>
-          ) : null}
-          {accessError ? (
-            <p role="alert" className="text-xs text-danger">
-              {accessError}
-            </p>
-          ) : null}
-          <div className="flex flex-wrap gap-1">
-            {llm?.missingOrigin ? (
-              <Button
-                key="permission"
-                type="button"
-                size="sm"
-                disabled={estimating}
-                onClick={() => llm.missingOrigin && void grantAccess(llm.missingOrigin)}
-              >
-                {t('options.ai.grantContinue')}
-              </Button>
-            ) : (
-              <Button key="unlock" type="submit" size="sm" disabled={estimating}>
-                {t('popup.paper.unlockEstimate')}
-              </Button>
-            )}
-            {unlockPrompt === 'estimate' && llm?.available ? (
-              <Button
-                size="sm"
-                disabled={estimating}
-                onClick={() => {
-                  setUnlockPrompt(null);
-                  void estimate('builtin');
-                }}
-              >
-                {t('popup.paper.useBuiltin')}
-              </Button>
-            ) : null}
-            <Button size="sm" disabled={estimating} onClick={() => setUnlockPrompt(null)}>
-              {t('options.ai.cancel')}
-            </Button>
-          </div>
-        </form>
-      ) : null}
 
       <LearnSite
         api={api}

@@ -44,6 +44,9 @@ popup:
     aiDone: AI filled the empty fields. Please check that they are right.
     aiNothing: AI found nothing to fill in the empty fields.
     aiNoText: This page's text can't be read.
+    autoPage: 'Automatic analysis paused. Continuing sends the text of this page to {origin} and may incur charges.'
+    autoPdf: 'Automatic renaming paused. Continuing sends text from the first two pages of the downloaded PDF to {origin} and may incur charges.'
+    autoScan: 'Automatic renaming paused. Continuing sends an image of the first page of the downloaded PDF to {origin} and may incur charges.'
     unlockHint: Continuing sends the text of this page to the external model and may incur charges.
     unlockEstimate: Unlock and use external AI
     useBuiltin: Continue with built-in model
@@ -401,6 +404,8 @@ options:
     connected: Saved the connection settings.
     removeKey: Remove key
     keyRemoved: Removed the key.
+    permissionTitle: Allow external AI access
+    unlockTitle: Unlock the key vault
     accessHint: 'Allow Chrome to access {origin} to use external AI. Your saved API key will be used.'
     grantContinue: Allow access and continue
     permissionMissing: 'Chrome no longer allows access to {origin}. Restore access without re-entering your saved key.'

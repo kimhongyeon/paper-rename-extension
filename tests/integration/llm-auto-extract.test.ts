@@ -1,6 +1,6 @@
 // 5.4(PLAN.md 11.2, 11.6의 1): 자동 실행. 콘텐츠 스크립트가 넘긴 글로 내장 모델이 서지를 추정하고, 그 논문의 다운로드 이름에 쓰인다.
 // 백그라운드가 조건을 다시 본다: 등록·허용 사이트의 상세 페이지, 논문마다 한 번, 한 번에 하나, 내장 모델만, 내려받기 시작 안 함.
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createLlmBackground } from '../../src/core/background/llm-background';
 import { createLlmClient } from '../../src/core/llm/client';
 import { LLM_TASKS } from '../../src/core/llm/tasks';
@@ -21,12 +21,25 @@ const workers: Worker[] = [];
 afterEach(() => workers.splice(0).forEach((w) => w.dispose()));
 
 /** 엔트리포인트와 같은 배선. 자동 실행이 끝나면 알린다 */
-function setup(providers: { builtin?: LlmProvider; external?: LlmProvider }) {
+function setup(
+  providers: { builtin?: LlmProvider; external?: LlmProvider },
+  requestAccess?: (pageUrl: string, tabId: number) => Promise<boolean>,
+  auto = false,
+) {
   const done: { key: string; saved: boolean }[] = [];
   let resolveNext: (() => void) | undefined;
   const ref: { w?: Worker } = {};
   const llm = createLlmBackground({
-    client: createLlmClient({ providers }),
+    client: createLlmClient({ providers, autoExternal: () => auto }),
+    requestAccess,
+    ...(requestAccess
+      ? {
+          autoRuns: {
+            session: { get: async () => ({}), set: async () => {}, remove: async () => {} },
+            autoExternal: async () => auto,
+          },
+        }
+      : {}),
     tasks: LLM_TASKS,
     estimates: {
       keyFor: (pageUrl, doi, title) =>
@@ -72,6 +85,30 @@ function captureClick(w: Worker) {
 }
 
 describe('자동 실행(5.4)', () => {
+  it.each([
+    [true, true],
+    [true, false],
+    [false, false],
+  ])('권한으로 멈춘 실행만 팝업으로 이어간다 (자동 동의 %s, 승인 %s)', async (auto, accepted) => {
+    const external = fakeProvider({ kind: 'external', replies: [REPLY] });
+    let unlocked = false;
+    const ready = external.status;
+    external.status = async () =>
+      unlocked ? ready() : { available: false, reason: 'locked', capabilities: { vision: true, maxInputTokens: 4000 } };
+    const request = vi.fn(async () => {
+      unlocked = accepted;
+      return accepted;
+    });
+    const { w, done, settled } = setup({ external }, request, auto);
+    const finished = settled();
+    autoExtract(w);
+    await finished;
+    expect(request).toHaveBeenCalledTimes(auto ? 1 : 0);
+    if (auto) expect(request).toHaveBeenCalledWith(PAGE, 22);
+    expect(external.calls).toHaveLength(accepted ? 1 : 0);
+    expect(done[0]?.saved).toBe(accepted);
+  });
+
   it('상세 페이지의 글로 추정한 서지가 그 논문의 다운로드 이름에 쓰인다', async () => {
     const builtin = fakeProvider({ replies: [REPLY] });
     const { w, done, settled } = setup({ builtin });

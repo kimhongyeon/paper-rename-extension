@@ -30,6 +30,7 @@ export interface LlmBackgroundOptions {
   /** 없으면 자동 실행을 받지 않는다 */
   estimates?: EstimateStore;
   /** 자동 실행이 끝났을 때(시험용) */
+  requestAccess?: (pageUrl: string, tabId: number) => Promise<boolean>;
   onAutoExtractDone?: (key: string, saved: boolean) => void;
   /** 5.8 키 보관소(llm-vault-* 메시지) */
   vault?: VaultBackground;
@@ -61,6 +62,7 @@ export function createLlmBackground({
   client,
   tasks,
   estimates,
+  requestAccess,
   onAutoExtractDone,
   vault,
   autoRuns,
@@ -84,7 +86,10 @@ export function createLlmBackground({
   const attempted = new Set<string>();
   let running = false;
 
-  function autoExtract(message: { pageUrl?: unknown; doi?: unknown; title?: unknown; text?: unknown }) {
+  function autoExtract(
+    tabId: number | undefined,
+    message: { pageUrl?: unknown; doi?: unknown; title?: unknown; text?: unknown },
+  ) {
     const store = estimates;
     if (!store || running) return;
     const pageUrl = String(message.pageUrl ?? '');
@@ -99,15 +104,31 @@ export function createLlmBackground({
     };
     const run = (target: EstimateStore) => {
       // 자동 실행: 내장 모델(외부 자동 보강을 켰을 때만 외부, 5.9), 내려받기 전이면 그 이유로 끝난다(내려받기를 시작하지 않는다).
-      runLlmTask(
-        client,
-        tasks,
-        { task: 'extract-bib', input: { text: message.text, url: pageUrl } },
-        undefined,
-        'auto',
-        takeAutoSlot,
-      )
-        .then((result) => {
+      const extract = (retry: boolean) =>
+        runLlmTask(
+          client,
+          tasks,
+          {
+            task: 'extract-bib',
+            input: { text: message.text, url: pageUrl },
+            ...(retry ? { prefer: 'external' as const } : {}),
+          },
+          undefined,
+          'auto',
+          takeAutoSlot,
+        );
+      extract(false)
+        .then(async (result) => {
+          if (
+            !result.ok &&
+            (result.reason === 'locked' || result.reason === 'no-permission') &&
+            tabId !== undefined &&
+            requestAccess &&
+            (await autoRuns?.autoExternal()) &&
+            (await requestAccess(pageUrl, tabId))
+          ) {
+            result = await extract(true);
+          }
           if (!result.ok) return done(false);
           const fields = estimateFieldsOf(result.value as ExtractBibResult);
           if (!Object.keys(fields).length) return done(false);
@@ -199,7 +220,7 @@ export function createLlmBackground({
         return true;
       }
       if (type === LLM_MESSAGES.AUTO_EXTRACT) {
-        autoExtract(message as Record<string, unknown>);
+        autoExtract((_sender as { tab?: { id?: number } } | undefined)?.tab?.id, message as Record<string, unknown>);
         return false;
       }
       return false;

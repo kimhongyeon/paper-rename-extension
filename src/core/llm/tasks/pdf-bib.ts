@@ -75,7 +75,14 @@ export const pdfBib = defineTask<PdfBibInput, PdfBibOutput>({
   buildPrompt: (input) => ['PDF text (first pages):', untrusted(pdfSource(input.text).source)].join('\n'),
   postProcess: (value, input) => {
     const { source, adapted } = pdfSource(input.text);
-    const grounded = groundExtraction(value, source, {
+    // 목차 뒤의 초록 표제가 제목·부제로 붙기도 한다. 떼고 남은 글도 원문과 대조한다.
+    const heading = /\s*【\s*(?:국문|영문)?\s*초록\s*】\s*$/;
+    const candidate = {
+      ...value,
+      title: value.title.replace(heading, ''),
+      ...(value.subtitle ? { subtitle: value.subtitle.replace(heading, '') } : {}),
+    };
+    const grounded = groundExtraction(candidate, source, {
       ignoreSpaces: true,
       ...(value.type ? { report: value.type === 'report' } : {}),
     });

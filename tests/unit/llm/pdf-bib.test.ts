@@ -16,6 +16,20 @@ import { docKindFromCrossref } from '../../../src/core/model/doc-kind';
 const TEXT = '한국고고학보 제120집\\n백제 한성기 토기의 편년 연구\\n김연구·이조사\\n2021';
 
 describe('pdf-bib', () => {
+  it('PDF 제목이나 부제 끝에 붙인 초록 표제만 제거하고 원문을 대조한다', () => {
+    const title = '백제 개로왕대 토목공사 기사에 대한 새로운 접근';
+    const input = { text: title + '\n임영재 · 전세원\n【국문초록】\n본 연구는' };
+    const result = pdfBib.postProcess?.(
+      { title: title + ' 【국문초록】', subtitle: '【국문초록】', authors: ['임영재'] },
+      input,
+    );
+    expect(result).toMatchObject({ title, authors: ['임영재'] });
+    expect(result).not.toHaveProperty('subtitle');
+    expect(pdfBib.postProcess?.({ title: '지어낸 논문 【국문초록】', authors: [] }, input)).toBeNull();
+    const literal = '【국문초록】 작성법의 변화';
+    expect(pdfBib.postProcess?.({ title: literal, authors: [] }, { text: literal })).toMatchObject({ title: literal });
+  });
+
   it('한국어 목차와 소속·연구비 각주는 부제·발행처·연도 근거에서 제외한다', () => {
     const input = {
       text: '토기 편년 연구\n김연구*\nⅠ. 머리말\nⅡ. 분석\nⅢ. 맺음말\n* 이 연구는 2024년도 연구 사업의 지원을\n받아 수행되었다.\n** 가상대학교 연구원\n* 교신저자, 토기박물관 학예사\n한국고고학보',

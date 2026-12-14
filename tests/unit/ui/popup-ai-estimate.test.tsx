@@ -83,8 +83,9 @@ describe('AI로 서지 추정(5.4)', () => {
     const api = fakeApi({ llmStatus: vi.fn(async () => ({ available: false, reason: 'needs-download' as const })) });
     renderPaper(api);
     const button = await screen.findByRole('button', { name: 'AI로 서지 추정' });
-    await waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(true));
-    expect(screen.getByText('내장 AI 모델을 먼저 내려받아야 합니다(설정의 AI 탭).')).toBeTruthy();
+    // 상태를 확인하는 동안에도 비활성이므로, 확인이 끝난 안내가 뜬 뒤 버튼을 검사한다.
+    expect(await screen.findByText('내장 AI 모델을 먼저 내려받아야 합니다(설정의 AI 탭).')).toBeTruthy();
+    expect((button as HTMLButtonElement).disabled).toBe(true);
   });
 
   it('추정이 실패하면 이유를 보이고 아무것도 바꾸지 않는다', async () => {

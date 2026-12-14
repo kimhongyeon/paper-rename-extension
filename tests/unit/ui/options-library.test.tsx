@@ -1,6 +1,6 @@
 // 6.2(PLAN.md 12.4·12.1 결과): 옵션의 "폴더 정리" 탭. 선택 창·권한 요청은 클릭에서 바로(기다리는 것 없이),
 // 상태별 문구(없음·지속·이번 세션·다시 허용·쓸 수 없음), 연결 끊기, 취소는 조용히, 영어 화면.
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { FolderAccess, FolderHandle, StoredFolder } from '../../../src/core/library/folder-store';
@@ -42,6 +42,25 @@ function fakeApi(
 }
 
 describe('폴더 정리 탭(6.2)', () => {
+  it('워커가 뒤늦게 기록한 지속 권한을 새로고침 없이 반영하고 구독을 해제한다', async () => {
+    let notify!: () => void;
+    const stop = vi.fn();
+    const initial: { folder: StoredFolder; startup: StartupAccess | null } = { folder: FOLDER, startup: null };
+    const api = fakeApi(initial, {
+      watchStartup: (listen) => {
+        notify = listen;
+        return stop;
+      },
+    });
+    const view = render(<LibraryPanel api={api} />);
+    expect(await screen.findByText('논문 — 지금은 쓸 수 있습니다.')).toBeTruthy();
+    initial.startup = { pickedAt: FOLDER.pickedAt, access: 'granted', at: 1001 };
+    await act(async () => notify());
+    expect(await screen.findByText('논문 — 브라우저를 다시 열어도 권한이 유지됩니다.')).toBeTruthy();
+    view.unmount();
+    expect(stop).toHaveBeenCalledOnce();
+  });
+
   it('고른 폴더가 없으면 안내와 "폴더 고르기", 누르면 선택 창이 클릭에서 바로 열리고 연결된다', async () => {
     const api = fakeApi({}, { pick: vi.fn(() => new Promise<never>(() => {})) });
     render(<LibraryPanel api={api} />);

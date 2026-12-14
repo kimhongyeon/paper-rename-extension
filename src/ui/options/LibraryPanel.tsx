@@ -3,7 +3,7 @@
 // - 폴더 선택 창과 권한 요청은 클릭 처리의 맨 처음에 부른다(크롬은 첫 await에서 사용자 동작을 잃는다).
 // - 다운로드·문서·데스크톱·홈 폴더 자체는 크롬이 막으므로 하위 폴더를 고르게 안내한다(12.1 결과).
 // - "지금 허용"이 지속 권한인지는 브라우저 시작 때의 기록으로만 안다(startup-access).
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { folderStatus, type FolderStatus } from '../../core/library/folder-status';
 import type { FolderAccess, StoredFolder } from '../../core/library/folder-store';
 import type { StartupAccess } from '../../core/library/startup-access';
@@ -44,23 +44,24 @@ export function LibraryPanel({
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
 
+  // 설정 탭이 워커의 시작 시 권한 검사보다 먼저 열릴 수 있다. 이전 조회가
+  // 늦게 끝나더라도 새 권한이나 연결 해제 상태를 덮지 않는다.
+  const generation = useRef(0);
   const reload = useCallback(async () => {
+    const current = ++generation.current;
     const folder = await lib.load();
     const [access, startup] = await Promise.all([folder ? lib.access(folder.handle) : null, lib.startup()]);
-    setState({ folder, access, startup });
+    if (current === generation.current) setState({ folder, access, startup });
   }, [lib]);
 
   useEffect(() => {
-    let active = true;
-    void (async () => {
-      const folder = await lib.load();
-      const [access, startup] = await Promise.all([folder ? lib.access(folder.handle) : null, lib.startup()]);
-      if (active) setState({ folder, access, startup });
-    })();
+    const stop = lib.watchStartup?.(() => void reload());
+    void reload();
     return () => {
-      active = false;
+      generation.current++;
+      stop?.();
     };
-  }, [lib]);
+  }, [lib, reload]);
 
   const pick = () => {
     const picking = lib.pick();

@@ -17,6 +17,7 @@ export interface LibraryApi {
   load(): Promise<StoredFolder | null>;
   access(handle: FolderHandle): Promise<FolderAccess>;
   startup(): Promise<StartupAccess | null>;
+  watchStartup?(onChange: () => void): () => void;
   /** 폴더 선택 창. 클릭 처리 안에서 **기다리는 것 없이 맨 먼저** 불러야 한다(사용자 동작이 필요하다) */
   pick(): Promise<PickResult>;
   /** 권한 요청. pick과 같이 클릭 처리의 맨 처음에 */
@@ -33,6 +34,13 @@ export function createBrowserLibraryApi(
   return {
     load: () => store.load().catch(() => null),
     access: folderAccess,
+    watchStartup(onChange) {
+      const listener = (changes: Record<string, unknown>, area: string) => {
+        if (area === 'local' && LIBRARY_STARTUP_ACCESS_KEY in changes) onChange();
+      };
+      browser.storage.onChanged.addListener(listener);
+      return () => browser.storage.onChanged.removeListener(listener);
+    },
     async startup() {
       try {
         return parseStartupAccess(

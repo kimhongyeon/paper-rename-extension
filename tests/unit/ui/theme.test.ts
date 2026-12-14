@@ -143,6 +143,11 @@ describe('contrast (WCAG AA 4.5:1)', () => {
     it(`${theme}: 모든 토큰이 정의돼 있다`, () => {
       expect(Object.keys(vars).sort()).toEqual(Object.keys(block(':root')).sort());
     });
+    it(`${theme}: 모든 색상 토큰이 무채색이다`, () => {
+      for (const [name, hex] of Object.entries(vars)) {
+        expect(hex, name).toMatch(/^#([0-9a-f]{2})\1\1$/i);
+      }
+    });
     for (const [fg, bg] of PAIRS) {
       it(`${theme}: ${fg} on ${bg}`, () => {
         const ratio = contrast(vars[fg] as string, vars[bg] as string);

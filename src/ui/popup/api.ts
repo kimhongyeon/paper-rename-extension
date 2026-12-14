@@ -7,6 +7,7 @@ import {
 } from '../../core/download/viewer-pdf';
 import { campusPdfId, isRissThesis } from '../../core/download/riss-viewer';
 import { browser } from 'wxt/browser';
+import { browserAiApi } from '../options/ai-api';
 import { fieldSources, type DisplaySource, type EditablePaperField, type UserEdits } from '../../core/match/user-edits';
 import { LLM_MESSAGES, PAPER_MESSAGES, REPORT_MESSAGES } from '../../core/messaging/messages';
 import {
@@ -72,6 +73,7 @@ export interface LlmAvailability {
   externalAvailable?: boolean;
   externalLocked?: boolean;
   preferExternal?: boolean;
+  missingOrigin?: string;
 }
 
 /** "AI로 서지 추정" 결과: 저장할 칸(논문 메타데이터 이름) 또는 이유. no-text는 페이지 글을 읽지 못함 */
@@ -94,6 +96,7 @@ export interface PopupApi {
   paperInfo(tab: ActiveTab): Promise<PaperInfo>;
   saveEdits(target: EditTarget, edits: UserEdits): Promise<boolean>;
   llmStatus(): Promise<LlmAvailability>;
+  requestPermission(origin: string): Promise<boolean>;
   unlockVault(password: string): Promise<boolean>;
   /** prefer 'external'(5.11): 외부 모델로만 */
   estimateBib(tab: ActiveTab, prefer?: 'external' | 'builtin'): Promise<EstimateResult>;
@@ -301,13 +304,16 @@ async function storedEstimate(
 async function llmStatus(): Promise<LlmAvailability> {
   try {
     const status = (await browser.runtime.sendMessage({ type: LLM_MESSAGES.STATUS })) as LlmAvailability | null;
+    const state = status && !status.externalAvailable ? await browserAiApi.state() : null;
+    const permission = state?.permission;
     return status
       ? {
           available: Boolean(status.available),
           ...(status.reason ? { reason: status.reason } : {}),
           externalAvailable: Boolean(status.externalAvailable),
           externalLocked: Boolean(status.externalLocked),
-          preferExternal: Boolean(status.preferExternal),
+          preferExternal: Boolean(state?.config.preferExternal ?? status.preferExternal),
+          ...(permission && !permission.granted ? { missingOrigin: permission.origin } : {}),
         }
       : { available: false, reason: 'error' };
   } catch {
@@ -563,16 +569,8 @@ export const browserPopupApi: PopupApi = {
   paperInfo,
   saveEdits,
   llmStatus,
-  async unlockVault(password) {
-    try {
-      const result = (await browser.runtime.sendMessage({ type: LLM_MESSAGES.VAULT_UNLOCK, password })) as {
-        ok?: boolean;
-      } | null;
-      return Boolean(result?.ok);
-    } catch {
-      return false;
-    }
-  },
+  requestPermission: browserAiApi.requestPermission,
+  unlockVault: async (password) => (await browserAiApi.unlock(password)).ok,
   estimateBib,
   saveEstimate,
   learnState,

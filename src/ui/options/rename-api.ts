@@ -24,6 +24,7 @@ export interface RenameApi {
   /** 설정에서 Crossref를 켰으면 granted, 아니면 unknown(분석 중 한 번 묻는다) */
   crossrefConsent(): Promise<CrossrefConsent>;
   aiState(): Promise<AiState | null>;
+  requestPermission(origin: string): Promise<boolean>;
   unlock(password: string): Promise<AiResult>;
   /** 6.6b: 외부 모델 사용 한도에 걸린 파일이 있을 때 언제 다시 쓸 수 있는지 */
   usageStatus(): Promise<UsageStatus | null>;
@@ -64,6 +65,7 @@ export function createBrowserRenameApi(): RenameApi {
       return (await runtimeConfig()).settings.useCrossref ? 'granted' : 'unknown';
     },
     aiState: () => browserAiApi.state(),
+    requestPermission: browserAiApi.requestPermission,
     unlock: (password) => browserAiApi.unlock(password),
     usageStatus: () => browserAiApi.usageStatus(),
     runTask: messageRunTask(

@@ -28,6 +28,7 @@ function fakeApi(overrides: Partial<PopupApi> = {}) {
     paperInfo: vi.fn(async () => structuredClone(NO_TITLE)),
     saveEdits: vi.fn(async () => true),
     llmStatus: vi.fn(async () => ({ available: true })),
+    requestPermission: vi.fn(async () => true),
     unlockVault: vi.fn(async () => true),
     estimateBib: vi.fn(async () => ({
       ok: true as const,
@@ -51,6 +52,27 @@ const renderPaper = (api: PopupApi) =>
   render(<PaperPanel api={api} tab={TAB} settings={DEFAULT_SETTINGS} onSettingsChange={vi.fn()} userPresets={[]} />);
 
 describe('AI로 서지 추정(5.4)', () => {
+  it.each([true, false])('권한 요청을 거절하면 중단하고 허용하면 외부 추정을 이어간다 (잠김 %s)', async (locked) => {
+    const origin = 'https://api.openai.com';
+    const api = fakeApi({
+      llmStatus: async () => ({ available: false, externalLocked: locked, missingOrigin: origin }),
+    });
+    vi.mocked(api.requestPermission).mockResolvedValueOnce(false);
+    renderPaper(api);
+    await userEvent.click(await screen.findByRole('button', { name: 'AI로 서지 추정' }));
+    const button = await screen.findByRole('button', { name: '접근 허용하고 계속' });
+    if (locked) await userEvent.type(screen.getByLabelText('잠금 암호'), 'password');
+    await userEvent.click(button);
+    await screen.findByRole('alert');
+    expect(api.requestPermission).toHaveBeenCalledWith(origin);
+    expect(api.unlockVault).not.toHaveBeenCalled();
+    expect(api.estimateBib).not.toHaveBeenCalled();
+    if (locked) await userEvent.type(screen.getByLabelText('잠금 암호'), 'password');
+    await userEvent.click(button);
+    await waitFor(() => expect(api.estimateBib).toHaveBeenCalledWith(TAB, 'external'));
+    expect(api.unlockVault).toHaveBeenCalledTimes(locked ? 1 : 0);
+  });
+
   it('외부 우선이면 잠금 해제 전에는 보내지 않고 내장 모델로 계속할 수 있다', async () => {
     const api = fakeApi({ llmStatus: async () => ({ available: true, externalLocked: true, preferExternal: true }) });
     renderPaper(api);

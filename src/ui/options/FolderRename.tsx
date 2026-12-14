@@ -204,6 +204,8 @@ export function FolderRename({ folder, api }: { folder: StoredFolder; api?: Rena
   const [progress, setProgress] = useState({ done: 0, total: 0 });
   const [externalName, setExternalName] = useState<VaultProvider | null>(null);
   /** 외부 모델을 연결했지만 키 보관소가 잠겼다(그러면 글 PDF는 내장 모델로 가서 "외부 모델 필요"·"AI 오류"로 끝난다) */
+  const [missingOrigin, setMissingOrigin] = useState('');
+  const [restoring, setRestoring] = useState(false);
   const [vaultLocked, setVaultLocked] = useState(false);
   const [password, setPassword] = useState('');
   /** 사용 한도에 걸린 파일이 있을 때 지금 막혀 있는지: null 지금은 풀림, 'unknown' 읽지 못함, undefined 아직 묻지 않음 */
@@ -241,6 +243,7 @@ export function FolderRename({ folder, api }: { folder: StoredFolder; api?: Rena
   function applyAi(state: Awaited<ReturnType<RenameApi['aiState']>>) {
     const provider = state?.config.activeExternal ?? null;
     setExternalName(provider);
+    setMissingOrigin(state?.permission && !state.permission.granted ? state.permission.origin : '');
     setVaultLocked(Boolean(provider && state?.vault.exists && !state.vault.unlocked));
   }
 
@@ -389,7 +392,10 @@ export function FolderRename({ folder, api }: { folder: StoredFolder; api?: Rena
       : '';
     const stop = result.stopped;
     if (stop) {
-      if (stop.reason === 'locked') setTopicStop('locked');
+      if (stop.reason === 'locked' || stop.detail === 'no-permission') {
+        applyAi(await lib.aiState());
+        setTopicStop(stop.reason);
+      }
       let text =
         stop.reason === 'error'
           ? t('options.library.rename.topic.error', { reason: llmReasonText(stop.detail) })
@@ -410,8 +416,27 @@ export function FolderRename({ folder, api }: { folder: StoredFolder; api?: Rena
   }
 
   const unlock = async () => {
-    const result = await lib.unlock(password);
+    setRestoring(true);
+    if (missingOrigin) {
+      const allowed = await lib.requestPermission(missingOrigin);
+      if (!allowed) {
+        setPassword('');
+        setMessage({ tone: 'error', text: t('options.ai.reasonNoPermission') });
+        setRestoring(false);
+        return;
+      }
+      setMissingOrigin('');
+    }
+    if (!lockedCount && topicStop !== 'locked') {
+      setRestoring(false);
+      if (topicStop === 'needs-external') void classify();
+      else rerun(needsPermission);
+      return;
+    }
+    const unlocking = lib.unlock(password);
     setPassword('');
+    const result = await unlocking;
+    setRestoring(false);
     if (!result.ok) {
       setMessage({ tone: 'error', text: t('options.library.rename.unlockFailed') });
       return;
@@ -570,7 +595,11 @@ export function FolderRename({ folder, api }: { folder: StoredFolder; api?: Rena
       outcome.reason === 'llm-failed' &&
       (outcome.detail === 'needs-download' || outcome.detail === 'downloading'),
   )?.outcome;
-  const externalCount = vaultLocked ? 0 : count('needs-external-model');
+  const needsPermission = (outcome: ResolveOutcome) =>
+    outcome.status === 'needs-external-model' && outcome.reason === 'no-permission';
+  const permissionCount = missingOrigin ? rows.filter((row) => row.outcome && needsPermission(row.outcome)).length : 0;
+  const externalCount = vaultLocked ? 0 : count('needs-external-model') - permissionCount;
+  const needsPassword = lockedCount > 0 || topicStop === 'locked';
   const quotaCount = rows.filter((row) => row.outcome && isQuota(row.outcome)).length;
   // 분석이 끝났을 때 한도에 걸린 줄이 있으면(이번에 다시 분석하지 않은 줄 포함) 언제 다시 쓸 수 있는지 한 번 묻는다(배너 하나)
   const askQuota = phase === 'ready' && quotaCount > 0 && quotaBlock === undefined;
@@ -646,28 +675,37 @@ export function FolderRename({ folder, api }: { folder: StoredFolder; api?: Rena
           </div>
         </div>
       ) : null}
-      {phase === 'ready' && (lockedCount || topicStop === 'locked') ? (
+      {phase === 'ready' && (needsPassword || permissionCount || (topicStop === 'needs-external' && missingOrigin)) ? (
         <form
           className="flex flex-col gap-2 rounded-md border border-border p-3"
           data-ask="locked"
           onSubmit={(event) => {
             event.preventDefault();
-            void unlock();
+            if (!restoring) void unlock();
           }}
         >
-          <label className="flex flex-col gap-1 text-sm text-text">
-            {t('options.library.rename.askUnlock', { count: lockedCount || topicFileCount })}
-            <input
-              type="password"
-              autoComplete="current-password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              className="rounded-md border border-border bg-surface-raised px-2 py-1.5 text-sm text-text"
-            />
-          </label>
+          {missingOrigin ? (
+            <p className="text-sm text-text">{t('options.ai.accessHint', { origin: missingOrigin })}</p>
+          ) : null}
+          {needsPassword ? (
+            <label className="flex flex-col gap-1 text-sm text-text">
+              {t('options.library.rename.askUnlock', { count: lockedCount || topicFileCount })}
+              <input
+                type="password"
+                autoComplete="current-password"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                className="rounded-md border border-border bg-surface-raised px-2 py-1.5 text-sm text-text"
+              />
+            </label>
+          ) : null}
           <div>
-            <Button type="submit" variant="primary" disabled={!password}>
-              {lockedCount ? t('options.library.rename.unlock') : t('options.library.rename.topic.unlock')}
+            <Button type="submit" variant="primary" disabled={restoring || (needsPassword && !password)}>
+              {missingOrigin
+                ? t('options.ai.grantContinue')
+                : lockedCount
+                  ? t('options.library.rename.unlock')
+                  : t('options.library.rename.topic.unlock')}
             </Button>
           </div>
         </form>

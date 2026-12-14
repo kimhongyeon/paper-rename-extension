@@ -94,7 +94,7 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
   const [llm, setLlm] = useState<LlmAvailability | null>(null);
   const [savingPdf, setSavingPdf] = useState(false);
   const [unlockPrompt, setUnlockPrompt] = useState<'estimate' | 'retry' | null>(null);
-  const [unlockFailed, setUnlockFailed] = useState(false);
+  const [accessError, setAccessError] = useState('');
   const [estimating, setEstimating] = useState(false);
   // 5.5: 학습한 규칙을 저장·지우면 페이지 정보를 다시 읽는다
   const [reload, setReload] = useState(0);
@@ -176,7 +176,7 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
     const result = await api.estimateBib(tab, prefer);
     setEstimating(false);
     if (!result.ok) {
-      if (result.reason === 'locked') {
+      if (result.reason === 'locked' || result.reason === 'no-permission') {
         setLlm(await api.llmStatus());
         setUnlockPrompt(prefer === 'external' ? 'retry' : 'estimate');
         return;
@@ -216,8 +216,8 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
     const latest = await api.llmStatus();
     setLlm(latest);
     setEstimating(false);
-    if (latest.externalLocked && (retry || latest.preferExternal || !latest.available)) {
-      setUnlockFailed(false);
+    if ((latest.externalLocked || latest.missingOrigin) && (retry || latest.preferExternal || !latest.available)) {
+      setAccessError('');
       setUnlockPrompt(retry ? 'retry' : 'estimate');
       return;
     }
@@ -225,12 +225,21 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
   };
 
   const unlockAndEstimate = async (form: HTMLFormElement) => {
-    const input = form.elements.namedItem('password') as HTMLInputElement;
+    const input = form.elements.namedItem('password') as HTMLInputElement | null;
     setEstimating(true);
-    const unlocked = api.unlockVault(input.value);
-    input.value = '';
+    setAccessError('');
+    // Chrome은 사용자 클릭에서 바로 권한을 요청해야 한다. 거절하면 잠금을 풀지 않는다.
+    if (llm?.missingOrigin && !(await api.requestPermission(llm.missingOrigin))) {
+      if (input) input.value = '';
+      setAccessError(t('options.ai.reasonNoPermission'));
+      setEstimating(false);
+      return;
+    }
+    const unlocked = input ? api.unlockVault(input.value) : true;
+    if (input) input.value = '';
     if (!(await unlocked)) {
-      setUnlockFailed(true);
+      setLlm(await api.llmStatus());
+      setAccessError(t('options.library.rename.unlockFailed'));
       setEstimating(false);
       return;
     }
@@ -340,12 +349,12 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
             <Button
               size="sm"
               onClick={() => void startEstimate()}
-              disabled={estimating || llm === null || (!llm.available && !llm.externalLocked)}
+              disabled={estimating || llm === null || (!llm.available && !llm.externalLocked && !llm.missingOrigin)}
             >
               {estimating ? t('popup.paper.aiEstimating') : t('popup.paper.aiEstimate')}
             </Button>
           </div>
-          {llm && !llm.available && !llm.externalLocked ? (
+          {llm && !llm.available && !llm.externalLocked && !llm.missingOrigin ? (
             <>
               <p className="text-xs text-text-muted">{llmReasonMessage(llm.reason ?? 'not-configured')}</p>
               <ModelDownloadLink reason={llm.reason} />
@@ -356,7 +365,7 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
         </div>
       ) : null}
 
-      {builtinEstimate && !unlockPrompt && (llm?.externalAvailable || llm?.externalLocked) ? (
+      {builtinEstimate && !unlockPrompt && (llm?.externalAvailable || llm?.externalLocked || llm?.missingOrigin) ? (
         <div className="flex flex-col gap-1">
           <div>
             <Button size="sm" onClick={() => void startEstimate(true)} disabled={estimating}>
@@ -375,24 +384,32 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
             if (!estimating) void unlockAndEstimate(event.currentTarget);
           }}
         >
+          {llm?.missingOrigin ? (
+            <p className="text-xs text-text">{t('options.ai.accessHint', { origin: llm.missingOrigin })}</p>
+          ) : null}
           <p className="text-xs text-text">{t('popup.paper.unlockHint')}</p>
-          <input
-            name="password"
-            type="password"
-            aria-label={t('options.ai.password')}
-            autoComplete="off"
-            required
-            disabled={estimating}
-            className="rounded-md border border-border bg-surface-raised px-2 py-1 text-sm text-text"
-          />
-          {unlockFailed ? (
+          {llm?.externalLocked ? (
+            <label className="flex flex-col gap-1 text-sm text-text">
+              {t('options.ai.password')}
+              <input
+                name="password"
+                type="password"
+                aria-label={t('options.ai.password')}
+                autoComplete="off"
+                required
+                disabled={estimating}
+                className="rounded-md border border-border bg-surface-raised px-2 py-1 text-sm text-text"
+              />
+            </label>
+          ) : null}
+          {accessError ? (
             <p role="alert" className="text-xs text-danger">
-              {t('options.library.rename.unlockFailed')}
+              {accessError}
             </p>
           ) : null}
           <div className="flex flex-wrap gap-1">
             <Button type="submit" size="sm" disabled={estimating}>
-              {t('popup.paper.unlockEstimate')}
+              {llm?.missingOrigin ? t('options.ai.grantContinue') : t('popup.paper.unlockEstimate')}
             </Button>
             {unlockPrompt === 'estimate' && llm?.available ? (
               <Button

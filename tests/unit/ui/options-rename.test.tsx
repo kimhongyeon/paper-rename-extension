@@ -49,6 +49,7 @@ function setup(options: {
   hooks?: FakeFsHooks;
   external?: VaultProvider | null;
   vaultLocked?: boolean;
+  missingOrigin?: string;
   usage?: UsageStatus | null;
   runTask?: (task: string, input: unknown) => Promise<TaskResponse>;
   /** 이미 있는 실행 기록(열쇠 1부터) */
@@ -84,7 +85,9 @@ function setup(options: {
       ({
         vault: { exists: true, unlocked: !options.vaultLocked, items: {} },
         config: { activeExternal: options.external ?? null },
+        permission: options.missingOrigin ? { origin: options.missingOrigin, granted: false } : undefined,
       }) as never,
+    requestPermission: vi.fn(async () => true),
     unlock: vi.fn(async (password: string): Promise<AiResult> =>
       password === 'pw' ? { ok: true } : { ok: false, reason: 'wrong' },
     ),
@@ -240,6 +243,29 @@ describe('폴더 정리: 이름 바꾸기(6.5)', () => {
     expect(await within(await waitFor(() => row('paper.pdf'))).findByText('바뀌지 않음')).toBeTruthy();
     expect((screen.getByRole('checkbox', { name: 'paper.pdf 고르기' }) as HTMLInputElement).checked).toBe(false);
     expect(screen.getByRole('button', { name: '고른 0개 바꾸기' })).toBeTruthy();
+  });
+
+  it('제공자 접근 허용 후 차단된 파일만 다시 분석한다', async () => {
+    let granted = false;
+    const { api, calls } = setup({
+      files: ['a.pdf', 'b.pdf'],
+      external: 'openai',
+      missingOrigin: 'https://api.openai.com',
+      decide: (path) =>
+        path === 'a.pdf' && !granted
+          ? { status: 'needs-external-model', reason: 'no-permission' }
+          : resolved('T ' + path),
+    });
+    vi.mocked(api.requestPermission).mockImplementation(async () => {
+      granted = true;
+      return true;
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'PDF 찾고 분석하기' }));
+    await userEvent.click(await screen.findByRole('button', { name: '접근 허용하고 계속' }));
+    await screen.findByRole('button', { name: '고른 2개 바꾸기' });
+    expect(api.requestPermission).toHaveBeenCalledWith('https://api.openai.com');
+    expect(api.unlock).not.toHaveBeenCalled();
+    expect(calls.map((c) => c.path)).toEqual(['a.pdf', 'b.pdf', 'a.pdf']);
   });
 
   it('잠금은 한 번 묻고, 풀면 잠겨서 못 읽은 파일만 다시 분석한다', async () => {
@@ -699,6 +725,26 @@ describe('폴더 정리: 주제 폴더 분류(6.7)', () => {
     await analyzeAll(2);
     await userEvent.click(screen.getByRole('button', { name: '주제 폴더로 분류(AI)' }));
     expect(await screen.findByText(/주제 분류를 멈췄습니다\. AI 모델이 오류를 냈습니다/)).toBeTruthy();
+  });
+
+  it('권한 때문에 멈춘 주제 분류는 접근을 허용한 뒤 이어서 실행한다', async () => {
+    const runTask = vi
+      .fn<(task: string, input: unknown) => Promise<TaskResponse>>()
+      .mockResolvedValueOnce({ ok: false, reason: 'no-permission' })
+      .mockResolvedValue(reply([{ file: 'f1', folder: 'd1', reason: '역사' }]));
+    const { api } = setup({
+      files: ['t-access.pdf', '역사/access.pdf'],
+      external: 'openai',
+      missingOrigin: 'https://api.openai.com',
+      decide: (path) => resolved('A ' + path),
+      runTask,
+    });
+    await analyzeAll(2);
+    await userEvent.click(screen.getByRole('button', { name: '주제 폴더로 분류(AI)' }));
+    await userEvent.click(await screen.findByRole('button', { name: '접근 허용하고 계속' }));
+    expect(await screen.findByText(/1개 파일에 주제 폴더를 제안했습니다/)).toBeTruthy();
+    expect(api.unlock).not.toHaveBeenCalled();
+    expect(runTask).toHaveBeenCalledTimes(2);
   });
 
   it('잠겨서 멈추면 잠금을 묻고, 풀면 이어서 분류한다', async () => {

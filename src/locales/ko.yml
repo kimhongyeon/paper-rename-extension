@@ -49,7 +49,7 @@ popup:
     aiDone: AI가 추정한 값을 빈 칸에 채웠습니다. 맞는지 확인해 주세요.
     aiNothing: AI가 채울 수 있는 빈 칸을 찾지 못했습니다.
     aiNoText: 이 페이지의 글을 읽을 수 없습니다.
-    unlockHint: 외부 AI 키 보관소가 잠겨 있습니다. 잠금을 풀고 계속하면 이 페이지의 글을 외부 모델로 보내며 요금이 발생할 수 있습니다.
+    unlockHint: 계속하면 이 페이지의 글을 외부 모델로 보내며 요금이 발생할 수 있습니다.
     unlockEstimate: 잠금 풀고 외부 AI 사용
     useBuiltin: 내장 모델로 계속
     aiRetryExternal: 외부 모델로 다시 시도
@@ -409,6 +409,8 @@ options:
     connected: 연결 설정을 저장했습니다.
     removeKey: 키 지우기
     keyRemoved: 키를 지웠습니다.
+    accessHint: '외부 AI를 사용하려면 Chrome에서 {origin} 접근을 허용하세요. 저장된 API 키를 그대로 사용합니다.'
+    grantContinue: 접근 허용하고 계속
     permissionMissing: 'Chrome에서 {origin} 접근 권한이 꺼져 있습니다. 저장한 키는 그대로 두고 접근만 다시 허용하세요.'
     restorePermission: 접근 다시 허용
     permissionRestored: 제공자 주소에 접근할 수 있습니다.

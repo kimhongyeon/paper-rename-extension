@@ -163,6 +163,7 @@ function sourceText(outcome: ResolveOutcome): string {
     case 'locked':
       return t('options.library.rename.locked');
     default:
+      if (outcome.reason === 'llm-failed' && outcome.detail) return llmReasonText(outcome.detail);
       return t(UNRESOLVED_KEYS[outcome.reason]);
   }
 }

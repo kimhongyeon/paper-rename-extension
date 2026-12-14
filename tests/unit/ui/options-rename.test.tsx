@@ -263,6 +263,20 @@ describe('폴더 정리: 이름 바꾸기(6.5)', () => {
     expect(calls.map((c) => c.path)).toEqual(['a.pdf', 'b.pdf', 'a.pdf']);
   });
 
+  it('내장 모델을 내려받기 전과 내려받는 중에는 파일별로 다음 조치를 안내한다', async () => {
+    setup({
+      files: ['a.pdf', 'b.pdf'],
+      decide: (path) => ({
+        status: 'unresolved',
+        reason: 'llm-failed',
+        detail: path === 'a.pdf' ? 'needs-download' : 'downloading',
+      }),
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'PDF 찾고 분석하기' }));
+    expect(await screen.findByText(/내장 AI 모델을 먼저 내려받아야/)).toBeTruthy();
+    expect(await screen.findByText(/내장 AI 모델을 내려받는 중/)).toBeTruthy();
+  });
+
   it('외부 모델이 필요하면 한 번 알리고, 연결한 뒤 돌아와 다시 분석하라고 한다(탭을 옮기면 표가 사라진다)', async () => {
     setup({
       files: ['a.pdf', 'scan.pdf'],

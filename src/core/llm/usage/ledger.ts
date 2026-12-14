@@ -53,7 +53,9 @@ export function createUsageLedger(
       return Number(await request((await store('readwrite')).add(entry)));
     },
     async put(id: number, entry: UsageEntry): Promise<void> {
-      await request((await store('readwrite')).put(entry, id));
+      // 응답을 기다리는 동안 사용자가 지웠거나 보관 기간이 지난 기록은 다시 만들지 않는다.
+      const cursor = await request((await store('readwrite')).openCursor(id));
+      if (cursor) await request(cursor.update(entry));
     },
     /** at > after 인 줄 */
     async since(after: number): Promise<UsageEntry[]> {

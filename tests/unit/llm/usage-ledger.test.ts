@@ -93,6 +93,30 @@ describe('사용 한도 관문', () => {
     expect([a.ok, b.ok]).toEqual([false, true]);
   });
 
+  it('보관 기간이 1일이면 정확히 24시간이 지난 예약만 지우고 뒤늦은 정산으로 되살리지 않는다', async () => {
+    const { ledger, gate, advance } = setup({ ...DEFAULT_USAGE_SETTINGS, retentionDays: 1 });
+    const old = await gate.reserve(call('old'));
+    if (!old.ok) throw new Error('not reserved');
+    advance(DAY - 1);
+    await gate.reserve(call('recent'));
+    expect((await gate.status()).totals.day.calls).toBe(2);
+    advance(1);
+    expect((await gate.status()).totals.day.calls).toBe(1);
+    await gate.settle(old.reservation, null, false);
+    expect((await ledger.since(0)).map((e) => e.task)).toEqual(['recent']);
+  });
+
+  it('호출 도중 기록을 지운 뒤 응답이 와도 새 호출의 한도와 기록은 그대로다', async () => {
+    const { ledger, gate } = setup(tight(2));
+    const first = await gate.reserve(call('before'));
+    if (!first.ok) throw new Error('not reserved');
+    await gate.clear();
+    await gate.reserve(call('after'));
+    await gate.settle(first.reservation, { input: 90, output: 5, cacheRead: 0, cacheWrite: 0 }, true);
+    expect((await ledger.since(0)).map((e) => e.task)).toEqual(['after']);
+    expect((await gate.reserve(call('another'))).ok).toBe(true);
+  });
+
   it('보관 기간이 지난 줄은 지운다(기본 7일)', async () => {
     const { ledger, gate, advance } = setup();
     await gate.reserve(call('old'));

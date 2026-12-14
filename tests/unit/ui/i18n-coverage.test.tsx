@@ -2,7 +2,7 @@
 // 1) 소스 검사: src/ui·src/entrypoints의 코드(주석 제외)에 한글이 없다. 화면 문자열이 아닌 줄(페이지 글자를 거르는 규칙, 견본
 //    서지)은 줄 끝에 i18n-exempt를 단다.
 // 2) 화면 검사: 화면 언어가 en이면 팝업·옵션 화면에 한글이 없다(코어에서 오는 이름표·내장 양식 이름까지 본다).
-//    사용자 데이터(서지)와 미리보기 견본 서지는 뺀다.
+//    사용자가 읽는 실제 서지는 뺀다.
 // 3) 출력은 화면 언어를 따르지 않는다: 파일명·인용문은 양식의 출력 로케일을 따른다.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -123,27 +123,26 @@ describe('화면 검사(en)', () => {
     expect(hangul).toEqual([]);
   });
 
-  it('옵션 세 화면에 한글이 없다(미리보기 견본 서지는 뺀다)', async () => {
+  it('옵션 세 화면에 견본까지 한글이 없다', async () => {
     useUiLanguage('en');
     render(<OptionsApp />);
     await screen.findByRole('tab', { name: 'Formats' });
-    const withoutSamples = () => {
-      const clone = document.body.cloneNode(true) as HTMLElement;
-      clone.querySelectorAll('section[aria-label="Preview"] dd').forEach((dd) => dd.remove());
-      const attrs = [...clone.querySelectorAll('[aria-label],[title],[placeholder]')]
+    const screenText = () => {
+      const body = document.body;
+      const attrs = [...body.querySelectorAll('[aria-label],[title],[placeholder]')]
         .flatMap((el) => ['aria-label', 'title', 'placeholder'].map((name) => el.getAttribute(name) ?? ''))
         .join(' ');
-      return `${clone.textContent ?? ''}\n${attrs}`;
+      return `${body.textContent ?? ''}\n${attrs}`;
     };
-    const texts = [withoutSamples()];
+    const texts = [screenText()];
     await userEvent.click(screen.getByRole('button', { name: 'Duplicate and edit' }));
-    texts.push(withoutSamples());
+    texts.push(screenText());
     await userEvent.click(screen.getByRole('tab', { name: 'General' }));
     await screen.findByText('Theme');
-    texts.push(withoutSamples());
+    texts.push(screenText());
     await userEvent.click(screen.getByRole('tab', { name: 'Sites' }));
     await screen.findByText('Allow a site');
-    texts.push(withoutSamples());
+    texts.push(screenText());
     const hangul = texts
       .join('\n')
       .split('\n')
@@ -169,5 +168,10 @@ describe('미리보기 견본 이름표', () => {
     render(<OptionsApp />);
     const region = await screen.findByRole('region', { name: 'Preview' });
     expect(within(region).getByText('Journal article')).toBeTruthy();
+    expect(region.textContent).toContain('Readers and Modern Literature');
+    expect(region.textContent).toContain('Westbridge University');
+    await userEvent.click(screen.getByText('Reference style'));
+    expect(region.textContent).toContain('Willow Creek Excavation Report');
+    expect(region.textContent).not.toMatch(HANGUL);
   });
 });

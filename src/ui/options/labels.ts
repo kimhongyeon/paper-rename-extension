@@ -3,7 +3,7 @@ import type { SaveResult } from '../../core/storage/user-presets';
 import { USER_PRESETS_MAX } from '../../core/storage/user-presets';
 import type { BibItem } from '../../core/model/bib-item';
 import type { FieldKey, Token, Wrap } from '../../core/format/template';
-import { t } from '../i18n';
+import { t, uiLanguage } from '../i18n';
 
 /** 양식 편집기의 항목 이름(화면 언어로) */
 export function fieldLabel(field: FieldKey): string {
@@ -100,74 +100,108 @@ export function saveFailureMessage(result: Extract<SaveResult, { ok: false }>): 
   }
 }
 
-/**
- * 미리보기 견본(실제 논문이 아니다). 이름표(labelKey)는 화면 언어로 보이고, 견본 서지는 내장 양식이 한국어 양식이라
- * 한국어 그대로 둔다(화면 문자열이 아니라 견본 데이터, i18n-exempt).
- */
-export const SAMPLES: Array<{ id: string; labelKey: string; side: 'paper' | 'report'; item: BibItem }> = [
-  {
-    id: 'article',
-    labelKey: 'options.presets.sampleArticle',
-    side: 'paper',
-    item: {
-      type: 'article-journal',
-      title: '근대 문학의 매체성과 독자', // i18n-exempt
-      subtitle: '잡지 문화를 중심으로', // i18n-exempt
-      author: [{ literal: '김영희' }, { literal: '박철수' }], // i18n-exempt
-      issued: { year: 2025 },
-      containerTitle: '한국문학연구', // i18n-exempt
-      volume: '42',
-      issue: '3',
-      publisher: '한국문학회', // i18n-exempt
-      page: '15-42',
+// 예시 서지만 화면 언어로 고른다. 괄호와 구분자 등은 실제 선택한 양식대로 보여 준다.
+export function previewSamples(): Array<{ id: string; labelKey: string; side: 'paper' | 'report'; item: BibItem }> {
+  const en = uiLanguage() === 'en';
+  return [
+    {
+      id: 'article',
+      labelKey: 'options.presets.sampleArticle',
+      side: 'paper',
+      item: {
+        type: 'article-journal',
+        ...(en
+          ? {
+              title: 'Readers and Modern Literature',
+              subtitle: 'The Rise of Literary Magazines',
+              author: [
+                { given: 'Avery', family: 'Miller' },
+                { given: 'Robin', family: 'Chen' },
+              ],
+              containerTitle: 'Journal of Literary Studies',
+              publisher: 'Literary Studies Society',
+            }
+          : {
+              title: '근대 문학의 매체성과 독자', // i18n-exempt
+              subtitle: '잡지 문화를 중심으로', // i18n-exempt
+              author: [{ literal: '김영희' }, { literal: '박철수' }], // i18n-exempt
+              containerTitle: '한국문학연구', // i18n-exempt
+              publisher: '한국문학회', // i18n-exempt
+            }),
+        issued: { year: 2025 },
+        volume: '42',
+        issue: '3',
+        page: '15-42',
+      },
     },
-  },
-  {
-    id: 'many-authors',
-    labelKey: 'options.presets.sampleManyAuthors',
-    side: 'paper',
-    item: {
-      type: 'article-journal',
-      title: 'Settlement Patterns in the Bronze Age',
-      author: [
-        { family: 'Kim', given: 'Minji' },
-        { family: 'Lee', given: 'Jun' },
-        { family: 'Park', given: 'Sora' },
-        { family: 'Choi', given: 'Hyun' },
-      ],
-      issued: { year: 2023 },
-      containerTitle: 'Journal of Korean Archaeology',
-      volume: '12',
-      page: '101-130',
+    {
+      id: 'many-authors',
+      labelKey: 'options.presets.sampleManyAuthors',
+      side: 'paper',
+      item: {
+        type: 'article-journal',
+        title: 'Settlement Patterns in the Bronze Age',
+        author: [
+          { family: 'Kim', given: 'Minji' },
+          { family: 'Lee', given: 'Jun' },
+          { family: 'Park', given: 'Sora' },
+          { family: 'Choi', given: 'Hyun' },
+        ],
+        issued: { year: 2023 },
+        containerTitle: 'Journal of Korean Archaeology',
+        volume: '12',
+        issue: en ? '2' : undefined,
+        page: '101-130',
+      },
     },
-  },
-  {
-    id: 'thesis',
-    labelKey: 'options.presets.sampleThesis',
-    side: 'paper',
-    item: {
-      type: 'thesis',
-      title: '백제 한성기 토기의 편년', // i18n-exempt
-      author: [{ literal: '이수민' }], // i18n-exempt
-      issued: { year: 2024 },
-      publisher: '서울대학교 대학원', // i18n-exempt
-      department: '고고미술사학과', // i18n-exempt
-      genre: '석사학위논문', // i18n-exempt
+    {
+      id: 'thesis',
+      labelKey: 'options.presets.sampleThesis',
+      side: 'paper',
+      item: {
+        type: 'thesis',
+        issued: { year: 2024 },
+        ...(en
+          ? {
+              title: 'A Chronology of Early Pottery',
+              author: [{ given: 'Taylor', family: 'Brooks' }],
+              publisher: 'Westbridge University',
+              department: 'Department of Archaeology',
+              genre: 'Master’s thesis',
+            }
+          : {
+              title: '백제 한성기 토기의 편년', // i18n-exempt
+              author: [{ literal: '이수민' }], // i18n-exempt
+              publisher: '서울대학교 대학원', // i18n-exempt
+              department: '고고미술사학과', // i18n-exempt
+              genre: '석사학위논문', // i18n-exempt
+            }),
+      },
     },
-  },
-  {
-    id: 'report',
-    labelKey: 'options.presets.sampleReport',
-    side: 'report',
-    item: {
-      type: 'report',
-      title: '경주 월성 발굴조사 보고서', // i18n-exempt
-      publisher: '국립문화유산연구원', // i18n-exempt
-      issued: { year: 2021 },
-      siteName: '경주 월성', // i18n-exempt
-      permitNumber: '2019-0123',
-      province: '경상북도', // i18n-exempt
-      district: '경주시', // i18n-exempt
+    {
+      id: 'report',
+      labelKey: 'options.presets.sampleReport',
+      side: 'report',
+      item: {
+        type: 'report',
+        issued: { year: 2021 },
+        permitNumber: '2019-0123',
+        ...(en
+          ? {
+              title: 'Willow Creek Excavation Report',
+              publisher: 'Institute of Archaeology',
+              siteName: 'Willow Creek',
+              province: 'Ontario',
+              district: 'Norfolk County',
+            }
+          : {
+              title: '경주 월성 발굴조사 보고서', // i18n-exempt
+              publisher: '국립문화유산연구원', // i18n-exempt
+              siteName: '경주 월성', // i18n-exempt
+              province: '경상북도', // i18n-exempt
+              district: '경주시', // i18n-exempt
+            }),
+      },
     },
-  },
-];
+  ];
+}

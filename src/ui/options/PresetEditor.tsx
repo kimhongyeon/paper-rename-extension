@@ -25,7 +25,7 @@ import { Tabs } from '../components/Tabs';
 import { presetSide } from '../popup/format';
 import { t } from '../i18n';
 import { presetDisplayName } from '../preset-names';
-import { SAMPLES, saveFailureMessage, tokenLabel } from './labels';
+import { previewSamples as getPreviewSamples, saveFailureMessage, tokenLabel } from './labels';
 import { TokenEditor } from './TokenEditor';
 import { NlPresetBox, type NlPresetApi } from './NlPresetBox';
 
@@ -231,10 +231,12 @@ export function PresetEditor({
   const previewSamples = useMemo(
     () =>
       selected
-        ? SAMPLES.filter((sample) => (side === 'both' ? true : sample.side === side)).map((sample) => ({
-            ...sample,
-            text: renderTemplate(selected, sample.item, { originalFilename: 'article.pdf' }),
-          }))
+        ? getPreviewSamples()
+            .filter((sample) => (side === 'both' ? true : sample.side === side))
+            .map((sample) => ({
+              ...sample,
+              text: renderTemplate(selected, sample.item, { originalFilename: 'article.pdf' }),
+            }))
         : [],
     [selected, side],
   );

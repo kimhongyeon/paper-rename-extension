@@ -375,30 +375,33 @@ export function AiPanel({ api = browserAiApi }: { api?: AiApi }) {
               </Button>
             </div>
           ) : (
-            <div className="flex flex-wrap items-end gap-2">
+            <form
+              className="flex flex-wrap items-end gap-2"
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (busy || !unlockPassword) return;
+                void run(() => api.unlock(unlockPassword), t('options.ai.unlockedNow')).then(
+                  (ok) => ok && setUnlockPassword(''),
+                );
+              }}
+            >
               <label htmlFor={ids.unlock} className="flex flex-col gap-1 text-sm text-text">
                 {t('options.ai.password')}
                 <input
                   id={ids.unlock}
                   type="password"
                   autoComplete="current-password"
+                  required
+                  disabled={busy}
                   value={unlockPassword}
                   onChange={(event) => setUnlockPassword(event.target.value)}
                   className={inputClass}
                 />
               </label>
-              <Button
-                variant="primary"
-                disabled={busy}
-                onClick={() =>
-                  void run(() => api.unlock(unlockPassword), t('options.ai.unlockedNow')).then(
-                    (ok) => ok && setUnlockPassword(''),
-                  )
-                }
-              >
+              <Button type="submit" variant="primary" disabled={busy || !unlockPassword}>
                 {t('options.ai.unlock')}
               </Button>
-            </div>
+            </form>
           )}
           {changing && vault.unlocked ? (
             <div className="flex flex-wrap items-end gap-2">

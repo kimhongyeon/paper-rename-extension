@@ -197,11 +197,14 @@ describe('AI 탭(5.10)', () => {
     render(<AiPanel api={api} />);
     expect(await screen.findByText('잠겨 있습니다. 외부 AI 모델을 쓰려면 잠금을 푸세요.')).toBeTruthy();
     await userEvent.type(screen.getByLabelText('잠금 암호'), 'wrong');
-    await userEvent.click(screen.getByRole('button', { name: '잠금 풀기' }));
+    await userEvent.keyboard('{Enter}');
+    expect(api.unlock).toHaveBeenCalledTimes(1);
     expect(await screen.findByText('잠금 암호가 맞지 않습니다.')).toBeTruthy();
     await userEvent.clear(screen.getByLabelText('잠금 암호'));
     await userEvent.type(screen.getByLabelText('잠금 암호'), 'Correct-Horse-9');
     await userEvent.click(screen.getByRole('button', { name: '잠금 풀기' }));
+    expect(api.unlock).toHaveBeenCalledTimes(2);
+    expect(api.unlock).toHaveBeenLastCalledWith('Correct-Horse-9');
     expect(await screen.findByText('잠금이 풀려 있습니다.')).toBeTruthy();
     expect(api.requestPermission).not.toHaveBeenCalled();
     expect(screen.queryByText('접근 다시 허용')).toBeNull();

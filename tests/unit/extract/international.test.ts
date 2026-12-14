@@ -80,6 +80,27 @@ describe('프리프린트 서버(arXiv 꼴)', () => {
 
 describe('기관 리포지터리(EPrints 꼴, DC.*만)', () => {
   const { doc, meta } = load('repository-eprints');
+  it('EPrints 학술지 논문의 발행지와 권호를 읽되 프리프린트에는 적용하지 않는다', () => {
+    const sample = doc.cloneNode(true) as Document;
+    for (const [field, content] of Object.entries({
+      type: 'article',
+      publication: 'The Review of Symbolic Logic',
+      volume: '152',
+      number: '12',
+    })) {
+      const meta = sample.createElement('meta');
+      meta.name = 'eprints.' + field;
+      meta.content = content;
+      sample.head.append(meta);
+    }
+    expect(extractPaperMetadata(sample, URL)).toMatchObject({
+      journalName: 'The Review of Symbolic Logic',
+      volume: '152',
+      issue: '12',
+    });
+    sample.querySelector('meta[name="eprints.type"]')!.setAttribute('content', 'preprint');
+    expect(extractPaperMetadata(sample, URL).journalName).toBe('');
+  });
   it('DC.relation이 주소면 학술지로 읽지 않는다(파일명에 주소가 들어가지 않는다)', () => {
     expect(meta).toMatchObject({
       authors: ['E Lindqvist', 'TJ Barrow'],

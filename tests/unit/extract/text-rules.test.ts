@@ -34,6 +34,7 @@ describe('generic 규칙', () => {
       'Jane A. Doe',
       'María García-López',
     ]);
+    expect(rules.authorsFromList(['N P, J.', 'de Silva, A.B.'])).toEqual(['J. N P', 'A.B. de Silva']);
     expect(rules.splitAuthors('Smith, John')).toEqual(['John Smith']);
     expect(rules.splitAuthors('King, Martin Luther, Jr.')).toEqual(['King', 'Martin Luther', 'Jr.']);
   });

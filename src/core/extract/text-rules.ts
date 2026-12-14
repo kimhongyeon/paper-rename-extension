@@ -34,12 +34,14 @@ export interface TextRules {
 
 const NAME_SUFFIX = /^(?:Jr|Sr|II|III|IV)\.?$/i;
 
-/** "Smith, John" → "John Smith". 쉼표가 하나이고 앞쪽이 한 단어일 때만(그 밖에는 저자 여럿의 목록일 수 있다). */
+/** "Smith, John" → "John Smith". 쉼표가 하나이고 앞쪽이 한 단어이거나 뒤쪽이 이니셜일 때만(그 밖에는 저자 여럿의 목록일 수 있다). */
 function invertFamilyGiven(value: string): string | null {
   const parts = value.split(/\s*,\s*/).filter(Boolean);
   if (parts.length !== 2) return null;
   const [family, given] = parts as [string, string];
-  if (/\s/.test(family) || NAME_SUFFIX.test(given)) return null;
+  if (NAME_SUFFIX.test(given)) return null;
+  // EPrints의 "N P, J."나 "de Silva, A.B."는 성에 공백이 있어도 한 사람이다.
+  if (/\s/.test(family) && !/^(?:\p{Lu}\.\s*)+$/u.test(given)) return null;
   return `${given} ${family}`;
 }
 

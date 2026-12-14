@@ -152,7 +152,9 @@ export function SourceBadge({ source, siteName }: { source?: DisplaySource; site
         ? 'Crossref'
         : source === 'llm'
           ? t('popup.sourceLlm')
-          : siteName || t('popup.sourcePage');
+          : siteName && siteName !== 'unknown'
+            ? siteName
+            : t('popup.sourcePage');
   return (
     <span className={`text-[11px] ${SOURCE_TONE[source]}`} title={t('popup.sourceTitle')}>
       {text}

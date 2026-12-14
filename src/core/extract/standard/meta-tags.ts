@@ -135,7 +135,14 @@ export function parseDublinCoreMetaTags(doc: ParentNodeLike, rules: TextRules = 
     }
   }
   // 4.11: 기관 리포지터리(EPrints)는 DC.relation에 그 화면의 주소를 적는다. 주소는 학술지명이 아니다(파일명에 주소가 들어갔다).
-  const dcJournal = metaContentByName(doc, ['dc.relation']);
+  const article = metaContentByName(doc, ['eprints.type']).toLowerCase() === 'article';
+  const dcJournal = metaContentByName(doc, article ? ['eprints.publication', 'dc.relation'] : ['dc.relation']);
+  if (article) {
+    const volume = metaContentByName(doc, ['eprints.volume']);
+    const issue = metaContentByName(doc, ['eprints.number']);
+    if (volume) out.volume = volume;
+    if (issue) out.issue = issue;
+  }
   if (dcJournal && !/^(?:[a-z][a-z0-9+.-]*:\/\/|\/\/|www\.)/i.test(dcJournal)) {
     out.journalName = rules.cleanName(dcJournal);
   }

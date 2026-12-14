@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fakeBrowser } from 'wxt/testing/fake-browser';
 import { storage } from 'wxt/utils/storage';
+import { SourceBadge } from '../../../src/ui/popup/parts';
 import { Button } from '../../../src/ui/components/Button';
 import { Chip } from '../../../src/ui/components/Chip';
 import { Field } from '../../../src/ui/components/Field';
@@ -108,4 +109,9 @@ describe('useStorageItem', () => {
     });
     await waitFor(() => expect(result.current.value).toBe('system'));
   });
+});
+
+it('미등록 사이트의 출처 배지에 내부 식별자 대신 페이지를 표시한다', () => {
+  render(<SourceBadge source="page" siteName="unknown" />);
+  expect(screen.getByText('페이지')).toBeTruthy();
 });

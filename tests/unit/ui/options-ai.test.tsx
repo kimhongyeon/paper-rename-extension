@@ -311,6 +311,7 @@ describe('사용 한도(6.6b)', () => {
     expect(calls.textContent).toContain('3 사용');
     expect(calls.textContent).toContain('7 사용');
     expect(box.textContent).toContain('OpenAI: 호출 7, 입력 5,000, 출력 900, 캐시 40');
+    expect(box.querySelector('[data-notice="usage-tokens"]')?.textContent).toContain('각 제공자의 사용량 화면');
     expect(box.querySelector('[data-notice="usage-local"]')?.textContent).toContain('이 기기에만');
     expect(box.querySelector('[data-usage-block]')).toBeNull();
   });

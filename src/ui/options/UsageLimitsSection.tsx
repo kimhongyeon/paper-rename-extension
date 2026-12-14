@@ -152,6 +152,9 @@ export function UsageLimitsSection({
         </p>
       ) : null}
       <p className="text-xs text-text-muted">{t('options.ai.usage.intro')}</p>
+      <p className="text-xs leading-relaxed text-text" data-notice="usage-tokens">
+        {t('options.ai.usage.tokenNotice')}
+      </p>
       {status === null ? <p className="text-sm text-danger">{t('options.ai.usage.loadFailed')}</p> : null}
       {status && draft ? (
         <>

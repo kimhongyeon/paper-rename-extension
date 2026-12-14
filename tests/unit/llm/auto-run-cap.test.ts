@@ -45,10 +45,10 @@ function setup(options: { autoExternal?: boolean; session?: ReturnType<typeof me
     },
   });
   let n = 0;
-  async function autoRun() {
+  async function autoRun(text = '백제 한성기 몽촌토성의 축조 목적과 기능 김영희') {
     n += 1;
     const next = new Promise<void>((resolve) => (resolveNext = resolve));
-    llm.onMessage({ type: 'llm-auto-extract', pageUrl: PAGE(n), text: '본문 글', doi: '', title: '' }, {}, () => {});
+    llm.onMessage({ type: 'llm-auto-extract', pageUrl: PAGE(n), text, doi: '', title: '' }, {}, () => {});
     await next;
   }
   return { builtin, external, session, finished, autoRun, setClock: (ms: number) => (clock = ms), clock: () => clock };
@@ -71,6 +71,20 @@ describe('자동 실행 전역 상한(5.9)', () => {
     const t = setup({ autoExternal: true });
     for (let i = 0; i < AUTO_RUN_CAPS.external + 2; i++) await t.autoRun();
     expect(t.external.calls.length + t.builtin.calls.length).toBe(AUTO_RUN_CAPS.external);
+  });
+
+  it('원문 대조 실패로 다시 부를 때도 남은 한도를 지킨다', async () => {
+    const t = setup();
+    await t.autoRun('원문에 제목 없음');
+    expect(t.builtin.calls).toHaveLength(2);
+    expect(t.finished).toEqual([false]);
+    for (let i = 2; i < AUTO_RUN_CAPS.builtin - 1; i++) await t.autoRun();
+    expect(t.finished.at(-1)).toBe(true);
+    await t.autoRun('원문에 제목 없음');
+    expect(t.builtin.calls).toHaveLength(AUTO_RUN_CAPS.builtin);
+    expect(t.finished.at(-1)).toBe(false);
+    await t.autoRun();
+    expect(t.builtin.calls).toHaveLength(AUTO_RUN_CAPS.builtin);
   });
 
   it('세는 값은 세션에 있어 워커가 다시 떠도 이어 센다', async () => {

@@ -1,7 +1,8 @@
 // 5.1(PLAN.md 11.3): llm-run 처리. 작업 찾기, 입력 검증, 늘 사용자 실행, 후처리.
 import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
-import type { LlmClient, LlmRequest } from '../../../src/core/llm/client';
+import { fakeProvider } from '../../helpers/fake-llm';
+import { createLlmClient, type LlmClient, type LlmRequest } from '../../../src/core/llm/client';
 import { untrusted } from '../../../src/core/llm/prompt';
 import { runLlmTask } from '../../../src/core/llm/run-task';
 import { defineTask } from '../../../src/core/llm/tasks/task';
@@ -116,5 +117,52 @@ describe('runLlmTask', () => {
         input: { text: 'p' },
       }),
     ).toEqual({ ok: false, reason: 'needs-download' });
+  });
+});
+
+describe('내장 모델의 서지 원문 대조 재시도', () => {
+  const title = '김해 봉황동 유적 정밀발굴조사 보고서';
+  const input = { text: title + '\n조사기관: (재)가야문물연구원\n발간연도: 2022' };
+  const invalid = JSON.stringify({ title: '해당없음', authors: ['가야문물연구원'], year: '2022' });
+  const valid = JSON.stringify({ title, authors: [], year: '2022' });
+  it.each(['extract-bib', 'pdf-bib'])('%s에서 제목과 저자가 모두 탈락할 때만 한 번 더 부른다', async (task) => {
+    const builtin = fakeProvider({ replies: [invalid, valid] });
+    const client = createLlmClient({ providers: { builtin } });
+    expect(await runLlmTask(client, LLM_TASKS, { task, input })).toMatchObject({
+      ok: true,
+      value: { title, authors: [] },
+    });
+    expect(builtin.calls).toHaveLength(2);
+    expect(builtin.calls[1]).toEqual(builtin.calls[0]);
+  });
+  it.each([invalid, 'bad json'])('형식 실패와 대조 실패가 섞여도 두 번을 넘지 않는다 (%#)', async (first) => {
+    const builtin = fakeProvider({ replies: [first, invalid, valid] });
+    const client = createLlmClient({ providers: { builtin } });
+    expect(await runLlmTask(client, LLM_TASKS, { task: 'extract-bib', input }, undefined, 'auto')).toEqual({
+      ok: false,
+      reason: 'invalid-output',
+    });
+    expect(builtin.calls).toHaveLength(2);
+  });
+  it('유효한 일부 서지와 외부 모델의 대조 실패, 다른 작업은 다시 부르지 않는다', async () => {
+    const builtin = fakeProvider({
+      replies: [JSON.stringify({ title, authors: ['가야문물연구원'] }), JSON.stringify({ title: '' })],
+    });
+    const client = createLlmClient({ providers: { builtin } });
+    expect(await runLlmTask(client, LLM_TASKS, { task: 'extract-bib', input })).toMatchObject({
+      ok: true,
+      value: { title, authors: [] },
+    });
+    expect(builtin.calls).toHaveLength(1);
+    expect(await runLlmTask(client, [echo], { task: echo.name, input })).toEqual({
+      ok: false,
+      reason: 'invalid-output',
+    });
+    expect(builtin.calls).toHaveLength(2);
+    const external = fakeProvider({ kind: 'external', replies: [invalid, valid] });
+    expect(
+      await runLlmTask(createLlmClient({ providers: { external } }), LLM_TASKS, { task: 'extract-bib', input }),
+    ).toEqual({ ok: false, reason: 'invalid-output' });
+    expect(external.calls).toHaveLength(1);
   });
 });

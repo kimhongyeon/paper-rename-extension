@@ -39,6 +39,10 @@ export interface LlmRequest<T> {
   images?: LlmImage[];
   /** "외부 모델로 다시 시도" */
   prefer?: 'default' | 'external';
+  /** 서지 원문과 대조한 뒤 쓸 수 없는 내장 모델 응답만 같은 호출 한도에서 다시 시도한다. */
+  retryBuiltinIf?: (value: T) => boolean;
+  /** 자동 실행의 재시도도 시간당 호출 상한에 포함한다. */
+  takeRetrySlot?: () => Promise<boolean>;
   signal?: AbortSignal;
 }
 
@@ -50,7 +54,7 @@ export interface LlmClient {
 }
 
 /**
- * 재시도(11.3 "내장 1회, 외부는 재시도 상한 2"를 이렇게 읽었다): 형식 실패(JSON이 아니거나 스키마에 맞지 않음)일 때만
+ * 재시도(11.3 "내장 1회, 외부는 재시도 상한 2"를 이렇게 읽었다): 형식 실패 또는 내장 서지 추출에서 원문 대조를 통과하지 못했을 때
  * 다시 부른다. 내장은 한 번 더(최대 2회 호출), 외부는 두 번 더(최대 3회 호출, 사용자 과금 보호).
  * 제공자 오류·중단·입력 초과는 다시 부르지 않는다.
  */
@@ -156,6 +160,8 @@ export function createLlmClient(options: LlmClientOptions): LlmClient {
       if (req.signal?.aborted) return { ok: false, reason: 'aborted' };
       let text: string;
       try {
+        if (call > 0 && req.takeRetrySlot && !(await req.takeRetrySlot())) return { ok: false, reason: 'quota' };
+        if (req.signal?.aborted) return { ok: false, reason: 'aborted' };
         text = await provider.generate(
           { system, prompt: req.prompt, jsonSchema, images: req.images, task: req.task },
           req.signal,
@@ -165,7 +171,9 @@ export function createLlmClient(options: LlmClientOptions): LlmClient {
         return { ok: false, reason: error instanceof LlmProviderError ? error.reason : 'error' };
       }
       const parsed = req.schema.safeParse(parseJson(text));
-      if (parsed.success) return { ok: true, value: parsed.data, provider: provider.id };
+      if (!parsed.success) continue;
+      if (provider.kind === 'builtin' && call + 1 < MAX_CALLS.builtin && req.retryBuiltinIf?.(parsed.data)) continue;
+      return { ok: true, value: parsed.data, provider: provider.id };
     }
     return { ok: false, reason: 'invalid-output' };
   }

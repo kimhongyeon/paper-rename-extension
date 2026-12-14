@@ -99,7 +99,14 @@ export function createLlmBackground({
     };
     const run = (target: EstimateStore) => {
       // 자동 실행: 내장 모델(외부 자동 보강을 켰을 때만 외부, 5.9), 내려받기 전이면 그 이유로 끝난다(내려받기를 시작하지 않는다).
-      runLlmTask(client, tasks, { task: 'extract-bib', input: { text: message.text, url: pageUrl } }, undefined, 'auto')
+      runLlmTask(
+        client,
+        tasks,
+        { task: 'extract-bib', input: { text: message.text, url: pageUrl } },
+        undefined,
+        'auto',
+        takeAutoSlot,
+      )
         .then((result) => {
           if (!result.ok) return done(false);
           const fields = estimateFieldsOf(result.value as ExtractBibResult);

@@ -23,6 +23,7 @@ export async function runLlmTask(
   signal?: AbortSignal,
   /** 메시지(llm-run)는 늘 사용자 실행이다. 자동 실행(5.4)만 백그라운드가 'auto'로 부른다 */
   trigger: 'user' | 'auto' = 'user',
+  takeRetrySlot?: () => Promise<boolean>,
 ): Promise<LlmRunResponse> {
   const task = tasks.find((candidate) => candidate.name === payload.task);
   if (!task) return { ok: false, reason: 'unknown-task' };
@@ -30,7 +31,14 @@ export async function runLlmTask(
   if (!input.success) return { ok: false, reason: 'invalid-input' };
   const images = task.images?.(input.data) ?? [];
   const prefer = task.provider === 'external' ? 'external' : payload.prefer;
+  const postProcess = task.postProcess;
+  const retryBuiltinIf =
+    postProcess && (task.name === 'extract-bib' || task.name === 'pdf-bib')
+      ? (value: unknown) => postProcess(value, input.data) === null
+      : undefined;
   const result = await client.generateObject({
+    ...(takeRetrySlot ? { takeRetrySlot } : {}),
+    ...(retryBuiltinIf ? { retryBuiltinIf } : {}),
     task: task.name,
     trigger,
     schema: task.output,

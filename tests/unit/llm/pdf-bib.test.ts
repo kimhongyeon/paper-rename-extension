@@ -225,3 +225,13 @@ describe('한국어 학술지 PDF의 각주', () => {
     ).toMatchObject({ year: '2021', publisher: '가상대학교 대학원', type: 'thesis' });
   });
 });
+
+it('보고서 PDF에서 발행기관을 저자와 구분하되 논문에는 적용하지 않는다', () => {
+  const input = { text: '백제 성곽 조사\n발행기관: 백제연구원' };
+  const value = { title: '백제 성곽 조사', authors: ['백제연구원'], publisher: '백제연구원' };
+  expect(pdfBib.postProcess?.({ ...value, type: 'report' }, input)).toMatchObject({
+    authors: [],
+    publisher: '백제연구원',
+  });
+  expect(pdfBib.postProcess?.({ ...value, type: 'article' }, input)).toMatchObject({ authors: ['백제연구원'] });
+});

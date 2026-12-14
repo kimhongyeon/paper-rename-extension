@@ -75,7 +75,10 @@ export const pdfBib = defineTask<PdfBibInput, PdfBibOutput>({
   buildPrompt: (input) => ['PDF text (first pages):', untrusted(pdfSource(input.text).source)].join('\n'),
   postProcess: (value, input) => {
     const { source, adapted } = pdfSource(input.text);
-    const grounded = groundExtraction(value, source, { ignoreSpaces: true });
+    const grounded = groundExtraction(value, source, {
+      ignoreSpaces: true,
+      ...(value.type ? { report: value.type === 'report' } : {}),
+    });
     if (!grounded) return null;
     if (grounded.year && !/^\d{4}$/.test(grounded.year)) delete grounded.year;
     if (/[가-힣]/.test(grounded.title)) {

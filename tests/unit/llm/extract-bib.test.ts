@@ -183,3 +183,49 @@ it('한국어·영어 독자 댓글의 제목과 저자를 모델 입력과 대�
   expect(prompt).not.toContain('John Doe');
   expect(extractBib.postProcess?.({ title: '바뀐 제목', authors: ['John Doe'] }, input)).toBeNull();
 });
+
+describe('보고서 저자의 역할 대조', () => {
+  const title = '부여 유적 발굴조사 보고서';
+  const check = (text: string, authors: string[], publisher = '백제연구원') =>
+    groundExtraction({ title, authors, publisher }, title + '\n' + text);
+  it('발간처·생산기관·사이트 이름을 저자로 올리지 않고 발행처는 보존한다', () => {
+    expect(
+      check('국립문화유산연구원 > 발간자료\n생산기관 백제연구원\n발간 도립박물관·양주시', [
+        '국립문화유산연구원',
+        '백제연구원',
+        '생산기관 백제연구원',
+        '도립박물관',
+        '양주시',
+      ]),
+    ).toMatchObject({ authors: [], publisher: '백제연구원', ungrounded: ['authors'] });
+  });
+  it('저자·편자로 명시한 기관과 개인 저자는 보존한다', () => {
+    expect(check('저자：백제연구원·김연구\n발행기관 백제연구원', ['백제연구원', '김연구'])?.authors).toEqual([
+      '백제연구원',
+      '김연구',
+    ]);
+    expect(check('백제연구원 편\n서울 : 백제연구원, 2025', ['백제연구원 편'])?.authors).toEqual(['백제연구원']);
+    expect(check('김연구\n발행기관\n백제연구원', ['김연구', '백제연구원'])?.authors).toEqual(['김연구']);
+  });
+  it('법인 표기 조각이나 탐색 경로를 저자로 쓰지 않는다', () => {
+    expect(
+      check('지자체 문화유산과 > 자료실\n발행기관: (재)백제연구원', ['(', '재)', '지자체 문화유산과'])?.authors,
+    ).toEqual([]);
+    expect(check('박연구·김조사\n발간처: 백제연구원', ['박연구', '김조사'])?.authors).toEqual(['박연구', '김조사']);
+  });
+  it('논문에서 메뉴에만 보고서가 나오면 단체 저자를 보존한다', () => {
+    expect(
+      groundExtraction({ title: '토기 연구', authors: ['백제연구원'] }, '논문 | 보고서 | 동향\n토기 연구\n백제연구원')
+        ?.authors,
+    ).toEqual(['백제연구원']);
+  });
+});
+
+it('보고서 제목의 조사 기간보다 명시된 발간일을 우선하되 연도가 여러 개면 보완하지 않는다', () => {
+  const title = '2019~2021년 발굴조사 보고서';
+  const value = { title, authors: [], year: '2019' };
+  const text = title + '\n발간일 2022. 12.';
+  expect(groundExtraction(value, text)?.year).toBe('2022');
+  expect(groundExtraction({ title, authors: [] }, text)?.year).toBe('2022');
+  expect(groundExtraction(value, text + '\n발행연도: 2023')?.year).toBe('2019');
+});

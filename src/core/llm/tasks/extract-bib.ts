@@ -62,6 +62,64 @@ function clean(value: string | undefined): string {
   return (value ?? '').replace(/\s+/g, ' ').trim();
 }
 
+const REPORT_TITLE = /보고서|학술자료집|조사총서/;
+const AGENCY_LABEL = /^(?:발행기관|발간기관|발행처|발간처|생산기관|조사기관|발간|발행)(?:\s*:\s*|\s+|$)/;
+const PUBLICATION_YEAR = /^(?:발행|발간)(?:연도|년도|일자?)\s*:?\s*((?:1[5-9]|20)\d{2})(?!\d)/;
+
+// 보고서는 발행처와 편자가 같을 수도 있다. 기관명 자체가 원문에 있는 것과
+// 그 기관이 저자·편자로 적혀 있는 것을 구분한다. 개인 저자 줄은 그대로 둔다.
+function refineReport(result: ExtractBibResult, source: string, report?: boolean) {
+  if (report === false || !(report || REPORT_TITLE.test(source)) || !/[가-힣]/.test(source)) return;
+  const lines = source.normalize('NFKC').split(/[\n|]/).map(clean).filter(Boolean);
+  if (
+    !report &&
+    !REPORT_TITLE.test(result.title) &&
+    !lines.some((line) => AGENCY_LABEL.test(line) || PUBLICATION_YEAR.test(line))
+  )
+    return;
+
+  // 제목의 조사 기간보다 한 곳에 명시된 발행일을 우선한다. 여러 발행연도가 섞인 목록은 건드리지 않는다.
+  const years = new Set(
+    lines.map((line) => line.match(PUBLICATION_YEAR)?.[1]).filter((year): year is string => !!year),
+  );
+  if (years.size === 1) result.year = [...years][0]!;
+
+  if (!result.authors.length) return;
+  const creditLabel =
+    /^(?:저자|저술|편자|편저자|편저|집필자?|글쓴이|연구진|연구책임자|작성자|지은이|엮은이|편찬)(?:\s*:\s*|\s+|$)/;
+  const creditSuffix = /\s+(?:편|저|편저|지음|엮음|편찬)$/;
+  const credits: string[] = [];
+  const bylines: string[] = [];
+  const agencies = [result.publisher ?? ''];
+  for (const [index, line] of lines.entries()) {
+    for (const [label, values] of [
+      [AGENCY_LABEL, agencies],
+      [creditLabel, credits],
+    ] as const) {
+      if (label.test(line)) values.push(line.replace(label, '') || lines[index + 1] || '');
+    }
+    if (creditSuffix.test(line)) credits.push(line.replace(creditSuffix, ''));
+    // 표지에 라벨 없이 단독으로 적힌 이름도 인정한다. 기관명 일부나 탐색 경로 일부는 인정하지 않는다.
+    if (!AGENCY_LABEL.test(line) && !/[>›:]/.test(line)) bylines.push(line);
+  }
+  const key = (s: string) => groundingForm(s).replace(/\s/g, '');
+  const names = (values: string[]) => new Set(values.flatMap((s) => [s, ...s.split(/[·,・]/)]).map(key));
+  const credited = names(credits);
+  const issuing = names(agencies);
+  const standalone = names(bylines);
+  const authors = result.authors.flatMap((author) => {
+    const name = author.normalize('NFKC').replace(creditLabel, '').replace(creditSuffix, '');
+    const normalized = key(name);
+    if (!normalized || !/\p{L}/u.test(normalized)) return [];
+    if (credited.has(normalized)) return [name];
+    if (!standalone.has(normalized) || issuing.has(normalized)) return [];
+    if (/(?:연구원|연구소|박물관|재단|문화원|공단|협회|대학교)$/.test(normalized)) return [];
+    return [author];
+  });
+  if (authors.length < result.authors.length) result.ungrounded.push('authors');
+  result.authors = authors;
+}
+
 /**
  * 출력 칸을 정리하고 입력 글에 없는 값은 버린다. 남는 것이 없으면 null(쓸 수 없는 출력).
  * ignoreSpaces(6.4, PDF 글): 띄어쓰기를 빼고 맞춘다. 한국 학회지 표지는 자간을 벌려 pdf.js가 "백 제 한 성 기"처럼 글자마다 띄운다.
@@ -69,7 +127,7 @@ function clean(value: string | undefined): string {
 export function groundExtraction(
   value: ExtractBibOutput,
   sourceText: string,
-  options: { ignoreSpaces?: boolean } = {},
+  options: { ignoreSpaces?: boolean; report?: boolean } = {},
 ): ExtractBibResult | null {
   const form = (text: string) => {
     const normalized = groundingForm(text);
@@ -99,6 +157,7 @@ export function groundExtraction(
   if (year) result.year = year;
   if (containerTitle) result.containerTitle = containerTitle;
   if (publisher) result.publisher = publisher;
+  refineReport(result, sourceText, options.report);
   result.ungrounded = [...new Set(ungrounded)];
   return result.title || result.authors.length ? result : null;
 }

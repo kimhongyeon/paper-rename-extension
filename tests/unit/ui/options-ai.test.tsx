@@ -186,6 +186,8 @@ describe('AI 탭(5.10)', () => {
     expect(screen.getByText('저장한 키와 잠금 암호를 모두 지웁니다. 되돌릴 수 없습니다.')).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: '지우기' }));
     await waitFor(() => expect(order).toContain('reset'));
+    const notice = await screen.findByText('보관소를 초기화했습니다.');
+    expect(notice.closest('details')?.open).toBe(true);
     cleanup();
     const configured = fakeApi({ exists: true, unlocked: true });
     vi.mocked(configured.api.state).mockResolvedValue({

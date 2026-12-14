@@ -482,7 +482,10 @@ export function AiPanel({ api = browserAiApi }: { api?: AiApi }) {
     <div className="flex flex-col gap-6">
       <BuiltinModelSection onUnsupported={setUnsupported} />
       <details
-        open={unsupported || Boolean(vault?.exists || state?.config.activeExternal || state?.config.preferExternal)}
+        open={
+          unsupported ||
+          Boolean(message || vault?.exists || state?.config.activeExternal || state?.config.preferExternal)
+        }
         className="rounded-lg border border-border p-3"
       >
         <summary className="cursor-pointer text-sm font-semibold text-text">{t('options.ai.externalSettings')}</summary>

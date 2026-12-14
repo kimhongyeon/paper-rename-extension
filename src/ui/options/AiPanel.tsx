@@ -5,7 +5,14 @@
 import { useCallback, useEffect, useId, useState } from 'react';
 import { AUTO_RUN_CAPS, DEFAULT_LLM_CONFIG, isModelId } from '../../core/llm/llm-config';
 import { LLM_PAGE_TEXT_MAX_CHARS } from '../../core/messaging/messages';
-import { isStrongPassword, originFor, PASSWORD_MIN, VAULT_PROVIDERS, type VaultProvider } from '../../core/vault/vault';
+import {
+  COMPATIBLE_PLACEHOLDER,
+  isStrongPassword,
+  originFor,
+  PASSWORD_MIN,
+  VAULT_PROVIDERS,
+  type VaultProvider,
+} from '../../core/vault/vault';
 import { Button } from '../components/Button';
 import { t } from '../i18n';
 import { BuiltinModelSection } from '../llm/BuiltinModelSection';
@@ -86,6 +93,7 @@ export function AiPanel({ api = browserAiApi }: { api?: AiApi }) {
   const [newPassword, setNewPassword] = useState('');
   const [changing, setChanging] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [usageRevision, setUsageRevision] = useState(0);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
 
@@ -143,7 +151,7 @@ export function AiPanel({ api = browserAiApi }: { api?: AiApi }) {
           // 키가 필요 없는 이 기기의 호환 서버(Ollama 등)는 자리 표시 키를 둔다(5.10 결정)
           const saved = await api.setKey(
             provider,
-            typedKey || 'not-needed',
+            typedKey || COMPATIBLE_PLACEHOLDER,
             provider === 'openai_compatible' ? baseUrl : undefined,
           );
           if (!saved.ok) return fail(saved.reason);
@@ -178,6 +186,7 @@ export function AiPanel({ api = browserAiApi }: { api?: AiApi }) {
   const testConnection = async () => {
     setBusy(true);
     const result = await api.testConnection();
+    setUsageRevision((n) => n + 1);
     setBusy(false);
     setMessage(
       result.ok
@@ -262,7 +271,7 @@ export function AiPanel({ api = browserAiApi }: { api?: AiApi }) {
                 className={inputClass}
               />
               <span className="text-xs text-text-muted">
-                {stored
+                {stored?.last4
                   ? t('options.ai.storedKey', { last4: stored.last4, origin: stored.origin })
                   : provider === 'openai_compatible'
                     ? t('options.ai.keyOptional')
@@ -443,7 +452,7 @@ export function AiPanel({ api = browserAiApi }: { api?: AiApi }) {
         </section>
       ) : null}
 
-      <UsageLimitsSection api={api} providerLabel={providerLabel} />
+      <UsageLimitsSection revision={usageRevision} api={api} providerLabel={providerLabel} />
 
       <section className="flex flex-col gap-2">
         <h2 className="text-sm font-semibold text-text">{t('options.ai.autoTitle')}</h2>

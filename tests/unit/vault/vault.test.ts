@@ -160,6 +160,16 @@ describe('키 보관소', () => {
     });
   });
 
+  it('키가 없는 호환 서버의 자리 표시자만 숨긴다', async () => {
+    const { vault } = setup();
+    await vault.setup(PASSWORD);
+    const url = 'http://localhost:11434/v1';
+    await vault.setKey('openai_compatible', 'not-needed', url);
+    expect((await vault.status()).items.openai_compatible?.last4).toBe('');
+    await vault.setKey('openai_compatible', 'real-key-eded', url);
+    expect((await vault.status()).items.openai_compatible?.last4).toBe('eded');
+  });
+
   it('자동 잠금: 정한 시간 동안 쓰지 않으면 잠기고 세션 항목이 지워진다', async () => {
     const { vault, session, tick } = setup({ minutes: 10 });
     await vault.setup(PASSWORD);

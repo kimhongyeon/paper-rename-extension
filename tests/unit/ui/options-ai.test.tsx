@@ -229,6 +229,35 @@ describe('사용 한도(6.6b)', () => {
   };
   const limit = (name: string) => screen.getByLabelText(name) as HTMLInputElement;
 
+  it('연결 시험 후 한도 초안을 보존하면서 사용량을 갱신한다', async () => {
+    const { api } = fakeApi({ exists: true, unlocked: true });
+    vi.mocked(api.state).mockResolvedValue({
+      vault: {
+        exists: true,
+        unlocked: true,
+        items: { openai_compatible: { last4: '', origin: 'http://localhost:11434' } },
+      },
+      config: {
+        ...DEFAULT_LLM_CONFIG,
+        activeExternal: 'openai_compatible',
+        models: { openai_compatible: 'local' },
+        compatibleBaseUrl: 'http://localhost:11434/v1',
+      },
+    });
+    vi.mocked(api.testConnection).mockResolvedValue({ ok: true });
+    render(<AiPanel api={api} />);
+    const box = await section();
+    const input = (await screen.findByLabelText('최근 1시간 호출 수 한도')) as HTMLInputElement;
+    fireEvent.change(input, { target: { value: '3' } });
+    expect(screen.queryByText(/저장된 키:/)).toBeNull();
+    const usage = idleUsage();
+    usage.totals.hour.calls = 1;
+    vi.mocked(api.usageStatus).mockResolvedValue(usage);
+    await userEvent.click(await screen.findByRole('button', { name: '연결 시험' }));
+    await waitFor(() => expect(box.querySelector('[data-metric="calls"]')?.textContent).toContain('1 사용'));
+    expect(input.value).toBe('3');
+  });
+
   it('최근 1시간·24시간 사용량과 한도, 제공자별 합계, 이 기기에만 둔다는 안내를 보인다', async () => {
     const usage: UsageStatus = {
       ...idleUsage(),

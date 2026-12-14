@@ -52,6 +52,8 @@ export function isStrongPassword(password: unknown): password is string {
   );
 }
 export const API_KEY_MAX = 500;
+// 키 없는 호환 서버에 SDK가 요구하는 자리 표시자. 끝 네 자리를 사용자 키처럼 보여 주지 않는다.
+export const COMPATIBLE_PLACEHOLDER = 'not-needed';
 const CHECK_TEXT = 'paper-rename-vault-check';
 
 interface StoredItem extends Sealed {
@@ -238,7 +240,7 @@ export function createVault(deps: VaultDeps) {
     const item: StoredItem = {
       ...(await seal(key, trimmed, aadFor(provider, origin))),
       origin,
-      last4: trimmed.slice(-4),
+      last4: provider === 'openai_compatible' && trimmed === COMPATIBLE_PLACEHOLDER ? '' : trimmed.slice(-4),
     };
     await deps.local.set({ [VAULT_STORAGE_KEY]: { ...vault, items: { ...vault.items, [provider]: item } } });
     await deps.session.set({

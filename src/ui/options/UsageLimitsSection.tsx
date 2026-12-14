@@ -64,9 +64,11 @@ function problemText(problem: SettingsProblem): string {
 }
 
 export function UsageLimitsSection({
+  revision,
   api,
   providerLabel,
 }: {
+  revision: number;
   api: Pick<AiApi, 'usageStatus' | 'saveUsage' | 'clearUsage'>;
   providerLabel: (provider: string) => string;
 }) {
@@ -91,12 +93,13 @@ export function UsageLimitsSection({
     void api.usageStatus().then((loaded) => {
       if (!active) return;
       setStatus(loaded);
-      if (loaded) setDraft(toDraft(loaded.settings));
+      // 연결 시험도 사용량에 포함된다. 한도를 편집하던 중이면 입력값은 유지한다.
+      if (loaded) setDraft((prev) => prev ?? toDraft(loaded.settings));
     });
     return () => {
       active = false;
     };
-  }, [api]);
+  }, [api, revision]);
 
   const save = async () => {
     if (!draft) return;

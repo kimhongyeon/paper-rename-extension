@@ -80,11 +80,57 @@ export function cleanFilenameText(value: unknown, options: CleanOptions = {}): s
     .trim();
 }
 
+const BRACKETS = new Map([
+  ['「', '」'],
+  ['『', '』'],
+  ['〈', '〉'],
+  ['≪', '≫'],
+  ['《', '》'],
+  ['“', '”'],
+  ['‘', '’'],
+  ['(', ')'],
+  ['[', ']'],
+  ['{', '}'],
+  ['（', '）'],
+  ['【', '】'],
+]);
+
+/** 원문에서 짝이 맞는 괄호만 대상으로, 바깥 괄호부터 닫을 자리를 확보한다. */
+function closeTruncatedBrackets(name: string, prefix: string, maxChars: number, maxBytes: number): string {
+  const stack: number[] = [];
+  const pairs = new Map<number, number>();
+  for (let i = 0; i < name.length; i++) {
+    const char = name.charAt(i);
+    const open = stack.at(-1);
+    if (BRACKETS.has(char)) stack.push(i);
+    else if (open !== undefined && BRACKETS.get(name.charAt(open)) === char) {
+      pairs.set(open, i);
+      stack.pop();
+    }
+  }
+
+  let suffix = '';
+  for (let i = 0; i < prefix.length; i++) {
+    const close = pairs.get(i);
+    if (close === undefined || close < prefix.length) continue;
+    const next = name.charAt(close) + suffix;
+    let shorter = truncateToUnits(prefix, maxChars - next.length);
+    if (maxBytes > 0) shorter = truncateToByteLength(shorter, maxBytes - byteLength(next));
+    shorter = shorter.trimEnd();
+    // 괄호 안에 한 글자도 들어가지 않으면 앞 구분자까지 뺀다.
+    if (shorter.length <= i + 1) return prefix.slice(0, i).replace(/[,·\s]+$/, '') + suffix;
+    prefix = shorter;
+    suffix = next;
+  }
+  return prefix + suffix;
+}
+
 /** 정리된 이름을 상한에 맞추고, 결과가 Windows 예약 이름이면 앞에 '_'를 붙인다. */
 export function fitFilenameBase(name: string, options: FitOptions): string {
   let text = truncateToUnits(name, options.maxChars);
   const maxBytes = Number(options.maxBytes);
   if (Number.isFinite(maxBytes) && maxBytes > 0) text = truncateToByteLength(text, maxBytes);
+  if (text.length < name.length) text = closeTruncatedBrackets(name, text, options.maxChars, maxBytes);
   text = text.replace(/[. ]+$/, '').trim();
   // 자르고 나서 예약 이름이 될 수도 있다("CONTEXT" → "CON"). '_'를 붙인 이름은 예약 이름이 아니다.
   return isWindowsReservedName(text) ? fitFilenameBase(`_${text}`, options) : text;

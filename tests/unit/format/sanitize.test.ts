@@ -110,3 +110,18 @@ describe('논문·보고서 쪽 sanitizeFilenameBase가 공통 규칙을 쓴다'
     expect(paperFilename.sanitizeFolderSegment('..')).toBe('');
   });
 });
+
+describe('길이 제한에 걸린 괄호', () => {
+  it('학술지 끝을 줄여 닫는 괄호 자리를 남긴다', () => {
+    expect(fitFilenameBase('제목, 『백제학보』 제53호', { maxChars: 9 })).toBe('제목, 『백제학』');
+    expect(fitFilenameBase('제목, 『백제학보』', { maxChars: 6 })).toBe('제목');
+  });
+  it('중첩된 괄호와 이모지에도 바이트·글자 상한을 모두 지킨다', () => {
+    expect(fitFilenameBase('「가(나라마)」', { maxChars: 6 })).toBe('「가(나)」');
+    expect(fitFilenameBase('『📖한국사』', { maxChars: 10, maxBytes: 13 })).toBe('『📖한』');
+  });
+  it('잘리지 않은 이름이나 원래 짝이 없는 기호를 바꾸지 않는다', () => {
+    expect(fitFilenameBase('연구 (상)', { maxChars: 6 })).toBe('연구 (상)');
+    expect(fitFilenameBase('1) 제목 (부제', { maxChars: 8 })).toBe('1) 제목 (부');
+  });
+});

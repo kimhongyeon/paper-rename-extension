@@ -426,6 +426,10 @@ export function FolderRename({ folder, api }: { folder: StoredFolder; api?: Rena
         return;
       }
       setMissingOrigin('');
+      if (needsPassword) {
+        setRestoring(false);
+        return;
+      }
     }
     if (!lockedCount && topicStop !== 'locked') {
       setRestoring(false);
@@ -687,7 +691,7 @@ export function FolderRename({ folder, api }: { folder: StoredFolder; api?: Rena
           {missingOrigin ? (
             <p className="text-sm text-text">{t('options.ai.accessHint', { origin: missingOrigin })}</p>
           ) : null}
-          {needsPassword ? (
+          {needsPassword && !missingOrigin ? (
             <label className="flex flex-col gap-1 text-sm text-text">
               {t('options.library.rename.askUnlock', { count: lockedCount || topicFileCount })}
               <input
@@ -700,7 +704,11 @@ export function FolderRename({ folder, api }: { folder: StoredFolder; api?: Rena
             </label>
           ) : null}
           <div>
-            <Button type="submit" variant="primary" disabled={restoring || (needsPassword && !password)}>
+            <Button
+              type="submit"
+              variant="primary"
+              disabled={restoring || (!missingOrigin && needsPassword && !password)}
+            >
               {missingOrigin
                 ? t('options.ai.grantContinue')
                 : lockedCount

@@ -94,6 +94,10 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
   const [llm, setLlm] = useState<LlmAvailability | null>(null);
   const [savingPdf, setSavingPdf] = useState(false);
   const [unlockPrompt, setUnlockPrompt] = useState<'estimate' | 'retry' | null>(null);
+  const accessForm = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (unlockPrompt) accessForm.current?.scrollIntoView({ block: 'nearest' });
+  }, [unlockPrompt, llm?.missingOrigin]);
   const [accessError, setAccessError] = useState('');
   const [estimating, setEstimating] = useState(false);
   // 5.5: 학습한 규칙을 저장·지우면 페이지 정보를 다시 읽는다
@@ -224,19 +228,33 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
     await estimate(retry ? 'external' : undefined);
   };
 
-  const unlockAndEstimate = async (form: HTMLFormElement) => {
-    const input = form.elements.namedItem('password') as HTMLInputElement | null;
+  const grantAccess = async (origin: string) => {
+    const granted = api.requestPermission(origin);
     setEstimating(true);
     setAccessError('');
-    // Chrome은 사용자 클릭에서 바로 권한을 요청해야 한다. 거절하면 잠금을 풀지 않는다.
-    if (llm?.missingOrigin && !(await api.requestPermission(llm.missingOrigin))) {
-      if (input) input.value = '';
+    if (!(await granted)) {
       setAccessError(t('options.ai.reasonNoPermission'));
       setEstimating(false);
       return;
     }
-    const unlocked = input ? api.unlockVault(input.value) : true;
-    if (input) input.value = '';
+    const latest = await api.llmStatus();
+    setLlm(latest);
+    setEstimating(false);
+    if (latest.externalLocked || latest.missingOrigin) return;
+    setUnlockPrompt(null);
+    await estimate('external');
+  };
+
+  const unlockAndEstimate = async (form: HTMLFormElement) => {
+    const input = form.elements.namedItem('password') as HTMLInputElement | null;
+    setEstimating(true);
+    setAccessError('');
+    if (!input) {
+      setEstimating(false);
+      return;
+    }
+    const unlocked = api.unlockVault(input.value);
+    input.value = '';
     if (!(await unlocked)) {
       setLlm(await api.llmStatus());
       setAccessError(t('options.library.rename.unlockFailed'));
@@ -378,6 +396,7 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
 
       {unlockPrompt ? (
         <form
+          ref={accessForm}
           className="flex flex-col gap-2 rounded-md border border-border p-2"
           onSubmit={(event) => {
             event.preventDefault();
@@ -388,7 +407,7 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
             <p className="text-xs text-text">{t('options.ai.accessHint', { origin: llm.missingOrigin })}</p>
           ) : null}
           <p className="text-xs text-text">{t('popup.paper.unlockHint')}</p>
-          {llm?.externalLocked ? (
+          {llm?.externalLocked && !llm.missingOrigin ? (
             <label className="flex flex-col gap-1 text-sm text-text">
               {t('options.ai.password')}
               <input
@@ -408,9 +427,21 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
             </p>
           ) : null}
           <div className="flex flex-wrap gap-1">
-            <Button type="submit" size="sm" disabled={estimating}>
-              {llm?.missingOrigin ? t('options.ai.grantContinue') : t('popup.paper.unlockEstimate')}
-            </Button>
+            {llm?.missingOrigin ? (
+              <Button
+                key="permission"
+                type="button"
+                size="sm"
+                disabled={estimating}
+                onClick={() => llm.missingOrigin && void grantAccess(llm.missingOrigin)}
+              >
+                {t('options.ai.grantContinue')}
+              </Button>
+            ) : (
+              <Button key="unlock" type="submit" size="sm" disabled={estimating}>
+                {t('popup.paper.unlockEstimate')}
+              </Button>
+            )}
             {unlockPrompt === 'estimate' && llm?.available ? (
               <Button
                 size="sm"

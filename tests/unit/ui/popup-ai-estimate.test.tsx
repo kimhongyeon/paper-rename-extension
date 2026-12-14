@@ -54,21 +54,35 @@ const renderPaper = (api: PopupApi) =>
 describe('AI로 서지 추정(5.4)', () => {
   it.each([true, false])('권한 요청을 거절하면 중단하고 허용하면 외부 추정을 이어간다 (잠김 %s)', async (locked) => {
     const origin = 'https://api.openai.com';
+    let granted = false;
     const api = fakeApi({
-      llmStatus: async () => ({ available: false, externalLocked: locked, missingOrigin: origin }),
+      llmStatus: async () => ({
+        available: false,
+        externalLocked: locked,
+        missingOrigin: granted ? undefined : origin,
+      }),
     });
-    vi.mocked(api.requestPermission).mockResolvedValueOnce(false);
+    vi.mocked(api.requestPermission)
+      .mockResolvedValueOnce(false)
+      .mockImplementationOnce(async () => {
+        granted = true;
+        return true;
+      });
     renderPaper(api);
     await userEvent.click(await screen.findByRole('button', { name: 'AI로 서지 추정' }));
     const button = await screen.findByRole('button', { name: '접근 허용하고 계속' });
-    if (locked) await userEvent.type(screen.getByLabelText('잠금 암호'), 'password');
+    expect(screen.queryByLabelText('잠금 암호')).toBeNull();
     await userEvent.click(button);
     await screen.findByRole('alert');
     expect(api.requestPermission).toHaveBeenCalledWith(origin);
     expect(api.unlockVault).not.toHaveBeenCalled();
     expect(api.estimateBib).not.toHaveBeenCalled();
-    if (locked) await userEvent.type(screen.getByLabelText('잠금 암호'), 'password');
+    expect(screen.queryByLabelText('잠금 암호')).toBeNull();
     await userEvent.click(button);
+    if (locked) {
+      expect(api.estimateBib).not.toHaveBeenCalled();
+      await userEvent.type(await screen.findByLabelText('잠금 암호'), 'password{Enter}');
+    }
     await waitFor(() => expect(api.estimateBib).toHaveBeenCalledWith(TAB, 'external'));
     expect(api.unlockVault).toHaveBeenCalledTimes(locked ? 1 : 0);
   });

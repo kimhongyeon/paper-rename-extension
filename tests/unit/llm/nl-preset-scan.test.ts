@@ -47,6 +47,8 @@ describe('scanSentence', () => {
       'title:double-corner',
     ]);
     expect(scan('APA-like: authors, (year), title')).toEqual(['authors', '", "', 'year:parens', '", "', 'title']);
+    expect(scan('Author, year in parentheses, title')).toEqual(['authors', '", "', 'year:parens', '", "', 'title']);
+    expect(scan('title in quotes, year')).toEqual(['title:quotes', '", "', 'year']);
     expect(scan('title in quotes, then year')).toEqual(['title:quotes', '", "', 'year']);
     // "안에"가 붙으면 더 가까운 앞 필드가 아니라 뒤 필드
     expect(scan('저자 괄호 안에 연도')).toEqual(['authors', '", "', 'year:parens']);

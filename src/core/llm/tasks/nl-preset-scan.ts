@@ -187,8 +187,9 @@ function wrapsOf(text: string, mentions: Mention[]): Map<FieldKey, Wrap> {
       const noneBefore = NO_BRACKET_BEFORE.test(text.slice(0, start));
       const none = NO_BRACKET.test(after) || noneBefore;
       let target: Mention | undefined;
-      // "title without quotes": 앞 필드의 말이다
-      if (noneBefore) target = [...mentions].reverse().find((m) => m.end <= start);
+      // "year in parentheses, title"은 쉼표 뒤 제목이 더 가까워도 연도를 감싼다.
+      const previous = [...mentions].reverse().find((m) => m.end <= start);
+      if (previous && (noneBefore || /^\s+in\s+$/i.test(text.slice(previous.end, start)))) target = previous;
       if (!target && WRAPS_NEXT.test(after)) target = mentions.find((m) => m.start >= end);
       if (!target) {
         let best = Infinity;

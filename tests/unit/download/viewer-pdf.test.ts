@@ -5,6 +5,7 @@ const url = 'https://scholar.dcollection.net/public_resource/pdf/000001_20261214
 it('상세 페이지와 원문의 출처와 자료 번호를 모두 대조한다', () => {
   const page = 'https://scholar.dcollection.net/srch/srchDetail/000001';
   expect(matchesCollectionViewer(page, url)).toBe(true);
+  expect(matchesCollectionViewer(page + '?searchWhere1=all', url)).toBe(true);
   expect(matchesCollectionViewer(page + '2', url)).toBe(false);
   expect(matchesCollectionViewer(page, url.replace('scholar', 'other'))).toBe(false);
   expect(matchesCollectionViewer(page.replace('scholar.', 'bad'), url.replace('scholar.', 'bad'))).toBe(false);

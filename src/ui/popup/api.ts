@@ -169,10 +169,9 @@ async function saveViewerPdf(tab: ActiveTab, filename: string) {
 }
 
 async function findViewer(tab: ActiveTab, pageUrl: string): Promise<ActiveTab | undefined> {
-  if (matchesCollectionViewer(pageUrl, tab.url) || pageUrl === tab.url) {
-    return (await isViewerPdf(tab)) ? tab : undefined;
-  }
-  if (!/^https:\/\/(?:[\w-]+\.)*dcollection\.net\/srch\/srchDetail\/\d+$/.test(pageUrl)) return undefined;
+  if ((matchesCollectionViewer(pageUrl, tab.url) || pageUrl === tab.url) && (await isViewerPdf(tab))) return tab;
+  // 상세 탭 자체가 PDF가 아니어도 별도 창에 같은 자료가 열려 있을 수 있다.
+  if (!/^https:\/\/(?:[\w-]+\.)*dcollection\.net\/srch\/srchDetail\/\d+(?:[?#]|$)/.test(pageUrl)) return undefined;
   const { origin } = new URL(pageUrl);
   if (!tab.url?.startsWith(origin + '/')) return undefined;
   const tabs = await browser.tabs.query({ url: origin + '/public_resource/pdf/*' }).catch(() => []);
@@ -237,6 +236,7 @@ async function paperInfo(tab: ActiveTab): Promise<PaperInfo> {
   });
   const layered = applyLlmEstimates(page.metadata, estimate?.fields);
   return {
+    pdfViewer: await findViewer(tab, pageUrl),
     original: layered.metadata,
     edits: {},
     sources: fieldSources(layered.metadata, {}, layered.filled),

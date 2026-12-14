@@ -501,6 +501,22 @@ describe('폴더 정리: 옮기기(6.6)', () => {
     ]);
   });
 
+  it('새 연도 폴더 선택은 첫 분석에만 쓰고 다시 찾을 때 초기화한다', async () => {
+    setup({
+      files: ['b.pdf', '2023/y.pdf'],
+      decide: (path) =>
+        path === 'b.pdf' ? resolved('b', { fields: { titleMain: 'b', year: '2024' } }) : resolved('y'),
+    });
+    const create = await screen.findByRole('checkbox', { name: /맞는 연도 폴더가 없으면 새로 만들기/ });
+    await userEvent.click(create);
+    await userEvent.click(screen.getByRole('button', { name: 'PDF 찾고 분석하기' }));
+    await waitFor(() => expect(select('b.pdf').value).toBe('n:2024'));
+    await userEvent.click(screen.getByRole('button', { name: '다시 찾고 분석하기' }));
+    await waitFor(() => expect(select('b.pdf').value).toBe(''));
+    expect((create as HTMLInputElement).checked).toBe(false);
+    expect(checkbox('b.pdf').checked).toBe(false);
+  });
+
   it('체크를 끄면 건드리지 않은 줄의 새 폴더 제안과 고름이 사라진다', async () => {
     setup({
       files: ['b.pdf', '2023/y.pdf'],

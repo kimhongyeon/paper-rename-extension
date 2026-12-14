@@ -274,7 +274,14 @@ export function FolderRename({ folder, api }: { folder: StoredFolder; api?: Rena
     setPhase('ready');
   }
 
+  function resetYearFolderChoice() {
+    createRef.current = false;
+    setCreateFolders(false);
+  }
+
   async function start() {
+    // 첫 분석 전에 고른 값과 같은 분석의 동의 후 재시도는 유지한다.
+    if (scan) resetYearFolderChoice();
     setMessage(null);
     setSummary(null);
     setPhase('analyzing');
@@ -543,6 +550,7 @@ export function FolderRename({ folder, api }: { folder: StoredFolder; api?: Rena
 
   /** 되돌린 뒤: 표의 이름·자리가 낡았으므로 비운다(다시 찾게) */
   const resetTable = () => {
+    resetYearFolderChoice();
     setRows([]);
     setScan(null);
     setSummary(null);

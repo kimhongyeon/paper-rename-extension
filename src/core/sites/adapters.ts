@@ -71,6 +71,13 @@ const DETAILS: ReadonlyArray<readonly [string, AdapterDetails]> = [
         titles: ['\\bDBpia\\b|누리미디어'],
       },
       pages: { main: [{ pathIs: ['/', '/index.do'] }], list: [{ path: '^/search/' }] },
+      // DBpia의 기관 선택 폼·메타 데이터 안내 표보다 논문에 명시된 학회명을 우선한다.
+      fields: {
+        publisher: [
+          { selector: 'meta[name="citation_publisher"]', attr: 'content' },
+          { selector: 'meta[name="publisher"]', attr: 'content' },
+        ],
+      },
       titleHints: ['.thesis__tit', '.article-title', '.title', 'h1', 'h2'],
     },
   ],

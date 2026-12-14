@@ -38,6 +38,8 @@ export function splitJournalAndTrailingVolume(value: unknown): { journalName: st
 
 function looksLikeFieldLabel(label: string, names: readonly string[]): boolean {
   const normalized = cleanLabel(label);
+  // DBpia의 "발행기관 메타" 등은 제공 항목을 나열한 안내 표다.
+  if (/메타(?:데이터)?$/.test(normalized)) return false;
   return names.some((name) => {
     const target = cleanLabel(name);
     if (!normalized || !target) {

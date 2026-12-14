@@ -1293,6 +1293,17 @@ it('title candidates prefer scoped selectors and meta over generic headings', ()
   assert.equal(actual.titleMain, '제철유적의 조성에 관한 연구');
 });
 
+it('DBpia 메타 데이터 안내 표가 실제 발행기관을 덮지 않는다', () => {
+  const html = fs.readFileSync(path.join('tests/fixtures/paper', 'dbpia-real.html'), 'utf8');
+  const table =
+    '<table><tr><th rowspan="4">상세 메타 데이터</th><th>발행기관 메타</th><td>발행기관 이명, 영문명, 창립연도, 홈페이지URL, 발행기관 소개</td></tr><tr><th>소속기관</th><td>선택</td></tr></table>';
+  const m = parseFixtureHtml(
+    html.replace('</body>', table + '</body>'),
+    'https://www.dbpia.co.kr/journal/articleDetail?nodeId=NODE08910892',
+  );
+  assert.equal(m.publisher, '대한한방내과학회');
+});
+
 it('real DBpia page extracts full citation metadata', () => {
   const html = fs.readFileSync(path.join('tests/fixtures/paper', 'dbpia-real.html'), 'utf8');
   const m = parseFixtureHtml(html, 'https://www.dbpia.co.kr/journal/articleDetail?nodeId=NODE08910892');

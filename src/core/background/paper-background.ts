@@ -665,6 +665,13 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
     if (!downloadItem || isBlacklistedDownload(downloadItem)) {
       return false;
     }
+    // RISS 내보내기에는 일반 문서로도 쓰이는 .xls와 .txt가 포함된다.
+    if (
+      [downloadItem.url, downloadItem.finalUrl].some((url) =>
+        /^https?:\/\/(?:www\.)?riss\.kr\/ExportApply\.do(?:[?#]|$)/i.test(url ?? ''),
+      )
+    )
+      return false;
     // 팝업의 .bib/.ris 내보내기처럼 우리가 직접 시작한 다운로드에는 개입하지 않는다.
     // 이름은 이미 그쪽에서 정했고, 여기서 다시 논문 파일명을 씌우면 확장자가 어긋난다.
     const ownId = typeof chrome !== 'undefined' && chrome.runtime ? chrome.runtime.id : '';

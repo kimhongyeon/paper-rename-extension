@@ -40,6 +40,19 @@ const fullMeta = {
   pageUrl: 'https://example.test',
 };
 
+it('RISS 서지 내보내기는 Excel과 텍스트도 원래 이름을 유지한다', () => {
+  const url = 'https://www.riss.kr/ExportApply.do';
+  for (const filename of ['export.xls', 'export.txt', 'export.ris']) {
+    assert.ok(!background.isPotentialPaperDownload({ url, filename }));
+    assert.ok(
+      !background.isPotentialPaperDownload({ url: 'https://www.riss.kr/link', finalUrl: url + '?id=1', filename }),
+    );
+  }
+  assert.ok(
+    background.isPotentialPaperDownload({ url: 'https://www.riss.kr/FullTextDownload.do', filename: 'data.xls' }),
+  );
+});
+
 it('background chooses the nearest same-tab context', () => {
   background._state.reset();
   const now = Date.now();

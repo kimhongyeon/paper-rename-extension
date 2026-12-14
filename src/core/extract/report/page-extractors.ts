@@ -11,6 +11,7 @@ import {
   getControlSource,
   normalizeSpaces,
   parseJsCallArgs,
+  reportAdapterForHost,
   reportLabelMap,
   reportSourceForHost,
   siteControlForHost,
@@ -93,6 +94,7 @@ const REPORT_TITLE_SELECTOR_CANDIDATES = [
 ];
 
 const REPORT_TITLE_REJECT_EXACT = new Set([
+  '전체목록',
   '\uAD6D\uAC00\uC720\uC0B0 \uAC04\uD589\uBB3C',
   '\uBCF4\uACE0\uC11C',
   '\uBC1C\uAD74\uC870\uC0AC \uBCF4\uACE0\uC11C',
@@ -394,7 +396,17 @@ function extractEminwonContextsFromDocument(doc: Document | null | undefined) {
   });
 }
 
-function extractReportTitleFromDocument(doc: Document | null | undefined): string {
+export function reportAgency(host: string, tableAgency: string | undefined, text: string, controlAgency?: string) {
+  return (
+    tableAgency ||
+    extractAgencyFromText(text) ||
+    controlAgency ||
+    reportAdapterForHost(host)?.spec.defaults?.publisher ||
+    ''
+  );
+}
+
+function extractReportTitleFromDocument(doc: Document | null | undefined, hostname?: string): string {
   if (!doc) {
     return '';
   }
@@ -414,7 +426,10 @@ function extractReportTitleFromDocument(doc: Document | null | undefined): strin
     );
   }
 
-  for (const selector of REPORT_TITLE_SELECTOR_CANDIDATES) {
+  // 무형유산지식새김 도서 상세의 h3는 탐색 메뉴인 '전체목록'이다.
+  const book = reportSourceForHost(hostname ?? doc.location?.hostname ?? '') === 'iha';
+  const selectors = book ? ['.txts strong.tt', ...REPORT_TITLE_SELECTOR_CANDIDATES] : REPORT_TITLE_SELECTOR_CANDIDATES;
+  for (const selector of selectors) {
     const elements = Array.from(doc.querySelectorAll(selector));
     for (const element of elements) {
       // 지식이음은 제목 안에 AI 발간자료 버튼과 접근성 안내를 함께 둔다.

@@ -250,7 +250,7 @@ export function startReportContent() {
       filename.deriveAttachmentTitle('', controlData.fileTitle || controlData.originalFilename) ||
       '';
     const year = tableFacts.year || extractors.extractYearFromText(visibleText);
-    const agency = tableFacts.agency || extractors.extractAgencyFromText(visibleText) || controlData.agency || '';
+    const agency = extractors.reportAgency(location.hostname, tableFacts.agency, visibleText, controlData.agency);
     const fileTitle = extractors.normalizeSpaces(controlData.fileTitle || controlData.originalFilename || '');
 
     const siblingControlData = Array.from(document.querySelectorAll('a, button, input'))
@@ -1021,7 +1021,7 @@ export function startReportContent() {
     }
     if (reportTitle && reportTitle.length >= 4) {
       const year = tableFacts.year || extractors.extractYearFromText(visibleText);
-      const agency = tableFacts.agency || extractors.extractAgencyFromText(visibleText);
+      const agency = extractors.reportAgency(location.hostname, tableFacts.agency, visibleText);
 
       chrome.runtime.sendMessage(
         {

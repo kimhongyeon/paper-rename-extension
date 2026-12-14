@@ -90,6 +90,21 @@ export function modelFor(active: Active, apiKey: string, fetch: FetchLike): Lang
   }
 }
 
+// OpenAI strict 모드에서는 객체의 모든 키가 필수다. 현재 작업의 선택 칸은 최상위
+// 서지 필드뿐이다. 원래 제약(자료 유형 enum 등)은 유지하고 없는 값은 null로 받는다.
+// 응답의 null은 dropNulls가 제거한 뒤 원래 Zod 스키마로 검사한다.
+function openAiOutputSchema(schema: Record<string, unknown>) {
+  if (schema.type !== 'object' || !schema.properties || typeof schema.properties !== 'object') return schema;
+  const required = new Set(Array.isArray(schema.required) ? schema.required : []);
+  const properties = Object.fromEntries(
+    Object.entries(schema.properties).map(([name, field]) => [
+      name,
+      required.has(name) ? field : { anyOf: [field, { type: 'null' }] },
+    ]),
+  );
+  return { ...schema, properties, required: Object.keys(properties) };
+}
+
 /** SDK 오류 → 이유(문구·주소·응답 본문은 위로 올리지 않는다) */
 function reasonOf(error: unknown, signal?: AbortSignal): LlmProviderError {
   if (error instanceof LlmProviderError) return error;
@@ -177,7 +192,11 @@ export function createExternalProvider(
               ],
             }
           : { prompt: request.prompt }),
-        output: Output.object({ schema: jsonSchema(request.jsonSchema) }),
+        output: Output.object({
+          schema: jsonSchema(
+            active.provider === 'openai' ? openAiOutputSchema(request.jsonSchema) : request.jsonSchema,
+          ),
+        }),
         maxOutputTokens: MAX_OUTPUT_TOKENS,
         maxRetries: 0,
         ...(signal ? { abortSignal: signal } : {}),

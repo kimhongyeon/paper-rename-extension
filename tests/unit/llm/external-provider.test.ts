@@ -157,6 +157,26 @@ describe('외부 제공자(AI SDK, 5.9)', () => {
     },
   );
 
+  it.each(['extract-bib', 'pdf-bib', 'ocr-bib'])(
+    'OpenAI %s: 선택 칸도 required에 넣고 null을 허용한다',
+    async (task) => {
+      const { external, calls } = await setup('openai');
+      const output = LLM_TASKS.find((item) => item.name === task)!.output;
+      const schema = z.toJSONSchema(output);
+      await expect(external.generate({ ...REQUEST, jsonSchema: schema })).rejects.toMatchObject({
+        reason: 'auth-failed',
+      });
+      const format = JSON.parse(calls[0]!.body).text.format;
+      expect(format.strict).toBe(true);
+      expect(format.schema.required).toEqual(Object.keys(format.schema.properties));
+      expect(format.schema.properties.title.type).toBe('string');
+      expect(format.schema.properties.authors.type).toBe('array');
+      expect(format.schema.properties.subtitle.anyOf).toContainEqual({ type: 'null' });
+      if (task !== 'extract-bib') expect(format.schema.properties.type.anyOf).toContainEqual({ type: 'null' });
+      expect(schema).toEqual(z.toJSONSchema(output));
+    },
+  );
+
   // 6.4: 스캔본 첫 쪽 OCR. 이미지가 실제로 요청 본문에 들어가는지(제공자마다 모양은 SDK가 정한다)
   const IMAGE = { mediaType: 'image/jpeg', base64: '/9j/4AAQSkZJRgABAQAAAQABAAD' };
   it.each([

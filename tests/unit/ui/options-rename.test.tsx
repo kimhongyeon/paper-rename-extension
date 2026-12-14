@@ -115,19 +115,19 @@ const row = (id: string) => document.querySelector(`[data-row="${CSS.escape(id)}
 describe('폴더 정리: 이름 바꾸기(6.5)', () => {
   it('분석 전에 무엇이 어디로 가는지 알린다(내장·외부)', async () => {
     setup({ files: [], decide: () => resolved('x') });
-    expect(await screen.findByText(/이 기기의 내장 AI 모델이 PDF 앞 두 쪽 글을 읽습니다/)).toBeTruthy();
+    expect(await screen.findByText(/내장 AI는 앞 두 쪽의 글을 읽고/)).toBeTruthy();
     cleanup();
     setup({ files: [], decide: () => resolved('x'), external: 'anthropic' });
-    expect(await screen.findByText(/스캔본은 첫 쪽 그림이 외부 AI 모델\(Anthropic\)로 전송됩니다/)).toBeTruthy();
+    expect(await screen.findByText(/스캔본 첫 쪽 이미지를 Anthropic에 보냅니다/)).toBeTruthy();
   });
 
   it('분석할 때마다 AI 설정을 다시 읽어 알림을 맞춘다', async () => {
     const { api } = setup({ files: ['a.pdf'], decide: () => resolved('x') });
-    expect(await screen.findByText(/이 기기의 내장 AI 모델이/)).toBeTruthy();
+    expect(await screen.findByText(/내장 AI는 앞 두 쪽/)).toBeTruthy();
     api.aiState = async () =>
       ({ vault: { exists: true, unlocked: true, items: {} }, config: { activeExternal: 'google' } }) as never;
     await userEvent.click(screen.getByRole('button', { name: 'PDF 찾고 분석하기' }));
-    expect(await screen.findByText(/외부 AI 모델\(Google\)로 전송됩니다/)).toBeTruthy();
+    expect(await screen.findByText(/스캔본 첫 쪽 이미지를 Google에 보냅니다/)).toBeTruthy();
   });
 
   it('하위 폴더까지 찾아 분석하고, 겹치는 이름은 (2), "확인 안 됨"을 보인다', async () => {
@@ -279,7 +279,7 @@ describe('폴더 정리: 이름 바꾸기(6.5)', () => {
       return unlocked ? { ok: true } : { ok: false, reason: 'wrong' };
     });
     await userEvent.click(await screen.findByRole('button', { name: 'PDF 찾고 분석하기' }));
-    const input = await screen.findByLabelText(/키 보관소가 잠겨 있어 1개를 읽지 못했습니다/);
+    const input = await screen.findByLabelText(/키 보관소가 잠겨.*파일 1개만 다시 분석/);
     await userEvent.type(input, 'nope');
     await userEvent.click(screen.getByRole('button', { name: '잠금 풀고 다시 분석' }));
     expect(await screen.findByText('잠금을 풀지 못했습니다. 암호를 확인하세요.')).toBeTruthy();
@@ -335,7 +335,7 @@ describe('폴더 정리: 이름 바꾸기(6.5)', () => {
       return { ok: true };
     });
     await userEvent.click(await screen.findByRole('button', { name: 'PDF 찾고 분석하기' }));
-    const input = await screen.findByLabelText(/키 보관소가 잠겨 있어 2개를 읽지 못했습니다/);
+    const input = await screen.findByLabelText(/키 보관소가 잠겨.*파일 2개만 다시 분석/);
     expect(screen.queryByText(/외부 AI 모델이 있어야 읽을 수 있습니다/)).toBeNull();
     await userEvent.type(input, 'pw');
     await userEvent.click(screen.getByRole('button', { name: '잠금 풀고 다시 분석' }));
@@ -387,7 +387,7 @@ describe('폴더 정리: 사용 한도(6.6b)', () => {
       if (!found) throw new Error('no banner');
       return found as HTMLElement;
     });
-    expect(banner.textContent).toContain('2개는 외부 AI 모델 사용 한도에 걸려 보내지 않았습니다');
+    expect(banner.textContent).toContain('사용 한도에 도달해 파일 2개를 보내지 않았습니다');
     expect(banner.textContent).toContain(
       `최근 1시간 호출 수 60 / 60). ${formatTime(retryAt)}부터 다시 쓸 수 있습니다.`,
     );
@@ -419,7 +419,7 @@ describe('폴더 정리: 사용 한도(6.6b)', () => {
       if (!found) throw new Error('no banner');
       return found as HTMLElement;
     });
-    expect(banner.textContent).toContain('1개는 외부 AI 모델 사용 한도에 걸려');
+    expect(banner.textContent).toContain('사용 한도에 도달해 파일 1개를 보내지 않았습니다');
     expect(banner.textContent).not.toContain('지금은 다시 쓸 수 있습니다');
     expect(banner.textContent).toContain('AI 탭');
   });
@@ -512,7 +512,7 @@ describe('폴더 정리: 옮기기(6.6)', () => {
     // 사용자가 건드린 줄(c)은 새 폴더 체크를 바꿔도 고름을 다시 정하지 않는다
     await userEvent.click(checkbox('c.pdf'));
     await userEvent.click(checkbox('c.pdf'));
-    await userEvent.click(screen.getByRole('checkbox', { name: /맞는 연도 폴더가 없으면 새로 만들기/ }));
+    await userEvent.click(screen.getByRole('checkbox', { name: /이번에만 누락된 연도 폴더 만들기/ }));
     expect(select('b.pdf').value).toBe('n:2024');
     expect(checkbox('b.pdf').checked).toBe(true);
     expect(select('c.pdf').value).toBe('n:2024');
@@ -533,7 +533,7 @@ describe('폴더 정리: 옮기기(6.6)', () => {
       decide: (path) =>
         path === 'b.pdf' ? resolved('b', { fields: { titleMain: 'b', year: '2024' } }) : resolved('y'),
     });
-    const create = await screen.findByRole('checkbox', { name: /맞는 연도 폴더가 없으면 새로 만들기/ });
+    const create = await screen.findByRole('checkbox', { name: /이번에만 누락된 연도 폴더 만들기/ });
     await userEvent.click(create);
     await userEvent.click(screen.getByRole('button', { name: 'PDF 찾고 분석하기' }));
     await waitFor(() => expect(select('b.pdf').value).toBe('n:2024'));
@@ -550,7 +550,7 @@ describe('폴더 정리: 옮기기(6.6)', () => {
         path === 'b.pdf' ? resolved('b', { fields: { titleMain: 'b', year: '2024' } }) : resolved('y'),
     });
     await userEvent.click(await screen.findByRole('button', { name: 'PDF 찾고 분석하기' }));
-    const create = await screen.findByRole('checkbox', { name: /맞는 연도 폴더가 없으면 새로 만들기/ });
+    const create = await screen.findByRole('checkbox', { name: /이번에만 누락된 연도 폴더 만들기/ });
     await userEvent.click(create);
     expect(select('b.pdf').value).toBe('n:2024');
     await userEvent.click(create);

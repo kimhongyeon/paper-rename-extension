@@ -2,7 +2,7 @@
 # 값 안의 {이름}은 i18n.t의 이름 있는 치환이다($1 꼴과 복수형은 쓰지 않는다).
 extName: 논문·보고서 PDF 인용식 파일명
 extDescription: 학술 논문과 국가유산 보고서 PDF를 인용식 파일명으로 저장합니다.
-optionsTitle: 논문·보고서 PDF 인용식 파일명 설정
+optionsTitle: 'PDF 파일명 설정'
 # 이 파일의 언어(화면 lang과 언어별 처리에 쓴다)
 uiLanguage: ko
 # 툴바 제목: 논문·보고서 기능이 둘 다 꺼졌을 때 이름 뒤에 붙는다("이름 - 꺼짐")
@@ -27,6 +27,7 @@ common:
 
 # 팝업
 popup:
+  title: PDF 파일명
   autoFix:
     permission: 다운로드 후 자동 보정이 켜져 있지만 고른 폴더의 권한이 없어 고치지 못합니다. 폴더 권한을 다시 허용해 주세요.
     skipped: '권한이 없어 건너뛴 다운로드 {count}개'
@@ -45,7 +46,7 @@ popup:
   paper:
     aiEstimate: AI로 서지 추정
     aiEstimating: 추정하는 중…
-    aiHint: 제목이나 저자를 페이지에서 읽지 못했습니다. AI가 페이지 글에서 추정해 빈 칸만 채웁니다(처음에는 30초쯤 걸릴 수 있습니다).
+    aiHint: 'AI로 빈칸을 채울 수 있습니다. 처음엔 약 30초 걸립니다.'
     aiDone: AI가 추정한 값을 빈 칸에 채웠습니다. 맞는지 확인해 주세요.
     aiNothing: AI가 채울 수 있는 빈 칸을 찾지 못했습니다.
     aiNoText: 이 페이지의 글을 읽을 수 없습니다.
@@ -56,20 +57,20 @@ popup:
     unlockEstimate: 잠금 풀고 외부 AI 사용
     useBuiltin: 내장 모델로 계속
     aiRetryExternal: 외부 모델로 다시 시도
-    aiRetryExternalHint: '"AI 추정" 칸은 기기 안의 내장 모델이 채웠습니다. 연결한 외부 모델로 다시 채울 수 있습니다(페이지 글을 외부로 보냅니다).'
+    aiRetryExternalHint: '외부 모델로 다시 추정하면 페이지 글을 전송합니다.'
     saveEditsFailed: 고친 값을 저장하지 못했습니다
     revertLabel: '{field} 원래 값으로'
     revert: 되돌리기
     authorsPlaceholder: 쉼표로 나눠 적습니다
-    switchLabel: 논문 PDF 이름 자동으로 바꾸기
+    switchLabel: 논문 파일명 자동 변경
     switchOff: 꺼져 있습니다. 서지 확인·복사는 그대로 됩니다.
     reading: 서지를 읽는 중…
-    notFound: 이 페이지에서 논문 서지를 찾지 못했습니다. 직접 적으면 인용문과 BibTeX·RIS를 만들 수 있습니다(이 페이지의 다운로드 이름에는 쓰이지 않습니다).
+    notFound: '서지를 찾지 못했습니다. 직접 입력한 정보는 인용문과 BibTeX·RIS에만 쓰입니다.'
     fieldsLabel: 서지
     copyBibtex: BibTeX 복사
     copyRis: RIS 복사
     saveBib: '.bib 저장'
-    thesisHint: 원문이 대학 dCollection 창에 열렸다면 해당 사이트를 허용한 뒤 이 팝업을 다시 여세요. 원문 창은 열어 두세요.
+    thesisHint: 'dCollection 원문 창을 열어 둔 채 대학 사이트를 허용하고 팝업을 다시 여세요.'
     openSites: 사이트 설정 열기
     savePdf: 이 이름으로 PDF 받기
     pdfStarted: PDF 다운로드를 시작했습니다.
@@ -90,8 +91,8 @@ popup:
     relearn: 다시 학습
     learning: 학습하는 중…
     forget: 학습한 규칙 지우기
-    hint: AI가 이 페이지에서 제목·저자 같은 서지가 놓인 자리를 찾아 이 사이트의 읽기 규칙을 만듭니다. 저장한 규칙은 그 뒤 AI 없이 이 사이트의 다른 논문 페이지에도 쓰입니다.
-    learnedHint: 이 사이트는 학습한 규칙으로 읽고 있습니다. 값이 틀리면 다시 학습하거나 규칙을 지우세요(옵션에서도 고칠 수 있습니다).
+    hint: 'AI가 제목과 저자 위치를 찾습니다. 저장하면 다음부터 AI 없이 읽습니다.'
+    learnedHint: '저장한 규칙으로 읽었습니다. 틀린 부분이 있으면 다시 학습하거나 규칙을 지우세요.'
     allowFirst: 이 사이트를 학습하려면 먼저 사이트 탭에서 이 사이트를 허용해 주세요.
     previewTitle: 이 규칙으로 이 페이지에서 읽은 값
     previewHint: 값이 맞으면 저장하세요. 다른 논문 페이지에서도 같은 자리를 읽습니다.
@@ -115,24 +116,24 @@ popup:
       page: 쪽
       doi: DOI
   report:
-    switchLabel: 보고서 PDF 이름 자동으로 바꾸기
+    switchLabel: 보고서 파일명 자동 변경
     switchOff: 꺼져 있습니다. 페이지와 다운로드를 건드리지 않습니다.
     reading: 보고서 정보를 읽는 중…
-    notReport: 보고서 상세 페이지가 아닙니다. 국가유산 보고서 페이지에서 열면 정보와 인용문을 보여 줍니다.
+    notReport: '국가유산 보고서 상세 페이지에서 열어 주세요.'
   site:
     kindSite: 사이트
     kindProxy: 학교 프록시
     checking: 확인하는 중…
     currentTab: 현재 탭
     unsupported: 웹 페이지가 아니라 이 탭에서는 쓸 수 없습니다.
-    registered: 기본 지원 사이트입니다. 사이트 스위치와 논문·보고서 중 해당 기능이 모두 켜져야 자동으로 동작합니다.
+    registered: '기본 지원 사이트입니다. 논문이나 보고서 탭에서도 자동 변경을 켜세요.'
     autoSite: '{domain} 자동 이름 바꾸기'
     defaults: 기본 지원 사이트 관리
     allowedHere: '허용한 {kind}입니다({origin}). 자동으로 이름을 바꿉니다.'
     removeAllow: 허용 해제
     otherDevice: '다른 기기에서 허용한 {kind}입니다. 이 기기에서도 허용해야 동작합니다.'
     allowOnDevice: 이 기기에서 허용
-    notAllowed: 지원 목록에 없는 사이트입니다. 허용하면 이 사이트에서 받은 논문도 자동으로 이름을 바꿉니다. 허용하지 않아도 논문 탭에서 서지 확인·복사는 됩니다.
+    notAllowed: '허용하면 논문 파일명이 자동으로 바뀝니다. 서지 확인과 복사는 허용 없이도 가능합니다.'
     allowSite: 이 사이트에서 자동으로 이름 바꾸기
     allowProxyHost: '학교 프록시로 허용 ({domain}만)'
     allowProxy: '학교 프록시로 허용 ({domain} 전체)'
@@ -144,7 +145,7 @@ popup:
     badSiteAddress: 웹 주소(https://…)를 적어 주세요. 포트가 붙은 주소는 허용할 수 없습니다.
     badProxyAddress: '학교 프록시 주소(예: www-riss-kr.openlib.example.ac.kr)를 적어 주세요. 너무 넓은 도메인은 허용할 수 없습니다.'
     addTitle: 사이트 허용하기
-    addHelp: 지원 목록에 없는 학술 사이트나 학교 프록시에서도 받은 논문의 이름을 바꾸려면 주소를 적고 허용합니다. 브라우저가 권한을 묻습니다.
+    addHelp: '학술 사이트나 학교 프록시 주소를 입력하고 Chrome에서 접근을 허용하세요.'
     address: 주소
     allowOnlySite: 이 사이트만 허용
     allowAsProxy: 학교 프록시로 허용(하위 주소 전체)
@@ -197,18 +198,17 @@ options:
   tabSites: 사이트
   tabAi: AI
   tabLibrary: 폴더 정리
-  intro: 다운로드 이름의 양식을 고르거나 만들고, 자동 이름 바꾸기와 허용 사이트를 정합니다.
   library:
     folderTitle: 정리할 폴더
-    intro: PDF가 모인 폴더를 고르면 그 폴더 안에서만 파일을 읽고 이름을 바꾸고 분류합니다. 다른 폴더는 보지 않습니다.
-    pickHint: "다운로드·문서·데스크톱·홈 폴더 자체는 크롬이 고르지 못하게 막습니다. 그 안의 하위 폴더(예: 다운로드 안의 '논문')를 고르세요."
+    intro: '선택한 폴더 안의 PDF만 읽고 정리합니다.'
+    pickHint: '다운로드·문서·데스크톱·홈 폴더 안에서 하위 폴더를 선택하세요.'
     statusNone: 아직 고른 폴더가 없습니다.
     statusPersistent: '{name} — 브라우저를 다시 열어도 권한이 유지됩니다.'
     statusSession: '{name} — 지금은 쓸 수 있습니다.'
     statusNeedsPermission: '{name} — 권한을 다시 허용해야 합니다.'
     statusUnusable: '{name} — 이 폴더를 쓸 수 없습니다(옮겼거나 지웠거나 권한을 거부함). 다시 고르세요.'
-    sessionHint: "확장 화면을 모두 닫으면 권한이 풀릴 수 있습니다. 브라우저를 다시 연 뒤 팝업 등 다른 확장 화면보다 먼저 이 화면에서 권한을 다시 허용하면 '방문할 때마다 허용'을 고를 수 있고, 그러면 계속 유지됩니다(다음에 브라우저를 열 때 확인합니다)."
-    everyVisitHint: "권한 창에 '방문할 때마다 허용'이 보이면 그것을 고르세요. 그러면 다음부터 묻지 않습니다. '허용'만 보이면 이번 세션에만 허용됩니다. 브라우저를 다시 연 뒤 다른 확장 화면을 열기 전에 여기서 다시 허용하면 고를 수 있습니다."
+    sessionHint: '권한을 유지하려면 Chrome을 다시 열고 이 화면부터 방문하세요. 권한 요청에서 ‘방문할 때마다 허용’을 선택하세요.'
+    everyVisitHint: '‘방문할 때마다 허용’을 선택하면 다음부터 묻지 않습니다. ‘허용’만 보이면 Chrome을 다시 열고 이 화면에서 먼저 시도하세요.'
     pick: 폴더 고르기
     pickOther: 다른 폴더 고르기
     request: 권한 다시 허용
@@ -221,11 +221,11 @@ options:
     pickFailed: 폴더를 연결하지 못했습니다.
     autoFix:
       title: 다운로드 후 자동 보정
-      intro: '켜면, 등록·허용 사이트에서 받았는데 서지를 몰라 이름을 짓지 못한 PDF를 일반 탭의 저장 폴더({folder})에 원래 이름으로 넣고, 받기가 끝나면 고른 폴더에서 서지를 찾아 이름을 바꿉니다. 지우거나 덮어쓰지 않습니다. 연도·주제 폴더로 옮기지는 않습니다.'
+      intro: '지원 사이트에서 원래 이름으로 받은 PDF를 저장 폴더({folder})에서 다시 읽고 이름만 바꿉니다. 파일을 옮기거나 덮어쓰지 않습니다.'
       noticeCrossref: 'PDF에 DOI가 있으면 DOI만 api.crossref.org로 보냅니다(일반 탭에서 Crossref를 켰기 때문).'
-      noticeNoCrossref: 'Crossref는 일반 탭에서 꺼져 있어 쓰지 않습니다.'
-      noticeBuiltin: 서지를 못 찾으면 이 기기의 내장 AI 모델이 PDF 앞 두 쪽 글을 읽습니다. 이미지 입력을 지원하면 스캔본의 첫 쪽도 읽습니다.
-      noticeExternal: "외부 모델 우선이거나 내장 모델을 쓸 수 없으면 PDF 앞 두 쪽 글(스캔본은 첫 쪽 그림)을 {provider}로 보냅니다(AI 탭의 '제목·저자를 읽지 못한 논문 페이지를 외부 AI 모델로 자동 보강하기'가 켜져 있기 때문, 사용 한도가 걸립니다)."
+      noticeNoCrossref: 'Crossref가 꺼져 있습니다.'
+      noticeBuiltin: '내장 AI가 PDF 앞 두 쪽을 읽습니다. 이미지 지원 시 스캔본 첫 쪽도 읽습니다.'
+      noticeExternal: ‘외부 AI로 제목·저자 자동 보완’이 켜져 있습니다. 외부 우선이거나 내장 모델을 쓸 수 없으면 앞 두 쪽 글이나 스캔본 첫 쪽 이미지를 {provider}로 보냅니다. 사용 한도가 적용됩니다.
       downloadList: 이름을 바꾸면 크롬 다운로드 목록에서 그 항목은 "삭제됨"(파일 없음)으로 보입니다. 파일은 고른 폴더에 새 이름으로 있습니다.
       toggle: 다운로드 후 자동 보정 켜기
       notReady:
@@ -250,9 +250,9 @@ options:
       saveFailed: 저장하지 못했습니다.
     rename:
       title: 이름 바꾸기
-      intro: '폴더와 하위 폴더(4단계까지)의 PDF에서 서지를 찾아, 다운로드와 같은 양식으로 새 이름을 짓습니다. 연도·자료 유형 폴더(예: 2024, 논문)가 있으면 맞는 폴더로 옮기기를 제안합니다. 파일을 지우거나 덮어쓰지 않습니다.'
-      noticeBuiltin: '분석하면 DOI가 있는 파일은 DOI만 api.crossref.org로 보내 서지를 가져옵니다(허락한 경우). 서지를 못 찾은 파일은 이 기기의 내장 AI 모델이 PDF 앞 두 쪽 글을 읽습니다. 이미지 입력을 지원하면 스캔본의 첫 쪽도 이 기기에서 읽습니다.'
-      noticeExternal: '분석하면 DOI가 있는 파일은 DOI만 api.crossref.org로 보내 서지를 가져옵니다(허락한 경우). 외부 모델 우선이거나 내장 모델을 쓸 수 없을 때는 PDF 앞 두 쪽 글이, 스캔본은 첫 쪽 그림이 외부 AI 모델({provider})로 전송됩니다.'
+      intro: '하위 4단계까지 PDF 이름과 이동할 폴더를 제안합니다. 파일은 삭제하거나 덮어쓰지 않습니다.'
+      noticeBuiltin: '동의하면 DOI만 api.crossref.org로 보냅니다. 내장 AI는 앞 두 쪽의 글을 읽고, 이미지 지원 시 스캔본 첫 쪽도 읽습니다.'
+      noticeExternal: '동의하면 DOI만 api.crossref.org로 보냅니다. 외부 모델 우선이거나 내장 모델을 쓸 수 없으면 앞 두 쪽의 글이나 스캔본 첫 쪽 이미지를 {provider}에 보냅니다.'
       provider:
         openai: OpenAI
         anthropic: Anthropic
@@ -271,10 +271,10 @@ options:
       askConsent: 'DOI가 있는 파일이 {count}개 있습니다. DOI를 api.crossref.org로 보내 서지(제목·저자·학술지·연도)를 가져올까요? 이번 분석에만 적용됩니다. 늘 쓰려면 일반 탭에서 Crossref를 켜세요.'
       allowCrossref: Crossref 쓰기
       denyCrossref: 쓰지 않기
-      askUnlock: '외부 AI 모델의 키 보관소가 잠겨 있어 {count}개를 읽지 못했습니다. 잠금 암호를 넣으면 그 파일만 다시 분석합니다.'
+      askUnlock: '키 보관소가 잠겨 있습니다. 잠금을 풀면 파일 {count}개만 다시 분석합니다.'
       unlock: 잠금 풀고 다시 분석
       unlockFailed: 잠금을 풀지 못했습니다. 암호를 확인하세요.
-      askQuota: '{count}개는 외부 AI 모델 사용 한도에 걸려 보내지 않았습니다(DOI로 찾은 파일은 그대로 이름을 지었습니다).'
+      askQuota: '사용 한도에 도달해 파일 {count}개를 보내지 않았습니다.'
       quotaNow: "지금은 다시 쓸 수 있습니다. '다시 찾고 분석하기'를 누르세요."
       quotaSettings: 한도는 설정의 AI 탭에서 보고 바꿀 수 있습니다.
       askExternal: "{count}개는 외부 AI 모델이 있어야 읽을 수 있습니다(내장 모델이 지원하지 않는 그림이나 글). AI 탭에서 외부 모델을 연결한 뒤 이 탭으로 돌아와 '다시 찾고 분석하기'를 누르세요(이미 분석한 파일은 다시 읽지 않습니다)."
@@ -288,7 +288,7 @@ options:
       folderStay: 그대로
       folderRoot: (고른 폴더)
       folderNew: '새 폴더 {path}'
-      createFolders: '맞는 연도 폴더가 없으면 새로 만들기(이미 연도 폴더를 쓰는 곳에만, 이번 분석에만)'
+      createFolders: '이번에만 누락된 연도 폴더 만들기 (연도별로 정리된 곳만)'
       suggestTopic: '제안: {path} (주제 폴더에 있는 파일이라 고르지 않음)'
       suggestTopicAi: '주제 폴더 제안(AI): {path} — {reason} (고르지 않음)'
       suggestTopicAiNoReason: '주제 폴더 제안(AI): {path} (고르지 않음)'
@@ -384,10 +384,10 @@ options:
   ai:
     externalSettings: 외부 AI 설정 (선택 사항)
     preferExternal: 외부 모델 우선
-    priorityExternal: 연결한 외부 모델을 먼저 사용하며 요금이 발생할 수 있습니다. 연결이 없거나 잠겨 있으면 내장 모델을 사용합니다. 자동 전송은 아래 자동 보강까지 켜야 합니다.
-    priority: 내장 모델을 먼저 사용합니다. 직접 외부 재시도를 선택하거나 내장 모델로 처리할 수 없는 경우에만 연결한 외부 모델로 보냅니다. 스캔본도 이미지 입력을 지원하는 내장 모델로 먼저 읽습니다.
+    priorityExternal: '외부 모델을 먼저 씁니다. 요금이 발생할 수 있습니다. 잠겼거나 연결이 없으면 내장 모델을 씁니다. 자동 전송은 별도로 켜세요.'
+    priority: '스캔본도 가능하면 내장 모델로 읽습니다. 외부 모델은 내장 모델을 쓸 수 없거나 직접 재시도할 때만 씁니다.'
     externalTitle: 외부 AI 모델 연결
-    dedicatedKey: 외부 AI에 보낸 문서 내용은 제공자가 처리하며 사용료가 발생할 수 있습니다. 이 확장 전용 키를 발급하고 제공자 설정에서 사용 한도를 정하세요.
+    dedicatedKey: '제공자가 문서를 처리하며 요금이 발생할 수 있습니다. 전용 키를 만들고 제공자에서 한도를 설정하세요.'
     provider: 제공자
     providerNone: 쓰지 않음
     providerOpenai: OpenAI
@@ -409,20 +409,20 @@ options:
     passwordHint: '{min}자 이상, 영문 소문자·대문자·숫자·특수문자를 모두 넣으세요. 잊으면 되찾을 수 없고 보관소를 초기화한 뒤 키를 다시 넣어야 합니다.'
     connect: 저장하고 연결
     test: 연결 시험
-    testHint: 연결 시험은 아주 짧은 요청을 한 번 보냅니다(제공자 요금이 조금 들 수 있습니다).
+    testHint: '짧은 요청을 한 번 보냅니다. 요금이 발생할 수 있습니다.'
     testOk: 연결됐습니다.
     connected: 연결 설정을 저장했습니다.
     removeKey: 키 지우기
     keyRemoved: 키를 지웠습니다.
     permissionTitle: 외부 AI 접근 허용
     unlockTitle: 키 보관소 잠금 풀기
-    accessHint: '외부 AI를 사용하려면 Chrome에서 {origin} 접근을 허용하세요. 저장된 API 키를 그대로 사용합니다.'
+    accessHint: 'Chrome에서 {origin} 접근을 허용하세요. 저장한 키를 사용합니다.'
     grantContinue: 접근 허용하고 계속
-    permissionMissing: 'Chrome에서 {origin} 접근 권한이 꺼져 있습니다. 저장한 키는 그대로 두고 접근만 다시 허용하세요.'
+    permissionMissing: '{origin} 접근을 다시 허용하세요. 키는 다시 입력하지 않아도 됩니다.'
     restorePermission: 접근 다시 허용
     permissionRestored: 제공자 주소에 접근할 수 있습니다.
     lockRecommendation: 자동 잠금은 5분으로 짧게 설정하세요.
-    vaultSafety: API 키는 이 기기에 암호화해 저장합니다. 잠금을 풀면 Chrome 메모리에 복호화된 키가 남아 있어 기기가 침해되면 노출될 수 있습니다. 작업을 마치면 ‘지금 잠그기’를 누르세요.
+    vaultSafety: 'API 키는 이 기기에 암호화해 저장합니다. 잠금 해제 중에는 Chrome 메모리에서 키가 노출될 수 있습니다. 사용 후 바로 잠그세요.'
     vaultTitle: 키 보관소
     unlocked: 잠금이 풀려 있습니다.
     locked: 잠겨 있습니다. 외부 AI 모델을 쓰려면 잠금을 푸세요.
@@ -445,7 +445,7 @@ options:
     resetDone: 보관소를 초기화했습니다.
     cancel: 취소
     autoTitle: 자동 실행
-    autoEnrich: 제목·저자를 읽지 못한 논문 페이지를 외부 AI 모델로 자동 보강하기
+    autoEnrich: 외부 AI로 제목·저자 자동 보완
     autoEnrichHint: '기본은 꺼져 있습니다(켜면 요금이 듭니다). 자동 실행은 시간당 외부 {external}회, 내장 {builtin}회까지만 합니다.'
     sendTitle: 외부 AI 모델로 보내는 것
     sendExtract: 'AI로 서지 추정: 페이지 글 앞부분({chars}자까지)과 주소'
@@ -456,7 +456,7 @@ options:
     sendAuto: 자동 실행은 자동 보강을 켰을 때만 외부로 보냅니다. 끄면 기기 안의 내장 모델만 씁니다.
     usage:
       title: 외부 AI 사용 한도
-      intro: 외부 AI 모델 호출을 최근 1시간·최근 24시간 동안 센 양으로 막습니다(모든 외부 제공자 합계). 한 칸이라도 넘으면 보내지 않고, 내장 모델로 저절로 넘기지도 않습니다. 제공자 쪽 한도와는 따로입니다.
+      intro: '모든 외부 제공자의 사용량을 합산합니다. 한도에 닿으면 요청을 멈추며 내장 모델로 전환하지 않습니다. 제공자 한도는 별도입니다.'
       metric: 항목
       used: '{used} 사용'
       limitLabel: '{window} {metric} 한도'
@@ -467,8 +467,8 @@ options:
       retention: 사용 기록 보관(일)
       save: 한도 저장
       saved: 한도를 저장했습니다.
-      tokenNotice: 표시된 입력·출력 토큰 수는 참고용입니다. AI 제공자마다 토큰을 계산하고 캐시를 집계하는 방식이 달라 실제 사용량과 차이가 날 수 있습니다. 정확한 사용량과 청구 내역은 각 제공자의 사용량 화면에서 확인하세요.
-      counting: 입력 토큰은 캐시를 제외한 수치입니다. 실패하거나 중단한 호출도 세며, 제공자가 사용량을 알려 주지 않으면 입력은 추정치로, 출력은 0으로 기록합니다.
+      tokenNotice: '입력·출력 토큰은 집계 방식에 따라 다를 수 있습니다. 정확한 사용량과 요금은 각 제공자의 사용량 화면에서 확인하세요.'
+      counting: '입력은 캐시를 제외합니다. 실패·중단도 집계하며, 사용량이 없으면 입력은 추정치, 출력은 0으로 기록합니다.'
       byProvider: 제공자별(최근 24시간)
       providerLine: '{provider}: 호출 {calls}, 입력 {input}, 출력 {output}, 캐시 {cache}'
       none: 최근 24시간 동안 외부 AI 모델을 부르지 않았습니다.
@@ -498,13 +498,13 @@ options:
     sideReport: 보고서
     make: 문장으로 만들기
     making: 만드는 중…
-    hint: 문장에서 저자·연도·제목 같은 말과 순서·괄호를 읽어 저장하지 않은 초안으로 엽니다. 읽지 못한 문장은 AI가 돕습니다. 견본 미리보기를 보고 저장하세요.
-    hintNoModel: 문장에서 저자·연도·제목 같은 말과 순서·괄호를 읽어 저장하지 않은 초안으로 엽니다(AI 없이). 견본 미리보기를 보고 저장하세요.
+    hint: '미리보기에서 확인한 뒤 저장하세요. 문장을 해석하기 어려울 때만 AI를 씁니다.'
+    hintNoModel: 'AI 없이 초안을 만듭니다. 미리보기에서 확인한 뒤 저장하세요.'
     notFound: 문장에서 양식에 넣을 항목(저자·연도·제목 등)을 찾지 못했습니다.
     opened: 초안을 열었습니다. 견본 미리보기를 확인한 뒤 저장하세요.
   learned:
     title: 학습한 사이트
-    hint: 팝업의 "이 사이트 학습"으로 만든 읽기 규칙입니다. 이 규칙은 AI 없이 돌며, 페이지에서 읽지 못한 칸만 채웁니다. 새 사이트는 그 사이트의 논문 페이지에서 팝업으로 학습하세요.
+    hint: 저장한 규칙이 AI 없이 빈칸을 채웁니다. 새 규칙은 논문 페이지의 팝업에서 추가하세요.
     empty: 학습한 사이트가 없습니다.
     edit: 고치기
     delete: 지우기
@@ -516,17 +516,17 @@ options:
     failed: 저장하지 못했습니다.
     notJson: JSON 형식이 아닙니다.
   general:
-    onOff: 켜기·끄기
+    onOff: '자동 이름 변경'
     filename: 파일 이름
     maxLength: 파일 이름 최대 길이(글자)
     lengthError: '{min}~{max} 사이의 정수로 적어 주세요.'
-    lengthHint: 논문과 보고서에 함께 씁니다. macOS·리눅스에서는 한글이 길면 이보다 먼저 잘릴 수 있습니다(255바이트).
+    lengthHint: 'macOS와 Linux에서는 255바이트 제한으로 더 짧아질 수 있습니다.'
     folder: 논문 저장 폴더(다운로드 폴더 안)
     folderPlaceholder: '예: 논문/{year}'
-    folderHint: 비우면 다운로드 폴더에 바로 저장합니다. {year}는 발행 연도로 바뀝니다(모르면 그 조각은 빠집니다).
+    folderHint: '비우면 다운로드 폴더에 저장합니다. {year}는 발행 연도로 바뀌며, 연도가 없으면 생략합니다.'
     enrich: 서지 보강
     crossref: DOI가 있는 논문은 Crossref에서 빠진 서지를 채우기
-    crossrefHint: 켜면 논문의 DOI가 api.crossref.org로 전송됩니다(쿠키 없이). 페이지에서 읽은 값은 바꾸지 않고 빈 칸만 채웁니다.
+    crossrefHint: '쿠키 없이 DOI만 api.crossref.org로 보냅니다. 빈칸만 채웁니다.'
     theme: 화면 테마
     themeSystem: 시스템 설정 따르기
     themeLight: 밝게
@@ -535,7 +535,7 @@ options:
     aiChecking: 확인하는 중…
     aiNoApi: 이 크롬에서는 내장 AI 모델을 쓸 수 없습니다(크롬 138 이상이 필요합니다).
     aiUnavailable: 이 기기에서는 내장 AI 모델을 쓸 수 없습니다.
-    aiRecommended: 대부분의 서지 추출에는 크롬 내장 모델을 권장합니다. API 키 없이 이 기기에서 처리합니다. 먼저 써 보고 결과가 만족스럽지 않거나 이 기기에서 사용할 수 없을 때만 외부 AI 연결을 고려하세요.
+    aiRecommended: '대부분의 논문에는 내장 모델을 권장합니다. 키 없이 이 기기에서 처리합니다. 결과가 부족하거나 지원되지 않을 때 외부 모델을 연결하세요.'
     aiFallback: 먼저 크롬을 업데이트하고 기기의 여유 공간을 확인하세요. 그래도 내장 모델을 쓸 수 없으면 아래에서 외부 AI를 연결할 수 있습니다.
     aiCheckFailed: 내장 모델 상태를 확인하지 못했습니다. 잠시 후 AI 탭을 다시 열어 주세요.
     aiOpenSettings: AI 설정 열기
@@ -571,7 +571,7 @@ options:
     discard: 버리고 이동
     keepEditing: 계속 고치기
     name: 이름
-    builtinReadonly: 기본 양식(고칠 수 없음)
+    builtinReadonly: '읽기 전용'
     itemType: 자료 유형
     typeDefault: 기본
     typeThesis: 학위논문
@@ -585,9 +585,9 @@ options:
     save: 저장
     revert: 되돌리기
     copyName: '{name} 사본'
-    duplicate: 복제해서 고치기
-    inUsePaper: 논문에 쓰는 중
-    inUseReport: 보고서에 쓰는 중
+    duplicate: '복사해서 편집'
+    inUsePaper: '논문에 사용 중'
+    inUseReport: '보고서에 사용 중'
     usePaper: 논문에 쓰기
     useReport: 보고서에 쓰기
     confirmDelete: 정말 지울까요?
@@ -675,7 +675,7 @@ llm:
     noPermission: 외부 AI 접근 권한이 없습니다. 설정 → AI → 키 보관소에서 ‘접근 다시 허용’을 누르세요.
     emptyResponse: 호환 서버의 최종 답변이 비어 있습니다. 설정 → AI에서 ‘추론 끄기’를 켜거나 끈 뒤 ‘저장하고 연결’을 누르고 다시 시도하세요.
     connectionFailed: 외부 AI 서버에 연결할 수 없습니다. 네트워크 연결을 확인하세요. 직접 운영하는 서버라면 서버가 실행 중인지, 설정 → AI의 서버 주소와 포트가 맞는지 확인하세요.
-    authFailed: 외부 AI 인증에 실패했습니다. API 키가 만료되거나 폐기됐을 수 있습니다. 키와 사용 권한을 확인하고, 새 키가 필요하면 설정 → AI에서 새 키를 입력한 뒤 ‘저장하고 연결’을 누르세요.
+    authFailed: 외부 AI 인증에 실패했습니다. API 키가 만료되거나 폐기됐을 수 있습니다. 설정 → AI에서 키와 권한을 확인하고 ‘저장하고 연결’을 누르세요.
     rateLimited: 외부 AI 모델의 사용 한도에 걸렸습니다. 잠시 뒤 다시 시도해 주세요.
     quota: 이 확장에 정한 외부 AI 모델 사용 한도에 닿아 보내지 않았습니다. 언제 다시 쓸 수 있는지와 한도는 설정의 AI 탭에서 볼 수 있습니다.
     timeout: 외부 AI 모델이 제때 답하지 않았습니다. 다시 시도해 주세요.

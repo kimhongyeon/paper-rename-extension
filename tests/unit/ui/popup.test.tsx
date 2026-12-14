@@ -183,7 +183,7 @@ describe('논문 화면', () => {
       })),
     });
     renderPaper(api);
-    expect(await screen.findByText(/논문 서지를 찾지 못했습니다/)).toBeTruthy();
+    expect(await screen.findByText(/서지를 찾지 못했습니다/)).toBeTruthy();
     await userEvent.type(screen.getByLabelText('제목'), '직접 적은 제목');
     expect(output('인용문')).toContain('직접 적은 제목');
     expect(api.saveEdits).not.toHaveBeenCalled();
@@ -191,7 +191,7 @@ describe('논문 화면', () => {
 
   it('켜짐 스위치와 양식 고르기는 통합 설정을 바꾼다', async () => {
     const { onSettingsChange } = renderPaper(fakeApi());
-    await userEvent.click(screen.getByRole('switch', { name: '논문 PDF 이름 자동으로 바꾸기' }));
+    await userEvent.click(screen.getByRole('switch', { name: '논문 파일명 자동 변경' }));
     expect(onSettingsChange).toHaveBeenLastCalledWith({ ...DEFAULT_SETTINGS, enabled: { paper: false, report: true } });
     await userEvent.selectOptions(screen.getByLabelText('양식'), 'builtin:apa');
     expect(onSettingsChange).toHaveBeenLastCalledWith({
@@ -310,7 +310,7 @@ describe('보고서 화면', () => {
 
   it('보고서 페이지가 아니면 안내하고 복사 단추를 끈다', async () => {
     renderReport(fakeApi());
-    expect(await screen.findByText(/보고서 상세 페이지가 아닙니다/)).toBeTruthy();
+    expect(await screen.findByText(/국가유산 보고서 상세 페이지에서 열어 주세요/)).toBeTruthy();
     expect(within(screen.getByLabelText('인용문').parentElement as HTMLElement).getByRole('button')).toHaveProperty(
       'disabled',
       true,
@@ -319,7 +319,7 @@ describe('보고서 화면', () => {
 
   it('보고서 켜짐 스위치는 enabled.report만 바꾼다', async () => {
     const { onSettingsChange } = renderReport(fakeApi());
-    await userEvent.click(screen.getByRole('switch', { name: '보고서 PDF 이름 자동으로 바꾸기' }));
+    await userEvent.click(screen.getByRole('switch', { name: '보고서 파일명 자동 변경' }));
     expect(onSettingsChange).toHaveBeenLastCalledWith({ ...DEFAULT_SETTINGS, enabled: { paper: true, report: false } });
   });
 });
@@ -328,14 +328,14 @@ describe('팝업 전체', () => {
   it('통합 설정이 없으면 옛 키에서 먼저 만든다(꺼 둔 쪽을 켜지 않는다)', async () => {
     await storage.setItem('sync:paperRenameSettings', { enabled: false });
     render(<App api={fakeApi()} />);
-    const toggle = await screen.findByRole('switch', { name: '논문 PDF 이름 자동으로 바꾸기' });
+    const toggle = await screen.findByRole('switch', { name: '논문 파일명 자동 변경' });
     expect(toggle.getAttribute('aria-checked')).toBe('false');
     expect((await readSettings()).enabled).toEqual({ paper: false, report: true });
   });
 
   it('스위치를 누르면 통합 설정에 저장한다', async () => {
     render(<App api={fakeApi()} />);
-    await userEvent.click(await screen.findByRole('switch', { name: '논문 PDF 이름 자동으로 바꾸기' }));
+    await userEvent.click(await screen.findByRole('switch', { name: '논문 파일명 자동 변경' }));
     await waitFor(async () => expect((await readSettings()).enabled.paper).toBe(false));
   });
 

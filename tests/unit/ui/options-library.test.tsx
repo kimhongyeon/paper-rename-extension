@@ -65,7 +65,7 @@ describe('폴더 정리 탭(6.2)', () => {
     const api = fakeApi({}, { pick: vi.fn(() => new Promise<never>(() => {})) });
     render(<LibraryPanel api={api} />);
     expect(await screen.findByText('아직 고른 폴더가 없습니다.')).toBeTruthy();
-    expect(screen.getByText(/다운로드·문서·데스크톱·홈 폴더 자체는 크롬이 고르지 못하게 막습니다/)).toBeTruthy();
+    expect(screen.getByText(/다운로드·문서·데스크톱·홈 폴더 안에서 하위 폴더/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: '폴더 고르기' }));
     expect(api.pick).toHaveBeenCalledTimes(1);
     cleanup();
@@ -74,9 +74,7 @@ describe('폴더 정리 탭(6.2)', () => {
     await userEvent.click(await screen.findByRole('button', { name: '폴더 고르기' }));
     expect(await screen.findByText("'논문' 폴더를 연결했습니다.")).toBeTruthy();
     expect(screen.getByText('논문 — 지금은 쓸 수 있습니다.')).toBeTruthy();
-    expect(
-      screen.getByText(/다른 확장 화면보다 먼저 이 화면에서 권한을 다시 허용하면 '방문할 때마다 허용'을 고를 수 있고/),
-    ).toBeTruthy();
+    expect(screen.getByText(/이 화면부터 방문하세요.*방문할 때마다 허용/)).toBeTruthy();
   });
 
   it('선택 창을 닫으면(취소) 아무 말도 하지 않고, 지원하지 않거나 실패하면 이유를 보인다', async () => {
@@ -111,7 +109,7 @@ describe('폴더 정리 탭(6.2)', () => {
     );
     render(<LibraryPanel api={pending} />);
     expect(await screen.findByText('논문 — 권한을 다시 허용해야 합니다.')).toBeTruthy();
-    expect(screen.getByText(/'방문할 때마다 허용'이 보이면 그것을 고르세요/)).toBeTruthy();
+    expect(screen.getByText(/방문할 때마다 허용’을 선택하면 다음부터 묻지 않습니다/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: '권한 다시 허용' }));
     expect(pending.request).toHaveBeenCalledWith(HANDLE);
     cleanup();

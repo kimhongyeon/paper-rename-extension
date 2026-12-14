@@ -118,7 +118,7 @@ async function main() {
     check(s.theme === 'light' || s.theme === 'dark', `테마가 정해져 있다 (${s.theme})`);
     // 이 하네스에서는 팝업이 탭으로 열려 현재 탭이 확장 페이지라 서지가 없다(직접 입력 안내).
     check(
-      s.text.includes('다운로드 이름') && s.text.includes('인용문') && s.text.includes('논문 서지를 찾지 못했습니다'),
+      s.text.includes('다운로드 이름') && s.text.includes('인용문') && s.text.includes('서지를 찾지 못했습니다'),
       '논문 화면: 서지 칸·다운로드 이름·인용문과 직접 입력 안내가 보인다',
     );
     await b.evalPage(
@@ -181,7 +181,7 @@ async function main() {
     s = await state();
     check(s.selected.join() === '보고서', `보고서 탭으로 바뀐다 (${s.selected})`);
     check(s.width === 400, `보고서 탭도 폭 400px (${s.width})`);
-    check(s.text.includes('보고서 상세 페이지가 아닙니다'), '보고서 화면: 보고서 페이지가 아니라는 안내');
+    check(s.text.includes('국가유산 보고서 상세 페이지에서 열어 주세요'), '보고서 화면: 보고서 페이지가 아니라는 안내');
     await shootBoth(popup, 'popup-report');
 
     // 2.10(PLAN.md S8.3): 사이트 탭. 현재 탭이 확장 페이지라 "쓸 수 없음" 상태다.
@@ -207,7 +207,7 @@ async function main() {
     await b.goto(options, `chrome-extension://${extId}/options.html`);
     await sleep(1500);
     const title = await b.evalPage(options, 'document.title');
-    check(title === '논문·보고서 PDF 인용식 파일명 설정', `옵션 페이지가 열린다 (${title})`);
+    check(title === 'PDF 파일명 설정', `옵션 페이지가 열린다 (${title})`);
     // 3.11: React 옵션 페이지. 양식·일반·사이트 세 탭.
     const optionTabs = () =>
       b
@@ -986,7 +986,7 @@ async function checkEnglish(check: (ok: unknown, message: string) => void) {
     await b.goto(page, `chrome-extension://${extId}/options.html`);
     await sleep(1500);
     const optionsTitle = await b.evalPage(page, 'document.title');
-    check(optionsTitle === 'Citation-Style PDF Names Settings', `영어 설정 화면 제목 (${optionsTitle})`);
+    check(optionsTitle === 'PDF filename settings', `영어 설정 화면 제목 (${optionsTitle})`);
     texts.push(await textOf());
     for (const tab of ['General', 'AI', 'Sites']) {
       await clickTab(tab);

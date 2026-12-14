@@ -75,7 +75,7 @@ describe('팝업 사이트 탭: 학교 프록시 주소', () => {
 
   it('프록시가 아닌 미등록 사이트는 예전과 같다(사이트 허용이 먼저)', async () => {
     render(<SitePanel tab={{ id: 5, url: 'https://journal.example.org/article/1' }} />);
-    expect(await screen.findByText(/지원 목록에 없는 사이트입니다/)).toBeTruthy();
+    expect(await screen.findByText(/허용하면 논문 파일명이 자동으로 바뀝니다/)).toBeTruthy();
     expect(screen.getAllByRole('button')[0]?.textContent).toBe('이 사이트에서 자동으로 이름 바꾸기');
   });
 });

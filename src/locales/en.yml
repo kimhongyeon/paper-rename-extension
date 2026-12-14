@@ -1,7 +1,7 @@
 # UI strings (English). Keys must match ko.yml. The English name is provisional, like the Korean one (PLAN.md D2).
 extName: Citation-Style PDF Names for Papers and Reports
 extDescription: Saves academic paper and Korean heritage report PDFs under citation-style file names.
-optionsTitle: Citation-Style PDF Names Settings
+optionsTitle: 'PDF filename settings'
 uiLanguage: en
 actionOff: off
 
@@ -22,6 +22,7 @@ common:
   nameWord: Name
 
 popup:
+  title: PDF filenames
   autoFix:
     permission: Auto-fix after download is on, but it can't fix files because the picked folder has no permission. Please allow folder access again.
     skipped: '{count} downloads skipped for lack of permission'
@@ -40,7 +41,7 @@ popup:
   paper:
     aiEstimate: Estimate with AI
     aiEstimating: Estimating…
-    aiHint: The title or authors couldn't be read from the page. AI will estimate them from the page text and fill only the empty fields (the first run can take about 30 seconds).
+    aiHint: 'Fill missing details with AI. The first run may take 30 seconds.'
     aiDone: AI filled the empty fields. Please check that they are right.
     aiNothing: AI found nothing to fill in the empty fields.
     aiNoText: This page's text can't be read.
@@ -51,7 +52,7 @@ popup:
     unlockEstimate: Unlock and use external AI
     useBuiltin: Continue with built-in model
     aiRetryExternal: Retry with external model
-    aiRetryExternalHint: 'The "AI estimate" fields were filled by the built-in model on this device. You can refill them with the connected external model (the page text is sent out).'
+    aiRetryExternalHint: 'Retrying sends the page text to your external model.'
     saveEditsFailed: Could not save your edits
     revertLabel: 'Restore original {field}'
     revert: Restore
@@ -59,12 +60,12 @@ popup:
     switchLabel: Rename paper PDFs automatically
     switchOff: Off. You can still check and copy the citation.
     reading: Reading the citation…
-    notFound: No paper citation was found on this page. If you fill it in yourself, you can make a citation and BibTeX/RIS (it is not used for download names on this page).
+    notFound: 'No details found. Manual entries apply only to citations, BibTeX and RIS.'
     fieldsLabel: Citation
     copyBibtex: Copy BibTeX
     copyRis: Copy RIS
     saveBib: Save .bib
-    thesisHint: If the PDF opens in a university dCollection window, allow that site and reopen this popup. Keep the PDF window open.
+    thesisHint: 'Keep the dCollection window open. Allow the university site, then reopen this popup.'
     openSites: Open site settings
     savePdf: Download PDF with this name
     pdfStarted: PDF download started.
@@ -85,8 +86,8 @@ popup:
     relearn: Learn again
     learning: Learning…
     forget: Forget learned rules
-    hint: AI finds where this page shows the title, authors and other citation details and makes reading rules for this site. Saved rules then work without AI on this site's other paper pages.
-    learnedHint: This site is read with learned rules. If values are wrong, learn again or forget the rules (you can also edit them in Options).
+    hint: 'AI locates the title and authors. Save the rule to read future pages without AI.'
+    learnedHint: 'Using a saved rule. If the details are wrong, retrain or delete it.'
     allowFirst: To learn this site, first allow it on the Site tab.
     previewTitle: Values these rules read on this page
     previewHint: Save if the values are right. The same places are read on other paper pages.
@@ -113,21 +114,21 @@ popup:
     switchLabel: Rename report PDFs automatically
     switchOff: Off. Pages and downloads are left alone.
     reading: Reading the report…
-    notReport: This is not a report detail page. Open it on a Korean heritage report page to see the details and citation.
+    notReport: 'Open this tab on a heritage report page.'
   site:
     kindSite: site
     kindProxy: school proxy
     checking: Checking…
     currentTab: Current tab
     unsupported: This is not a web page, so it can't be used in this tab.
-    registered: This site is supported by default. Automatic renaming requires both the site switch and the corresponding paper or report switch.
+    registered: 'Supported site. Enable renaming for the document type as well.'
     autoSite: 'Auto-rename on {domain}'
     defaults: Manage built-in sites
     allowedHere: 'You allowed this {kind} ({origin}). Downloads are renamed automatically.'
     removeAllow: Remove permission
     otherDevice: 'You allowed this {kind} on another device. Allow it on this device too for it to work.'
     allowOnDevice: Allow on this device
-    notAllowed: This site is not on the supported list. Allow it to rename papers downloaded from it automatically. Even without allowing it, you can check and copy the citation in the Paper tab.
+    notAllowed: 'Allow this site to rename papers automatically. You can view and copy details without permission.'
     allowSite: Rename automatically on this site
     allowProxyHost: 'Allow as a school proxy ({domain} only)'
     allowProxy: 'Allow as a school proxy (all of {domain})'
@@ -139,7 +140,7 @@ popup:
     badSiteAddress: Enter a web address (https://…). Addresses with a port can't be allowed.
     badProxyAddress: Enter a school proxy address (e.g. www-riss-kr.openlib.example.ac.kr). Domains that are too broad can't be allowed.
     addTitle: Allow a site
-    addHelp: To rename papers downloaded from academic sites or school proxies that are not on the supported list, enter the address and allow it. The browser will ask for permission.
+    addHelp: 'Enter a site or campus proxy address and allow access in Chrome.'
     address: Address
     allowOnlySite: Allow this site only
     allowAsProxy: Allow as a school proxy (all subaddresses)
@@ -189,18 +190,17 @@ options:
   tabSites: Sites
   tabAi: AI
   tabLibrary: Folder
-  intro: Choose or create formats for download names, and set automatic renaming and allowed sites.
   library:
     folderTitle: Folder to organize
-    intro: Pick the folder where your PDFs are. The extension reads, renames and sorts files only inside that folder and never looks at other folders.
-    pickHint: "Chrome doesn't let you pick the Downloads, Documents, Desktop or home folder itself. Pick a folder inside it (for example, a 'Papers' folder in Downloads)."
+    intro: 'Only PDFs in the selected folder and its subfolders are processed.'
+    pickHint: 'Choose a subfolder inside Downloads, Documents, Desktop or Home.'
     statusNone: No folder picked yet.
     statusPersistent: '{name} — access stays after you reopen the browser.'
     statusSession: '{name} — available now.'
     statusNeedsPermission: '{name} — allow access again.'
     statusUnusable: "{name} — this folder can't be used (moved, deleted or access denied). Pick it again."
-    sessionHint: "Access may end when all extension pages are closed. After you reopen the browser, allow access again here before opening other extension pages such as the popup; you can then choose 'Allow on every visit' to keep it (checked the next time the browser starts)."
-    everyVisitHint: "If the prompt offers 'Allow on every visit', choose it so you won't be asked again. If it only offers 'Allow', access lasts for this session. After you reopen the browser, allow access again here before opening other extension pages to get that choice."
+    sessionHint: 'For ongoing access, restart Chrome, open this screen first and choose “Allow on every visit”.'
+    everyVisitHint: 'Choose “Allow on every visit” for ongoing access. If you only see “Allow”, restart Chrome and open this screen first.'
     pick: Pick a folder
     pickOther: Pick another folder
     request: Allow access again
@@ -213,11 +213,11 @@ options:
     pickFailed: Couldn't connect the folder.
     autoFix:
       title: Fix names after download
-      intro: "When on, PDFs downloaded from registered or allowed sites whose bibliographic data wasn't found (so they kept their original name) are saved under their original name in the General tab's save folder ({folder}). When the download finishes, the extension finds the bibliographic data in the chosen folder and renames the file. Nothing is deleted or overwritten. Files aren't moved into year or topic folders."
+      intro: 'Rename PDFs that kept their original names after download from supported sites in {folder}. Files stay in place and are never overwritten.'
       noticeCrossref: If the PDF has a DOI, only the DOI is sent to api.crossref.org (Crossref is on in the General tab).
-      noticeNoCrossref: Crossref is off in the General tab, so it isn't used.
-      noticeBuiltin: "If no data is found, this device's built-in AI model reads the text of the first two pages. If it supports images, it also reads the first page of scans."
-      noticeExternal: 'If you prefer an external model or the built-in model is unavailable, the text of the first two pages (for scans, an image of the first page) is sent to {provider} ("Automatically fill paper pages whose title or authors couldn''t be read, using the external AI model" in the AI tab is on; usage limits apply).'
+      noticeNoCrossref: 'Crossref is off.'
+      noticeBuiltin: 'Built-in AI reads the first two pages, or the first scanned page if images are supported.'
+      noticeExternal: “Fill missing titles and authors with external AI” is on. If external AI is preferred or Chrome cannot handle the file, {provider} receives two pages of text or the first scanned image. Usage limits apply.
       downloadList: 'After renaming, Chrome''s download list shows the item as "Deleted" (file missing). The file is in the chosen folder under its new name.'
       toggle: Fix names after download
       notReady:
@@ -242,9 +242,9 @@ options:
       saveFailed: "Couldn't save."
     rename:
       title: Rename
-      intro: 'Finds the bibliography of PDFs in the folder and its subfolders (up to 4 levels) and names them with the same template as downloads. If there are year or document-type folders (such as 2024 or Papers), it suggests moving files into the matching one. Nothing is deleted or overwritten.'
-      noticeBuiltin: 'Analyzing sends only the DOI of files that have one to api.crossref.org to get the bibliography (if you allow it). For files without one, the built-in AI model on this device reads the text of the first two pages. If it supports images, it also reads the first page of scans.'
-      noticeExternal: 'Analyzing sends only the DOI of files that have one to api.crossref.org to get the bibliography (if you allow it). If you prefer an external model or the built-in model is unavailable, the text of the first two pages, or the first-page image of scanned PDFs, is sent to the external AI model ({provider}).'
+      intro: 'Preview names and destinations up to four folders deep. Files are never deleted or overwritten.'
+      noticeBuiltin: 'With permission, only DOIs go to api.crossref.org. Built-in AI reads the first two pages of text or the first scanned page if supported.'
+      noticeExternal: 'With permission, only DOIs go to api.crossref.org. If external AI is preferred or built-in AI is unavailable, {provider} receives the first two pages of text or the first scanned page.'
       provider:
         openai: OpenAI
         anthropic: Anthropic
@@ -263,10 +263,10 @@ options:
       askConsent: '{count} files have a DOI. Send the DOI to api.crossref.org to get the bibliography (title, authors, journal, year)? This applies to this analysis only. To always use it, turn on Crossref in the General tab.'
       allowCrossref: Use Crossref
       denyCrossref: "Don't use"
-      askUnlock: "The external AI model's key vault is locked, so {count} files couldn't be read. Enter the lock password to analyze only those files again."
+      askUnlock: 'Unlock to retry just the {count} skipped files.'
       unlock: Unlock and analyze again
       unlockFailed: "Couldn't unlock. Check the password."
-      askQuota: '{count} files were not sent because the external AI model usage limit was reached (files found by DOI were still named).'
+      askQuota: 'Usage limit reached. {count} files were not sent.'
       quotaNow: "You can use it again now. Press 'Find and analyze again'."
       quotaSettings: See and change the limits in the AI tab of the settings.
       askExternal: "{count} files need an external AI model (images or text the built-in model cannot read). Connect an external model in the AI tab, then come back here and press 'Find and analyze again' (files already analyzed aren't read again)."
@@ -280,7 +280,7 @@ options:
       folderStay: Keep here
       folderRoot: (chosen folder)
       folderNew: 'New folder {path}'
-      createFolders: 'Create a year folder if the matching one is missing (only where year folders are already used; this analysis only)'
+      createFolders: 'Create missing year folders this time, only where year folders exist'
       suggestTopic: 'Suggested: {path} (not selected because the file is in a topic folder)'
       suggestTopicAi: 'Topic folder suggested (AI): {path} — {reason} (not selected)'
       suggestTopicAiNoReason: 'Topic folder suggested (AI): {path} (not selected)'
@@ -376,10 +376,10 @@ options:
   ai:
     externalSettings: External AI settings (optional)
     preferExternal: Prefer external model
-    priorityExternal: Uses your connected external model first. Charges may apply. If it is locked or disconnected, Chrome’s model is used. Automatic submissions also require the separate automatic enrichment setting.
-    priority: Chrome’s built-in model runs first. A connected external model is used only for an explicit external retry or when the built-in model cannot handle the task. The built-in model also reads scans if it supports image input.
+    priorityExternal: 'External AI runs first and may incur charges. Chrome takes over if locked or disconnected. Automatic sharing is a separate setting.'
+    priority: 'Chrome reads scans when supported. External AI runs only on request or when built-in AI cannot handle the task.'
     externalTitle: Connect an external AI model
-    dedicatedKey: External providers process the document content you send and may charge for requests. Use a separate API key for this extension and set usage limits with the provider.
+    dedicatedKey: 'Your provider processes the content and may charge you. Use a dedicated key with a spending limit.'
     provider: Provider
     providerNone: Don't use
     providerOpenai: OpenAI
@@ -401,20 +401,20 @@ options:
     passwordHint: "{min} characters or more, with a lowercase letter, an uppercase letter, a digit and a symbol. It can't be recovered; if you forget it, reset the vault and enter the keys again."
     connect: Save and connect
     test: Test connection
-    testHint: The test sends one very short request (the provider may charge a little).
+    testHint: 'Sends one short request. Charges may apply.'
     testOk: Connected.
     connected: Saved the connection settings.
     removeKey: Remove key
     keyRemoved: Removed the key.
     permissionTitle: Allow external AI access
     unlockTitle: Unlock the key vault
-    accessHint: 'Allow Chrome to access {origin} to use external AI. Your saved API key will be used.'
+    accessHint: 'Allow access to {origin} in Chrome to use your saved key.'
     grantContinue: Allow access and continue
-    permissionMissing: 'Chrome no longer allows access to {origin}. Restore access without re-entering your saved key.'
+    permissionMissing: 'Allow access to {origin} again. Your key is already saved.'
     restorePermission: Restore access
     permissionRestored: Access to the provider has been restored.
     lockRecommendation: Set auto-lock to 5 minutes.
-    vaultSafety: Your API key is stored encrypted on this device. While the vault is unlocked, Chrome holds the decrypted key in memory. A compromised device could expose it. Choose “Lock now” when you finish.
+    vaultSafety: 'Keys are encrypted on this device. While unlocked, keys may be exposed in Chrome memory. Lock after use.'
     vaultTitle: Key vault
     unlocked: Unlocked.
     locked: Locked. Unlock to use external AI models.
@@ -437,7 +437,7 @@ options:
     resetDone: Reset the vault.
     cancel: Cancel
     autoTitle: Automatic runs
-    autoEnrich: Automatically fill paper pages whose title or authors couldn't be read, using the external AI model
+    autoEnrich: Fill missing titles and authors with external AI
     autoEnrichHint: 'Off by default (it costs money when on). Automatic runs are limited to {external} external and {builtin} built-in runs per hour.'
     sendTitle: What is sent to the external AI model
     sendExtract: 'Estimate with AI: the start of the page text (up to {chars} characters) and the address'
@@ -448,7 +448,7 @@ options:
     sendAuto: Automatic runs send to the external model only when automatic filling is on. Otherwise only the built-in model on this device is used.
     usage:
       title: External AI usage limits
-      intro: External AI model calls are limited by what was used in the last hour and the last 24 hours (all external providers together). If any limit is reached, nothing is sent, and it does not switch to the built-in model on its own. These limits are separate from your provider's.
+      intro: 'Limits cover all external providers together. Reaching one stops requests without switching to built-in AI. Provider limits still apply.'
       metric: Item
       used: '{used} used'
       limitLabel: '{window} {metric} limit'
@@ -459,8 +459,8 @@ options:
       retention: Keep usage log (days)
       save: Save limits
       saved: Limits saved.
-      tokenNotice: Input and output token counts are approximate. Providers may count tokens and cached input differently. Check your provider’s usage dashboard for exact counts and billing details.
-      counting: Input excludes cached tokens. Failed and canceled calls count toward the limit. When the provider reports no usage, we estimate input and record zero output.
+      tokenNotice: 'Token counts are approximate. Check your provider’s usage dashboard for exact counts and charges.'
+      counting: 'Input excludes cache. Failed and cancelled calls count. Missing usage is recorded as estimated input and zero output.'
       byProvider: By provider (last 24 hours)
       providerLine: '{provider}: {calls} calls, input {input}, output {output}, cache {cache}'
       none: No external AI model calls in the last 24 hours.
@@ -490,13 +490,13 @@ options:
     sideReport: Reports
     make: Make from sentence
     making: Making…
-    hint: Reads words like author, year and title, their order and brackets from the sentence and opens an unsaved draft. AI helps with sentences it can't read. Check the sample preview, then save.
-    hintNoModel: Reads words like author, year and title, their order and brackets from the sentence and opens an unsaved draft (without AI). Check the sample preview, then save.
+    hint: 'Review the draft before saving. AI helps only when the format is unclear.'
+    hintNoModel: 'Review the draft before saving. No AI is used.'
     notFound: Couldn't find any fields (author, year, title …) in the sentence.
     opened: Opened a draft. Check the sample preview, then save.
   learned:
     title: Learned sites
-    hint: Reading rules made with "Learn this site" in the popup. They run without AI and fill only the fields the page didn't give. To add a site, learn it from the popup on one of its paper pages.
+    hint: Saved rules fill gaps without AI. Add rules from the popup on a paper page.
     empty: No learned sites.
     edit: Edit
     delete: Delete
@@ -508,17 +508,17 @@ options:
     failed: Could not save.
     notJson: This is not valid JSON.
   general:
-    onOff: On/off
+    onOff: 'Automatic renaming'
     filename: File names
     maxLength: Maximum file name length (characters)
     lengthError: 'Enter a whole number from {min} to {max}.'
-    lengthHint: Used for both papers and reports. On macOS and Linux, long Korean names may be cut sooner (255 bytes).
+    lengthHint: 'macOS and Linux may shorten names to fit 255 bytes.'
     folder: Folder for papers (inside the download folder)
     folderPlaceholder: 'e.g. Papers/{year}'
-    folderHint: Leave empty to save directly in the download folder. {year} becomes the publication year (left out when unknown).
+    folderHint: 'Leave blank for Downloads. {year} uses the publication year if known.'
     enrich: Citation details
     crossref: Fill in missing details from Crossref for papers with a DOI
-    crossrefHint: When on, the paper's DOI is sent to api.crossref.org (without cookies). Values read from the page are kept; only empty fields are filled.
+    crossrefHint: 'Only the DOI goes to api.crossref.org, without cookies. Only missing fields are filled.'
     theme: Theme
     themeSystem: Follow system setting
     themeLight: Light
@@ -527,7 +527,7 @@ options:
     aiChecking: Checking…
     aiNoApi: This version of Chrome can't use the built-in AI model (Chrome 138 or later is required).
     aiUnavailable: The built-in AI model is unavailable on this device.
-    aiRecommended: We recommend Chrome’s built-in model for most bibliography tasks. It runs on this device without an API key. Try it first. Consider an external model only if the results fall short or this device cannot run the built-in model.
+    aiRecommended: 'Try Chrome’s built-in model first. It runs locally without a key. Connect an external model if needed or if your device is unsupported.'
     aiFallback: Update Chrome and check your available disk space first. If the built-in model is still unavailable, you can connect an external model below.
     aiCheckFailed: Could not check the built-in model. Reopen the AI tab in a moment.
     aiOpenSettings: Open AI settings
@@ -563,7 +563,7 @@ options:
     discard: Discard and leave
     keepEditing: Keep editing
     name: Name
-    builtinReadonly: Built-in format (read-only)
+    builtinReadonly: 'Read only'
     itemType: Item type
     typeDefault: Default
     typeThesis: Thesis
@@ -577,9 +577,9 @@ options:
     save: Save
     revert: Revert
     copyName: '{name} copy'
-    duplicate: Duplicate and edit
-    inUsePaper: In use for papers
-    inUseReport: In use for reports
+    duplicate: 'Edit a copy'
+    inUsePaper: 'Used for papers'
+    inUseReport: 'Used for reports'
     usePaper: Use for papers
     useReport: Use for reports
     confirmDelete: Delete this format?
@@ -665,7 +665,7 @@ llm:
     noPermission: Provider access is missing. In Settings → AI → Key vault, choose “Restore access”.
     emptyResponse: The compatible server returned an empty answer. In Settings → AI, toggle “Disable reasoning”, select “Save and connect”, and try again.
     connectionFailed: Could not connect to the external AI server. Check your network connection. If you run the server, make sure it is running and verify the address and port in Settings → AI.
-    authFailed: External AI authentication failed. Your API key may have expired or been revoked. Check the key and its permissions. If you need a replacement, enter the new key in Settings → AI and select “Save and connect”.
+    authFailed: Authentication failed. Your API key may have expired or been revoked. Check the key and permissions in Settings → AI, then save and connect.
     rateLimited: The external AI model's usage limit was reached. Try again shortly.
     quota: 'Not sent: the external AI model usage limit set in this extension was reached. See when you can use it again, and the limits, in the AI tab of the settings.'
     timeout: The external AI model didn't answer in time. Try again.

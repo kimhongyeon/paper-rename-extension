@@ -301,8 +301,8 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
     const source = sourceOf(field);
     const id = `paper-field-${field}`;
     return (
-      <div key={field} className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <div className="flex items-center gap-1.5">
+      <div key={field} className="paper-entry min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-x-1.5">
           <label htmlFor={id} className="text-xs font-medium text-text">
             {paperFieldLabel(field)}
           </label>
@@ -352,40 +352,6 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
           <ModelDownloadLink reason={providerError} />
         </Notice>
       ) : null}
-      {missingIdentity && !unlockPrompt ? (
-        <div className="flex flex-col gap-2 rounded-xl bg-primary-soft p-3">
-          <div>
-            <Button
-              variant="primary"
-              className="w-full"
-              onClick={() => void startEstimate()}
-              disabled={estimating || llm === null || (!llm.available && !llm.externalLocked && !llm.missingOrigin)}
-            >
-              {estimating ? t('popup.paper.aiEstimating') : t('popup.paper.aiEstimate')}
-            </Button>
-          </div>
-          {llm && !llm.available && !llm.externalLocked && !llm.missingOrigin ? (
-            <>
-              <p className="text-xs text-text-muted">{llmReasonMessage(llm.reason ?? 'not-configured')}</p>
-              <ModelDownloadLink reason={llm.reason} />
-            </>
-          ) : (
-            <p className="text-xs text-text-muted">{t('popup.paper.aiHint')}</p>
-          )}
-        </div>
-      ) : null}
-
-      {builtinEstimate && !unlockPrompt && (llm?.externalAvailable || llm?.externalLocked || llm?.missingOrigin) ? (
-        <div className="flex flex-col gap-2 rounded-xl bg-primary-soft p-3">
-          <div>
-            <Button variant="primary" className="w-full" onClick={() => void startEstimate(true)} disabled={estimating}>
-              {estimating ? t('popup.paper.aiEstimating') : t('popup.paper.aiRetryExternal')}
-            </Button>
-          </div>
-          <p className="text-xs text-text-muted">{t('popup.paper.aiRetryExternalHint')}</p>
-        </div>
-      ) : null}
-
       {unlockPrompt ? (
         <AccessDialog origin={llm?.missingOrigin} busy={estimating} onCancel={() => setUnlockPrompt(null)}>
           <form
@@ -457,7 +423,6 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
       ) : null}
 
       <div className="popup-controls flex flex-col gap-2.5">
-        {' '}
         <Switch
           label={t('popup.paper.switchLabel')}
           checked={settings.enabled.paper}
@@ -476,8 +441,42 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
       {info === null ? (
         <p className="text-sm text-text-muted">{t('popup.paper.reading')}</p>
       ) : info.academic ? null : (
-        <Notice tone="warn">{t('popup.paper.notFound')}</Notice>
+        <p className="text-xs leading-relaxed text-text-muted">{t('popup.paper.notFound')}</p>
       )}
+
+      {missingIdentity && !unlockPrompt ? (
+        <div className="estimate-tools">
+          <div>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => void startEstimate()}
+              disabled={estimating || llm === null || (!llm.available && !llm.externalLocked && !llm.missingOrigin)}
+            >
+              {estimating ? t('popup.paper.aiEstimating') : t('popup.paper.aiEstimate')}
+            </Button>
+          </div>
+          {llm && !llm.available && !llm.externalLocked && !llm.missingOrigin ? (
+            <>
+              <p className="text-xs text-text-muted">{llmReasonMessage(llm.reason ?? 'not-configured')}</p>
+              <ModelDownloadLink reason={llm.reason} />
+            </>
+          ) : (
+            <p className="text-xs text-text-muted">{t('popup.paper.aiHint')}</p>
+          )}
+        </div>
+      ) : null}
+
+      {builtinEstimate && !unlockPrompt && (llm?.externalAvailable || llm?.externalLocked || llm?.missingOrigin) ? (
+        <div className="estimate-tools">
+          <div>
+            <Button variant="secondary" size="sm" onClick={() => void startEstimate(true)} disabled={estimating}>
+              {estimating ? t('popup.paper.aiEstimating') : t('popup.paper.aiRetryExternal')}
+            </Button>
+          </div>
+          <p className="text-xs text-text-muted">{t('popup.paper.aiRetryExternalHint')}</p>
+        </div>
+      ) : null}
 
       {info?.academic && filenameOutput}
       {info?.academic && !info.pdfViewer && settings.enabled.paper && isRissThesis(tab.url) && api.openSites ? (

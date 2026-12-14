@@ -39,13 +39,11 @@ function Ready() {
       items={[
         {
           id: 'presets',
-          icon: 'presets',
           label: t('options.tabPresets'),
           panel: <PresetEditor settings={settings} onSettingsChange={change} />,
         },
         {
           id: 'general',
-          icon: 'general',
           label: t('options.tabGeneral'),
           // 다른 화면(팝업)에서 바뀐 값을 입력칸이 따라가게 값이 바뀌면 새로 그린다.
           panel: (
@@ -57,11 +55,10 @@ function Ready() {
           ),
         },
         // 5.10: 내장 모델·외부 모델 연결·키 보관소(일반 탭에 있던 내장 모델 칸을 옮겼다)
-        { id: 'ai', icon: 'ai', label: t('options.tabAi'), panel: <AiPanel /> },
-        { id: 'library', icon: 'library', label: t('options.tabLibrary'), panel: <LibraryPanel /> },
+        { id: 'ai', label: t('options.tabAi'), panel: <AiPanel /> },
+        { id: 'library', label: t('options.tabLibrary'), panel: <LibraryPanel /> },
         {
           id: 'sites',
-          icon: 'sites',
           label: t('options.tabSites'),
           // 5.5: 허용한 사이트 아래에 학습한 사이트(읽기 규칙)
           panel: (
@@ -90,11 +87,10 @@ export function OptionsApp() {
   }, []);
   return (
     <main className="options-shell mx-auto max-w-6xl px-4 pb-10 sm:px-7">
-      <header className="brand flex items-center gap-4">
-        <img src="/icons/icon-128.png" width="48" height="48" alt="" />
+      <header className="brand flex items-center gap-3">
+        <img src="/icons/icon-128.png" width="36" height="36" alt="" />
         <div>
           <h1 className="text-xl font-bold tracking-tight text-text sm:text-2xl">{t('optionsTitle')}</h1>
-          <p className="mt-1 text-sm text-text-muted">{t('options.intro')}</p>
         </div>
       </header>
       {ready ? <Ready /> : <p className="text-sm text-text-muted">{t('common.loading')}</p>}

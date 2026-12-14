@@ -1,11 +1,9 @@
 // 탭 (PLAN.md 9.5, 3.8). WAI-ARIA 탭 패턴: 방향키·Home·End로 옮기고, 선택한 탭만 Tab 순서에 든다.
-import { Icon, type IconName } from './Icon';
 import { useId, useRef, type KeyboardEvent, type ReactNode } from 'react';
 
 export interface TabItem {
   id: string;
   label: ReactNode;
-  icon?: IconName;
   panel: ReactNode;
 }
 
@@ -69,7 +67,6 @@ export function Tabs({ items, value, onChange, label }: TabsProps) {
               onClick={() => onChange(item.id)}
               className={`-mb-px border-b-2 px-3 py-1.5 text-sm focus-visible:outline-2 focus-visible:outline-focus ${selected ? 'border-primary font-medium text-primary' : 'border-transparent text-text-muted hover:text-text'}`}
             >
-              {item.icon && <Icon name={item.icon} />}
               {item.label}
             </button>
           );

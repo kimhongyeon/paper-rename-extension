@@ -73,7 +73,7 @@ describe('문장으로 만들기(5.6, D16: 문장 읽기가 먼저)', () => {
   it('모델이 없어도 단추는 켜져 있고, 문장에서 읽히면 초안을 연다', async () => {
     const api = fakeApi({ status: vi.fn(async () => ({ available: false, reason: 'needs-download' as const })) });
     renderEditor(api);
-    expect(await screen.findByText(/\(AI 없이\)/)).toBeTruthy();
+    expect(await screen.findByText(/AI 없이 초안을 만듭니다/)).toBeTruthy();
     await make('연도_제목');
     expect(((await screen.findByLabelText('이름')) as HTMLInputElement).value).toBe('연도_제목');
     expect(preview('일반 논문')).toBe('2025_「근대 문학의 매체성과 독자: 잡지 문화를 중심으로」.pdf');

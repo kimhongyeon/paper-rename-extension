@@ -1,6 +1,5 @@
 // 옵션 양식 화면의 "문장으로 만들기"(PLAN.md 11.6의 3, 5.6). 문장을 모델에 보내 토큰을 받고, 저장하지 않은 초안으로 연다.
 // 저장은 편집기의 "저장" 단추로만 한다(견본 미리보기를 본 뒤). D16: 문장 읽기가 먼저라 모델이 없어도 단추를 켠다.
-import { Icon } from '../components/Icon';
 import { useEffect, useId, useState } from 'react';
 import { browser } from 'wxt/browser';
 import type { LlmRunReason } from '../../core/llm/run-task';
@@ -99,10 +98,7 @@ export function NlPresetBox({
   const unavailable = status !== null && !status.available;
   return (
     <section className="surface-panel sentence-editor flex flex-col gap-3" aria-label={t('options.nlPreset.title')}>
-      <h2 className="flex items-center gap-2 text-base font-semibold text-text">
-        <Icon name="ai" />
-        {t('options.nlPreset.title')}
-      </h2>
+      <h2 className="flex items-center gap-2 text-base font-semibold text-text">{t('options.nlPreset.title')}</h2>
       <label htmlFor={id} className="sr-only">
         {t('options.nlPreset.label')}
       </label>
@@ -110,7 +106,7 @@ export function NlPresetBox({
         id={id}
         value={text}
         maxLength={NL_PRESET_TEXT_MAX}
-        rows={3}
+        rows={2}
         placeholder={t('options.nlPreset.placeholder')}
         onChange={(event) => setText(event.target.value)}
         className="rounded-md border border-border bg-surface-raised p-2 text-xs text-text"

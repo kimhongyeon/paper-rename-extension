@@ -94,7 +94,7 @@ describe('다운로드 후 자동 보정(6.9)', () => {
     await toggle();
     const notice = () => document.querySelector('[data-notice="autofix"]')?.textContent ?? '';
     expect(notice()).toContain('DOI만 api.crossref.org로');
-    expect(notice()).toContain('내장 AI 모델');
+    expect(notice()).toContain('내장 AI가 PDF 앞 두 쪽');
     cleanup();
     render(
       <AutoFixSection
@@ -104,7 +104,7 @@ describe('다운로드 후 자동 보정(6.9)', () => {
       />,
     );
     await toggle();
-    expect(notice()).toContain('Crossref는 일반 탭에서 꺼져');
+    expect(notice()).toContain('Crossref가 꺼져');
     expect(notice()).toMatch(/Anthropic.*로 보냅니다/);
   });
 

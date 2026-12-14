@@ -114,10 +114,10 @@ describe('화면 검사(en)', () => {
         .join(' ');
     texts.push(attributes());
     await userEvent.click(screen.getByRole('tab', { name: 'Report' }));
-    await screen.findByText(/not a report detail page/);
+    await screen.findByText(/on a heritage report page/);
     texts.push(visibleText(document.body), attributes());
     await userEvent.click(screen.getByRole('tab', { name: /^Site/ }));
-    await screen.findByText(/not on the supported list/);
+    await screen.findByText(/Allow this site to rename/);
     texts.push(visibleText(document.body), attributes());
     const hangul = texts
       .join('\n')
@@ -138,7 +138,7 @@ describe('화면 검사(en)', () => {
       return `${body.textContent ?? ''}\n${attrs}`;
     };
     const texts = [screenText()];
-    await userEvent.click(screen.getByRole('button', { name: 'Duplicate and edit' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Edit a copy' }));
     texts.push(screenText());
     await userEvent.click(screen.getByRole('tab', { name: 'General' }));
     await screen.findByText('Theme');

@@ -66,7 +66,6 @@ export function ReportPanel({ api, tab, settings, onSettingsChange, userPresets 
   return (
     <div className="flex flex-col gap-3">
       <div className="popup-controls flex flex-col gap-2.5">
-        {' '}
         <Switch
           label={t('popup.report.switchLabel')}
           checked={settings.enabled.report}

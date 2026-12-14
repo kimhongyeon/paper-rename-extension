@@ -229,25 +229,18 @@ export function PresetEditor({
   };
 
   return (
-    <div className="preset-layout grid items-start gap-5 md:grid-cols-[minmax(14rem,25%)_minmax(0,1fr)]">
+    <div className="preset-layout grid items-start gap-8 md:grid-cols-[minmax(14rem,25%)_minmax(0,1fr)]">
       <nav aria-label={t('options.presets.list')} className="surface-panel preset-list flex min-w-0 flex-col gap-4">
         <section>
-          <h2 className="mb-1 text-xs font-semibold text-text-muted">
-            <Icon name="paper" size={16} />
-            {t('options.presets.paperBuiltin')}
-          </h2>
+          <h2 className="mb-1 text-xs font-semibold text-text-muted">{t('options.presets.paperBuiltin')}</h2>
           <ul>{BUILTIN_PAPER_PRESETS.map(listItem)}</ul>
         </section>
         <section>
-          <h2 className="mb-1 text-xs font-semibold text-text-muted">
-            <Icon name="report" size={16} />
-            {t('options.presets.reportBuiltin')}
-          </h2>
+          <h2 className="mb-1 text-xs font-semibold text-text-muted">{t('options.presets.reportBuiltin')}</h2>
           <ul>{BUILTIN_REPORT_PRESETS.map(listItem)}</ul>
         </section>
         <section>
           <h2 className="mb-1 text-xs font-semibold text-text-muted">
-            <Icon name="library" size={16} />
             {t('options.presets.mine', { count: userPresets.length, max: USER_PRESETS_MAX })}
           </h2>
           {userPresets.length ? (
@@ -338,9 +331,7 @@ export function PresetEditor({
               ) : (
                 <div className="flex flex-wrap items-center gap-2">
                   <h2 className="text-xl font-bold tracking-tight text-text">{presetDisplayName(selected)}</h2>
-                  <span className="rounded-md bg-surface-sunken px-2 py-1 text-xs text-text-muted">
-                    {t('options.presets.builtinReadonly')}
-                  </span>
+                  <span className="text-xs text-text-muted">{t('options.presets.builtinReadonly')}</span>
                 </div>
               )}
 
@@ -401,7 +392,7 @@ export function PresetEditor({
                 </>
               ) : tokens ? (
                 <div
-                  className="preset-tokens flex flex-wrap items-center gap-1.5 rounded-xl bg-surface-sunken p-4"
+                  className="preset-tokens flex flex-wrap items-center gap-1.5"
                   aria-label={t('options.presets.arrangement')}
                 >
                   {tokens.map((token, index) => (
@@ -419,7 +410,6 @@ export function PresetEditor({
 
               <section aria-label={t('options.presets.preview')} className="preview-list">
                 <h3 className="flex items-center gap-2 text-sm font-semibold text-text">
-                  <Icon name="preview" />
                   {t('options.presets.preview')}
                 </h3>
                 <dl className="mt-2 text-sm">

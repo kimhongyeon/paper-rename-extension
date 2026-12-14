@@ -117,7 +117,7 @@ describe('AI 탭(5.10)', () => {
       await userEvent.click(summary);
       await userEvent.click(screen.getByRole('checkbox', { name: /외부 모델 우선/ }));
       expect(api.saveConfig).toHaveBeenCalledWith({ preferExternal: true });
-      await screen.findByText(/연결한 외부 모델을 먼저/);
+      await screen.findByText(/외부 모델을 먼저/);
     } finally {
       vi.unstubAllGlobals();
     }

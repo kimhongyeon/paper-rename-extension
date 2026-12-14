@@ -93,11 +93,10 @@ function Ready({ api, tab, onTabChange }: { api: PopupApi; tab: ActiveTab; onTab
         setPanel(id as PanelId);
       }}
       items={[
-        { id: 'paper', icon: 'paper', label: t('popup.tabPaper'), panel: <PaperPanel {...props} /> },
-        { id: 'report', icon: 'report', label: t('popup.tabReport'), panel: <ReportPanel {...props} /> },
+        { id: 'paper', label: t('popup.tabPaper'), panel: <PaperPanel {...props} /> },
+        { id: 'report', label: t('popup.tabReport'), panel: <ReportPanel {...props} /> },
         {
           id: 'site',
-          icon: 'sites',
           label: siteNeedsAttention(siteAccess) ? t('popup.tabSiteAttention') : t('popup.tabSite'),
           panel: <SitePanel tab={tab} onAccess={setSiteAccess} />,
         },
@@ -125,8 +124,10 @@ export function App({ api }: { api: PopupApi }) {
     // 팝업 크기는 가로 400px, 세로 550px까지(9.5). 넘치면 안에서 스크롤한다.
     <div ref={viewport} className="popup-shell max-h-[550px] overflow-y-auto">
       <header className="brand flex items-center gap-2">
-        <img src="/icons/icon-48.png" width="28" height="28" alt="" />
-        <h1 className="flex-1 text-sm font-bold text-text">{t('extName')}</h1>
+        <img src="/icons/icon-48.png" width="24" height="24" alt="" />
+        <h1 className="flex-1 text-base font-semibold text-text" title={t('extName')}>
+          {t('popup.title')}
+        </h1>
         <button
           type="button"
           onClick={() => api.openOptions()}

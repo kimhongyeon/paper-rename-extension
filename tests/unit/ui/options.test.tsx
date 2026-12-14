@@ -42,11 +42,11 @@ const mine: Template = {
 describe('양식 편집기', () => {
   it('기본 양식은 고칠 수 없고, 복제해서 고친 뒤 저장하면 내 양식이 된다', async () => {
     renderEditor();
-    expect(await screen.findByText('기본 양식(고칠 수 없음)')).toBeTruthy();
+    expect(await screen.findByText('읽기 전용')).toBeTruthy();
     expect(preview('일반 논문')).toBe(
       '김영희·박철수, 2025, 「근대 문학의 매체성과 독자: 잡지 문화를 중심으로」, 『한국문학연구』 42(3), 한국문학회.pdf',
     );
-    await userEvent.click(screen.getByRole('button', { name: '복제해서 고치기' }));
+    await userEvent.click(screen.getByRole('button', { name: '복사해서 편집' }));
     const name = screen.getByLabelText('이름') as HTMLInputElement;
     expect(name.value).toBe('기본 확장 양식 사본');
     await userEvent.click(screen.getByRole('button', { name: '저장' }));
@@ -105,7 +105,7 @@ describe('양식 편집기', () => {
 
   it('복제한 양식의 학위논문 배열은 기본 배열을 고치면 함께 따라간다, 따로 고치면 그때부터 따로', async () => {
     renderEditor();
-    await userEvent.click(await screen.findByRole('button', { name: '복제해서 고치기' }));
+    await userEvent.click(await screen.findByRole('button', { name: '복사해서 편집' }));
     screen.getByRole('button', { name: '연도 (3번째)' }).focus();
     await userEvent.keyboard('{Alt>}{ArrowLeft}{ArrowLeft}{/Alt}');
     expect(preview('학위논문').startsWith('2024')).toBe(true);
@@ -175,7 +175,7 @@ describe('양식 편집기', () => {
     });
     // 쓰던 내 양식이 처음부터 열려 있다
     expect(((await screen.findByLabelText('이름')) as HTMLInputElement).value).toBe('연도 먼저');
-    expect(screen.getByText('논문에 쓰는 중')).toBeTruthy();
+    expect(screen.getByText('논문에 사용 중')).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: '보고서에 쓰기' }));
     expect(onSettingsChange).toHaveBeenLastCalledWith({ ...DEFAULT_SETTINGS, activePreset: { paper: id, report: id } });
     await userEvent.click(screen.getByRole('button', { name: '지우기' }));
@@ -232,7 +232,7 @@ describe('일반 설정', () => {
     expect(onSettingsChange).toHaveBeenLastCalledWith({ ...DEFAULT_SETTINGS, downloadFolder: '논문/{year}' });
     await userEvent.click(screen.getByLabelText(/Crossref에서 빠진 서지를 채우기/));
     expect(onSettingsChange).toHaveBeenLastCalledWith({ ...DEFAULT_SETTINGS, useCrossref: true });
-    await userEvent.click(screen.getByRole('switch', { name: '보고서 PDF 이름 자동으로 바꾸기' }));
+    await userEvent.click(screen.getByRole('switch', { name: '보고서 파일명 자동 변경' }));
     expect(onSettingsChange).toHaveBeenLastCalledWith({ ...DEFAULT_SETTINGS, enabled: { paper: true, report: false } });
     await userEvent.click(screen.getByLabelText('어둡게'));
     expect(onSettingsChange).toHaveBeenLastCalledWith({ ...DEFAULT_SETTINGS, theme: 'dark' });
@@ -273,7 +273,7 @@ describe('옵션 페이지 전체', () => {
 
 it('양식에 외부 링크를 놓아도 브라우저가 링크로 이동하거나 칩이 바뀌지 않는다', async () => {
   renderEditor();
-  await userEvent.click(await screen.findByRole('button', { name: '복제해서 고치기' }));
+  await userEvent.click(await screen.findByRole('button', { name: '복사해서 편집' }));
   const chip = document.querySelector('[data-path="0"]')!;
   const before = preview('일반 논문');
   const dataTransfer = new DataTransfer();

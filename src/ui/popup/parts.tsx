@@ -110,7 +110,6 @@ export function OutputField({
     <div className="output-field flex flex-col gap-1">
       <div className="flex items-center justify-between">
         <label htmlFor={id} className="flex items-center gap-1.5 text-sm font-semibold text-text">
-          <Icon name={label === t('common.citation') ? 'quote' : 'paper'} size={15} />
           {label}
         </label>
         <Button size="sm" variant="ghost" onClick={onCopy} disabled={!value}>
@@ -159,10 +158,7 @@ export function SourceBadge({ source, siteName }: { source?: DisplaySource; site
             ? siteName
             : t('popup.sourcePage');
   return (
-    <span
-      className={`rounded bg-surface-sunken px-1 text-[11px] ${SOURCE_TONE[source]}`}
-      title={t('popup.sourceTitle')}
-    >
+    <span className={`text-[11px] ${SOURCE_TONE[source]}`} title={t('popup.sourceTitle')}>
       {text}
     </span>
   );

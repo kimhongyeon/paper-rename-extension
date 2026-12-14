@@ -159,6 +159,8 @@ describe('AI 탭(5.10)', () => {
     await userEvent.click(screen.getByRole('button', { name: '저장하고 연결' }));
     expect(await screen.findByText('두 잠금 암호가 다릅니다.')).toBeTruthy();
     await userEvent.selectOptions(screen.getByLabelText('제공자'), 'openai_compatible');
+    expect((screen.getByRole('checkbox', { name: /추론 끄기/ }) as HTMLInputElement).checked).toBe(true);
+    expect(screen.getByText(/이 설정을 반대로 바꾸고/)).toBeTruthy();
     await userEvent.type(screen.getByLabelText(/^서버 주소/), 'http://llm.example.org/v1');
     await userEvent.click(screen.getByRole('button', { name: '저장하고 연결' }));
     expect(await screen.findByText('서버 주소는 https이거나 이 기기의 http 주소여야 합니다.')).toBeTruthy();

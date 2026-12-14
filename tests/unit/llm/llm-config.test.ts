@@ -21,3 +21,10 @@ describe('parseLlmConfig 자동 잠금', () => {
     expect(DEFAULT_LLM_CONFIG.autoLockMinutes).toBe(60);
   });
 });
+
+it('호환 서버는 추론 끄기가 기본이고 명시적으로 끈 선택은 다시 읽어도 유지한다', () => {
+  expect(DEFAULT_LLM_CONFIG.compatibleDisableReasoning).toBe(true);
+  expect(parseLlmConfig({ activeExternal: 'openai_compatible' }).compatibleDisableReasoning).toBe(true);
+  const config = parseLlmConfig({ compatibleDisableReasoning: false });
+  expect(parseLlmConfig(config).compatibleDisableReasoning).toBe(false);
+});

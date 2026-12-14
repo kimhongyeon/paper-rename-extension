@@ -152,7 +152,7 @@ export function createExternalProvider(
         provider,
         model,
         origin,
-        disableReasoning: config.compatibleDisableReasoning === true,
+        disableReasoning: config.compatibleDisableReasoning,
         ...(config.compatibleBaseUrl ? { baseUrl: config.compatibleBaseUrl } : {}),
       },
     };

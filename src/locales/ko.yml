@@ -397,7 +397,7 @@ options:
     model: 모델 ID
     baseUrl: 서버 주소
     disableReasoning: 구조화된 답변을 요청할 때 추론 끄기
-    disableReasoningHint: LM Studio 등에서 최종 답변이 비어 있을 때 사용하세요. 서버가 reasoning_effort 값으로 none을 지원해야 합니다.
+    disableReasoningHint: 기본적으로 추론을 끄도록 요청합니다. 연결에 실패하거나 답변이 비어 있으면 이 설정을 반대로 바꾸고 ‘저장하고 연결’을 누른 뒤 다시 시험하세요.
     baseUrlHint: https 주소이거나, 이 기기(localhost·127.0.0.1)의 http 주소만 됩니다. 주소를 바꾸면 키를 다시 넣어야 합니다.
     apiKey: API 키
     keyHint: 저장하면 이 칸은 비워집니다.
@@ -673,7 +673,7 @@ llm:
     unknownTask: 지원하지 않는 AI 작업입니다.
     invalidInput: AI 작업에 넣을 내용이 올바르지 않습니다.
     noPermission: 외부 AI 접근 권한이 없습니다. 설정 → AI → 키 보관소에서 ‘접근 다시 허용’을 누르세요.
-    emptyResponse: 호환 서버의 최종 답변이 비어 있습니다. 설정 → AI에서 추론 끄기를 켜고 저장하거나 비추론 모델을 선택하세요.
+    emptyResponse: 호환 서버의 최종 답변이 비어 있습니다. 설정 → AI에서 ‘추론 끄기’를 켜거나 끈 뒤 ‘저장하고 연결’을 누르고 다시 시도하세요.
     connectionFailed: 외부 AI 서버에 연결할 수 없습니다. 네트워크 연결을 확인하세요. 직접 운영하는 서버라면 서버가 실행 중인지, 설정 → AI의 서버 주소와 포트가 맞는지 확인하세요.
     authFailed: 외부 AI 인증에 실패했습니다. API 키가 만료되거나 폐기됐을 수 있습니다. 키와 사용 권한을 확인하고, 새 키가 필요하면 설정 → AI에서 새 키를 입력한 뒤 ‘저장하고 연결’을 누르세요.
     rateLimited: 외부 AI 모델의 사용 한도에 걸렸습니다. 잠시 뒤 다시 시도해 주세요.

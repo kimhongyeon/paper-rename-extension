@@ -389,7 +389,7 @@ options:
     model: Model ID
     baseUrl: Server address
     disableReasoning: Disable reasoning for structured responses
-    disableReasoningHint: Use this if LM Studio or another compatible server returns an empty answer. The server must accept none for reasoning_effort.
+    disableReasoningHint: By default, we ask the server to disable reasoning. If the connection fails or the answer is empty, toggle this setting, select “Save and connect”, then test again.
     baseUrlHint: Only https addresses, or http on this device (localhost, 127.0.0.1). Changing the address requires entering the key again.
     apiKey: API key
     keyHint: This field is cleared after saving.
@@ -663,7 +663,7 @@ llm:
     unknownTask: This AI task isn't supported.
     invalidInput: The input for this AI task isn't valid.
     noPermission: Provider access is missing. In Settings → AI → Key vault, choose “Restore access”.
-    emptyResponse: The compatible server returned an empty answer. In Settings → AI, disable reasoning and save, or choose a non-reasoning model.
+    emptyResponse: The compatible server returned an empty answer. In Settings → AI, toggle “Disable reasoning”, select “Save and connect”, and try again.
     connectionFailed: Could not connect to the external AI server. Check your network connection. If you run the server, make sure it is running and verify the address and port in Settings → AI.
     authFailed: External AI authentication failed. Your API key may have expired or been revoked. Check the key and its permissions. If you need a replacement, enter the new key in Settings → AI and select “Save and connect”.
     rateLimited: The external AI model's usage limit was reached. Try again shortly.

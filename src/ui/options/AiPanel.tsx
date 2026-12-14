@@ -86,7 +86,7 @@ export function AiPanel({ api = browserAiApi }: { api?: AiApi }) {
   const [state, setState] = useState<AiState | null>(null);
   const [provider, setProvider] = useState<VaultProvider | ''>('');
   const [model, setModel] = useState('');
-  const [disableReasoning, setDisableReasoning] = useState(false);
+  const [disableReasoning, setDisableReasoning] = useState(DEFAULT_LLM_CONFIG.compatibleDisableReasoning);
   const [baseUrl, setBaseUrl] = useState('');
   const [apiKey, setApiKey] = useState('');
   const [password, setPassword] = useState('');
@@ -117,7 +117,7 @@ export function AiPanel({ api = browserAiApi }: { api?: AiApi }) {
         setProvider(current);
         setModel(loaded.config.models[current] ?? '');
       }
-      setDisableReasoning(loaded.config.compatibleDisableReasoning === true);
+      setDisableReasoning(loaded.config.compatibleDisableReasoning);
       setBaseUrl(loaded.config.compatibleBaseUrl ?? '');
     });
     return () => {

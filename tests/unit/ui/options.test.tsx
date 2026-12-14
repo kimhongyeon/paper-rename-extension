@@ -1,5 +1,5 @@
 // 3.11(PLAN.md 9.5): React 옵션 페이지. 저장소는 WXT fakeBrowser, 설정 변경은 콜백으로 본다.
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_SETTINGS, readSettings, type Settings } from '../../../src/core/config/settings';
@@ -269,4 +269,18 @@ describe('옵션 페이지 전체', () => {
     expect((await screen.findByRole('alert')).textContent).toContain('포트가 붙은 주소');
     expect(screen.getByText('허용한 사이트')).toBeTruthy();
   });
+});
+
+it('양식에 외부 링크를 놓아도 브라우저가 링크로 이동하거나 칩이 바뀌지 않는다', async () => {
+  renderEditor();
+  await userEvent.click(await screen.findByRole('button', { name: '복제해서 고치기' }));
+  const chip = document.querySelector('[data-path="0"]')!;
+  const before = preview('일반 논문');
+  const dataTransfer = new DataTransfer();
+  dataTransfer.setData('text/uri-list', 'https://example.org/');
+  for (const target of [chip, chip.closest('div')!]) {
+    expect(fireEvent.dragOver(target, { dataTransfer })).toBe(false);
+    expect(fireEvent.drop(target, { dataTransfer })).toBe(false);
+  }
+  expect(preview('일반 논문')).toBe(before);
 });

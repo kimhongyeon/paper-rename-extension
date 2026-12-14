@@ -122,18 +122,19 @@ export function TokenEditor({ tokens, onChange, side }: TokenEditorProps) {
     drag.current = null;
     setDropAt(null);
   };
+  // 외부 링크도 dragover 기본 동작을 막아야 Chrome이 설정 탭에서 링크를 열지 않는다.
   const overChip = (container: TokenPath, index: number) => (event: DragEvent<HTMLElement>) => {
-    if (!drag.current) return;
     event.preventDefault();
     event.stopPropagation();
+    if (!drag.current) return;
     const rect = event.currentTarget.getBoundingClientRect();
     const after = event.clientX > rect.left + rect.width / 2;
     setDropAt({ container, index: after ? index + 1 : index });
   };
   const overList = (container: TokenPath, length: number) => (event: DragEvent<HTMLElement>) => {
-    if (!drag.current) return;
     event.preventDefault();
     event.stopPropagation();
+    if (!drag.current) return;
     if (event.target === event.currentTarget) setDropAt({ container, index: length });
   };
   const drop = (event: DragEvent) => {

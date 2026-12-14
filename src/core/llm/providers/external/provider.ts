@@ -65,6 +65,7 @@ interface Active {
   model: string;
   origin: string;
   baseUrl?: string;
+  disableReasoning?: boolean;
 }
 
 /** 키와 fetch를 넣어 SDK 모델을 만든다(heripo-web factory와 같은 모양, 호환 서버의 인스턴스 이름은 중립 'byok') */
@@ -86,6 +87,11 @@ export function modelFor(active: Active, apiKey: string, fetch: FetchLike): Lang
         apiKey,
         fetch,
         supportsStructuredOutputs: true,
+        // LM Studio 등에서 JSON이 추론 필드에만 담기면 최종 답변이 비게 된다.
+        transformRequestBody: (body) =>
+          active.disableReasoning && body.response_format?.type === 'json_schema' && body.reasoning_effort === undefined
+            ? { ...body, reasoning_effort: 'none' }
+            : body,
       })(active.model);
   }
 }
@@ -142,7 +148,13 @@ export function createExternalProvider(
     if (!(await deps.hasPermission(origin))) return { ok: false, status: UNAVAILABLE('no-permission') };
     return {
       ok: true,
-      active: { provider, model, origin, ...(config.compatibleBaseUrl ? { baseUrl: config.compatibleBaseUrl } : {}) },
+      active: {
+        provider,
+        model,
+        origin,
+        disableReasoning: config.compatibleDisableReasoning === true,
+        ...(config.compatibleBaseUrl ? { baseUrl: config.compatibleBaseUrl } : {}),
+      },
     };
   }
 
@@ -207,6 +219,8 @@ export function createExternalProvider(
       // 모델이 글은 냈지만 스키마에 맞지 않으면 그 글을 넘긴다(래퍼가 형식 실패로 보고 다시 부른다)
       if (NoObjectGeneratedError.isInstance(error)) {
         await deps.usage.settle(reservation, splitUsage(error.usage as SdkUsage | undefined), true);
+        if (active.provider === 'openai_compatible' && !error.text?.trim())
+          throw new LlmProviderError('empty-response');
         return error.text ?? '';
       }
       // 실패·시간 초과·중단: 사용량을 모른다(예상 입력을 남기고 호출 수에 센다)
@@ -243,7 +257,13 @@ export function createExternalProvider(
             additionalProperties: false,
           },
         });
-        return (JSON.parse(text) as { ok?: unknown }).ok === true
+        let parsed: unknown;
+        try {
+          parsed = JSON.parse(text);
+        } catch {
+          return { ok: false, reason: 'invalid-output' };
+        }
+        return (parsed as { ok?: unknown } | null)?.ok === true
           ? { ok: true }
           : { ok: false, reason: 'invalid-output' };
       } catch (error) {

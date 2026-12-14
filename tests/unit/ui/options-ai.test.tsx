@@ -264,6 +264,31 @@ describe('사용 한도(6.6b)', () => {
   };
   const limit = (name: string) => screen.getByLabelText(name) as HTMLInputElement;
 
+  it('호환 서버에 저장한 추론 끄기 설정을 읽고 해제할 수 있다', async () => {
+    const { api } = fakeApi({ exists: true, unlocked: true });
+    vi.mocked(api.state).mockResolvedValue({
+      vault: {
+        exists: true,
+        unlocked: true,
+        items: { openai_compatible: { last4: '', origin: 'http://localhost:1234' } },
+      },
+      config: {
+        ...DEFAULT_LLM_CONFIG,
+        activeExternal: 'openai_compatible',
+        models: { openai_compatible: 'test' },
+        compatibleBaseUrl: 'http://localhost:1234/v1',
+        compatibleDisableReasoning: true,
+      },
+    });
+    render(<AiPanel api={api} />);
+    const toggle = await screen.findByRole('checkbox', { name: /추론 끄기/ });
+    expect((toggle as HTMLInputElement).checked).toBe(true);
+    await userEvent.click(toggle);
+    await userEvent.click(screen.getByRole('button', { name: '저장하고 연결' }));
+    expect(api.saveConfig).toHaveBeenCalledWith(expect.objectContaining({ compatibleDisableReasoning: false }));
+    expect(api.setKey).not.toHaveBeenCalled();
+  });
+
   it('연결 시험 후 한도 초안을 보존하면서 사용량을 갱신한다', async () => {
     const { api } = fakeApi({ exists: true, unlocked: true });
     vi.mocked(api.state).mockResolvedValue({

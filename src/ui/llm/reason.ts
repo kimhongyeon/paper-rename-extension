@@ -18,6 +18,7 @@ const KEYS = {
   'unknown-task': 'llm.reason.unknownTask',
   'invalid-input': 'llm.reason.invalidInput',
   'no-permission': 'llm.reason.noPermission',
+  'empty-response': 'llm.reason.emptyResponse',
   'connection-failed': 'llm.reason.connectionFailed',
   'auth-failed': 'llm.reason.authFailed',
   'rate-limited': 'llm.reason.rateLimited',

@@ -96,7 +96,9 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
   const [savingPdf, setSavingPdf] = useState(false);
   const [unlockPrompt, setUnlockPrompt] = useState<'estimate' | 'retry' | null>(null);
   const [accessError, setAccessError] = useState('');
-  const [providerError, setProviderError] = useState<'auth-failed' | 'connection-failed' | null>(null);
+  const [providerError, setProviderError] = useState<'auth-failed' | 'connection-failed' | 'empty-response' | null>(
+    null,
+  );
   const [estimating, setEstimating] = useState(false);
   // 5.5: 학습한 규칙을 저장·지우면 페이지 정보를 다시 읽는다
   const [reload, setReload] = useState(0);
@@ -183,7 +185,11 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
         setUnlockPrompt(prefer === 'external' ? 'retry' : 'estimate');
         return;
       }
-      if (result.reason === 'auth-failed' || result.reason === 'connection-failed') {
+      if (
+        result.reason === 'auth-failed' ||
+        result.reason === 'connection-failed' ||
+        result.reason === 'empty-response'
+      ) {
         setProviderError(result.reason);
         return;
       }

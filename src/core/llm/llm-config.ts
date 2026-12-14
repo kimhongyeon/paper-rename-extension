@@ -11,6 +11,7 @@ export interface LlmConfig {
   activeExternal: VaultProvider | null;
   models: Partial<Record<VaultProvider, string>>;
   compatibleBaseUrl?: string;
+  compatibleDisableReasoning?: boolean;
   /** 자동 실행에 외부 모델을 쓸지(기본 꺼짐, 과금) */
   autoEnrichExternal: boolean;
   preferExternal: boolean;
@@ -49,6 +50,7 @@ export function parseLlmConfig(value: unknown): LlmConfig {
     ...(typeof raw.compatibleBaseUrl === 'string' && raw.compatibleBaseUrl.length <= 2000
       ? { compatibleBaseUrl: raw.compatibleBaseUrl }
       : {}),
+    ...(raw.compatibleDisableReasoning === true ? { compatibleDisableReasoning: true } : {}),
     autoEnrichExternal: raw.autoEnrichExternal === true,
     preferExternal: raw.preferExternal === true,
     autoLockMinutes:

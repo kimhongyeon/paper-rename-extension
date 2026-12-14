@@ -20,6 +20,7 @@ export interface ConfigPatch {
   activeExternal?: VaultProvider | null;
   model?: { provider: VaultProvider; id: string };
   compatibleBaseUrl?: string;
+  compatibleDisableReasoning?: boolean;
   autoEnrichExternal?: boolean;
   preferExternal?: boolean;
 }

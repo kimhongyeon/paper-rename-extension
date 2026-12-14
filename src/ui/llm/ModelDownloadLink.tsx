@@ -2,7 +2,11 @@
 import { t } from '../i18n';
 
 export function ModelDownloadLink({ reason }: { reason?: string | undefined }) {
-  const openSettings = reason === 'unsupported' || reason === 'auth-failed' || reason === 'connection-failed';
+  const openSettings =
+    reason === 'unsupported' ||
+    reason === 'auth-failed' ||
+    reason === 'connection-failed' ||
+    reason === 'empty-response';
   if (!openSettings && reason !== 'needs-download' && reason !== 'downloading') return null;
   return (
     <a href="options.html#ai" target="_blank" rel="noopener" className="text-xs text-primary underline">

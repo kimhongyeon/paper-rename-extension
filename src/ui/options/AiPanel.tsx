@@ -42,6 +42,7 @@ const VAULT_REASON_KEYS = {
   'no-key': 'options.ai.reasonNoKey',
 } as const;
 const LLM_REASONS = new Set<string>([
+  'empty-response',
   'connection-failed',
   'auth-failed',
   'rate-limited',
@@ -85,6 +86,7 @@ export function AiPanel({ api = browserAiApi }: { api?: AiApi }) {
   const [state, setState] = useState<AiState | null>(null);
   const [provider, setProvider] = useState<VaultProvider | ''>('');
   const [model, setModel] = useState('');
+  const [disableReasoning, setDisableReasoning] = useState(false);
   const [baseUrl, setBaseUrl] = useState('');
   const [apiKey, setApiKey] = useState('');
   const [password, setPassword] = useState('');
@@ -115,6 +117,7 @@ export function AiPanel({ api = browserAiApi }: { api?: AiApi }) {
         setProvider(current);
         setModel(loaded.config.models[current] ?? '');
       }
+      setDisableReasoning(loaded.config.compatibleDisableReasoning === true);
       setBaseUrl(loaded.config.compatibleBaseUrl ?? '');
     });
     return () => {
@@ -167,7 +170,9 @@ export function AiPanel({ api = browserAiApi }: { api?: AiApi }) {
         const config = await api.saveConfig({
           activeExternal: provider,
           model: { provider, id: model.trim() },
-          ...(provider === 'openai_compatible' ? { compatibleBaseUrl: baseUrl.trim() } : {}),
+          ...(provider === 'openai_compatible'
+            ? { compatibleBaseUrl: baseUrl.trim(), compatibleDisableReasoning: disableReasoning }
+            : {}),
         });
         if (!config.ok) return fail(config.reason);
         setApiKey('');
@@ -256,17 +261,31 @@ export function AiPanel({ api = browserAiApi }: { api?: AiApi }) {
               />
             </label>
             {provider === 'openai_compatible' ? (
-              <label htmlFor={ids.base} className="flex flex-col gap-1 text-sm text-text">
-                {t('options.ai.baseUrl')}
-                <input
-                  id={ids.base}
-                  value={baseUrl}
-                  placeholder="https://… /v1"
-                  onChange={(event) => setBaseUrl(event.target.value)}
-                  className={inputClass}
-                />
-                <span className="text-xs text-text-muted">{t('options.ai.baseUrlHint')}</span>
-              </label>
+              <>
+                <label htmlFor={ids.base} className="flex flex-col gap-1 text-sm text-text">
+                  {t('options.ai.baseUrl')}
+                  <input
+                    id={ids.base}
+                    value={baseUrl}
+                    placeholder="https://… /v1"
+                    onChange={(event) => setBaseUrl(event.target.value)}
+                    className={inputClass}
+                  />
+                  <span className="text-xs text-text-muted">{t('options.ai.baseUrlHint')}</span>
+                </label>
+                <label className="flex items-start gap-2 text-sm text-text">
+                  <input
+                    type="checkbox"
+                    checked={disableReasoning}
+                    disabled={busy}
+                    onChange={(event) => setDisableReasoning(event.target.checked)}
+                  />
+                  <span>
+                    {t('options.ai.disableReasoning')}
+                    <span className="block text-xs text-text-muted">{t('options.ai.disableReasoningHint')}</span>
+                  </span>
+                </label>
+              </>
             ) : null}
             <label htmlFor={ids.key} className="flex flex-col gap-1 text-sm text-text">
               {t('options.ai.apiKey')}

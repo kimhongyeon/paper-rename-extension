@@ -252,6 +252,36 @@ describe('외부 제공자(AI SDK, 5.9)', () => {
     expect(calls).toHaveLength(1);
   });
 
+  it.each([true, false])('호환 서버의 추론 끄기 설정을 구조화된 요청에 반영한다 (%s)', async (disabled) => {
+    const reply = { status: 200, json: chatCompletion('{"ok":true}') };
+    const { external, calls } = await setup('openai_compatible', {
+      config: { compatibleDisableReasoning: disabled },
+      replies: [reply, reply],
+    });
+    expect(await external.ping()).toEqual({ ok: true });
+    await external.generate(REQUEST);
+    expect(calls).toHaveLength(2);
+    for (const call of calls) {
+      const body = JSON.parse(call.body);
+      expect(body.response_format.type).toBe('json_schema');
+      expect(body.reasoning_effort).toBe(disabled ? 'none' : undefined);
+    }
+  });
+
+  it('호환 서버의 추론만 있는 응답은 답변으로 쓰지 않고 재전송하지 않는다', async () => {
+    const json = chatCompletion('');
+    Object.assign(json.choices[0]!.message, { reasoning_content: '{"ok":true}' });
+    const reply = { status: 200, json };
+    const { external, calls } = await setup('openai_compatible', { replies: [reply, reply] });
+    expect(await external.ping()).toEqual({ ok: false, reason: 'empty-response' });
+    const client = createLlmClient({ providers: { external } });
+    expect(await runLlmTask(client, LLM_TASKS, { task: 'extract-bib', input: { text: '본문' } })).toEqual({
+      ok: false,
+      reason: 'empty-response',
+    });
+    expect(calls).toHaveLength(2);
+  });
+
   it('브라우저가 연결에 실패하면 응답 오류와 구분하고 재시도하지 않는다', async () => {
     const { external, calls } = await setup('openai_compatible', { replies: [new TypeError('Failed to fetch')] });
     expect(await external.ping()).toEqual({ ok: false, reason: 'connection-failed' });

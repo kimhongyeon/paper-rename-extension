@@ -65,19 +65,22 @@ export function ReportPanel({ api, tab, settings, onSettingsChange, userPresets 
 
   return (
     <div className="flex flex-col gap-3">
-      <Switch
-        label={t('popup.report.switchLabel')}
-        checked={settings.enabled.report}
-        onChange={(next) => onSettingsChange({ ...settings, enabled: { ...settings.enabled, report: next } })}
-        description={settings.enabled.report ? undefined : t('popup.report.switchOff')}
-      />
-      <PresetSelect
-        label={t('common.presetLabel')}
-        value={settings.activePreset.report}
-        builtin={choices.builtin}
-        user={choices.user}
-        onChange={(id) => onSettingsChange({ ...settings, activePreset: { ...settings.activePreset, report: id } })}
-      />
+      <div className="popup-controls flex flex-col gap-2.5">
+        {' '}
+        <Switch
+          label={t('popup.report.switchLabel')}
+          checked={settings.enabled.report}
+          onChange={(next) => onSettingsChange({ ...settings, enabled: { ...settings.enabled, report: next } })}
+          description={settings.enabled.report ? undefined : t('popup.report.switchOff')}
+        />
+        <PresetSelect
+          label={t('common.presetLabel')}
+          value={settings.activePreset.report}
+          builtin={choices.builtin}
+          user={choices.user}
+          onChange={(id) => onSettingsChange({ ...settings, activePreset: { ...settings.activePreset, report: id } })}
+        />
+      </div>
 
       {meta === undefined ? (
         <p className="text-sm text-text-muted">{t('popup.report.reading')}</p>

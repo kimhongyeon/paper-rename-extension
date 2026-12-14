@@ -5,8 +5,8 @@ import { t } from '../i18n';
 export type ChipTone = 'field' | 'text' | 'group';
 
 const TONES: Record<ChipTone, string> = {
-  field: 'border-primary bg-primary-soft text-primary',
-  text: 'border-border-strong bg-surface-sunken text-text',
+  field: 'border-transparent bg-primary-soft text-primary',
+  text: 'border-border bg-surface-raised text-text-muted',
   group: 'border-accent bg-accent-soft text-accent',
 };
 

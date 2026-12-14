@@ -1,6 +1,7 @@
 // 옵션 페이지의 양식(프리셋) 화면 (PLAN.md 9.3, 9.5, 3.11).
 // 왼쪽: 기본 양식(논문·보고서)과 내 양식 목록, 가져오기·내보내기. 오른쪽: 고른 양식의 편집기와 견본 미리보기.
 // 기본 양식은 고칠 수 없고 "복제해서 고치기"로 내 양식을 만든다. 저장 실패(상한·용량 등)는 화면에 알린다.
+import { Icon } from '../components/Icon';
 import { useId, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import type { Settings } from '../../core/config/settings';
 import {
@@ -218,7 +219,7 @@ export function PresetEditor({
         >
           <span className="min-w-0 flex-1 truncate">{presetDisplayName(template)}</span>
           {usedFor.map((s) => (
-            <span key={s} className="text-[11px] text-text-muted">
+            <span key={s} className="usage-mark">
               {s === 'paper' ? t('options.presets.usedPaper') : t('options.presets.usedReport')}
             </span>
           ))}
@@ -228,18 +229,25 @@ export function PresetEditor({
   };
 
   return (
-    <div className="grid gap-4 md:grid-cols-[15rem_1fr]">
-      <nav aria-label={t('options.presets.list')} className="flex flex-col gap-3">
+    <div className="preset-layout grid items-start gap-5 md:grid-cols-[minmax(14rem,25%)_minmax(0,1fr)]">
+      <nav aria-label={t('options.presets.list')} className="surface-panel preset-list flex min-w-0 flex-col gap-4">
         <section>
-          <h2 className="mb-1 text-xs font-semibold text-text-muted">{t('options.presets.paperBuiltin')}</h2>
+          <h2 className="mb-1 text-xs font-semibold text-text-muted">
+            <Icon name="paper" size={16} />
+            {t('options.presets.paperBuiltin')}
+          </h2>
           <ul>{BUILTIN_PAPER_PRESETS.map(listItem)}</ul>
         </section>
         <section>
-          <h2 className="mb-1 text-xs font-semibold text-text-muted">{t('options.presets.reportBuiltin')}</h2>
+          <h2 className="mb-1 text-xs font-semibold text-text-muted">
+            <Icon name="report" size={16} />
+            {t('options.presets.reportBuiltin')}
+          </h2>
           <ul>{BUILTIN_REPORT_PRESETS.map(listItem)}</ul>
         </section>
         <section>
           <h2 className="mb-1 text-xs font-semibold text-text-muted">
+            <Icon name="library" size={16} />
             {t('options.presets.mine', { count: userPresets.length, max: USER_PRESETS_MAX })}
           </h2>
           {userPresets.length ? (
@@ -252,6 +260,7 @@ export function PresetEditor({
               size="sm"
               onClick={() => startDraft(BUILTIN_PAPER_PRESETS[0] as Template, t('options.presets.newPreset'))}
             >
+              <Icon name="plus" size={14} />
               {t('options.presets.newPreset')}
             </Button>
             <Button size="sm" variant="ghost" onClick={() => fileInput.current?.click()}>
@@ -275,6 +284,212 @@ export function PresetEditor({
             />
           </div>
         </section>
+      </nav>
+
+      <div className="flex min-w-0 flex-col gap-5">
+        <div className="surface-panel preset-detail flex min-w-0 flex-col gap-5">
+          {pending ? (
+            <div
+              role="alert"
+              className="flex flex-wrap items-center gap-2 rounded-md border border-accent bg-accent-soft px-3 py-2 text-sm text-text"
+            >
+              {t('options.presets.unsaved')}
+              <Button
+                size="sm"
+                variant="danger"
+                onClick={() => {
+                  const action = pending;
+                  setPending(null);
+                  setDraft(null);
+                  action();
+                }}
+              >
+                {t('options.presets.discard')}
+              </Button>
+              <Button size="sm" onClick={() => setPending(null)}>
+                {t('options.presets.keepEditing')}
+              </Button>
+            </div>
+          ) : null}
+          {message ? (
+            <p
+              role={message.tone === 'error' ? 'alert' : 'status'}
+              className={`text-sm ${message.tone === 'error' ? 'text-danger' : 'text-text-muted'}`}
+            >
+              {message.text}
+            </p>
+          ) : null}
+
+          {selected ? (
+            <>
+              {draft ? (
+                <div className="flex flex-col gap-1">
+                  <label htmlFor={nameId} className="text-sm font-medium text-text">
+                    {t('options.presets.name')}
+                  </label>
+                  <input
+                    id={nameId}
+                    value={draft.name}
+                    maxLength={40}
+                    onChange={(event) => setDraft({ ...draft, name: event.target.value })}
+                    className="rounded-md border border-border bg-surface-raised px-2 py-1.5 text-sm text-text"
+                  />
+                </div>
+              ) : (
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-xl font-bold tracking-tight text-text">{presetDisplayName(selected)}</h2>
+                  <span className="rounded-md bg-surface-sunken px-2 py-1 text-xs text-text-muted">
+                    {t('options.presets.builtinReadonly')}
+                  </span>
+                </div>
+              )}
+
+              {side !== 'report' ? (
+                <Tabs
+                  label={t('options.presets.itemType')}
+                  value={variant}
+                  onChange={(id) => setVariant(id as 'default' | 'thesis')}
+                  items={[
+                    { id: 'default', label: t('options.presets.typeDefault'), panel: null },
+                    { id: 'thesis', label: t('options.presets.typeThesis'), panel: null },
+                  ]}
+                />
+              ) : null}
+
+              {variant === 'thesis' && tokens && thesisDerived && !editThesis ? (
+                <div className="flex flex-wrap items-center gap-2 text-sm text-text-muted">
+                  {t('options.presets.thesisDerived')}
+                  {draft ? (
+                    <Button size="sm" onClick={() => setEditThesis(true)}>
+                      {t('options.presets.editThesisOnly')}
+                    </Button>
+                  ) : null}
+                </div>
+              ) : variant === 'thesis' && !tokens ? (
+                <div className="flex items-center gap-2 text-sm text-text-muted">
+                  {t('options.presets.thesisUsesDefault')}
+                  {draft ? (
+                    <Button
+                      size="sm"
+                      onClick={() => {
+                        setTokens(structuredClone(draft.byType.default));
+                        setEditThesis(true);
+                      }}
+                    >
+                      {t('options.presets.makeThesis')}
+                    </Button>
+                  ) : null}
+                </div>
+              ) : draft && tokens ? (
+                <>
+                  <TokenEditor key={`${selectedId}-${variant}`} tokens={tokens} onChange={setTokens} side={side} />
+                  {variant === 'thesis' ? (
+                    <div>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => {
+                          const byType = { ...draft.byType };
+                          delete byType.thesis;
+                          setDraft({ ...draft, byType });
+                        }}
+                      >
+                        {t('options.presets.removeThesis')}
+                      </Button>
+                    </div>
+                  ) : null}
+                </>
+              ) : tokens ? (
+                <div
+                  className="preset-tokens flex flex-wrap items-center gap-1.5 rounded-xl bg-surface-sunken p-4"
+                  aria-label={t('options.presets.arrangement')}
+                >
+                  {tokens.map((token, index) => (
+                    <Chip
+                      key={index}
+                      tone={token.kind === 'field' ? 'field' : token.kind === 'group' ? 'group' : 'text'}
+                    >
+                      {token.kind === 'group'
+                        ? `${tokenLabel(token)} ${token.tokens.map(tokenLabel).join(' ')}`
+                        : tokenLabel(token)}
+                    </Chip>
+                  ))}
+                </div>
+              ) : null}
+
+              <section aria-label={t('options.presets.preview')} className="preview-list">
+                <h3 className="flex items-center gap-2 text-sm font-semibold text-text">
+                  <Icon name="preview" />
+                  {t('options.presets.preview')}
+                </h3>
+                <dl className="mt-2 text-sm">
+                  {previewSamples.map((sample) => (
+                    <div key={sample.id} className="flex flex-col gap-1 py-3">
+                      <dt className="text-xs text-text-muted">{t(sample.labelKey as never)}</dt>
+                      <dd className="wrap-anywhere text-text">{sample.text}.pdf</dd>
+                    </div>
+                  ))}
+                </dl>
+              </section>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {draft ? (
+                  <>
+                    <Button variant="primary" disabled={!dirty} onClick={() => void save()}>
+                      {t('options.presets.save')}
+                    </Button>
+                    {saved ? (
+                      <Button disabled={!dirty} onClick={() => setDraft(null)}>
+                        {t('options.presets.revert')}
+                      </Button>
+                    ) : null}
+                  </>
+                ) : (
+                  <Button
+                    variant="primary"
+                    onClick={() =>
+                      startDraft(selected, t('options.presets.copyName', { name: presetDisplayName(selected) }))
+                    }
+                  >
+                    <Icon name="copy" size={15} />
+                    {t('options.presets.duplicate')}
+                  </Button>
+                )}
+                {(draft && draft.id !== 'draft' && !dirty) || !draft
+                  ? sidesOf(selected).map((s) =>
+                      settings.activePreset[s] === selected.id ? (
+                        <span key={s} className="inline-flex items-center gap-1 text-xs font-medium text-primary">
+                          <Icon name="check" size={14} />
+                          {s === 'paper' ? t('options.presets.inUsePaper') : t('options.presets.inUseReport')}
+                        </span>
+                      ) : (
+                        <Button key={s} size="sm" variant="ghost" onClick={() => use(s, selected.id)}>
+                          {s === 'paper' ? t('options.presets.usePaper') : t('options.presets.useReport')}
+                        </Button>
+                      ),
+                    )
+                  : null}
+                {draft && draft.id !== 'draft' ? (
+                  confirmDelete ? (
+                    <span className="ml-auto flex items-center gap-1 text-sm text-text">
+                      {t('options.presets.confirmDelete')}
+                      <Button size="sm" variant="danger" onClick={() => void remove()}>
+                        {t('options.presets.delete')}
+                      </Button>
+                      <Button size="sm" onClick={() => setConfirmDelete(false)}>
+                        {t('options.presets.cancel')}
+                      </Button>
+                    </span>
+                  ) : (
+                    <Button size="sm" variant="ghost" className="ml-auto" onClick={() => setConfirmDelete(true)}>
+                      {t('options.presets.delete')}
+                    </Button>
+                  )
+                ) : null}
+              </div>
+            </>
+          ) : null}
+        </div>
         <NlPresetBox
           {...(nlApi ? { api: nlApi } : {})}
           onDraft={(preset, presetSideChoice, sentence) => {
@@ -288,199 +503,6 @@ export function PresetEditor({
             );
           }}
         />
-      </nav>
-
-      <div className="flex min-w-0 flex-col gap-3">
-        {pending ? (
-          <div
-            role="alert"
-            className="flex flex-wrap items-center gap-2 rounded-md border border-accent bg-accent-soft px-3 py-2 text-sm text-text"
-          >
-            {t('options.presets.unsaved')}
-            <Button
-              size="sm"
-              variant="danger"
-              onClick={() => {
-                const action = pending;
-                setPending(null);
-                setDraft(null);
-                action();
-              }}
-            >
-              {t('options.presets.discard')}
-            </Button>
-            <Button size="sm" onClick={() => setPending(null)}>
-              {t('options.presets.keepEditing')}
-            </Button>
-          </div>
-        ) : null}
-        {message ? (
-          <p
-            role={message.tone === 'error' ? 'alert' : 'status'}
-            className={`text-sm ${message.tone === 'error' ? 'text-danger' : 'text-text-muted'}`}
-          >
-            {message.text}
-          </p>
-        ) : null}
-
-        {selected ? (
-          <>
-            {draft ? (
-              <div className="flex flex-col gap-1">
-                <label htmlFor={nameId} className="text-sm font-medium text-text">
-                  {t('options.presets.name')}
-                </label>
-                <input
-                  id={nameId}
-                  value={draft.name}
-                  maxLength={40}
-                  onChange={(event) => setDraft({ ...draft, name: event.target.value })}
-                  className="rounded-md border border-border bg-surface-raised px-2 py-1.5 text-sm text-text"
-                />
-              </div>
-            ) : (
-              <div className="flex items-center gap-2">
-                <h2 className="text-base font-semibold text-text">{presetDisplayName(selected)}</h2>
-                <span className="text-xs text-text-muted">{t('options.presets.builtinReadonly')}</span>
-              </div>
-            )}
-
-            {side !== 'report' ? (
-              <Tabs
-                label={t('options.presets.itemType')}
-                value={variant}
-                onChange={(id) => setVariant(id as 'default' | 'thesis')}
-                items={[
-                  { id: 'default', label: t('options.presets.typeDefault'), panel: null },
-                  { id: 'thesis', label: t('options.presets.typeThesis'), panel: null },
-                ]}
-              />
-            ) : null}
-
-            {variant === 'thesis' && tokens && thesisDerived && !editThesis ? (
-              <div className="flex flex-wrap items-center gap-2 text-sm text-text-muted">
-                {t('options.presets.thesisDerived')}
-                {draft ? (
-                  <Button size="sm" onClick={() => setEditThesis(true)}>
-                    {t('options.presets.editThesisOnly')}
-                  </Button>
-                ) : null}
-              </div>
-            ) : variant === 'thesis' && !tokens ? (
-              <div className="flex items-center gap-2 text-sm text-text-muted">
-                {t('options.presets.thesisUsesDefault')}
-                {draft ? (
-                  <Button
-                    size="sm"
-                    onClick={() => {
-                      setTokens(structuredClone(draft.byType.default));
-                      setEditThesis(true);
-                    }}
-                  >
-                    {t('options.presets.makeThesis')}
-                  </Button>
-                ) : null}
-              </div>
-            ) : draft && tokens ? (
-              <>
-                <TokenEditor key={`${selectedId}-${variant}`} tokens={tokens} onChange={setTokens} side={side} />
-                {variant === 'thesis' ? (
-                  <div>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => {
-                        const byType = { ...draft.byType };
-                        delete byType.thesis;
-                        setDraft({ ...draft, byType });
-                      }}
-                    >
-                      {t('options.presets.removeThesis')}
-                    </Button>
-                  </div>
-                ) : null}
-              </>
-            ) : tokens ? (
-              <div
-                className="flex flex-wrap gap-1 rounded-md border border-border bg-surface-sunken p-1.5"
-                aria-label={t('options.presets.arrangement')}
-              >
-                {tokens.map((token, index) => (
-                  <Chip key={index} tone={token.kind === 'field' ? 'field' : token.kind === 'group' ? 'group' : 'text'}>
-                    {token.kind === 'group'
-                      ? `${tokenLabel(token)} ${token.tokens.map(tokenLabel).join(' ')}`
-                      : tokenLabel(token)}
-                  </Chip>
-                ))}
-              </div>
-            ) : null}
-
-            <section aria-label={t('options.presets.preview')} className="flex flex-col gap-1">
-              <h3 className="text-sm font-medium text-text">{t('options.presets.preview')}</h3>
-              <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
-                {previewSamples.map((sample) => (
-                  <div key={sample.id} className="contents">
-                    <dt className="text-xs text-text-muted">{t(sample.labelKey as never)}</dt>
-                    <dd className="break-all text-text">{sample.text}.pdf</dd>
-                  </div>
-                ))}
-              </dl>
-            </section>
-
-            <div className="flex flex-wrap items-center gap-2">
-              {draft ? (
-                <>
-                  <Button variant="primary" disabled={!dirty} onClick={() => void save()}>
-                    {t('options.presets.save')}
-                  </Button>
-                  {saved ? (
-                    <Button disabled={!dirty} onClick={() => setDraft(null)}>
-                      {t('options.presets.revert')}
-                    </Button>
-                  ) : null}
-                </>
-              ) : (
-                <Button
-                  onClick={() =>
-                    startDraft(selected, t('options.presets.copyName', { name: presetDisplayName(selected) }))
-                  }
-                >
-                  {t('options.presets.duplicate')}
-                </Button>
-              )}
-              {(draft && draft.id !== 'draft' && !dirty) || !draft
-                ? sidesOf(selected).map((s) =>
-                    settings.activePreset[s] === selected.id ? (
-                      <span key={s} className="text-xs text-text-muted">
-                        {s === 'paper' ? t('options.presets.inUsePaper') : t('options.presets.inUseReport')}
-                      </span>
-                    ) : (
-                      <Button key={s} size="sm" variant="ghost" onClick={() => use(s, selected.id)}>
-                        {s === 'paper' ? t('options.presets.usePaper') : t('options.presets.useReport')}
-                      </Button>
-                    ),
-                  )
-                : null}
-              {draft && draft.id !== 'draft' ? (
-                confirmDelete ? (
-                  <span className="ml-auto flex items-center gap-1 text-sm text-text">
-                    {t('options.presets.confirmDelete')}
-                    <Button size="sm" variant="danger" onClick={() => void remove()}>
-                      {t('options.presets.delete')}
-                    </Button>
-                    <Button size="sm" onClick={() => setConfirmDelete(false)}>
-                      {t('options.presets.cancel')}
-                    </Button>
-                  </span>
-                ) : (
-                  <Button size="sm" variant="ghost" className="ml-auto" onClick={() => setConfirmDelete(true)}>
-                    {t('options.presets.delete')}
-                  </Button>
-                )
-              ) : null}
-            </div>
-          </>
-        ) : null}
       </div>
     </div>
   );

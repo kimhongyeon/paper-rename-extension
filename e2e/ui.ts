@@ -277,6 +277,12 @@ async function main() {
     // 5.10: AI 탭(내장 모델 칸·외부 모델 연결). 보관소가 없으면 키 보관소 칸은 아직 없다
     await clickOption('AI');
     await sleep(500);
+    // 내장 모델 상태에 따라 외부 설정이 접혀 있을 수 있다. 사용자가 보는 화면에서 펼친다.
+    await b.evalPage(
+      options,
+      `[...document.querySelectorAll('details:not([open]) > summary')]
+        .find((el) => el.textContent.includes('외부 AI 설정'))?.click()`,
+    );
     check(
       (await optionText()).includes('크롬 내장 AI 모델') && (await optionText()).includes('외부 AI 모델 연결'),
       'AI 탭: 내장 모델·외부 모델 연결',
@@ -919,14 +925,14 @@ async function checkPdf(b: Browser, extId: string, check: (ok: unknown, message:
     `PDF 읽기: 그림만 있는 쪽은 스캔본 (${scan?.read?.textStatus})`,
   );
   // 6.4: 서지 결정 사슬. 스캔본은 첫 쪽 그림을 ocr-bib로 보낸다. 잡음 그림이라 base64가 llm-run의 보통 상한(5만 자)을 넘는다. 관문이 큰 입력을 받아 백그라운드까지 가면
-  // 외부 모델이 없어 not-configured가 온다(관문이 막았으면 응답이 없어 llm-failed가 된다). DOI가 있으면 허락을 묻는 상태(네트워크 없음).
+  // 이미지를 처리할 모델이 없어 no-vision이 온다(관문이 막았으면 응답이 없어 llm-failed가 된다). DOI가 있으면 허락을 묻는 상태(네트워크 없음).
   const scanOutcome = await b.evalPage(
     page,
     `pdfResolve(${JSON.stringify(b64(buildPdf({ pages: [{ image: 'noise' }] })))}, 'granted')`,
   );
   check(
-    scanOutcome?.status === 'needs-external-model' && scanOutcome.reason === 'not-configured',
-    `PDF 서지: 스캔본 첫 쪽 그림이 메시지 관문을 지나 외부 모델 필요로 끝난다 ${JSON.stringify(scanOutcome)}`,
+    scanOutcome?.status === 'needs-external-model' && scanOutcome.reason === 'no-vision',
+    `PDF 서지: 스캔본 첫 쪽 그림이 메시지 관문을 지나 이미지 지원 모델이 없음을 알린다 ${JSON.stringify(scanOutcome)}`,
   );
   const consentOutcome = await b.evalPage(page, `pdfResolve(${JSON.stringify(b64(good))}, 'unknown')`);
   check(

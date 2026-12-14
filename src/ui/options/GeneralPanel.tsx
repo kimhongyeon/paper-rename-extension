@@ -42,7 +42,7 @@ export function GeneralPanel({
   };
 
   return (
-    <div className="flex max-w-xl flex-col gap-5">
+    <div className="general-panel flex flex-col gap-5">
       <section className="flex flex-col gap-3">
         <h2 className="text-sm font-semibold text-text">{t('options.general.onOff')}</h2>
         <Switch
@@ -122,10 +122,11 @@ export function GeneralPanel({
         </div>
       </section>
 
-      <fieldset className="flex flex-col gap-1">
+      <fieldset className="theme-options">
         <legend className="mb-1 text-sm font-semibold text-text">{t('options.general.theme')}</legend>
         {THEMES.map(([value, label]) => (
-          <label key={value} className="flex items-center gap-2 text-sm text-text">
+          <label key={value} className="flex flex-wrap items-center gap-2 text-sm text-text">
+            <span className="theme-preview" data-scheme={value} aria-hidden="true" />
             <input
               type="radio"
               name="theme"

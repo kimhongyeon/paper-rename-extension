@@ -334,6 +334,14 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
     );
   };
 
+  const filenameOutput = (
+    <OutputField
+      label={t('common.downloadName')}
+      value={preview}
+      onCopy={() => void copy(preview, t('common.nameWord'))}
+      rows={2}
+    />
+  );
   return (
     <div className="flex flex-col gap-3">
       {providerError ? (
@@ -345,7 +353,7 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
         </Notice>
       ) : null}
       {missingIdentity && !unlockPrompt ? (
-        <div className="flex flex-col gap-2 rounded-lg border border-primary bg-primary-soft p-3">
+        <div className="flex flex-col gap-2 rounded-xl bg-primary-soft p-3">
           <div>
             <Button
               variant="primary"
@@ -368,7 +376,7 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
       ) : null}
 
       {builtinEstimate && !unlockPrompt && (llm?.externalAvailable || llm?.externalLocked || llm?.missingOrigin) ? (
-        <div className="flex flex-col gap-2 rounded-lg border border-primary bg-primary-soft p-3">
+        <div className="flex flex-col gap-2 rounded-xl bg-primary-soft p-3">
           <div>
             <Button variant="primary" className="w-full" onClick={() => void startEstimate(true)} disabled={estimating}>
               {estimating ? t('popup.paper.aiEstimating') : t('popup.paper.aiRetryExternal')}
@@ -448,19 +456,22 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
         </AccessDialog>
       ) : null}
 
-      <Switch
-        label={t('popup.paper.switchLabel')}
-        checked={settings.enabled.paper}
-        onChange={(next) => onSettingsChange({ ...settings, enabled: { ...settings.enabled, paper: next } })}
-        description={settings.enabled.paper ? undefined : t('popup.paper.switchOff')}
-      />
-      <PresetSelect
-        label={t('common.presetLabel')}
-        value={settings.activePreset.paper}
-        builtin={choices.builtin}
-        user={choices.user}
-        onChange={(id) => onSettingsChange({ ...settings, activePreset: { ...settings.activePreset, paper: id } })}
-      />
+      <div className="popup-controls flex flex-col gap-2.5">
+        {' '}
+        <Switch
+          label={t('popup.paper.switchLabel')}
+          checked={settings.enabled.paper}
+          onChange={(next) => onSettingsChange({ ...settings, enabled: { ...settings.enabled, paper: next } })}
+          description={settings.enabled.paper ? undefined : t('popup.paper.switchOff')}
+        />
+        <PresetSelect
+          label={t('common.presetLabel')}
+          value={settings.activePreset.paper}
+          builtin={choices.builtin}
+          user={choices.user}
+          onChange={(id) => onSettingsChange({ ...settings, activePreset: { ...settings.activePreset, paper: id } })}
+        />
+      </div>
 
       {info === null ? (
         <p className="text-sm text-text-muted">{t('popup.paper.reading')}</p>
@@ -468,7 +479,32 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
         <Notice tone="warn">{t('popup.paper.notFound')}</Notice>
       )}
 
+      {info?.academic && filenameOutput}
+      {info?.academic && !info.pdfViewer && settings.enabled.paper && isRissThesis(tab.url) && api.openSites ? (
+        <Notice>
+          {t('popup.paper.thesisHint')}{' '}
+          <button type="button" className="underline" onClick={api.openSites}>
+            {t('popup.paper.openSites')}
+          </button>
+        </Notice>
+      ) : null}
+      {info?.pdfViewer && info.academic && settings.enabled.paper && preview ? (
+        <Button
+          variant="primary"
+          disabled={savingPdf}
+          onClick={async () => {
+            if (!info.pdfViewer) return;
+            setSavingPdf(true);
+            const started = await api.saveViewerPdf(info.pdfViewer, preview);
+            setSavingPdf(false);
+            showStatus(started ? t('popup.paper.pdfStarted') : t('common.saveFailed'));
+          }}
+        >
+          {t('popup.paper.savePdf')}
+        </Button>
+      ) : null}
       <section aria-label={t('popup.paper.fieldsLabel')} className="flex flex-col gap-2">
+        <h2 className="text-sm font-semibold">{t('popup.paper.fieldsLabel')}</h2>
         {EDITABLE_PAPER_FIELDS.filter((field) => !SECOND.has(field)).map((field) => {
           const pair = PAIRS[field];
           return pair ? (
@@ -490,35 +526,7 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
         showStatus={showStatus}
       />
 
-      <OutputField
-        label={t('common.downloadName')}
-        value={preview}
-        onCopy={() => void copy(preview, t('common.nameWord'))}
-        rows={2}
-      />
-      {info?.academic && !info.pdfViewer && settings.enabled.paper && isRissThesis(tab.url) && api.openSites ? (
-        <Notice>
-          {t('popup.paper.thesisHint')}{' '}
-          <button type="button" className="underline" onClick={api.openSites}>
-            {t('popup.paper.openSites')}
-          </button>
-        </Notice>
-      ) : null}
-      {info?.pdfViewer && info.academic && settings.enabled.paper && preview ? (
-        <Button
-          size="sm"
-          disabled={savingPdf}
-          onClick={async () => {
-            if (!info.pdfViewer) return;
-            setSavingPdf(true);
-            const started = await api.saveViewerPdf(info.pdfViewer, preview);
-            setSavingPdf(false);
-            showStatus(started ? t('popup.paper.pdfStarted') : t('common.saveFailed'));
-          }}
-        >
-          {t('popup.paper.savePdf')}
-        </Button>
-      ) : null}
+      {!info?.academic && filenameOutput}
       <OutputField
         label={t('common.citation')}
         value={citation}

@@ -1,7 +1,8 @@
 // 통합 팝업 (PLAN.md 9.5, 3.10). 논문·보고서·사이트 세 탭. 1단계의 iframe 껍데기(legacy 화면 둘)를 대신한다.
 // 설정은 통합 설정(sync:settings) 하나를 읽고 쓴다. 통합 설정이 아직 없으면(업데이트 직후 백그라운드의 마이그레이션보다
 // 팝업이 먼저 열린 경우) 먼저 마이그레이션해 옛 설정을 덮어쓰지 않게 한다.
-import { useCallback, useEffect, useState } from 'react';
+import { Icon } from '../components/Icon';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { storage } from 'wxt/utils/storage';
 import { migrateLegacySettings } from '../../core/config/migrate-legacy';
 import { parseSettings, SETTINGS_KEY, settingsItem, type Settings } from '../../core/config/settings';
@@ -60,7 +61,7 @@ function AutoFixBanner({ api }: { api: PopupApi }) {
   );
 }
 
-function Ready({ api, tab }: { api: PopupApi; tab: ActiveTab }) {
+function Ready({ api, tab, onTabChange }: { api: PopupApi; tab: ActiveTab; onTabChange: () => void }) {
   const { value: settings, ready, setValue } = useStorageItem(settingsItem);
   const { userPresets } = useUserPresets();
   const [panel, setPanel] = useState<PanelId>(() => defaultPanelFor(tab.url));
@@ -87,12 +88,16 @@ function Ready({ api, tab }: { api: PopupApi; tab: ActiveTab }) {
     <Tabs
       label={t('popup.screens')}
       value={panel}
-      onChange={(id) => setPanel(id as PanelId)}
+      onChange={(id) => {
+        if (panel !== id) onTabChange();
+        setPanel(id as PanelId);
+      }}
       items={[
-        { id: 'paper', label: t('popup.tabPaper'), panel: <PaperPanel {...props} /> },
-        { id: 'report', label: t('popup.tabReport'), panel: <ReportPanel {...props} /> },
+        { id: 'paper', icon: 'paper', label: t('popup.tabPaper'), panel: <PaperPanel {...props} /> },
+        { id: 'report', icon: 'report', label: t('popup.tabReport'), panel: <ReportPanel {...props} /> },
         {
           id: 'site',
+          icon: 'sites',
           label: siteNeedsAttention(siteAccess) ? t('popup.tabSiteAttention') : t('popup.tabSite'),
           panel: <SitePanel tab={tab} onAccess={setSiteAccess} />,
         },
@@ -103,6 +108,7 @@ function Ready({ api, tab }: { api: PopupApi; tab: ActiveTab }) {
 
 export function App({ api }: { api: PopupApi }) {
   useTheme();
+  const viewport = useRef<HTMLDivElement>(null);
   const [tab, setTab] = useState<ActiveTab | null>(null);
 
   useEffect(() => {
@@ -117,19 +123,31 @@ export function App({ api }: { api: PopupApi }) {
 
   return (
     // 팝업 크기는 가로 400px, 세로 550px까지(9.5). 넘치면 안에서 스크롤한다.
-    <div className="flex max-h-[550px] flex-col gap-2 overflow-y-auto p-3">
-      <header className="flex items-center justify-between">
-        <h1 className="text-sm font-semibold text-text">{t('extName')}</h1>
+    <div ref={viewport} className="popup-shell max-h-[550px] overflow-y-auto">
+      <header className="brand flex items-center gap-2">
+        <img src="/icons/icon-48.png" width="28" height="28" alt="" />
+        <h1 className="flex-1 text-sm font-bold text-text">{t('extName')}</h1>
         <button
           type="button"
           onClick={() => api.openOptions()}
-          className="text-xs text-primary underline hover:text-primary-hover focus-visible:outline-2 focus-visible:outline-focus"
+          className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-medium text-text-muted hover:bg-surface-sunken hover:text-primary focus-visible:outline-2 focus-visible:outline-focus"
         >
+          <Icon name="general" size={15} />
           {t('common.settings')}
         </button>
       </header>
       <AutoFixBanner api={api} />
-      {tab ? <Ready api={api} tab={tab} /> : <p className="text-sm text-text-muted">{t('common.loading')}</p>}
+      {tab ? (
+        <Ready
+          api={api}
+          tab={tab}
+          onTabChange={() => {
+            if (viewport.current) viewport.current.scrollTop = 0;
+          }}
+        />
+      ) : (
+        <p className="text-sm text-text-muted">{t('common.loading')}</p>
+      )}
     </div>
   );
 }

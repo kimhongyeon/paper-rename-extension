@@ -1,4 +1,5 @@
 // 팝업의 작은 조각들 (PLAN.md 9.5, 3.10): 켜짐 스위치, 프리셋 고르기, 복사할 수 있는 결과 칸, 출처 표시, 알림 줄.
+import { Icon } from '../components/Icon';
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import type { Template } from '../../core/format/template';
 import type { DisplaySource } from '../../core/match/user-edits';
@@ -36,7 +37,7 @@ export function Switch({
       >
         <span
           aria-hidden="true"
-          className={`inline-block h-4 w-4 rounded-full bg-surface-raised shadow transition-transform ${checked ? 'translate-x-4' : 'translate-x-0.5'}`}
+          className={`inline-block h-4 w-4 rounded-full bg-surface-raised shadow transition-transform ${checked ? 'translate-x-[18px]' : 'translate-x-0.5'}`}
         />
       </button>
     </div>
@@ -106,12 +107,14 @@ export function OutputField({
 }) {
   const id = useId();
   return (
-    <div className="flex flex-col gap-1">
+    <div className="output-field flex flex-col gap-1">
       <div className="flex items-center justify-between">
-        <label htmlFor={id} className="text-sm font-medium text-text">
+        <label htmlFor={id} className="flex items-center gap-1.5 text-sm font-semibold text-text">
+          <Icon name={label === t('common.citation') ? 'quote' : 'paper'} size={15} />
           {label}
         </label>
         <Button size="sm" variant="ghost" onClick={onCopy} disabled={!value}>
+          <Icon name="copy" size={14} />
           {t('common.copy')}
         </Button>
       </div>
@@ -156,7 +159,10 @@ export function SourceBadge({ source, siteName }: { source?: DisplaySource; site
             ? siteName
             : t('popup.sourcePage');
   return (
-    <span className={`text-[11px] ${SOURCE_TONE[source]}`} title={t('popup.sourceTitle')}>
+    <span
+      className={`rounded bg-surface-sunken px-1 text-[11px] ${SOURCE_TONE[source]}`}
+      title={t('popup.sourceTitle')}
+    >
       {text}
     </span>
   );
@@ -178,7 +184,7 @@ export function useStatus(): [ReactNode, (message: string) => void] {
     timer.current = setTimeout(() => setMessage(''), 2000);
   }, []);
   const node = (
-    <p role="status" aria-live="polite" className="min-h-4 text-xs text-text-muted">
+    <p role="status" aria-live="polite" className="popup-status text-xs">
       {message}
     </p>
   );
@@ -188,7 +194,7 @@ export function useStatus(): [ReactNode, (message: string) => void] {
 export function Notice({ tone = 'info', children }: { tone?: 'info' | 'warn'; children: ReactNode }) {
   return (
     <div
-      className={`rounded-md border px-3 py-2 text-xs ${tone === 'warn' ? 'border-accent bg-accent-soft text-text' : 'border-border bg-surface-sunken text-text-muted'}`}
+      className={`popup-notice rounded-md border px-3 py-2 text-xs ${tone === 'warn' ? 'border-accent bg-accent-soft text-text' : 'border-border bg-surface-sunken text-text-muted'}`}
     >
       {children}
     </div>

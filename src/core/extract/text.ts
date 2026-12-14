@@ -309,7 +309,7 @@ export function isUsableTitle(value: unknown): boolean {
   if (isSiteNameTitle(text) || isControlLabel(text)) {
     return false;
   }
-  if (/^(초록|키워드|논문정보|참고문헌|인용현황|원문\s*찾아보기|Download|Loading)$/i.test(text)) {
+  if (isMetadataUiLabel(text)) {
     return false;
   }
   if (/(열기|닫기)\s*버튼/.test(text)) {
@@ -326,7 +326,9 @@ export function isUsableTitle(value: unknown): boolean {
 }
 
 export function isMetadataUiLabel(value: unknown): boolean {
-  return /^(?:논문정보|초록|키워드|참고문헌|인용현황|원문\s*찾아보기|Download|Loading)$/i.test(cleanValue(value));
+  return /^(?:논문정보|초록|키워드|참고문헌|인용현황|본문|오류\s*신고|이 학술지 인용지수 조회|원문\s*찾아보기|Download|Loading)$/i.test(
+    cleanValue(value),
+  );
 }
 
 export function parsePages(value: unknown): { pageFirst?: string; pageLast?: string } {

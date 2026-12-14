@@ -6,7 +6,8 @@
 // 페이지 글은 백그라운드가 untrusted()로 감싸 모델에 넘긴다. 여기서는 모델을 부르지 않는다.
 // 콘텐츠 스크립트에서 돈다: zod·템플릿 엔진을 가져오지 않는다.
 import { readAdapterValue, valueForLabel } from '../extract/sites/adapter-fields';
-import { cleanLabel, cleanValue, isUsableTitle, qAll, type ParentNodeLike } from '../extract/text';
+import { normalizeDoi } from '../extract/standard/doi';
+import { cleanLabel, cleanValue, isMetadataUiLabel, isUsableTitle, qAll, type ParentNodeLike } from '../extract/text';
 import {
   checkLearnedAdapter,
   isStableSelector,
@@ -179,6 +180,8 @@ export function buildLearnedAdapter(doc: Document, outline: PageOutline, picks: 
     indexes.forEach((index) => used.add(index));
     const chosen = indexes.map((index) => outline.elements[index] as Element);
     if (!chosen.length) continue;
+    // KCI의 한국어 제목 옆 영어 제목은 부제가 아닌 대등제목이다.
+    if (field === 'subtitle' && chosen[0]?.matches('#artiTitle + small.eng')) continue;
     const many = field === 'author' && chosen.length > 1;
     const label = many ? '' : cleanLabel(labelFor(chosen[0] as Element));
     if (label && label.length <= USER_ADAPTER_LABEL_MAX && !labels[label] && valueForLabel(doc, label)) {
@@ -200,8 +203,9 @@ export function buildLearnedAdapter(doc: Document, outline: PageOutline, picks: 
   const preview: Partial<Record<LearnableField, string>> = {};
   const kept: LearnedAdapter = {};
   for (const field of LEARNABLE_FIELDS) {
-    const value = readAdapterValue(doc, site, field, true);
-    if (!value || (field === 'title' && !isUsableTitle(value))) continue;
+    const rawValue = readAdapterValue(doc, site, field, true);
+    const value = field === 'DOI' ? normalizeDoi(rawValue) : rawValue;
+    if (!value || isMetadataUiLabel(value) || (field === 'title' && !isUsableTitle(value))) continue;
     preview[field] = value;
     const rules = checked.adapter.fields?.[field];
     if (rules) kept.fields = { ...kept.fields, [field]: rules };

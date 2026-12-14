@@ -134,3 +134,26 @@ describe('고른 번호 → 어댑터', () => {
     expect(built.ok && built.preview.issue).toBeUndefined();
   });
 });
+
+it('KCI 영문 대등제목과 인용지수 조회 링크를 부제와 학술지로 학습하지 않는다', () => {
+  const paper = doc(`<h4><strong id="artiTitle">몽촌토성의 성격과 기능</strong>
+    <small class="eng">The Nature and Functions of Mongchontoseong</small></h4>
+    <a class="ico_graph">이 학술지 인용지수 조회</a>`);
+  const outline = buildOutline(paper);
+  const result = buildLearnedAdapter(paper, outline, {
+    title: [indexOf(outline, '몽촌토성의 성격과 기능')],
+    subtitle: [indexOf(outline, 'The Nature and Functions of Mongchontoseong')],
+    containerTitle: [indexOf(outline, '이 학술지 인용지수 조회')],
+  });
+  expect(result.ok && result.preview).toEqual({ title: '몽촌토성의 성격과 기능' });
+  expect(result.ok && Object.keys(result.adapter.fields ?? {})).toEqual(['title']);
+});
+
+it('오류신고 링크를 저자로 쓰지 않고 DOI 미리보기는 추출 결과와 일치한다', () => {
+  const paper = doc(
+    '<h2>백제학 연구의 흐름</h2><a class="report">오류신고</a><p class="cite">학보 53, doi: 10.23269/jbs.2025..53.5</p>',
+  );
+  const outline = buildOutline(paper);
+  const result = buildLearnedAdapter(paper, outline, { title: [0], author: [1], DOI: [2] });
+  expect(result.ok && result.preview).toEqual({ title: '백제학 연구의 흐름', DOI: '10.23269/jbs.2025..53.5' });
+});

@@ -22,12 +22,13 @@ const locale = () => (uiLanguage() === 'en' ? 'en-US' : 'ko-KR');
 export const formatCount = (value: number): string => new Intl.NumberFormat(locale()).format(value);
 
 /** 다시 쓸 수 있는 시각(월·일 시:분) */
-export function formatTime(at: number): string {
+export function formatTime(at: number, showSeconds = false): string {
   return new Intl.DateTimeFormat(locale(), {
     month: 'numeric',
     day: 'numeric',
     hour: '2-digit',
     minute: '2-digit',
+    ...(showSeconds ? { second: '2-digit' as const } : {}),
     hour12: false,
   }).format(at);
 }
@@ -39,5 +40,12 @@ export function quotaBlockMessage(block: QuotaBlock): string {
   const limit = formatCount(block.limit);
   return block.retryAt === null
     ? t('llm.usage.blockedTooBig', { window, metric, limit })
-    : t('llm.usage.blocked', { window, metric, limit, used: formatCount(block.used), time: formatTime(block.retryAt) });
+    : t('llm.usage.blocked', {
+        window,
+        metric,
+        limit,
+        used: formatCount(block.used),
+        // 실제 허용 시각보다 일찍 안내하지 않도록 초 단위로 올린다.
+        time: formatTime(Math.ceil(block.retryAt / 1000) * 1000, block.retryAt % 60_000 !== 0),
+      });
 }

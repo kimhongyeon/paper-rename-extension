@@ -73,7 +73,8 @@ export function UsageLimitsSection({
   providerLabel: (provider: string) => string;
 }) {
   const [status, setStatus] = useState<UsageStatus | null | undefined>(undefined);
-  const [draft, setDraft] = useState<Draft | null>(null);
+  const [edited, setDraft] = useState<Draft | null>(null);
+  const draft = edited ?? (status ? toDraft(status.settings) : null);
   const [confirmClear, setConfirmClear] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
@@ -82,7 +83,7 @@ export function UsageLimitsSection({
     async (resetDraft: boolean) => {
       const next = await api.usageStatus();
       setStatus(next);
-      if (next && resetDraft) setDraft(toDraft(next.settings));
+      if (next && resetDraft) setDraft(null);
       return next;
     },
     [api],
@@ -93,8 +94,6 @@ export function UsageLimitsSection({
     void api.usageStatus().then((loaded) => {
       if (!active) return;
       setStatus(loaded);
-      // 연결 시험도 사용량에 포함된다. 한도를 편집하던 중이면 입력값은 유지한다.
-      if (loaded) setDraft((prev) => prev ?? toDraft(loaded.settings));
     });
     return () => {
       active = false;
@@ -132,10 +131,9 @@ export function UsageLimitsSection({
   };
 
   const setCell = (metric: UsageMetric, window: UsageWindow, value: string) =>
-    setDraft((prev) =>
-      prev ? { ...prev, limits: { ...prev.limits, [metric]: { ...prev.limits[metric], [window]: value } } } : prev,
+    setDraft(
+      draft ? { ...draft, limits: { ...draft.limits, [metric]: { ...draft.limits[metric], [window]: value } } } : null,
     );
-
   const unlimited =
     draft !== null &&
     USAGE_METRICS.some((metric) => USAGE_WINDOWS.some((window) => draft.limits[metric][window].trim() === ''));
@@ -211,7 +209,7 @@ export function UsageLimitsSection({
               type="text"
               inputMode="numeric"
               value={draft.retention}
-              onChange={(event) => setDraft((prev) => (prev ? { ...prev, retention: event.target.value } : prev))}
+              onChange={(event) => setDraft({ ...draft, retention: event.target.value })}
               className={inputClass}
             />
           </label>

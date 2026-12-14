@@ -126,7 +126,10 @@ export function AiPanel({ api = browserAiApi }: { api?: AiApi }) {
   }, [api]);
 
   useEffect(() => {
-    const refresh = () => void reload();
+    const refresh = () => {
+      void reload();
+      setUsageRevision((n) => n + 1);
+    };
     window.addEventListener('focus', refresh);
     return () => window.removeEventListener('focus', refresh);
   }, [reload]);

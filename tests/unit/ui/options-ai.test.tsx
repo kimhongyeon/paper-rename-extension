@@ -359,6 +359,33 @@ describe('사용 한도(6.6b)', () => {
     expect(box.querySelector('[data-usage-block]')).toBeNull();
   });
 
+  it('다른 탭에서 돌아오면 사용량과 저장한 한도를 갱신하고 편집 중인 값은 유지한다', async () => {
+    const { api } = fakeApi();
+    render(<AiPanel api={api} />);
+    const input = (await screen.findByLabelText('최근 1시간 호출 수 한도')) as HTMLInputElement;
+    const usage = idleUsage();
+    usage.settings = structuredClone(usage.settings);
+    usage.settings.limits.calls.hour = 7;
+    usage.totals.hour.calls = 7;
+    vi.mocked(api.usageStatus).mockResolvedValue(usage);
+    fireEvent.focus(window);
+    await waitFor(() => expect(input.value).toBe('7'));
+    fireEvent.change(input, { target: { value: '9' } });
+    vi.mocked(api.usageStatus).mockResolvedValue(idleUsage());
+    fireEvent.focus(window);
+    await waitFor(() => expect(screen.queryByText('7 사용')).toBeNull());
+    expect(input.value).toBe('9');
+  });
+
+  it('재개 시각의 초를 버리지 않고 다음 초로 올린다', async () => {
+    const retryAt = new Date(2026, 11, 15, 8, 49, 55, 838).getTime();
+    const usage = idleUsage();
+    usage.block = { metric: 'calls', window: 'hour', limit: 7, used: 7, retryAt };
+    const { api } = fakeApi({}, { usageStatus: async () => usage });
+    render(<AiPanel api={api} />);
+    expect((await screen.findByRole('alert')).textContent).toContain('08:49:56');
+  });
+
   it('막혀 있으면 맨 위에 언제 다시 쓸 수 있는지 알린다', async () => {
     const retryAt = Date.UTC(2026, 11, 6, 9, 5);
     const { api } = fakeApi(

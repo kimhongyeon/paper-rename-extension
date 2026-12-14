@@ -86,3 +86,17 @@ describe('BuiltinModelSection', () => {
     await waitFor(() => expect(screen.getByText('내려받지 못했습니다. 잠시 뒤 다시 시도해 주세요.')).toBeTruthy());
   });
 });
+
+it('자동 안내는 누르기 전에는 받지 않고 스캔본은 이미지 입력으로 내려받는다', async () => {
+  const api = fakeApi(['downloadable', 'available']);
+  const dismiss = vi.fn();
+  render(<BuiltinModelSection api={() => api} offer={{ scan: true, dismiss }} />);
+  const button = await screen.findByRole('button', { name: '모델 내려받기' });
+  expect(api.create).not.toHaveBeenCalled();
+  await userEvent.click(button);
+  expect(api.create).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ expectedInputs: [{ type: 'text' }, { type: 'image' }] }),
+  );
+  await userEvent.click(await screen.findByRole('button', { name: '닫기' }));
+  expect(dismiss).toHaveBeenCalledOnce();
+});

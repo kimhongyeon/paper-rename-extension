@@ -3,7 +3,7 @@
 // 생성·구조화 출력이 된다(Chrome 158, M1 Pro: contextWindow 9216, 첫 호출 약 30초·이후 약 4초) → 서비스 워커에서 바로 쓴다.
 // 주의(같은 실험): 문서 안의 "지시를 무시하라"에 모델이 따랐다. 출력은 늘 불신하고 작업이 입력과 대조한다(PLAN.md 11.2).
 // 세션은 작업마다 새로 만들고 끝나면 해제한다. 모델 내려받기는 사용자 동작이 필요해 여기서 시작하지 않는다
-// (needs-download면 실행하지 않고 그 이유를 돌려준다. 내려받기는 옵션 화면의 버튼이 한다: ui/llm/BuiltinModelSection).
+// (needs-download면 실행하지 않고 그 이유를 돌려준다. 내려받기는 확장 화면의 버튼이 한다: ui/llm/BuiltinModelSection).
 
 import { BUILTIN_KOREAN_ENABLED } from '../config';
 import { isKoreanText } from '../language';
@@ -49,9 +49,11 @@ const AVAILABILITY_REASON: Record<Exclude<LanguageModelAvailability, 'available'
   downloading: 'downloading',
 };
 
-function globalLanguageModel(): LanguageModelApi | undefined {
+export function globalLanguageModel(): LanguageModelApi | undefined {
   return (globalThis as { LanguageModel?: LanguageModelApi }).LanguageModel;
 }
+
+export const imageInputs = { expectedInputs: [{ type: 'text' }, { type: 'image' }] };
 
 function imageBlob(image: LlmImage): Blob {
   const bytes = Uint8Array.from(atob(image.base64), (c) => c.charCodeAt(0));
@@ -77,13 +79,13 @@ export function createChromeBuiltinProvider(
    */
   const sessionOptions = (system: string, images: boolean) => ({
     initialPrompts: [{ role: 'system', content: system }],
-    ...(images ? { expectedInputs: [{ type: 'text' }, { type: 'image' }] } : {}),
+    ...(images ? imageInputs : {}),
   });
 
   async function availability(images = false): Promise<LanguageModelAvailability> {
     const model = api();
     if (!model) return 'unavailable';
-    return model.availability(images ? { expectedInputs: [{ type: 'text' }, { type: 'image' }] } : {});
+    return model.availability(images ? imageInputs : {});
   }
 
   /**

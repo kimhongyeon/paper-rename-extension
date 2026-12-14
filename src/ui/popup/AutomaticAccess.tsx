@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { browser } from 'wxt/browser';
 import { ACCESS_PORT, type AccessTask } from '../../core/background/auto-access';
+import { BuiltinModelSection } from '../llm/BuiltinModelSection';
 import { Button } from '../components/Button';
 import { t } from '../i18n';
 import { AccessDialog } from '../llm/AccessDialog';
@@ -15,6 +16,10 @@ interface Prompt {
 const notices = { page: 'popup.paper.autoPage', pdf: 'popup.paper.autoPdf', scan: 'popup.paper.autoScan' } as const;
 
 export function AutomaticAccess() {
+  const [offer, setOffer] = useState<{ scan: boolean; shown(): void } | null>(null);
+  useEffect(() => {
+    offer?.shown();
+  }, [offer]);
   const [prompt, setPrompt] = useState<Prompt | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -26,14 +31,24 @@ export function AutomaticAccess() {
       if (closed) return;
       const channel = browser.runtime.connect({ name: ACCESS_PORT });
       port = channel;
+      const respond = (response: 'shown' | 'continue' | 'cancel') => {
+        if (!closed) channel.postMessage(response);
+      };
       channel.onDisconnect.addListener(() => {
         closed = true;
         setPrompt(null);
       });
       channel.onMessage.addListener((task: unknown) => {
+        if (task === 'download' || task === 'download-scan') {
+          setOffer({
+            scan: task === 'download-scan',
+            shown: () => respond('shown'),
+          });
+          return;
+        }
         if (task !== 'page' && task !== 'pdf' && task !== 'scan') return;
         const reply = (accepted: boolean) => {
-          if (!closed) channel.postMessage(accepted ? 'continue' : 'cancel');
+          respond(accepted ? 'continue' : 'cancel');
           setPrompt(null);
         };
         void browserAiApi.state().then((state) => {
@@ -48,6 +63,14 @@ export function AutomaticAccess() {
       port?.disconnect();
     };
   }, []);
+  if (offer) {
+    const dismiss = () => setOffer(null);
+    return (
+      <AccessDialog title={t('popup.modelOffer.title')} busy={false} onCancel={dismiss}>
+        <BuiltinModelSection offer={{ scan: offer.scan, dismiss }} />
+      </AccessDialog>
+    );
+  }
   if (!prompt) return null;
   const { state, task, reply } = prompt;
   const origin = state.permission?.granted ? undefined : state.permission?.origin;

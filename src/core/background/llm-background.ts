@@ -29,7 +29,7 @@ export interface LlmBackgroundOptions {
   tasks: readonly LlmTask[];
   /** 없으면 자동 실행을 받지 않는다 */
   estimates?: EstimateStore;
-  /** 자동 실행이 끝났을 때(시험용) */
+  offerDownload?: (pageUrl: string, tabId: number) => void;
   requestAccess?: (pageUrl: string, tabId: number) => Promise<boolean>;
   onAutoExtractDone?: (key: string, saved: boolean) => void;
   /** 5.8 키 보관소(llm-vault-* 메시지) */
@@ -63,6 +63,7 @@ export function createLlmBackground({
   tasks,
   estimates,
   requestAccess,
+  offerDownload,
   onAutoExtractDone,
   vault,
   autoRuns,
@@ -129,7 +130,10 @@ export function createLlmBackground({
           ) {
             result = await extract(true);
           }
-          if (!result.ok) return done(false);
+          if (!result.ok) {
+            if (result.reason === 'needs-download' && tabId !== undefined) offerDownload?.(pageUrl, tabId);
+            return done(false);
+          }
           const fields = estimateFieldsOf(result.value as ExtractBibResult);
           if (!Object.keys(fields).length) return done(false);
           target.save(key, fields, (ok) => done(ok), result.provider === 'chrome-builtin' ? 'builtin' : 'external');

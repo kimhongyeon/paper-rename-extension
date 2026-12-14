@@ -22,6 +22,11 @@ common:
   nameWord: Name
 
 popup:
+  modelOffer:
+    title: Try Chrome’s built-in AI
+    hint: Find paper details on this device. The one-time download is several GB. You can also download it later in Settings → AI.
+    later: Not now
+    close: Close
   title: PDF filenames
   autoFix:
     permission: Auto-fix after download is on, but it can't fix files because the picked folder has no permission. Please allow folder access again.

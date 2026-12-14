@@ -77,6 +77,7 @@ function setup(
     keepRuns: 20,
     pdf,
     canReadImage: async () => false,
+    offerDownload: vi.fn(),
     runTask: vi.fn(async () => ({ ok: false as const, reason: 'unavailable' })),
     crossref,
     now: options.clock ?? (() => 1000),
@@ -126,6 +127,18 @@ describe('route', () => {
 });
 
 describe('onChanged', () => {
+  it.each(['needs-download', 'downloading', 'unsupported'])('PDF 자동 보정 중 %s', async (reason) => {
+    const { fix, fake, downloads, deps } = setup({ useCrossref: false });
+    deps.runTask = async () => ({ ok: false, reason });
+    await fix.route(ITEM, undefined);
+    fake.put('download.pdf', 'PDF!');
+    downloads.set(5, { filename: '/d/download.pdf', fileSize: 4 });
+    await fix.onChanged({ id: 5, state: { current: 'complete' } });
+    if (reason === 'needs-download') expect(deps.offerDownload).toHaveBeenCalledExactlyOnceWith(false);
+    else expect(deps.offerDownload).not.toHaveBeenCalled();
+    expect(fake.list()).toEqual(['download.pdf']);
+  });
+
   it('이미지를 읽을 수 없으면 스캔본은 이미지 생성 없이 외부 모델 필요로 남긴다', async () => {
     const { fix, fake, downloads, local, pdf, deps } = setup({ useCrossref: false });
     pdf.read.mockResolvedValueOnce({ ...TEXT_READ, textStatus: 'scanned', pages: [''] } as never);
@@ -133,6 +146,7 @@ describe('onChanged', () => {
     fake.put('download.pdf', 'PDF!');
     downloads.set(5, { filename: '/d/download.pdf', fileSize: 4 });
     await fix.onChanged({ id: 5, state: { current: 'complete' } });
+    expect(deps.offerDownload).toHaveBeenCalledWith(true);
     expect(pdf.render).not.toHaveBeenCalled();
     expect(deps.runTask).not.toHaveBeenCalled();
     expect(local.items[AUTO_FIX_LOG_KEY]).toEqual([

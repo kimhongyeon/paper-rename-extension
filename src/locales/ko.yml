@@ -27,6 +27,11 @@ common:
 
 # 팝업
 popup:
+  modelOffer:
+    title: Chrome 내장 AI를 사용해 보세요
+    hint: 이 기기에서 논문 정보를 찾습니다. 처음 한 번 수 GB를 내려받습니다. 나중에 설정 → AI에서도 받을 수 있습니다.
+    later: 나중에
+    close: 닫기
   title: PDF 파일명
   autoFix:
     permission: 다운로드 후 자동 보정이 켜져 있지만 고른 폴더의 권한이 없어 고치지 못합니다. 폴더 권한을 다시 허용해 주세요.

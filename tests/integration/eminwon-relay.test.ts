@@ -147,13 +147,10 @@ describe('정적 검사', () => {
         const full = path.join(dir, entry.name);
         if (entry.isDirectory()) walk(full);
         else if (/\.(ts|tsx)$/.test(entry.name)) {
-          // Chrome runtime.Port는 프레임 간 window.postMessage와 별개다. 팝업 승인용 두 호출만 구분한다.
+          // Chrome runtime.Port는 프레임 간 window.postMessage와 별개다. 팝업 안내·승인용 두 호출만 구분한다.
           const allowedPortCall = new Map([
             [path.join('src', 'core', 'background', 'auto-access.ts'), 'port.postMessage(current.task);'],
-            [
-              path.join('src', 'ui', 'popup', 'AutomaticAccess.tsx'),
-              "if (!closed) channel.postMessage(accepted ? 'continue' : 'cancel');",
-            ],
+            [path.join('src', 'ui', 'popup', 'AutomaticAccess.tsx'), 'if (!closed) channel.postMessage(response);'],
           ]).get(full);
           const code = fs
             .readFileSync(full, 'utf8')

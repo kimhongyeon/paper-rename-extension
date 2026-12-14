@@ -1,6 +1,6 @@
 // 5.9(PLAN.md 11.8): 자동 실행 전역 상한. 시간당 내장 30회·외부 자동 보강 10회, 넘으면 모델을 부르지 않고, 정시가 지나면 다시 센다.
 // 실패한 시도도 센다. 세는 값은 세션에 둔다(워커가 다시 떠도 남는다).
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { AUTO_RUN_CAPS, AUTO_RUNS_SESSION_KEY, createLlmBackground } from '../../../src/core/background/llm-background';
 import { createLlmClient } from '../../../src/core/llm/client';
 import { LLM_TASKS } from '../../../src/core/llm/tasks';
@@ -95,4 +95,27 @@ describe('자동 실행 전역 상한(5.9)', () => {
     await restarted.autoRun();
     expect(restarted.builtin.calls).toHaveLength(0);
   });
+});
+
+it('자동 분석에서 모델을 받을 수 있을 때만 해당 탭의 안내를 요청한다', async () => {
+  const offerDownload = vi.fn();
+  for (const reason of ['unsupported', 'downloading', 'needs-download'] as const) {
+    const builtin = fakeProvider({ available: false, reason });
+    await new Promise<void>((resolve) => {
+      const background = createLlmBackground({
+        client: createLlmClient({ providers: { builtin } }),
+        tasks: LLM_TASKS,
+        offerDownload,
+        estimates: { keyFor: (url) => url, has: (_key, cb) => cb(false), save: vi.fn() },
+        onAutoExtractDone: () => resolve(),
+      });
+      background.onMessage(
+        { type: 'llm-auto-extract', pageUrl: PAGE(1), text: '논문 정보', doi: '', title: '' },
+        { tab: { id: 13 } },
+        () => {},
+      );
+    });
+    expect(builtin.calls).toHaveLength(0);
+  }
+  expect(offerDownload).toHaveBeenCalledExactlyOnceWith(PAGE(1), 13);
 });

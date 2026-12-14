@@ -51,6 +51,7 @@ export interface AutoFixBackgroundDeps {
     release(): Promise<void>;
   };
   canReadImage(): Promise<boolean>;
+  offerDownload?: (scan: boolean) => void;
   runTask: ResolveDeps['runTask'];
   crossref: ResolveDeps['crossref'];
   now?(): number;
@@ -82,7 +83,7 @@ export function createAutoFixBackground(deps: AutoFixBackgroundDeps) {
     // 파일을 못 찾았거나 권한이 없으면 resolveBib가 읽기 실패(read-failed, 그 이유)로 돌려준다
     const read = (await deps.pdf.read(name)) as PdfReadResult;
     const { useCrossref } = await deps.settings();
-    return resolveBib(
+    const outcome = await resolveBib(
       read,
       {
         // 백그라운드는 물을 수 없다: 일반 탭에서 켰을 때만
@@ -94,6 +95,15 @@ export function createAutoFixBackground(deps: AutoFixBackgroundDeps) {
       },
       signal,
     );
+    if (!signal?.aborted && read.ok) {
+      const scan = read.textStatus !== 'text';
+      if (
+        (outcome.status === 'unresolved' && outcome.detail === 'needs-download') ||
+        (scan && outcome.status === 'needs-external-model' && ['no-vision', 'not-configured'].includes(outcome.reason))
+      )
+        deps.offerDownload?.(scan);
+    }
+    return outcome;
   }
 
   async function run(id: number) {

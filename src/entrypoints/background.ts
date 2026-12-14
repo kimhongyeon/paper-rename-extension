@@ -8,13 +8,13 @@ import { createPaperBackground } from '../core/background/paper-background';
 import { createReportBackground } from '../core/background/report-background';
 import { startAllowedRegistration, type RegistrationApi } from '../core/sites/allowed-registration';
 import { migrateLegacySettings } from '../core/config/migrate-legacy';
-import { ACCESS_PORT, createAutoAccess, type AccessTask } from '../core/background/auto-access';
+import { ACCESS_PORT, createAutoAccess, createDownloadOffer, type AccessTask } from '../core/background/auto-access';
 import { createLlmBackground } from '../core/background/llm-background';
 import { createVaultBackground, promiseArea, type VaultBackgroundApi } from '../core/background/vault-background';
 import { LLM_CONFIG_STORAGE_KEY, llmPermissionPatterns, parseLlmConfig } from '../core/llm/llm-config';
 import { createExternalProvider } from '../core/llm/providers/external/provider';
 import { createLlmClient } from '../core/llm/client';
-import { createChromeBuiltinProvider } from '../core/llm/providers/chrome-builtin';
+import { createChromeBuiltinProvider, globalLanguageModel, imageInputs } from '../core/llm/providers/chrome-builtin';
 import { LLM_TASKS } from '../core/llm/tasks';
 import { createUsageGate, createUsageLedger } from '../core/llm/usage/ledger';
 import { LLM_USAGE_STORAGE_KEY, parseUsageSettings } from '../core/llm/usage/limits';
@@ -70,6 +70,7 @@ export default defineBackground(() => {
     autoExternal,
   });
   const access = createAutoAccess(async () => browser.action.openPopup());
+  const offerDownload = createDownloadOffer(local, access.request);
   browser.runtime.onConnect.addListener((port) => {
     if (
       port.name !== ACCESS_PORT ||
@@ -79,14 +80,14 @@ export default defineBackground(() => {
       return;
     access.connect(port);
   });
+  async function currentPage(pageUrl?: string, tabId?: number) {
+    const [tab] = await browser.tabs.query({ active: true, lastFocusedWindow: true });
+    return tab?.id === tabId && tab?.url === pageUrl && !!pageUrl && !sites.disabled(pageUrl);
+  }
   async function requestAccess(task: AccessTask, pageUrl?: string, tabId?: number) {
     const config = await readConfig();
     if (!config.autoEnrichExternal || !config.activeExternal) return false;
-    const current = async () => {
-      if (task !== 'page') return true;
-      const [tab] = await browser.tabs.query({ active: true, lastFocusedWindow: true });
-      return tab?.id === tabId && tab?.url === pageUrl && !!pageUrl && !sites.disabled(pageUrl);
-    };
+    const current = () => task !== 'page' || currentPage(pageUrl, tabId);
     if (!(await current()) || !(await access.request(task))) return false;
     const latest = await readConfig();
     return (
@@ -97,6 +98,7 @@ export default defineBackground(() => {
     );
   }
   const llm = createLlmBackground({
+    offerDownload: (url, id) => void offerDownload(() => currentPage(url, id)),
     requestAccess: (url, id) => requestAccess('page', url, id),
     client,
     tasks: LLM_TASKS,
@@ -170,6 +172,11 @@ export default defineBackground(() => {
     },
     journal: createRenameJournal(),
     keepRuns: KEEP_RUNS,
+    offerDownload: (scan) =>
+      void offerDownload(
+        async () => !scan || (await globalLanguageModel()?.availability(imageInputs)) === 'downloadable',
+        scan,
+      ),
     canReadImage: async () => (await autoExternal()) || (await builtin.status()).capabilities.vision,
     pdf: {
       read: (name) => offscreen.read(name),

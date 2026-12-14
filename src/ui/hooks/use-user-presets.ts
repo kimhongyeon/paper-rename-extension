@@ -7,11 +7,12 @@ import { listUserPresets } from '../../core/storage/user-presets';
 // 먼저 시작한 조회가 나중에 끝나더라도 최신 목록을 덮어쓰지 않는다.
 export function useUserPresets() {
   const [userPresets, setUserPresets] = useState<Template[]>([]);
-  const version = useRef(0);
+  const latest = useRef<symbol | null>(null);
   const reload = useCallback(async () => {
-    const request = ++version.current;
+    const request = Symbol();
+    latest.current = request;
     const presets = await listUserPresets().catch(() => null);
-    if (presets && request === version.current) setUserPresets(presets);
+    if (presets && request === latest.current) setUserPresets(presets);
   }, []);
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -24,7 +25,7 @@ export function useUserPresets() {
     browser.storage.onChanged.addListener(changed);
     void reload();
     return () => {
-      version.current++;
+      latest.current = null;
       clearTimeout(timer);
       browser.storage.onChanged.removeListener(changed);
     };

@@ -213,7 +213,7 @@ export function parseKciCitationText(text: unknown): PaperFields {
     out.pageLast = out.pageLast || info[4];
   }
   const publisher = source.match(
-    /발행기관\s*:\s*(.+?)(?=\s*(?:이\s*기관|연구분야|저자|초록|키워드|학술지명|발행년도|페이지|권호|원문|피인용|참고문헌|목차|음성|$))/i,
+    /발행기관\s*:\s*(.+?)(?=\s*(?:이\s*기관|연구분야|저자|초록|키워드|학술지명|발행년도|페이지|권호|원문|PDF\s*(?:다운로드|내려받기)|피인용|참고문헌|목차|음성|$))/i,
   );
   if (publisher && !out.publisher) {
     const val = cleanValue(publisher[1]);

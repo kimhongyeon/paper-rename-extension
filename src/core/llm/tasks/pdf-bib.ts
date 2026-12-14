@@ -42,29 +42,66 @@ const PDF_SYSTEM = [
   'title: the main title only. subtitle: the subtitle if the title has one. authors: personal or corporate authors of the document, in order, without affiliations or marks.',
   'year: the 4-digit publication year. containerTitle: the journal or series name. publisher: the publisher, issuing institution, or degree-granting university.',
   TYPE_RULE,
-  'Ignore running headers, page numbers, copyright lines, abstracts, and reference lists. Leave a field empty ("" or []) when it is not in the text.',
+  'Never use a section heading as the document title. Ignore running headers, page numbers, copyright lines, abstracts, and reference lists. Leave a field empty ("" or []) when it is not in the text.',
 ].join(' ');
 
 // 학위논문을 수정해 발표한 논문에는 첫 쪽 각주에 원 학위논문의 제목·학교·연도가 함께 적힌다.
 // 모델 입력과 출력 대조 양쪽에서 그 인용만 제외한다. 학위논문 표지 자체는 보존한다.
 function pdfSource(text: string) {
   // 주제어 뒤 본문에 있는 인용 문헌의 출판사·연도는 이 논문의 서지가 아니다.
-  const pages = text
+  let pages = text
     .slice(0, EXTRACT_BIB_MAX_CHARS)
     .replace(/^(?:주제어|핵심어)\s*[:：][^\n]*\s+(?:Ⅰ|I|1)\.\s*(?:머리말|서론|들어가며)[\s\S]*/m, '');
+  // PDF.js가 표제·저자를 목차 앞뒤에 나눠 놓기도 한다. 목차와 본문 양쪽에
+  // 같은 도입부가 있으면 그 사이의 표제는 살리고 두 번째 도입부부터 제외한다.
+  const intro = /^Ⅰ\.[ \t]*(?:머리말|서론|들어가며)[ \t]*$/gm;
+  const first = intro.exec(pages);
+  const second = first && intro.exec(pages);
+  if (second && first[0].trim() === second[0].trim()) pages = pages.slice(0, second.index);
+  // 본문보다 먼저 추출된 각주 속 참고문헌도 저자·연도·학술지의 근거가 아니다.
+  pages = pages.replace(/^[ \t]*\d{1,3}\)[ \t]*[^\n]{1,100},[ \t]*(?:1[5-9]|20)\d{2},[ \t]*[『「][^\n]*/gm, '');
   const withoutThesis = pages.replace(
     /^[ \t]*[*＊]+[ \t]*(?:이|본)\s*(?:논문|글|연구)[은는]?\s*[^*＊]{0,80}?학위\s*논문[^*＊]{0,400}?(?:수정|보완|재구성)[^.\n]{0,60}다\./gm,
     '',
   );
   // 소속·지원 각주를 발행기관·발행연도로, 연속된 목차를 부제로 오인하지 않게 한다.
   const source = withoutThesis
+    .replace(
+      /^Ⅰ\.[ \t]*(?:머리말|서론|들어가며)[ \t]*\r?\nⅡ\.[^\n]*(?:\r?\n(?:\(\d{1,2}\)|[Ⅲ-Ⅻ]\.)[^\n]*)*\r?\n[Ⅲ-Ⅻ]\.[ \t]*(?:맺음말|결론|나가며)[ \t]*$/gm,
+      '',
+    )
     .replace(/^[ \t]*[*＊]+[ \t]*(?:이|본)\s*(?:논문|글|연구)[은는]\s*[^*＊.]{1,160}지원[^*＊.]{0,80}다\./gm, '')
     .replace(
       /^[ \t]*[*＊]+[ \t]*(?:(?:주저자|제1저자|교신저자)[, :：].*|.{1,100}[ \t](?:연구원|선임연구원|교수|강사|학예연구사)[ \t]*)$/gm,
       '',
     )
     .replace(/^Ⅰ\.[ \t]+(?=[^\n]*[가-힣])[^\n]*\r?\nⅡ\.[ \t]+[^\n]*(?:\r?\n[Ⅲ-Ⅻ]\.[ \t]+[^\n]*)*/gm, '');
-  return { source, adapted: pages !== withoutThesis };
+  // 목차 앞에 띄어 쓴 성명과 소속, 뒤에 국·영문 제목이 따로 나온 경우에만
+  // 모델에 보여 줄 순서를 복원한다. 대조에는 원래 순서의 글을 사용한다.
+  const byline =
+    second &&
+    source.match(
+      /^([가-힣](?: [가-힣]){2,3}) ([가-힣]{2,40}(?:과|부|원|관|학교))\r?\n\s*\r?\n([^\n]{1,150})\r?\n([A-Za-z][^\n]{1,200})(?:\r?\n\d{1,4}[가-힣]+호)?\s*$/,
+    );
+  const prompt = byline ? [byline[3], byline[4], byline[1], byline[2]].join('\n') : source;
+  return { source, prompt, byline, adapted: pages !== withoutThesis };
+}
+
+// 글 전체와 대조하면 본문·목차의 번호 붙은 소제목도 통과한다.
+// 표지에 같은 제목이 따로 있거나 첫 줄부터 번호가 붙은 제목인 경우는 보존한다.
+function onlySectionHeading(title: string, text: string): boolean {
+  const compact = (s: string) => s.normalize('NFKC').replace(/\s/g, '');
+  const number = /^(?:[Ⅰ-Ⅻ]+|[IVX]+|\d{1,2})[.．、)]\s*|^제\s*\d{1,2}\s*[장절]\s*/;
+  const key = compact(title.trim().replace(number, ''));
+  if (!/[가-힣]/.test(key)) return false;
+  let matched = false;
+  const lines = text.trim().split('\n');
+  for (const [index, line] of lines.entries()) {
+    const heading = line.trim().replace(number, '');
+    if (index > 0 && heading !== line.trim() && compact(heading) === key) matched = true;
+    else if (compact(line).includes(key)) return false;
+  }
+  return matched;
 }
 
 export const pdfBib = defineTask<PdfBibInput, PdfBibOutput>({
@@ -72,9 +109,9 @@ export const pdfBib = defineTask<PdfBibInput, PdfBibOutput>({
   input: PdfBibInput,
   output: PdfBibOutput,
   system: PDF_SYSTEM,
-  buildPrompt: (input) => ['PDF text (first pages):', untrusted(pdfSource(input.text).source)].join('\n'),
+  buildPrompt: (input) => ['PDF text (first pages):', untrusted(pdfSource(input.text).prompt)].join('\n'),
   postProcess: (value, input) => {
-    const { source, adapted } = pdfSource(input.text);
+    const { source, byline, adapted } = pdfSource(input.text);
     // 목차 뒤의 초록 표제가 제목·부제로 붙기도 한다. 떼고 남은 글도 원문과 대조한다.
     const heading = /\s*【\s*(?:국문|영문)?\s*초록\s*】\s*$/;
     const candidate = {
@@ -82,11 +119,24 @@ export const pdfBib = defineTask<PdfBibInput, PdfBibOutput>({
       title: value.title.replace(heading, ''),
       ...(value.subtitle ? { subtitle: value.subtitle.replace(heading, '') } : {}),
     };
+    if (onlySectionHeading(candidate.title, input.text)) return null;
     const grounded = groundExtraction(candidate, source, {
       ignoreSpaces: true,
       ...(value.type ? { report: value.type === 'report' } : {}),
     });
     if (!grounded) return null;
+    if (
+      value.type === 'thesis' &&
+      grounded.containerTitle &&
+      (grounded.publisher === grounded.containerTitle || grounded.publisher?.startsWith(grounded.containerTitle + ' '))
+    )
+      delete grounded.containerTitle;
+    // 반복된 목차, 소속 앞의 성명과 국·영문 제목이 함께 있는 한 명의 서명이다.
+    // 실제 표제와 일치할 때만 누락된 저자를 보완하고 소속을 발행처로 쓰지 않는다.
+    if (byline?.[1] && grounded.title === byline[3]) {
+      if (!grounded.authors.length) grounded.authors = [byline[1]];
+      if (grounded.publisher === byline[2]) delete grounded.publisher;
+    }
     if (grounded.year && !/^\d{4}$/.test(grounded.year)) delete grounded.year;
     if (/[가-힣]/.test(grounded.title)) {
       grounded.title = grounded.title.replace(/\s*[*＊]+$/, '');

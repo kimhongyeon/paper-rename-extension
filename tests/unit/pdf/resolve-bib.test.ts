@@ -206,6 +206,31 @@ describe('resolveBib: DOI → Crossref', () => {
 });
 
 describe('resolveBib: 모델', () => {
+  it.each(['발 간 사 (發 刊 辭)', '발간사', '발간의 글'])(
+    '표지 없이 %s로 시작하면 조사 경위·서명으로 이름을 짓지 않는다',
+    async (heading) => {
+      const { d, runTask } = deps();
+      const pages = [
+        heading + '\n우리의 문화유산을 조사하였다.\n1969年\n文化公報部',
+        '조 사 경 위 (調 査 經 緯)\n1. 1967年',
+      ];
+      expect(await resolveBib(read({ pages, doiCandidates: [], doi: '' }), d)).toEqual({
+        status: 'unresolved',
+        reason: 'no-result',
+      });
+      expect(runTask).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(['한국민속종합조사보고서\n발간사', '발간사의 역사적 의미'])(
+    '첫 표제에 책이나 논문의 제목이 있으면 분석한다',
+    async (title) => {
+      const { d, runTask } = deps();
+      await resolveBib(read({ pages: [title], doiCandidates: [], doi: '' }), d);
+      expect(runTask).toHaveBeenCalledOnce();
+    },
+  );
+
   it('글이 있으면 앞 두 쪽 글로 pdf-bib, 결과를 논문 메타데이터 이름으로', async () => {
     const { d, runTask } = deps({ crossrefConsent: 'denied' });
     const outcome = await resolveBib(read({ doi: '', doiCandidates: [] }), d);

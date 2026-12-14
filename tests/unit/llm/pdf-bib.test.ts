@@ -16,6 +16,38 @@ import { docKindFromCrossref } from '../../../src/core/model/doc-kind';
 const TEXT = '한국고고학보 제120집\\n백제 한성기 토기의 편년 연구\\n김연구·이조사\\n2021';
 
 describe('pdf-bib', () => {
+  it.each(['Ⅱ. 조사 경위', '2. 조사 경위', '제2장 조사 경위'])(
+    '본문의 %s만 근거인 제목은 서명까지 함께 거절한다',
+    (heading) => {
+      const value = { title: '조사경위', authors: ['김연구'] };
+      const text = '문화유산 보고서\n김연구\n' + heading + '\n1969년 조사하였다.';
+      expect(pdfBib.postProcess?.(value, { text })).toBeNull();
+      expect(pdfBib.postProcess?.(value, { text: '조사 경위\n' + text })).toMatchObject({ title: '조사경위' });
+    },
+  );
+
+  it('목차 뒤의 한영 표제는 보존하고 둘째 쪽의 인용 각주와 본문은 근거에서 뺀다', () => {
+    const input = {
+      text: '김 용 민 문화재청매장문화재과\nⅠ. 머리말\nⅡ. 자료소개\n(1) 출토 사례\nⅢ. 맺음말\n백제 煙家에 대하여\nA study on YEON-GA\n1) 정양모·이훈석, 1991,『옹기』, 대원사.\nⅠ. 머리말\n최근 조사에 따르면',
+    };
+    const prompt = pdfBib.buildPrompt(input);
+    expect(prompt).toContain('백제 煙家에 대하여\nA study on YEON-GA\n김 용 민\n문화재청매장문화재과');
+    expect(prompt).not.toMatch(/자료소개|출토 사례|정양모|1991|최근 조사/);
+    const result = pdfBib.postProcess?.(
+      { title: '백제 煙家에 대하여', authors: ['김 용 민', '정양모'], year: '1991', publisher: '대원사' },
+      input,
+    );
+    expect(result).toMatchObject({ title: '백제 煙家에 대하여', authors: ['김용민'] });
+    const missing = pdfBib.postProcess?.(
+      { title: '백제 煙家에 대하여', authors: [], publisher: '문화재청매장문화재과' },
+      input,
+    );
+    expect(missing).toMatchObject({ authors: ['김용민'] });
+    expect(missing).not.toHaveProperty('publisher');
+    expect(result).not.toHaveProperty('year');
+    expect(result).not.toHaveProperty('publisher');
+  });
+
   it('PDF 제목이나 부제 끝에 붙인 초록 표제만 제거하고 원문을 대조한다', () => {
     const title = '백제 개로왕대 토목공사 기사에 대한 새로운 접근';
     const input = { text: title + '\n임영재 · 전세원\n【국문초록】\n본 연구는' };
@@ -221,6 +253,17 @@ describe('한국어 학술지 PDF의 각주', () => {
     expect(record).not.toHaveProperty('containerTitle');
     expect(record).not.toHaveProperty('publisher');
     expect(record).not.toHaveProperty('type');
+  });
+
+  it('학위논문의 수여 학교를 학술지로 중복 표시하지 않는다', () => {
+    const publisher = '서울市立大學校 大學院';
+    const title = '백제 한성기 횡혈식 석실묘 수용과 확산';
+    const result = pdfBib.postProcess?.(
+      { title, authors: [], type: 'thesis', containerTitle: publisher, publisher },
+      { text: title + '\n' + publisher },
+    );
+    expect(result).toMatchObject({ title, publisher });
+    expect(result).not.toHaveProperty('containerTitle');
   });
 
   it('학위논문 자체의 대학원과 정상 연도는 보존한다', () => {

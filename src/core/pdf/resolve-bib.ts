@@ -164,6 +164,10 @@ export async function resolveBib(
   if (stop) return stop;
   const doi = read.doi ? { doi: read.doi } : {};
   if (hasText) {
+    // 첫 표제가 발간사인 발췌본에는 책 표지가 없다. 뒤쪽 조사 경위나 서명으로 이름을 바꾸지 않는다.
+    const firstHeading = text.trimStart().split(/\r?\n/, 1)[0]?.normalize('NFKC').replace(/\s/g, '');
+    if (firstHeading && /^(?:발간사(?:\(發刊辭\))?|發刊辭|발간의글|발간의말|발행사(?:\(發行辭\))?)$/.test(firstHeading))
+      return { status: 'unresolved', reason: 'no-result' };
     // 작업이 프롬프트에 넣는 만큼만 보낸다(글이 아주 많은 쪽이면 메시지 관문의 입력 상한을 넘어 답이 오지 않는다)
     const response = await deps.runTask('pdf-bib', { text: text.slice(0, LLM_PAGE_TEXT_MAX_CHARS) }, signal);
     if (!response.ok) return failure(response.reason);

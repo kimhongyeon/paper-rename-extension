@@ -80,8 +80,8 @@ exports[`BibTeX·RIS > BibTeX / 석사 1`] = `
 
 exports[`BibTeX·RIS > BibTeX / 특수 문자·DOI·다인 공저 1`] = `
 "@article{이차원2020C,
-  author = {이차원 and Lee ChaWon and Smith\\_J and 박영희 and 최민수 and 정다은 and 한지민},
-  title = {C++ \\& 100\\% \\{중괄호\\} \\textbackslash{}path\\_x \\#1: 부제},
+  author = {이차원 and Lee ChaWon and Smith\\_{}J and 박영희 and 최민수 and 정다은 and 한지민},
+  title = {C++ \\& 100\\% \\{중괄호\\} \\textbackslash{}path\\_{}x \\#1: 부제},
   journal = {R\\&D 연구},
   publisher = {학회 \\#2},
   year = {2020},

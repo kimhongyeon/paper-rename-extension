@@ -21,9 +21,9 @@ const tricky = {
 describe('renderBibtex escaping', () => {
   it('값의 특수 문자를 이스케이프해 중괄호가 짝을 이룬다', () => {
     const bib = renderPaperBibtex(tricky);
-    expect(bib).toContain('title = {C++ \\& 100\\% \\{중괄호\\} \\textbackslash{}path\\_x \\#1 \\$5');
+    expect(bib).toContain('title = {C++ \\& 100\\% \\{중괄호\\} \\textbackslash{}path\\_{}x \\#1 \\$5');
     expect(bib).toContain('journal = {R\\&D 연구 \\{특집\\}}');
-    expect(bib).toContain('author = {Smith\\_J and 김영희}');
+    expect(bib).toContain('author = {Smith\\_{}J and 김영희}');
     // 이스케이프하지 않은 중괄호의 깊이가 0으로 끝나고 음수가 되지 않는다.
     let depth = 0;
     for (let i = 0; i < bib.length; i++) {
@@ -36,6 +36,13 @@ describe('renderBibtex escaping', () => {
       expect(depth).toBeGreaterThanOrEqual(0);
     }
     expect(depth).toBe(0);
+  });
+
+  it('JabRef에서 숫자·한글 앞과 연속 밑줄이 남도록 구분하고 다시 읽는다', () => {
+    const titleMain = 'R&D 100% {test}_1__한글_';
+    const bib = renderPaperBibtex({ ...tricky, titleMain });
+    expect(bib).toContain('R\\&D 100\\% \\{test\\}\\_{}1\\_{}\\_{}한글\\_{}');
+    expect(parse(bib).titleMain).toBe(titleMain);
   });
 
   it('url은 그대로 두되 중괄호와 역슬래시만 퍼센트 인코딩한다', () => {

@@ -52,7 +52,8 @@ const BIBTEX_ESCAPES: Record<string, string> = {
   '%': '\\%',
   '&': '\\&',
   '#': '\\#',
-  _: '\\_',
+  // JabRef가 뒤따르는 문자까지 명령으로 읽지 않도록 빈 그룹으로 끝을 구분한다.
+  _: '\\_{}',
   $: '\\$',
   '~': '\\textasciitilde{}',
   '^': '\\textasciicircum{}',

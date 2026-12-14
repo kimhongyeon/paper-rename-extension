@@ -44,7 +44,7 @@ function pct(n: number, d: number): string {
 function summarize(records: RunRecord[], cases: EvalCase[], label: string): string[] {
   const scores = records.map((r) => r.score);
   const lines = [`### ${label} (사례 ${cases.length} × ${RUNS}회 = ${records.length})`, ''];
-  lines.push('| 칸 | 맞음 | 틀림 | 빔 | 남음(정답 없음) | 같은 판정(사례별 세 번) |', '|---|---|---|---|---|---|');
+  lines.push('| 칸 | 맞음 | 틀림 | 빔 | 남음(정답 없음) | 반복 실행에서 판정 일치 |', '|---|---|---|---|---|---|');
   for (const field of FIELDS) {
     const t = tally(scores, field);
     const stable = cases.filter((c) => {
@@ -52,7 +52,7 @@ function summarize(records: RunRecord[], cases: EvalCase[], label: string): stri
       return verdicts.size === 1;
     }).length;
     lines.push(
-      `| ${field} | ${pct(t.correct, t.total)} (${t.correct}/${t.total}) | ${pct(t.wrong, t.total)} | ${pct(t.missing, t.total)} | ${t.extra} | ${pct(stable, cases.length)} |`,
+      `| ${field} | ${pct(t.correct, t.total)} (${t.correct}/${t.total}) | ${pct(t.wrong, t.total)} | ${pct(t.missing, t.total)} | ${t.extra} | ${RUNS > 1 ? pct(stable, cases.length) : '—'} |`,
     );
   }
   const failed = records.filter((r) => !r.ok);

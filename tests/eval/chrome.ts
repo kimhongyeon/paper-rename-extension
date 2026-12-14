@@ -59,8 +59,10 @@ export async function launchEvalChrome(chromePath: string, profile: string, exte
   await new Promise((resolve) => ws.addEventListener('open', resolve));
   let id = 0;
   const pending = new Map<number, (value: Json) => void>();
+  const scripts = new Map<string, string>();
   ws.addEventListener('message', (event) => {
     const msg = JSON.parse(String(event.data));
+    if (msg.method === 'Debugger.scriptParsed') scripts.set(msg.params.url, msg.params.scriptId);
     if (msg.id && pending.has(msg.id)) {
       pending.get(msg.id)!(msg);
       pending.delete(msg.id);
@@ -89,13 +91,10 @@ export async function launchEvalChrome(chromePath: string, profile: string, exte
     await sleep(2000);
     return session;
   };
-  // 같은 경로를 전에 올린 프로필이면 옛 코드가 남아 있을 수 있다. 한 번 다시 읽혀 지금 빌드로 돌게 한다.
-  const first = await openOptions();
-  await send('Runtime.evaluate', { expression: 'chrome.runtime.reload()' }, first, 5_000).catch(() => undefined);
-  await sleep(1500);
-  // 새 빌드를 처음 올린 프로필에서는 다시 읽힌 직후 옵션 페이지에 chrome.runtime이 아직 없을 때가 있었다(5.6). 생길 때까지 다시 연다.
+  // Chrome 158에서는 runtime.reload() 후 확장 페이지에서 runtime이 사라질 수 있다.
+  // 이전 워커가 남아 있는 경우 아래에서 실행 중인 스크립트와 빌드 결과를 대조한다.
   let sessionId = await openOptions();
-  for (let attempt = 0; attempt < 3; attempt++) {
+  for (let attempt = 0; ; attempt++) {
     const probe = await send(
       'Runtime.evaluate',
       { expression: 'typeof chrome !== "undefined" && typeof chrome.runtime?.sendMessage', returnByValue: true },
@@ -103,8 +102,27 @@ export async function launchEvalChrome(chromePath: string, profile: string, exte
       5_000,
     ).catch(() => undefined);
     if (probe?.result?.result?.value === 'function') break;
-    await sleep(2000);
+    if (attempt >= 3) {
+      proc.kill();
+      throw new Error('평가용 확장의 메시지 API가 준비되지 않았다.');
+    }
     sessionId = await openOptions();
+  }
+  // 같은 경로를 다시 올려도 이전 빌드의 서비스 워커가 사용되는 경우가 있다.
+  const workerUrl = `chrome-extension://${extId}/background.js`;
+  const targets = await send('Target.getTargets');
+  const worker = targets.result.targetInfos.find((target: Json) => target.url === workerUrl);
+  if (worker) {
+    const attached = await send('Target.attachToTarget', { targetId: worker.targetId, flatten: true });
+    const workerSession = attached.result.sessionId;
+    await send('Debugger.enable', {}, workerSession);
+    const scriptId = scripts.get(workerUrl);
+    const source = scriptId && (await send('Debugger.getScriptSource', { scriptId }, workerSession));
+    await send('Target.detachFromTarget', { sessionId: workerSession });
+    if (source?.result?.scriptSource !== fs.readFileSync(path.join(extensionDir, 'background.js'), 'utf8')) {
+      proc.kill();
+      throw new Error('평가용 워커와 빌드가 다릅니다. 새 시험 프로필에서 실행하세요.');
+    }
   }
   return {
     version: version.Browser,

@@ -78,6 +78,12 @@ describe('output locale', () => {
     containerTitle: 'Journal of Archaeological Science',
     page: '101-118',
   };
+  it('국내 서지에서 짝이 0인 권·호는 남은 값의 단위를 구분한다', () => {
+    const format = tpl([f('volumeIssue')]);
+    expect(renderTemplate(format, { ...item, volume: '5', issue: '0' })).toBe('제5권');
+    expect(renderTemplate(format, { ...item, volume: '0', issue: '75' })).toBe('제75호');
+    expect(renderTokens([f('volumeIssue')], { ...item, volume: '0', issue: '0' }).text).toBe('');
+  });
   it('ko: 제N호, N쪽, 「」『』, 가운뎃점', () => {
     expect(renderTemplate(tpl([f('volumeIssue')]), { ...item, issue: undefined })).toBe('제3호');
     expect(renderTemplate(tpl([f('volumeIssue')]), { ...item, volume: undefined })).toBe('제1호');

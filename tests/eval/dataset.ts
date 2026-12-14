@@ -426,7 +426,13 @@ ${FOOT}`,
 발행연도: 2024
 총서: 백제문화재단 학술조사총서 제58책
 쪽수: 412쪽 | 원문 PDF 내려받기`,
-    expected: { title: '부여 화지산 유적 Ⅲ', authors: [], year: '2024', publisher: '(재)백제문화재단' },
+    expected: {
+      title: '부여 화지산 유적 Ⅲ',
+      authors: [],
+      year: '2024',
+      containerTitle: '백제문화재단 학술조사총서',
+      publisher: '(재)백제문화재단',
+    },
   },
   {
     id: 'kr-02',

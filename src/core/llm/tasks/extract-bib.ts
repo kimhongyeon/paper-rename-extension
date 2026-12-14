@@ -66,11 +66,54 @@ const REPORT_TITLE = /보고서|학술자료집|조사총서/;
 const AGENCY_LABEL = /^(?:발행기관|발간기관|발행처|발간처|생산기관|조사기관|발간|발행)(?:\s*:\s*|\s+|$)/;
 const PUBLICATION_YEAR = /^(?:발행|발간)(?:연도|년도|일자?)\s*:?\s*((?:1[5-9]|20)\d{2})(?!\d)/;
 
+// 총서 표시, 제목 끝의 괄호, 번호가 붙은 독립 행만 근거로 삼는다.
+// 발행처나 자료 유형을 총서로 쓰거나 여러 자료의 총서를 섞지 않는다.
+function refineSeries(result: ExtractBibResult, lines: string[], report: boolean) {
+  const candidates = new Set<string>();
+  const label = /^총서(?:명|사항)?(?:\s*:\s*|\s+|$)/;
+  const number = /\s*[,;]?\s*제?\s*\d+\s*(?:집|권|책|호|번)?$/;
+  const generic = /^(?:학술)?(?:조사|연구)?(?:보고서?|자료집|총서)$/;
+  for (const [index, line] of lines.entries()) {
+    const suffix = line.match(/\(([^()]+총서[^()]*)\)$/);
+    const labeled = label.test(line);
+    if (!labeled && !suffix && !(number.test(line) && line.includes('총서'))) continue;
+    const raw = labeled ? line.replace(label, '') || lines[index + 1] || '' : (suffix?.[1] ?? line);
+    const name = raw.replace(number, '').trim();
+    if (!name || name.length > 300 || generic.test(name.replace(/\s/g, '')) || /[>:]/.test(name)) continue;
+    if (!labeled && !name.endsWith('총서')) continue;
+    candidates.add(name);
+  }
+  if (candidates.size === 1) {
+    const series = [...candidates][0]!;
+    result.containerTitle = series;
+    // 표제 뒤에 붙은 총서만 분리한다. 다른 괄호는 제목의 일부다.
+    const title = result.title.normalize('NFKC');
+    const suffix = title.match(/\(([^()]+)\)$/);
+    if (suffix && suffix[1]!.replace(number, '').trim() === series) {
+      result.title = result.title.replace(/[（(][^()（）]+[）)]$/, '').trim();
+    }
+    if (result.subtitle?.normalize('NFKC').replace(number, '').trim() === series) delete result.subtitle;
+  } else if (
+    report &&
+    result.containerTitle &&
+    (generic.test(result.containerTitle.replace(number, '').replace(/\s/g, '')) ||
+      result.containerTitle === result.publisher ||
+      AGENCY_LABEL.test(result.containerTitle) ||
+      lines.some((line) => AGENCY_LABEL.test(line) && line.includes(result.containerTitle!)))
+  ) {
+    delete result.containerTitle;
+    result.ungrounded.push('containerTitle');
+  }
+}
+
 // 보고서는 발행처와 편자가 같을 수도 있다. 기관명 자체가 원문에 있는 것과
 // 그 기관이 저자·편자로 적혀 있는 것을 구분한다. 개인 저자 줄은 그대로 둔다.
 function refineReport(result: ExtractBibResult, source: string, report?: boolean) {
-  if (report === false || !(report || REPORT_TITLE.test(source)) || !/[가-힣]/.test(source)) return;
+  if (report === false || !/[가-힣]/.test(source)) return;
   const lines = source.normalize('NFKC').split(/[\n|]/).map(clean).filter(Boolean);
+  const isReport = report || REPORT_TITLE.test(source);
+  if (isReport || source.includes('총서')) refineSeries(result, lines, !!isReport);
+  if (!isReport) return;
   if (
     !report &&
     !REPORT_TITLE.test(result.title) &&

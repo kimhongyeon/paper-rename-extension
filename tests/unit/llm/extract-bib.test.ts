@@ -229,3 +229,28 @@ it('보고서 제목의 조사 기간보다 명시된 발간일을 우선하되 
   expect(groundExtraction({ title, authors: [] }, text)?.year).toBe('2022');
   expect(groundExtraction(value, text + '\n발행연도: 2023')?.year).toBe('2019');
 });
+
+describe('한국어 보고서의 총서명', () => {
+  const title = '성곽 발굴조사 보고서';
+  const read = (line: string, containerTitle?: string) =>
+    groundExtraction({ title, authors: [], containerTitle }, title + '\n' + line);
+  it('총서 표시와 독립된 총서 줄에서 번호만 떼고 이름을 남긴다', () => {
+    expect(read('총서: 문화재단 조사총서 제58책')?.containerTitle).toBe('문화재단 조사총서');
+    expect(read('해양연구소 학술총서 제112집', '해양연구소 학술총서 제112집')?.containerTitle).toBe(
+      '해양연구소 학술총서',
+    );
+    expect(read('총서명\n지역의 역사 ; 12')?.containerTitle).toBe('지역의 역사');
+    expect(read('총서: 가야 연구총서 1\n총서: 신라 연구총서 2')?.containerTitle).toBeUndefined();
+  });
+  it('제목 끝의 총서 괄호만 분리한다', () => {
+    const full = title + ' (남문) (성곽 연구총서 3)';
+    expect(groundExtraction({ title: full, authors: [] }, full)).toMatchObject({
+      title: title + ' (남문)',
+      containerTitle: '성곽 연구총서',
+    });
+  });
+  it('일반 명칭과 기관은 총서가 아니다', () => {
+    expect(read('학술조사보고서 ; 제9책', '학술조사보고서')?.containerTitle).toBeUndefined();
+    expect(read('생산기관 역사문화연구원', '역사문화연구원')?.containerTitle).toBeUndefined();
+  });
+});

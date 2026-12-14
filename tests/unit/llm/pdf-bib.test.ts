@@ -235,3 +235,12 @@ it('보고서 PDF에서 발행기관을 저자와 구분하되 논문에는 적�
   });
   expect(pdfBib.postProcess?.({ ...value, type: 'article' }, input)).toMatchObject({ authors: ['백제연구원'] });
 });
+
+it('PDF에서 보고서 총서 번호만 떼고 논문의 같은 문자열은 유지한다', () => {
+  const title = '신라 성곽의 조사';
+  const containerTitle = '영남 조사총서 제7집';
+  const value = { title, containerTitle, authors: [] };
+  const input = { text: title + '\n' + containerTitle };
+  expect(pdfBib.postProcess?.({ ...value, type: 'report' }, input)).toMatchObject({ containerTitle: '영남 조사총서' });
+  expect(pdfBib.postProcess?.({ ...value, type: 'article' }, input)).toMatchObject({ containerTitle });
+});

@@ -457,6 +457,7 @@ options:
       retention: Keep usage log (days)
       save: Save limits
       saved: Limits saved.
+      counting: Input excludes cached tokens. Failed and canceled calls count toward the limit. When the provider reports no usage, we estimate input and record zero output. Check your provider’s dashboard for billed usage.
       byProvider: By provider (last 24 hours)
       providerLine: '{provider}: {calls} calls, input {input}, output {output}, cache {cache}'
       none: No external AI model calls in the last 24 hours.

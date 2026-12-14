@@ -256,6 +256,7 @@ export function UsageLimitsSection({
           )}
         </>
       ) : null}
+      <p className="text-xs text-text-muted">{t('options.ai.usage.counting')}</p>
       <p className="text-xs text-text-muted" data-notice="usage-local">
         {t('options.ai.usage.local')}
       </p>

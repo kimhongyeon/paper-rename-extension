@@ -1,7 +1,7 @@
 // 옵션 페이지의 양식(프리셋) 화면 (PLAN.md 9.3, 9.5, 3.11).
 // 왼쪽: 기본 양식(논문·보고서)과 내 양식 목록, 가져오기·내보내기. 오른쪽: 고른 양식의 편집기와 견본 미리보기.
 // 기본 양식은 고칠 수 없고 "복제해서 고치기"로 내 양식을 만든다. 저장 실패(상한·용량 등)는 화면에 알린다.
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { useId, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import type { Settings } from '../../core/config/settings';
 import {
   BUILTIN_PAPER_PRESETS,
@@ -15,10 +15,10 @@ import {
   deleteUserPreset,
   exportPresetsJson,
   importPresets,
-  listUserPresets,
   saveUserPreset,
   USER_PRESETS_MAX,
 } from '../../core/storage/user-presets';
+import { useUserPresets } from '../hooks/use-user-presets';
 import { Button } from '../components/Button';
 import { Chip } from '../components/Chip';
 import { Tabs } from '../components/Tabs';
@@ -71,47 +71,20 @@ export function PresetEditor({
   downloadFile = downloadWithAnchor,
   nlApi,
 }: PresetEditorProps) {
-  const [userPresets, setUserPresets] = useState<Template[]>([]);
+  const { userPresets, reload } = useUserPresets();
   const [selectedId, setSelectedId] = useState<string>(settings.activePreset.paper);
-  const [draft, setDraft] = useState<Template | null>(null);
-  const [saved, setSaved] = useState<Template | null>(null);
+  const [edits, setDraft] = useState<Template | null>(null);
   const [pending, setPending] = useState<(() => void) | null>(null);
   const [message, setMessage] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [variant, setVariant] = useState<'default' | 'thesis'>('default');
   const fileInput = useRef<HTMLInputElement>(null);
-  const initialId = useRef(settings.activePreset.paper);
   const nameId = useId();
 
-  const reload = useCallback(async () => {
-    const presets = await listUserPresets().catch(() => [] as Template[]);
-    setUserPresets(presets);
-    return presets;
-  }, []);
-
-  useEffect(() => {
-    let active = true;
-    void listUserPresets()
-      .catch(() => [] as Template[])
-      .then((presets) => {
-        if (!active) return;
-        setUserPresets(presets);
-        // 처음 고른 양식(논문에 쓰는 양식)이 내 양식이면 바로 고칠 수 있게 연다.
-        const initial = presets.find((preset) => preset.id === initialId.current);
-        if (initial) {
-          setDraft(structuredClone(initial));
-          setSaved(structuredClone(initial));
-        }
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  const selected: Template | undefined =
-    draft ??
-    BUILTINS.find((preset) => preset.id === selectedId) ??
-    userPresets.find((preset) => preset.id === selectedId);
+  // 편집을 시작하기 전에는 동기화된 양식을 그대로 보여 주고, 편집 중에는 초안을 유지한다.
+  const saved = userPresets.find((preset) => preset.id === selectedId);
+  const draft = edits ?? saved;
+  const selected = draft ?? BUILTINS.find((preset) => preset.id === selectedId);
   const dirty = Boolean(draft && (!saved || JSON.stringify(draft) !== JSON.stringify(saved)));
 
   /** 저장하지 않은 변경이 있으면 먼저 묻는다(브라우저의 confirm 창은 쓰지 않는다) */
@@ -127,13 +100,7 @@ export function PresetEditor({
       setVariant('default');
       setEditThesis(false);
       setSelectedId(template.id);
-      if (isBuiltin(template.id)) {
-        setDraft(null);
-        setSaved(null);
-      } else {
-        setDraft(structuredClone(template));
-        setSaved(structuredClone(template));
-      }
+      setDraft(null);
     });
 
   const startDraft = (template: Template, name: string) =>
@@ -144,7 +111,6 @@ export function PresetEditor({
       setEditThesis(false);
       setSelectedId('draft');
       setDraft(draftFrom(template, name));
-      setSaved(null);
     });
 
   const save = async () => {
@@ -155,8 +121,7 @@ export function PresetEditor({
       return;
     }
     await reload();
-    setDraft(structuredClone(result.preset));
-    setSaved(structuredClone(result.preset));
+    setDraft(null);
     setSelectedId(result.preset.id);
     setMessage({ tone: 'ok', text: t('options.presets.saved') });
   };
@@ -177,7 +142,6 @@ export function PresetEditor({
     if (changed) onSettingsChange({ ...settings, activePreset: active });
     await reload();
     setDraft(null);
-    setSaved(null);
     setConfirmDelete(false);
     setSelectedId(DEFAULT_PRESET_IDS.paper);
     setMessage({ tone: 'ok', text: t('options.presets.deleted') });
@@ -340,7 +304,6 @@ export function PresetEditor({
                 const action = pending;
                 setPending(null);
                 setDraft(null);
-                setSaved(null);
                 action();
               }}
             >
@@ -471,7 +434,7 @@ export function PresetEditor({
                     {t('options.presets.save')}
                   </Button>
                   {saved ? (
-                    <Button disabled={!dirty} onClick={() => setDraft(structuredClone(saved))}>
+                    <Button disabled={!dirty} onClick={() => setDraft(null)}>
                       {t('options.presets.revert')}
                     </Button>
                   ) : null}

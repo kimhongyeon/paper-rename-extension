@@ -5,8 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { storage } from 'wxt/utils/storage';
 import { migrateLegacySettings } from '../../core/config/migrate-legacy';
 import { parseSettings, SETTINGS_KEY, settingsItem, type Settings } from '../../core/config/settings';
-import type { Template } from '../../core/format/template';
-import { listUserPresets } from '../../core/storage/user-presets';
+import { useUserPresets } from '../hooks/use-user-presets';
 import { defaultPanelFor } from '../../core/ui/popup-panel';
 import type { SiteAccess } from '../../core/ui/site-access';
 import { Tabs } from '../components/Tabs';
@@ -63,7 +62,7 @@ function AutoFixBanner({ api }: { api: PopupApi }) {
 
 function Ready({ api, tab }: { api: PopupApi; tab: ActiveTab }) {
   const { value: settings, ready, setValue } = useStorageItem(settingsItem);
-  const [userPresets, setUserPresets] = useState<Template[]>([]);
+  const { userPresets } = useUserPresets();
   const [panel, setPanel] = useState<PanelId>(() => defaultPanelFor(tab.url));
   const [siteAccess, setSiteAccess] = useState<SiteAccess | null>(null);
 
@@ -73,11 +72,6 @@ function Ready({ api, tab }: { api: PopupApi; tab: ActiveTab }) {
     void readSiteState(tab)
       .then((state) => {
         if (active) setSiteAccess(state.access);
-      })
-      .catch(() => undefined);
-    void listUserPresets()
-      .then((presets) => {
-        if (active) setUserPresets(presets);
       })
       .catch(() => undefined);
     return () => {

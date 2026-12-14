@@ -284,3 +284,20 @@ it('양식에 외부 링크를 놓아도 브라우저가 링크로 이동하거�
   }
   expect(preview('일반 논문')).toBe(before);
 });
+
+it('화면을 연 뒤 동기화된 양식과 이름 변경을 반영하고 편집 중인 초안은 유지한다', async () => {
+  renderEditor();
+  await screen.findByText('내 양식 (0/50)');
+  const first = await saveUserPreset(mine);
+  if (!first.ok) throw Error(first.reason);
+  await userEvent.click(await screen.findByRole('button', { name: /연도 먼저/ }));
+  await saveUserPreset({ ...first.preset, name: '동기화한 이름' });
+  await screen.findByDisplayValue('동기화한 이름');
+  const input = screen.getByLabelText('이름');
+  await userEvent.type(input, ' 편집중');
+  await saveUserPreset({ ...first.preset, name: '다른 기기' });
+  await screen.findByRole('button', { name: /다른 기기/ });
+  expect(screen.getByDisplayValue('동기화한 이름 편집중')).toBeTruthy();
+  await userEvent.click(screen.getByRole('button', { name: '되돌리기' }));
+  expect(screen.getByDisplayValue('다른 기기')).toBeTruthy();
+});

@@ -767,8 +767,7 @@ export function startPaperContent() {
 
   // 5.5(PLAN.md 11.6의 2): 사용자가 학습시킨 이 호스트의 어댑터를 받는다. 저장소는 읽지 않는다(백그라운드가 프레임 주소로
   // 고른다). 받으면 페이지 정보를 다시 담는다(처음 담기 전에 오면 같은 내용이라 한 번만 보낸다).
-  // 묻는 것은 등록 사이트·사용자가 허용한 사이트(학습할 수 있는 곳)에서, 논문 기능이 켜져 있고, 페이지에서
-  // 제목·저자·연도·학술지(발행기관)를 다 읽지 못했을 때만이다(학습한 어댑터는 빈 칸만 채운다). 일반 페이지에서는 묻지 않는다.
+  // 제목·저자·연도·학술지가 있어도 권·호·쪽 등이 비어 있을 수 있어 등록·허용 사이트에서는 규칙을 한 번 받는다.
   function loadUserAdapter(then?: () => void) {
     if (!canUseRuntimeMessaging()) return;
     try {
@@ -786,14 +785,7 @@ export function startPaperContent() {
   }
 
   whenPaperEnabled(() => {
-    const metadata = getCurrentMetadata();
-    const complete =
-      metadata.titleMain &&
-      Array.isArray(metadata.authors) &&
-      metadata.authors.length > 0 &&
-      metadata.year &&
-      (metadata.journalName || metadata.publisher);
-    if (!complete && isAcademicSite(pageUrl())) loadUserAdapter();
+    if (isAcademicSite(pageUrl())) loadUserAdapter();
   });
   if (activate()) getCurrentMetadata();
   [500, 1500, 4000].forEach((delay) => setTimeout(sendInitialContext, delay));

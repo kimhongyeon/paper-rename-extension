@@ -116,3 +116,21 @@ describe('콘텐츠 스크립트의 학습한 어댑터(5.5)', () => {
     ).toEqual([]);
   });
 });
+
+it('제목·저자·연도·학술지가 있어도 학습한 규칙으로 빈 권·쪽을 채운다', () => {
+  const messages = run(
+    { fields: { volume: [{ selector: '.volume' }], page: [{ selector: '.pages' }], title: [{ selector: '.wrong' }] } },
+    `<html><head><meta name="citation_title" content="기본 서지의 논문 제목">
+    <meta name="citation_author" content="김민수"><meta name="citation_publication_date" content="2025">
+    <meta name="citation_journal_title" content="한빛사학"></head><body>
+    <span class="volume">12</span><span class="pages">55-78</span><h2 class="wrong">다른 논문의 제목</h2></body></html>`,
+  );
+  expect(messages.filter((m) => m.type === 'paper-rename-get-user-adapter')).toHaveLength(1);
+  const contexts = messages.filter((m) => m.type === 'paper-rename-download-context');
+  expect(contexts.at(-1)?.context.metadata).toMatchObject({
+    titleMain: '기본 서지의 논문 제목',
+    volume: '12',
+    pageFirst: '55',
+    pageLast: '78',
+  });
+});

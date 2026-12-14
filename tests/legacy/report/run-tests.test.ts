@@ -379,6 +379,13 @@ it('iha strong.tt wins as report title', () => {
   assert.equal(extractors.extractReportTitleFromDocument(doc), '무형문화유산 자원조사 연구(무형문화유산 연구총서 3)');
 });
 
+it('국가유산포털 간행물은 사이트 로고 대신 상세 제목을 읽는다', () => {
+  const doc = parseHtml(
+    '<h2>국가유산청 국가유산포털</h2><h1 class="h-tit">국가유산 간행물</h1><strong class="board-view-title">해양유산 NEXT</strong>',
+  );
+  assert.equal(extractors.extractReportTitleFromDocument(doc), '해양유산 NEXT');
+});
+
 it('cihc info-title wins over site logo h1 as report title', () => {
   const doc = parseHtml('<h1>충남역사문화연구원</h1><div class="info-title">조선왕실 가봉태실 근현대 학술자료집</div>');
 

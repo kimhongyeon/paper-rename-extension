@@ -72,6 +72,7 @@ function stripTags(html: unknown): string {
 }
 
 const REPORT_TITLE_SELECTOR_CANDIDATES = [
+  'strong.board-view-title',
   'main h1',
   'main h2',
   'main h3',

@@ -146,7 +146,7 @@ function heritageDetail() {
     `
 <main id="contents">
   <h1>국가유산 간행물</h1>
-  <h2>경주 월성 시·발굴 조사 보고서</h2>
+  <strong class="board-view-title">경주 월성 시·발굴 조사 보고서</strong>
   <ul><li>발행년도 2021</li><li>첨부파일
     <a id="heri-dl" href="/NEW_PDF/report1.pdf" title="다운로드(새창)" data-url="/NEW_PDF/report1.pdf" data-filename="경주 월성 시ㆍ발굴조사보고서 1권(시굴조사).pdf">다운로드</a>
   </li></ul>

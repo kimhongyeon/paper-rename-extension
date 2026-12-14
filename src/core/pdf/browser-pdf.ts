@@ -27,7 +27,7 @@ type PdfJsModule = typeof import('pdfjs-dist');
 
 /** 여러 파일을 읽을 때 워커 하나를 같이 쓴다(1.2MB 워커를 파일마다 띄우지 않는다). */
 export async function createBrowserPdfReader(
-  options: Omit<PdfReadOptions, 'pdfjs' | 'cMapUrl' | 'worker'> = {},
+  options: Omit<PdfReadOptions, 'pdfjs' | 'cMapUrl' | 'worker'> & { offscreen?: boolean } = {},
 ): Promise<BrowserPdfReader> {
   const pdfjs: PdfJsModule = await import('pdfjs-dist');
   pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
@@ -54,7 +54,9 @@ export async function createBrowserPdfReader(
         const canvas = document.createElement('canvas');
         canvas.width = Math.floor(viewport.width);
         canvas.height = Math.floor(viewport.height);
-        await page.render({ canvas, viewport }).promise;
+        // offscreen 문서는 animation frame이 오지 않아 기본 렌더링이 멈춘다.
+        // PDF.js의 인쇄용 렌더링은 화면 갱신을 기다리지 않는다.
+        await page.render({ canvas, viewport, intent: options.offscreen ? 'print' : 'display' }).promise;
         return await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.85));
       } catch {
         return null;

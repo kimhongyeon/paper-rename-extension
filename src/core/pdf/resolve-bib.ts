@@ -30,6 +30,8 @@ export interface ResolveDeps {
     input: { text: string } | { image: PageImage },
     signal?: AbortSignal,
   ): Promise<TaskResponse>;
+  /** 자동 보정에서 외부 전송을 허용하지 않으면 OCR 전용 이미지를 만들지 않는다. */
+  allowOcr?: boolean;
   /** 첫 쪽 그림(스캔본·깨진 글자 층). 그리지 못하면 null */
   renderFirstPage(signal?: AbortSignal): Promise<PageImage | null>;
 }
@@ -177,6 +179,7 @@ export async function resolveBib(
       ...kindOf(response.value),
     };
   }
+  if (deps.allowOcr === false) return failure('not-configured');
   const image = await deps.renderFirstPage(signal);
   if (signal?.aborted) return { status: 'unresolved', reason: 'aborted' };
   if (!image) return { status: 'unresolved', reason: 'render-failed' };

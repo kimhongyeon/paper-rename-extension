@@ -140,6 +140,7 @@ export default defineBackground(() => {
     },
     journal: createRenameJournal(),
     keepRuns: KEEP_RUNS,
+    autoExternal,
     pdf: {
       read: (name) => offscreen.read(name),
       render: (name) => offscreen.render(name),

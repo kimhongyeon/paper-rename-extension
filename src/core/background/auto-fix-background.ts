@@ -50,6 +50,7 @@ export interface AutoFixBackgroundDeps {
     render(name: string): Promise<PageImage | null>;
     release(): Promise<void>;
   };
+  autoExternal(): Promise<boolean>;
   runTask: ResolveDeps['runTask'];
   crossref: ResolveDeps['crossref'];
   now?(): number;
@@ -88,6 +89,7 @@ export function createAutoFixBackground(deps: AutoFixBackgroundDeps) {
         crossrefConsent: useCrossref ? 'granted' : 'denied',
         crossref: deps.crossref,
         runTask: deps.runTask,
+        allowOcr: read.ok && read.textStatus !== 'text' && (await deps.autoExternal().catch(() => false)),
         renderFirstPage: () => deps.pdf.render(name),
       },
       signal,

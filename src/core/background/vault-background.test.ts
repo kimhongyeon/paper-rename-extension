@@ -144,6 +144,21 @@ it('잠금 알람의 상태 조회가 실패하면 잠그고 다시 열 때 알�
   await vi.waitFor(() => expect(alarms.create).toHaveBeenCalledOnce());
 });
 
+it('알람 등록과 세션 삭제가 함께 실패해도 세션을 덮어써 복호화된 키를 지운다', async () => {
+  const { send, session, alarms, background } = setup();
+  expect(await send({ type: LLM_MESSAGES.VAULT_SETUP, password: 'Correct-Horse-9-Battery' })).toEqual({ ok: true });
+  expect(await send({ type: LLM_MESSAGES.VAULT_SET_KEY, provider: 'openai', apiKey: 'sk-test-secret-123' })).toEqual({
+    ok: true,
+  });
+  alarms.create.mockImplementationOnce(() => {
+    throw new Error('alarm unavailable');
+  });
+  session.remove.mockRejectedValueOnce(new Error('remove unavailable'));
+  expect(await send({ type: LLM_MESSAGES.VAULT_STATUS })).toEqual({ ok: false, reason: 'error' });
+  expect(JSON.stringify(session.values)).not.toContain('sk-test-secret-123');
+  expect((await background.vault.status()).unlocked).toBe(false);
+});
+
 it('알람을 지원하지 않는 환경에서도 보관소 설정 응답은 정상 반환한다', async () => {
   const background = createVaultBackground({ storage: { local: memory(), session: memory() } }, { iterations: 1000 });
   const result = await new Promise<unknown>((resolve) => {

@@ -161,7 +161,12 @@ export function createVault(deps: VaultDeps) {
   }
 
   async function lock(): Promise<void> {
-    await deps.session.remove(VAULT_SESSION_KEY);
+    try {
+      await deps.session.remove(VAULT_SESSION_KEY);
+    } catch {
+      // 삭제가 실패해도 세션에 복호화된 키를 남기지 않도록 덮어쓰기를 시도한다.
+      await deps.session.set({ [VAULT_SESSION_KEY]: null });
+    }
   }
 
   async function status(): Promise<VaultStatus> {

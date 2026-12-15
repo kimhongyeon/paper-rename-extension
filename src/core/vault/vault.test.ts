@@ -1,6 +1,6 @@
 // 5.8(PLAN.md 11.7): 키 보관소. 암호화 왕복, 틀린 암호, 출처 불일치, 잠금, 변조, AAD(출처·칸 바꿔치기), 접근 수준 관문,
 // 암호 변경(전부 풀어 본 뒤에만), 자동 잠금, 초기화.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { PBKDF2_ITERATIONS } from './crypto';
 import {
   createVault,
@@ -47,6 +47,25 @@ function setup(options: { ready?: boolean | (() => boolean); minutes?: number } 
 }
 
 describe('키 보관소', () => {
+  it('잠금 중 세션 삭제가 실패하면 덮어써서 평문 키를 지운다', async () => {
+    const { vault, session } = setup();
+    await vault.setup(PASSWORD);
+    await vault.setKey('openai', KEY);
+    vi.spyOn(session, 'remove').mockRejectedValueOnce(new Error('remove unavailable'));
+    await expect(vault.lock()).resolves.toBeUndefined();
+    expect(session.data[VAULT_SESSION_KEY]).toBeNull();
+    expect(JSON.stringify(session.data)).not.toContain(KEY);
+    expect(await vault.getKey('openai', 'https://api.openai.com/')).toEqual({ ok: false, reason: 'locked' });
+    expect(await vault.unlock(PASSWORD)).toEqual({ ok: true });
+  });
+
+  it('세션 삭제와 덮어쓰기가 모두 실패하면 잠금 성공으로 처리하지 않는다', async () => {
+    const { vault, session } = setup();
+    await vault.setup(PASSWORD);
+    vi.spyOn(session, 'remove').mockRejectedValueOnce(new Error('remove unavailable'));
+    vi.spyOn(session, 'set').mockRejectedValueOnce(new Error('write unavailable'));
+    await expect(vault.lock()).rejects.toThrow('write unavailable');
+  });
   it('보관소가 없으면 키와 암호를 변경하거나 조회하지 않는다', async () => {
     const { vault } = setup();
     expect(await vault.unlock(PASSWORD)).toEqual({ ok: false, reason: 'no-vault' });

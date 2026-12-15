@@ -1321,6 +1321,64 @@ describe('논문 백그라운드 메시지', () => {
     expect(decide).toHaveBeenCalledExactlyOnceWith(undefined);
   });
 
+  it('늦은 논문 재조회가 다운로드 시간 제한 뒤 끝나도 파일명을 다시 정하지 않는다', () => {
+    vi.useFakeTimers();
+    let finishSecond!: (items: Record<string, unknown>) => void;
+    let contextReads = 0;
+    const session = {
+      get: vi.fn((keys: string[], callback: (items: Record<string, unknown>) => void) => {
+        if (!keys.includes('paperRenameRecentContexts')) return callback({});
+        contextReads += 1;
+        if (contextReads === 1) callback({});
+        else finishSecond = callback;
+      }),
+      set: vi.fn((_items: unknown, callback?: () => void) => callback?.()),
+    };
+    vi.stubGlobal('chrome', { runtime: {}, storage: { session } });
+    const background = createPaperBackground();
+    const decide = vi.fn();
+    background.decidePaperFilename({ url: 'https://www.riss.kr/paper.pdf', tabId: 7 }, decide);
+    vi.advanceTimersByTime(800);
+    expect(finishSecond).toBeTypeOf('function');
+    vi.advanceTimersByTime(2500);
+    expect(decide).toHaveBeenCalledExactlyOnceWith(undefined);
+    finishSecond({
+      paperRenameRecentContexts: [
+        { tabId: 7, frameId: 0, context: { pageUrl: 'https://www.riss.kr/detail/1', capturedAt: Date.now(), metadata: { titleMain: '늦은 논문' } } },
+      ],
+    });
+    expect(decide).toHaveBeenCalledExactlyOnceWith(undefined);
+  });
+
+  it('늦게 시작된 포커스 조회가 다운로드 시간 제한 뒤 끝나도 다시 응답하지 않는다', () => {
+    vi.useFakeTimers();
+    let finishRestore!: (items: Record<string, unknown>) => void;
+    let finishQuery!: (tabs: unknown[]) => void;
+    const session = {
+      get: vi.fn((keys: string[], callback: (items: Record<string, unknown>) => void) => {
+        if (keys.includes('paperRenameRecentContexts')) finishRestore = callback;
+        else callback({});
+      }),
+      set: vi.fn((_items: unknown, callback?: () => void) => callback?.()),
+    };
+    vi.stubGlobal('chrome', {
+      runtime: {},
+      storage: { session },
+      tabs: { query: (_query: unknown, callback: (tabs: unknown[]) => void) => (finishQuery = callback) },
+    });
+    const background = createPaperBackground();
+    const decide = vi.fn();
+    background.decidePaperFilename({ url: 'https://www.riss.kr/paper.pdf', tabId: 7 }, decide);
+    vi.advanceTimersByTime(3000);
+    finishRestore({});
+    expect(finishQuery).toBeTypeOf('function');
+    vi.advanceTimersByTime(300);
+    expect(decide).toHaveBeenCalledExactlyOnceWith(undefined);
+    finishQuery([{ id: 7 }]);
+    vi.advanceTimersByTime(1000);
+    expect(decide).toHaveBeenCalledExactlyOnceWith(undefined);
+  });
+
   it('활성 탭 조회 중 논문 기능이 꺼지면 이름을 바꾸지 않고 비활성 사유를 기록한다', () => {
     vi.useFakeTimers();
     let finishQuery!: (tabs: unknown[]) => void;

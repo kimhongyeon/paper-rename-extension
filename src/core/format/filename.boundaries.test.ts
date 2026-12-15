@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { renderPaperFilename, renderReportFilename } from './filename';
+import { renderPaperFilename, renderReportFilename, sanitizeReportFilenameBase } from './filename';
 import type { Template } from './template';
 
 const preset: Template = {
@@ -25,4 +25,30 @@ describe('파일명 길이와 빈 서지', () => {
   it('보고서 제목과 원래 이름이 모두 없으면 기본 이름을 쓴다', () => {
     expect(renderReportFilename(null, { preset })).toBe('국가유산 보고서.pdf');
   });
+});
+
+it('보고서형 논문에 발행기관과 연도가 없어도 제목으로 파일명을 만든다', () => {
+  const result = renderPaperFilename(
+    { documentType: 'report', titleMain: '백제 유적 조사' },
+    { preset, reportPreset: preset },
+    { filename: 'original.pdf' },
+  );
+  expect(result).toContain('백제 유적 조사');
+  expect(result.endsWith('.pdf')).toBe(true);
+});
+
+it('빈 보고서 양식 결과는 원래 논문 파일명으로 돌아간다', () => {
+  const empty: Template = { ...preset, byType: { default: [] } };
+  expect(
+    renderPaperFilename(
+      { documentType: 'report', originalFilename: '원본.pdf' },
+      { preset: empty, reportPreset: empty },
+    ),
+  ).toBe('원본.pdf');
+});
+
+it('보고서 파일명 길이가 없거나 유효하지 않으면 기본 상한을 적용한다', () => {
+  const title = '가'.repeat(250);
+  expect(sanitizeReportFilenameBase(title).length).toBe(180);
+  expect(sanitizeReportFilenameBase(title, -1).length).toBe(180);
 });

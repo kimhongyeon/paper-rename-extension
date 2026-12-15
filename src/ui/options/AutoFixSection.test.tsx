@@ -184,6 +184,34 @@ describe('다운로드 후 자동 보정(6.9)', () => {
     expect(box.checked).toBe(true);
   });
 
+  it('이전 설정 조회가 늦게 실패해도 이미 읽은 최신 설정을 오류로 바꾸지 않는다', async () => {
+    const old = Promise.withResolvers<AutoFixState>();
+    const initial: AutoFixState = {
+      enabled: false,
+      downloadFolder: 'papers/논문',
+      useCrossref: true,
+      external: null,
+      log: [],
+    };
+    const load = vi
+      .fn()
+      .mockResolvedValueOnce(initial)
+      .mockReturnValueOnce(old.promise)
+      .mockResolvedValue({ ...initial, enabled: true });
+    const { api, push } = fakeApi({}, { load });
+    render(<AutoFixSection folder={FOLDER} status="persistent" api={api} />);
+    const box = (await toggle()) as HTMLInputElement;
+    act(() => {
+      push({});
+      push({});
+    });
+    await waitFor(() => expect(box.checked).toBe(true));
+    await act(async () => old.reject(new Error('old read failed')));
+    expect(box.checked).toBe(true);
+    expect(screen.queryByText('자동 보정 설정을 읽지 못했습니다.')).toBeNull();
+    expect(box.disabled).toBe(false);
+  });
+
   it.each(['success', 'failure'])('저장 요청의 늦은 %s 응답은 뒤에 읽은 설정을 덮지 않는다', async (outcome) => {
     const pending = Promise.withResolvers<void>();
     const { api, push } = fakeApi({}, { save: vi.fn(() => pending.promise) });

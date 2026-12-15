@@ -879,6 +879,27 @@ describe('폴더 정리: 옮기기(6.6)', () => {
     expect(begun).toContainEqual(expect.objectContaining({ op: 'mkdir', dir: ['논문'], from: '2024' }));
   });
 
+  it('주제 폴더 안의 파일은 새 연도 폴더를 제안만 하고 사용자가 고를 때 옮긴다', async () => {
+    const { fake } = setup({
+      files: ['고고학/a.pdf', '논문/2022/old.pdf'],
+      decide: (path) =>
+        path === '고고학/a.pdf'
+          ? resolved('새 논문', { fields: { titleMain: '새 논문', year: '2024' }, kind: 'article' })
+          : resolved('old'),
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'PDF 찾고 분석하기' }));
+    await userEvent.click(await screen.findByRole('checkbox', { name: /이번에만 누락된 연도 폴더 만들기/ }));
+    expect(
+      within(row('고고학/a.pdf')).getByText('제안: 논문/2024/ (주제 폴더에 있는 파일이라 고르지 않음)'),
+    ).toBeTruthy();
+    expect(select('고고학/a.pdf').value).toBe('');
+    expect(fake.list('고고학')).toEqual(['a.pdf']);
+    await userEvent.selectOptions(select('고고학/a.pdf'), 'n:논문/2024');
+    await userEvent.click(screen.getByRole('button', { name: '고른 1개 바꾸기' }));
+    await screen.findByText(/1개를 바꿨습니다/);
+    expect(fake.list('논문/2024')).toEqual(['새 논문.pdf']);
+  });
+
   it('새 연도 폴더 선택은 첫 분석에만 쓰고 다시 찾을 때 초기화한다', async () => {
     setup({
       files: ['b.pdf', '2023/y.pdf'],

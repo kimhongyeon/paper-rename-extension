@@ -58,6 +58,11 @@ it('RISS 검색 결과의 원문 다운로드는 상세 페이지의 서지로 �
       }),
     }),
   );
+  // 표시용 텍스트를 읽지 못해도 목록 항목의 텍스트로 해당 논문을 구분한다.
+  Object.defineProperty(document.querySelector('#second')!.closest('.item')!, 'innerText', {
+    configurable: true,
+    value: '',
+  });
   fetch.mockRejectedValueOnce(new Error('network unavailable'));
   sendMessage.mockClear();
   document.querySelector('#second')!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));

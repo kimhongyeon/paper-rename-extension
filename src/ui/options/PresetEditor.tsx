@@ -119,8 +119,7 @@ export function PresetEditor({
       setDraft(draftFrom(template, name));
     });
 
-  const save = async () => {
-    if (!draft) return;
+  const save = async (draft: Template) => {
     const result = await saveUserPreset(draft);
     if (!result.ok) {
       setMessage({ tone: 'error', text: saveFailureMessage(result) });
@@ -132,8 +131,8 @@ export function PresetEditor({
     setMessage({ tone: 'ok', text: t('options.presets.saved') });
   };
 
-  const remove = async () => {
-    if (!draft || isBuiltin(draft.id) || draft.id === 'draft') return;
+  const remove = async (draft: Template) => {
+    if (isBuiltin(draft.id)) return;
     const id = draft.id;
     let cleaned: boolean;
     try {
@@ -218,8 +217,7 @@ export function PresetEditor({
     selected?.byType.thesis && sameTokens(selected.byType.thesis, thesisVariant(selected.byType.default)),
   );
   const [editThesis, setEditThesis] = useState(false);
-  const setTokens = (next: Token[]) => {
-    if (!draft) return;
+  const setTokens = (draft: Template, next: Token[]) => {
     const byType = { ...draft.byType, [variant]: next };
     if (variant === 'default' && thesisDerived) byType.thesis = thesisVariant(next);
     setDraft({ ...draft, byType });
@@ -439,7 +437,7 @@ export function PresetEditor({
                     <Button
                       size="sm"
                       onClick={() => {
-                        setTokens(structuredClone(draft.byType.default));
+                        setTokens(draft, structuredClone(draft.byType.default));
                         setEditThesis(true);
                       }}
                     >
@@ -449,7 +447,7 @@ export function PresetEditor({
                 </div>
               ) : draft && tokens ? (
                 <>
-                  <TokenEditor key={`${selectedId}-${variant}`} tokens={tokens} onChange={setTokens} side={side} />
+                  <TokenEditor key={`${selectedId}-${variant}`} tokens={tokens} onChange={(next) => setTokens(draft, next)} side={side} />
                   {variant === 'thesis' ? (
                     <div>
                       <Button
@@ -501,7 +499,7 @@ export function PresetEditor({
               <div className="flex flex-wrap items-center gap-2">
                 {draft ? (
                   <>
-                    <Button variant="primary" disabled={!dirty} onClick={() => void save()}>
+                    <Button variant="primary" disabled={!dirty} onClick={() => void save(draft)}>
                       {t('options.presets.save')}
                     </Button>
                     {saved ? (
@@ -525,7 +523,7 @@ export function PresetEditor({
                   confirmDelete ? (
                     <span className="ml-auto flex items-center gap-1 text-sm text-text">
                       {t('options.presets.confirmDelete')}
-                      <Button size="sm" variant="danger" onClick={() => void remove()}>
+                      <Button size="sm" variant="danger" onClick={() => void remove(draft)}>
                         {t('options.presets.delete')}
                       </Button>
                       <Button size="sm" onClick={() => setConfirmDelete(false)}>

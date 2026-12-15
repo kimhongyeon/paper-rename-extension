@@ -1,5 +1,6 @@
 // 3.9(PLAN.md 9.5): 테마 적용, OS 설정 따라가기, 깜빡임 방지 스크립트, 두 테마의 대비.
 import fs from 'node:fs';
+import themeInit from '../../../src/entrypoints/theme-init';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readSettings } from '../../../src/core/config/settings';
 import { applyTheme, cacheTheme, resolveTheme, setThemeSetting, THEME_CACHE_KEY } from '../../../src/ui/theme';
@@ -72,9 +73,8 @@ describe('theme', () => {
   });
 });
 
-describe('public/theme-init.js', () => {
-  const source = fs.readFileSync('public/theme-init.js', 'utf8');
-  const run = () => new Function(source)();
+describe('theme-init', () => {
+  const run = themeInit.main;
   it('복사해 둔 값으로 그리기 전에 테마를 정한다', () => {
     mockMatchMedia(false);
     localStorage.setItem('theme', 'dark');
@@ -89,8 +89,15 @@ describe('public/theme-init.js', () => {
     run();
     expect(document.documentElement.dataset.theme).toBe('light');
   });
-  it('키 이름이 theme.ts와 같다', () => {
-    expect(source).toContain(`localStorage.getItem('${THEME_CACHE_KEY}')`);
+  it('저장소 접근이 차단되어도 OS 설정을 따른다', () => {
+    mockMatchMedia(true);
+    vi.stubGlobal('localStorage', {
+      getItem: () => {
+        throw new Error('blocked');
+      },
+    });
+    run();
+    expect(document.documentElement.dataset.theme).toBe('dark');
   });
 });
 

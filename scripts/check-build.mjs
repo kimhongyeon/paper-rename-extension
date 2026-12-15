@@ -5,6 +5,7 @@
 // 기대값은 단계마다 바꾼다(PLAN.md 6.16, S8.6). 개발 모드(wxt)는 권한을 자동으로 더하므로 검사 대상이 아니다.
 import fs from 'node:fs';
 import path from 'node:path';
+import { Script } from 'node:vm';
 
 const OUT = path.resolve(process.argv[2] || '.output/chrome-mv3');
 
@@ -160,9 +161,26 @@ check(
 check(!('content_security_policy' in manifest), 'manifest에 content_security_policy가 없다(크롬 기본 CSP)');
 check(!('sandbox' in manifest), 'manifest에 sandbox가 없다');
 check(!('web_accessible_resources' in manifest), 'manifest에 web_accessible_resources가 없다');
+// executeScript는 번들 전체의 마지막 실행 값을 받는다. 래퍼가 반환값을 버려도 잡는다.
+const viewer = new Script(fs.readFileSync(path.join(OUT, 'pdf-viewer.js'), 'utf8'));
+const href = 'https://example.org/test.pdf';
+for (const contentType of ['application/pdf', 'text/html']) {
+  const result = viewer.runInNewContext({ document: { contentType }, location: { href } }, { timeout: 1000 });
+  check(result === (contentType === 'application/pdf' ? href : null), `pdf-viewer.js: ${contentType} 문서 판별`);
+}
+
 // 2) HTML의 스크립트·스타일은 모두 확장 안의 파일(/로 시작)이다.
 for (const file of allFiles.filter((f) => f.endsWith('.html'))) {
   const html = fs.readFileSync(path.join(OUT, file), 'utf8');
+  if (file === 'options.html' || file === 'popup.html') {
+    const firstScript = html.match(/<script\b[^>]*>/)?.[0] ?? '';
+    check(
+      fs.existsSync(path.join(OUT, 'theme-init.js')) &&
+        firstScript.includes('src="/theme-init.js"') &&
+        !/\b(async|defer|module)\b/.test(firstScript),
+      `${file}: 테마 초기화 스크립트를 가장 먼저 동기 실행`,
+    );
+  }
   const refs = [...html.matchAll(/<(?:script|link)\b[^>]*?\b(?:src|href)="([^"]*)"/g)].map((m) => m[1]);
   const inline = [...html.matchAll(/<script\b(?![^>]*\bsrc=)[^>]*>/g)].length;
   check(

@@ -176,3 +176,44 @@ it('하나의 자동 분석이 진행 중이면 다른 요청은 동시에 시�
   expect(done).toHaveBeenCalledExactlyOnceWith(PAGE(1), false);
   expect(builtin.calls).toHaveLength(0);
 });
+
+it('추정 저장에 실패하면 실패로 알리고 다음 논문은 분석할 수 있다', async () => {
+  const builtin = fakeProvider({ replies: [REPLY] });
+  const save = vi.fn((_key, _fields, callback?: (ok: boolean) => void) => callback?.(false));
+  const done = vi.fn();
+  const background = createLlmBackground({
+    client: createLlmClient({ providers: { builtin } }),
+    tasks: LLM_TASKS,
+    estimates: { keyFor: (url) => url, has: (_key, callback) => callback(false), save },
+    onAutoExtractDone: done,
+  });
+  const text = '백제 한성기 몽촌토성의 축조 목적과 기능 김영희';
+  background.onMessage({ type: 'llm-auto-extract', pageUrl: PAGE(1), text }, {}, vi.fn());
+  await vi.waitFor(() => expect(done).toHaveBeenCalledWith(PAGE(1), false));
+  background.onMessage({ type: 'llm-auto-extract', pageUrl: PAGE(2), text }, {}, vi.fn());
+  await vi.waitFor(() => expect(done).toHaveBeenCalledWith(PAGE(2), false));
+  expect(save).toHaveBeenCalledTimes(2);
+  expect(builtin.calls).toHaveLength(2);
+});
+
+it('자동 분석 중 예외가 나면 저장하지 않고 다음 요청을 받을 수 있다', async () => {
+  const builtin = fakeProvider({ replies: [REPLY] });
+  const client = createLlmClient({ providers: { builtin } });
+  const generate = vi.spyOn(client, 'generateObject').mockRejectedValueOnce(new Error('unexpected error'));
+  const save = vi.fn((_key, _fields, callback?: (ok: boolean) => void) => callback?.(true));
+  const done = vi.fn();
+  const background = createLlmBackground({
+    client,
+    tasks: LLM_TASKS,
+    estimates: { keyFor: (url) => url, has: (_key, callback) => callback(false), save },
+    onAutoExtractDone: done,
+  });
+  const text = '백제 한성기 몽촌토성의 축조 목적과 기능 김영희';
+  background.onMessage({ type: 'llm-auto-extract', pageUrl: PAGE(1), text }, {}, vi.fn());
+  await vi.waitFor(() => expect(done).toHaveBeenCalledWith(PAGE(1), false));
+  expect(save).not.toHaveBeenCalled();
+  background.onMessage({ type: 'llm-auto-extract', pageUrl: PAGE(2), text }, {}, vi.fn());
+  await vi.waitFor(() => expect(done).toHaveBeenCalledWith(PAGE(2), true));
+  expect(generate).toHaveBeenCalledTimes(2);
+  expect(save).toHaveBeenCalledOnce();
+});

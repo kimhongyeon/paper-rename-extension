@@ -58,7 +58,12 @@ export function AutoFixSection({
     let active = true;
     const load = () =>
       void lib.load().then(
-        (next) => active && setState(next),
+        (next) => {
+          if (active) {
+            setState(next);
+            setError(false);
+          }
+        },
         () => active && setError(true),
       );
     load();

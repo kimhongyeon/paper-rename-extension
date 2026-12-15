@@ -138,6 +138,20 @@ describe('다운로드 후 자동 보정(6.9)', () => {
     expect(screen.getByText(/되돌리기/)).toBeTruthy();
   });
 
+  it('결과의 이름이나 건너뛴 이유가 빠져도 최근 기록을 표시한다', async () => {
+    const { api } = fakeApi({
+      log: [
+        { at: 2, downloadId: 2, file: 'a.pdf', status: 'renamed' },
+        { at: 1, downloadId: 1, file: 'b.pdf', status: 'skipped' },
+      ],
+    });
+    render(<AutoFixSection folder={FOLDER} status="persistent" api={api} />);
+    await screen.findByText('최근 결과');
+    const lines = [...document.querySelectorAll('[data-autofix-line]')].map((line) => line.textContent ?? '');
+    expect(lines[0]).toContain('a.pdf — 바꿈');
+    expect(lines[1]).toContain('b.pdf');
+  });
+
   it('저장이 실패하면 알리고, 읽기가 실패하면 그렇게 말한다', async () => {
     const { api } = fakeApi({}, { save: vi.fn(async () => Promise.reject(new Error('x'))) });
     render(<AutoFixSection folder={FOLDER} status="persistent" api={api} />);
@@ -152,6 +166,22 @@ describe('다운로드 후 자동 보정(6.9)', () => {
       />,
     );
     expect(await screen.findByText('자동 보정 설정을 읽지 못했습니다.')).toBeTruthy();
+  });
+
+  it('처음 읽기에 실패해도 이후 설정이 갱신되면 오류가 사라진다', async () => {
+    let refresh!: () => void;
+    const { api } = fakeApi();
+    const normalLoad = api.load;
+    api.load = vi.fn().mockRejectedValueOnce(new Error('temporary')).mockImplementation(normalLoad);
+    api.watch = vi.fn((listener) => {
+      refresh = listener;
+      return () => {};
+    });
+    render(<AutoFixSection folder={FOLDER} status="persistent" api={api} />);
+    expect(await screen.findByText('자동 보정 설정을 읽지 못했습니다.')).toBeTruthy();
+    refresh();
+    expect(await toggle()).toBeTruthy();
+    expect(screen.queryByText('저장하지 못했습니다.')).toBeNull();
   });
 
   it('영어 화면', async () => {

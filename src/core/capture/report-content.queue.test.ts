@@ -148,6 +148,19 @@ it('e-minwon 대기열은 파일 정보와 다운로드 버튼이 갖춰질 때�
     );
     return callback.mock.calls[0]?.[0];
   };
+  const wrongBatchReply = vi.fn();
+  listener!(
+    { type: 'arch-report-eminwon-queue-download-started', queueBatchId: 'different-batch', queueOrder: '1' },
+    {},
+    wrongBatchReply,
+  );
+  expect(wrongBatchReply).toHaveBeenCalledExactlyOnceWith({ received: false });
+  const unrelated = document.createElement('button');
+  unrelated.textContent = '도움말';
+  document.body.append(unrelated);
+  const unrelatedClick = new MouseEvent('click', { bubbles: true, cancelable: true });
+  unrelated.dispatchEvent(unrelatedClick);
+  expect(unrelatedClick.defaultPrevented).toBe(false);
   expect(ack('wrong')).toEqual({ received: false });
   expect(ack('1')).toEqual({ received: true });
   vi.advanceTimersByTime(1000);

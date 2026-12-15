@@ -187,4 +187,27 @@ describe('보고서 다운로드의 출처 확인', () => {
       contexts: [{ reportTitle: '보고서', pageUrl: 'https://www.e-minwon.go.kr/' }],
     });
   });
+
+  it('여러 프레임 중 첫 유효 응답만 반환하고 뒤늦은 응답은 무시한다', () => {
+    const callbacks = new Map<number, (value: unknown) => void>();
+    const sendMessage = vi.fn(
+      (_tab: number, _message: unknown, options: { frameId: number }, callback: (value: unknown) => void) => {
+        callbacks.set(options.frameId, callback);
+      },
+    );
+    vi.stubGlobal('chrome', { runtime: {}, tabs: { sendMessage } });
+    const background = createReportBackground();
+    background._state.reset();
+    for (const frame of [1, 2, 3]) {
+      background.rememberTabSource(4, 'e-minwon', `https://www.e-minwon.go.kr/detail/${frame}`, frame);
+    }
+    const reply = vi.fn();
+    expect(background.relayEminwonContexts(4, 0, reply)).toBe(true);
+    callbacks.get(1)!({ contexts: [null, { nested: { secret: true } }] });
+    expect(reply).not.toHaveBeenCalled();
+    callbacks.get(2)!({ contexts: [{ reportTitle: '발굴 보고서' }] });
+    expect(reply).toHaveBeenCalledExactlyOnceWith({ contexts: [{ reportTitle: '발굴 보고서' }] });
+    callbacks.get(3)!({ contexts: [{ reportTitle: '다른 보고서' }] });
+    expect(reply).toHaveBeenCalledOnce();
+  });
 });

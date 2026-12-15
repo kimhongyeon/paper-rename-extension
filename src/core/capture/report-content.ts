@@ -484,7 +484,8 @@ export function startReportContent() {
       lastFailure = plan;
     }
 
-    return lastFailure || createPlanFailure('no-control-document');
+    // eminwonControlDocuments는 현재 document를 항상 포함하므로 적어도 한 문서를 검사한다.
+    return lastFailure!;
   }
 
   function sendSingleEminwonContextForNativeDownload(control: Element | null | undefined) {

@@ -1,6 +1,6 @@
 // 4.13(PLAN.md 10.6): 학교 프록시를 거친 주소의 허용. 프록시 주소는 kind 'proxy'로 허용해야 이름이 바뀐다(사이트로 허용하면
 // 주소를 풀지 않는다). 경로·주소 파라미터에 원래 주소를 담는 프록시는 그 호스트 하나, 하이픈 호스트는 도메인 전체를 권한다.
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { browser } from 'wxt/browser';
@@ -84,6 +84,47 @@ describe('팝업 사이트 탭: 학교 프록시 주소', () => {
 });
 
 describe('옵션 사이트 탭: 학교 프록시 주소를 적을 때', () => {
+  it('주소가 잘못되면 권한을 요청하지 않고 이유를 표시한다', async () => {
+    render(<SitePanel tab={{}} mode="options" />);
+    const address = await screen.findByLabelText('주소');
+    await userEvent.type(address, 'https://example.org:8443');
+    await userEvent.click(screen.getByRole('button', { name: '이 사이트 허용' }));
+    expect(screen.getByRole('alert').textContent).toContain('포트가 붙은 주소는 허용할 수 없습니다');
+    await userEvent.click(screen.getByRole('button', { name: '학교 프록시로 허용(하위 주소 전체)' }));
+    expect(screen.getByRole('alert').textContent).toContain('너무 넓은 도메인은 허용할 수 없습니다');
+    expect(fakePermissions().request).not.toHaveBeenCalled();
+  });
+
+  it('직접 적은 사이트를 허용하고 목록에서 다시 해제한다', async () => {
+    render(<SitePanel tab={{}} mode="options" />);
+    await userEvent.type(await screen.findByLabelText('주소'), 'journal.example.org/article');
+    await userEvent.click(screen.getByRole('button', { name: '이 사이트 허용' }));
+    await waitFor(async () =>
+      expect(await stored()).toEqual([{ origin: 'https://journal.example.org', kind: 'site' }]),
+    );
+    const label = await screen.findByText('journal.example.org');
+    const row = label.parentElement as HTMLElement;
+    await userEvent.click(within(row).getByRole('button', { name: '해제' }));
+    await waitFor(async () => expect(await stored()).toEqual([]));
+    expect(fakePermissions().remove).toHaveBeenCalledWith({
+      origins: allowedSitePatterns('https://journal.example.org'),
+    });
+  });
+
+  it('다른 기기에서 추가한 사이트의 권한을 목록에서 복구한다', async () => {
+    const origin = 'https://journal.example.org';
+    await browser.storage.sync.set({ [ALLOWED_SITES_KEY]: [{ origin, kind: 'site' }] });
+    render(<SitePanel tab={{}} mode="options" />);
+    const label = await screen.findByText('journal.example.org');
+    const row = label.parentElement as HTMLElement;
+    expect(within(row).getByText(/이 기기에서 허용 필요/)).toBeTruthy();
+    await userEvent.click(within(row).getByRole('button', { name: '허용' }));
+    await waitFor(() =>
+      expect(fakePermissions().request).toHaveBeenCalledWith({ origins: allowedSitePatterns(origin) }),
+    );
+    await waitFor(() => expect(within(row).queryByText(/이 기기에서 허용 필요/)).toBeNull());
+  });
+
   it('경로형 프록시 주소는 그 호스트 하나를 프록시로 허용한다(학교 도메인 전체가 아니다)', async () => {
     render(<OptionsApp />);
     await userEvent.click(await screen.findByRole('tab', { name: '사이트' }));

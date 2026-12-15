@@ -124,3 +124,37 @@ it('서지 추출 중 오류가 나면 마지막 정상 결과를 유지한다',
   failure.mockRestore();
   warning.mockRestore();
 });
+
+it('첫 서지 추출부터 실패해도 팝업 요청에 빈 서지로 응답한다', () => {
+  vi.useFakeTimers();
+  (window as unknown as { happyDOM: { setURL(url: string): void } }).happyDOM.setURL('https://www.riss.kr/article');
+  document.head.replaceChildren();
+  document.body.replaceChildren();
+  type Listener = (message: unknown, sender: unknown, callback: (value: unknown) => void) => boolean;
+  let listener!: Listener;
+  vi.stubGlobal('chrome', {
+    runtime: {
+      id: 'extension',
+      onMessage: { addListener: (fn: Listener) => (listener = fn) },
+      sendMessage(_message: unknown, callback?: () => void) {
+        callback?.();
+      },
+    },
+  });
+  const failure = vi.spyOn(paperDocument, 'extractPaperMetadata').mockImplementation(() => {
+    throw new Error('invalid page');
+  });
+  const warning = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  try {
+    startPaperContent();
+    const reply = vi.fn();
+    expect(listener({ type: 'paper-rename-get-page-info' }, {}, reply)).toBe(true);
+    expect(reply).toHaveBeenCalledWith(
+      expect.objectContaining({ success: true, academic: true, metadata: expect.objectContaining({ titleMain: '' }) }),
+    );
+    expect(warning).toHaveBeenCalled();
+  } finally {
+    failure.mockRestore();
+    warning.mockRestore();
+  }
+});

@@ -1,9 +1,12 @@
 // 5.4(PLAN.md 11.6의 1): 콘텐츠 스크립트는 제목이나 저자를 얻지 못한 상세 페이지의 글만 넘긴다(LLM은 부르지 않는다).
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { startPaperContent } from './paper-content';
+import * as paperDocument from '../extract/paper-document';
+import { blankMetadata } from '../extract/paper-metadata';
 import type { Loose } from '../../../tests/helpers/worker';
 
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
@@ -44,6 +47,16 @@ describe('자동 실행 글 넘기기', () => {
     expect(sent).toHaveLength(1);
     expect(sent[0]).toMatchObject({ pageUrl: KCI, title: '' });
     expect(sent[0].text).toContain('백제 한성기 몽촌토성의 축조 목적과 기능');
+  });
+
+  it('잘못된 DOI 값은 자동 분석에 넘기지 않고 본문은 보낸다', () => {
+    vi.spyOn(paperDocument, 'extractPaperMetadata').mockReturnValue({
+      ...blankMetadata('KCI', KCI),
+      doi: 123 as unknown as string,
+    });
+    const sent = run('<html><body><p>백제 고고학 연구 본문</p></body></html>', KCI);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({ doi: '', text: '백제 고고학 연구 본문' });
   });
 
   it('자동 추정 요청 전송이 실패해도 같은 페이지에서 반복하지 않는다', () => {

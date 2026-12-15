@@ -82,13 +82,19 @@ export async function saveUserPreset(input: unknown): Promise<SaveResult> {
   }
 }
 
-export async function deleteUserPreset(id: string): Promise<void> {
+/** 목록 삭제가 성공한 뒤 항목 정리만 실패할 수 있으므로 두 결과를 구분한다. */
+export async function deleteUserPreset(id: string): Promise<{ cleaned: boolean }> {
   const ids = await readIndex();
   await storage.setItem(
     PRESET_INDEX_KEY,
     ids.filter((other) => other !== id),
   );
-  await storage.removeItem(presetKey(id));
+  try {
+    await storage.removeItem(presetKey(id));
+    return { cleaned: true };
+  } catch {
+    return { cleaned: false };
+  }
 }
 
 /** 내보낼 JSON 문자열 */

@@ -135,7 +135,13 @@ export function PresetEditor({
   const remove = async () => {
     if (!draft || isBuiltin(draft.id) || draft.id === 'draft') return;
     const id = draft.id;
-    await deleteUserPreset(id);
+    let cleaned: boolean;
+    try {
+      ({ cleaned } = await deleteUserPreset(id));
+    } catch {
+      setMessage({ tone: 'error', text: t('options.presets.deleteFailed') });
+      return;
+    }
     // 쓰고 있던 양식을 지웠으면 그쪽은 기본 양식으로 돌린다.
     const active = { ...settings.activePreset };
     let changed = false;
@@ -150,7 +156,11 @@ export function PresetEditor({
     setDraft(null);
     setConfirmDelete(false);
     setSelectedId(DEFAULT_PRESET_IDS.paper);
-    setMessage({ tone: 'ok', text: t('options.presets.deleted') });
+    setMessage(
+      cleaned
+        ? { tone: 'ok', text: t('options.presets.deleted') }
+        : { tone: 'error', text: t('options.presets.deletedCleanupFailed') },
+    );
   };
 
   const [activating, setActivating] = useState<Side | null>(null);

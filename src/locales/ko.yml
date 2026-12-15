@@ -577,6 +577,8 @@ options:
   presets:
     saved: 저장했습니다.
     deleted: 지웠습니다.
+    deleteFailed: 양식을 지우지 못했습니다. 다시 시도해 주세요.
+    deletedCleanupFailed: 양식은 삭제했지만 저장소의 남은 데이터를 정리하지 못했습니다.
     importTooLarge: 파일이 너무 큽니다(1MB까지).
     importNotJson: JSON 파일이 아닙니다.
     importReadFailed: 파일을 읽지 못했습니다. 다시 선택해 주세요.

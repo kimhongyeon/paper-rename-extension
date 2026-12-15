@@ -232,6 +232,46 @@ describe('양식 편집기', () => {
     expect(await listUserPresets()).toEqual([]);
   });
 
+  it('삭제 전 목록 조회에 실패하면 양식과 활성 설정을 유지하고 다시 삭제할 수 있다', async () => {
+    const saved = await saveUserPreset(mine);
+    if (!saved.ok) throw new Error('save failed');
+    const settings = {
+      ...DEFAULT_SETTINGS,
+      activePreset: { ...DEFAULT_SETTINGS.activePreset, paper: saved.preset.id },
+    };
+    const { onSettingsChange } = renderEditor(settings);
+    await screen.findByLabelText('이름');
+    await userEvent.click(screen.getByRole('button', { name: '지우기' }));
+    vi.spyOn(storage, 'getItem').mockRejectedValueOnce(new Error('storage unavailable'));
+    await userEvent.click(within(screen.getByText('정말 지울까요?')).getByRole('button', { name: '지우기' }));
+    expect(await screen.findByText('양식을 지우지 못했습니다. 다시 시도해 주세요.')).toBeTruthy();
+    expect((await listUserPresets()).map((preset) => preset.id)).toEqual([saved.preset.id]);
+    expect(onSettingsChange).not.toHaveBeenCalled();
+    await userEvent.click(within(screen.getByText('정말 지울까요?')).getByRole('button', { name: '지우기' }));
+    expect(await screen.findByText('지웠습니다.')).toBeTruthy();
+    expect(await listUserPresets()).toEqual([]);
+  });
+
+  it('목록 삭제 후 저장소 항목 정리에 실패하면 삭제된 양식의 활성 설정을 바꾸고 따로 알린다', async () => {
+    const saved = await saveUserPreset(mine);
+    if (!saved.ok) throw new Error('save failed');
+    const settings = {
+      ...DEFAULT_SETTINGS,
+      activePreset: { ...DEFAULT_SETTINGS.activePreset, paper: saved.preset.id },
+    };
+    const { onSettingsChange } = renderEditor(settings);
+    await screen.findByLabelText('이름');
+    await userEvent.click(screen.getByRole('button', { name: '지우기' }));
+    vi.spyOn(storage, 'removeItem').mockRejectedValueOnce(new Error('storage unavailable'));
+    await userEvent.click(within(screen.getByText('정말 지울까요?')).getByRole('button', { name: '지우기' }));
+    expect(await screen.findByText('양식은 삭제했지만 저장소의 남은 데이터를 정리하지 못했습니다.')).toBeTruthy();
+    expect(await listUserPresets()).toEqual([]);
+    expect(onSettingsChange).toHaveBeenCalledWith({
+      ...settings,
+      activePreset: { ...settings.activePreset, paper: 'builtin:default' },
+    });
+  });
+
   it('내보내기·가져오기', async () => {
     await saveUserPreset(mine);
     const { downloadFile } = renderEditor();

@@ -569,6 +569,8 @@ options:
   presets:
     saved: Saved.
     deleted: Deleted.
+    deleteFailed: Could not delete the format. Try again.
+    deletedCleanupFailed: The format was deleted, but its remaining storage data could not be removed.
     importTooLarge: The file is too large (up to 1 MB).
     importNotJson: This is not a JSON file.
     importReadFailed: Could not read the file. Select it again.

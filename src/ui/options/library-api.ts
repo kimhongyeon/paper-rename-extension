@@ -32,7 +32,7 @@ export function createBrowserLibraryApi(
   picker: Picker | undefined = (globalThis as { showDirectoryPicker?: Picker }).showDirectoryPicker,
 ): LibraryApi {
   return {
-    load: () => store.load().catch(() => null),
+    load: () => store.load(),
     access: folderAccess,
     watchStartup(onChange) {
       const listener = (changes: Record<string, unknown>, area: string) => {

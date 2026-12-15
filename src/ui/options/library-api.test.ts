@@ -77,10 +77,10 @@ describe('폴더 정리 브라우저 API', () => {
     expect(store.save).not.toHaveBeenCalled();
   });
 
-  it('저장된 폴더를 읽지 못하면 빈 상태를 반환한다', async () => {
+  it('저장된 폴더를 읽지 못하면 오류를 알린다', async () => {
     const { store } = setup();
     vi.mocked(store.load).mockRejectedValue(new Error('database'));
-    expect(await createBrowserLibraryApi(store).load()).toBeNull();
+    await expect(createBrowserLibraryApi(store).load()).rejects.toThrow('database');
   });
 
   it('시작 권한 저장소를 읽지 못하면 기록 없음으로 처리한다', async () => {

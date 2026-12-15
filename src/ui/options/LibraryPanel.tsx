@@ -41,6 +41,7 @@ export function LibraryPanel({
 }) {
   const [lib] = useState(() => api ?? (defaultApi ??= createBrowserLibraryApi()));
   const [state, setState] = useState<State | null>(null);
+  const [readError, setReadError] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
 
@@ -49,16 +50,27 @@ export function LibraryPanel({
   const requests = useRef({ generation: 0 });
   const reload = useCallback(async () => {
     const current = ++requests.current.generation;
-    const folder = await lib.load();
-    const [access, startup] = await Promise.all([folder ? lib.access(folder.handle) : null, lib.startup()]);
-    if (current === requests.current.generation) setState({ folder, access, startup });
+    try {
+      const folder = await lib.load();
+      const [access, startup] = await Promise.all([folder ? lib.access(folder.handle) : null, lib.startup()]);
+      if (current === requests.current.generation) {
+        setState({ folder, access, startup });
+        setReadError(false);
+      }
+    } catch {
+      if (current === requests.current.generation) setReadError(true);
+    }
   }, [lib]);
 
   useEffect(() => {
     const pending = requests.current;
+    let active = true;
     const stop = lib.watchStartup?.(() => void reload());
-    void reload();
+    void Promise.resolve().then(() => {
+      if (active) void reload();
+    });
     return () => {
+      active = false;
       pending.generation++;
       stop?.();
     };
@@ -104,6 +116,15 @@ export function LibraryPanel({
     }
   };
 
+  if (readError)
+    return (
+      <div role="alert" className="flex items-center gap-2 text-sm text-danger">
+        {t('options.library.folderReadFailed')}
+        <Button size="sm" onClick={() => void reload()}>
+          {t('popup.paper.retryRead')}
+        </Button>
+      </div>
+    );
   if (!state) return <p className="text-sm text-text-muted">{t('common.loading')}</p>;
   const status = folderStatus(state.folder, state.access, state.startup);
   const name = state.folder?.name ?? '';

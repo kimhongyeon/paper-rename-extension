@@ -42,6 +42,19 @@ function fakeApi(
 }
 
 describe('폴더 정리 탭(6.2)', () => {
+  it('연결된 폴더 조회가 실패하면 빈 폴더로 오인하지 않고 다시 읽는다', async () => {
+    const api = fakeApi({ folder: FOLDER, access: 'error' });
+    const original = api.load;
+    api.load = vi.fn().mockRejectedValueOnce(new Error('database unavailable')).mockImplementation(original);
+    render(<LibraryPanel api={api} />);
+    expect(await screen.findByText('연결된 폴더를 읽지 못했습니다.')).toBeTruthy();
+    expect(screen.queryByText('아직 고른 폴더가 없습니다.')).toBeNull();
+    expect(screen.queryByRole('button', { name: '폴더 고르기' })).toBeNull();
+    expect(api.pick).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: '다시 불러오기' }));
+    expect(await screen.findByText(/논문 — 이 폴더를 쓸 수 없습니다/)).toBeTruthy();
+  });
+
   it('워커가 뒤늦게 기록한 지속 권한을 새로고침 없이 반영하고 구독을 해제한다', async () => {
     let notify!: () => void;
     const stop = vi.fn();

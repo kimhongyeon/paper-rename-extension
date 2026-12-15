@@ -207,6 +207,7 @@ options:
   tabLibrary: Folder
   library:
     folderTitle: Folder to organize
+    folderReadFailed: Could not read the connected folder.
     intro: 'Find titles, authors and publication years in your PDFs and preview filenames in your citation style. Rename files in place or organize them by topic.'
     pickHint: 'Choose a subfolder inside Downloads, Documents, Desktop or Home.'
     statusNone: No folder picked yet.

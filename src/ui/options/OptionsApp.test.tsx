@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { storage } from 'wxt/utils/storage';
 import { DEFAULT_SETTINGS, readSettings, settingsItem, type Settings } from '../../core/config/settings';
 import type { Template } from '../../core/format/template';
+import { BUILTIN_PAPER_PRESETS } from '../../core/format/presets';
 import { exportPresetsJson, listUserPresets, saveUserPreset, USER_PRESETS_MAX } from '../../core/storage/user-presets';
 import { GeneralPanel } from './GeneralPanel';
 import { OptionsApp } from './OptionsApp';
@@ -66,6 +67,22 @@ describe('양식 편집기', () => {
     expect(screen.getByText(/학위논문은 기본 배열을 따르고/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: '학위논문만 따로 고치기' })).toBeNull();
     expect(preview('학위논문')).toBeTruthy();
+  });
+
+  it('학위논문 배열이 없는 내장 양식은 기본 배열을 읽기 전용으로 보여 준다', async () => {
+    const preset = BUILTIN_PAPER_PRESETS[0]!;
+    const thesis = preset.byType.thesis;
+    delete preset.byType.thesis;
+    try {
+      renderEditor();
+      await screen.findByText('읽기 전용');
+      await userEvent.click(screen.getByRole('tab', { name: '학위논문' }));
+      expect(screen.getByText('학위논문도 기본 배열을 씁니다.')).toBeTruthy();
+      expect(screen.queryByRole('button', { name: '학위논문용 따로 만들기' })).toBeNull();
+      expect(preview('학위논문')).toBeTruthy();
+    } finally {
+      preset.byType.thesis = thesis;
+    }
   });
 
   it('팔레트로 넣고 고른 칩의 옵션을 바꾸면 미리보기가 따라간다', async () => {

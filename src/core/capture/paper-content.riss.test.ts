@@ -67,4 +67,17 @@ it('RISS 검색 결과의 원문 다운로드는 상세 페이지의 서지로 �
   expect(contexts.length).toBeGreaterThan(0);
   expect(contexts.every((message) => message.context?.metadata?.titleMain !== '백제 문화의 연구')).toBe(true);
   expect(contexts.at(-1)?.context?.metadata?.titleMain).toContain('신라');
+
+  // 상세 페이지가 오류 화면처럼 서지 없이 응답하면 목록에서 읽은 서지만 유지한다.
+  await vi.advanceTimersByTimeAsync(500);
+  fetch.mockResolvedValueOnce(new Response('<html><head></head><body></body></html>', { status: 200 }));
+  sendMessage.mockClear();
+  document.querySelector('#second')!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+  await vi.advanceTimersByTimeAsync(20);
+  const emptyDetailContexts = sendMessage.mock.calls
+    .map(([message]) => message as { type: string; context?: { pageUrl?: string; metadata?: { titleMain?: string } } })
+    .filter((message) => message.type === PAPER_MESSAGES.DOWNLOAD_CONTEXT);
+  expect(emptyDetailContexts).toHaveLength(1);
+  expect(emptyDetailContexts[0]?.context?.metadata?.titleMain).toContain('신라');
+  expect(emptyDetailContexts[0]?.context?.pageUrl).toBe('https://www.riss.kr/search/Search.do?query=archaeology');
 });

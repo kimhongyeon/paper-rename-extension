@@ -58,6 +58,8 @@ it('보고서 정보와 다운로드를 전달하고 기능을 끄면 수집을 
   expect(response).toHaveBeenCalledWith({ reportTitle: '왕궁리 발굴조사 보고서' });
   sendMessage.mockClear();
   const link = document.querySelector('#download')!;
+  link.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  expect(messages().filter((message) => message.type === REPORT_MESSAGES.DOWNLOAD_CONTEXT)).toEqual([]);
   link.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, cancelable: true }));
   link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
   expect(messages().filter((message) => message.type === REPORT_MESSAGES.DOWNLOAD_CONTEXT)).toEqual([

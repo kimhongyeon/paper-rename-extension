@@ -29,9 +29,17 @@ it('e-minwon 첨부 프레임의 키보드 다운로드도 선택한 파일 정�
   Object.defineProperty(child, 'defaultView', { value: window });
   Object.defineProperty(frame, 'contentWindow', { value: window });
   Object.defineProperty(frame, 'contentDocument', { value: child });
+  // 접근이 차단된 이웃 프레임이 있어도 읽을 수 있는 첨부 프레임은 처리해야 한다.
+  const inaccessible = document.createElement('iframe');
+  Object.defineProperty(inaccessible, 'contentWindow', { value: window });
+  Object.defineProperty(inaccessible, 'contentDocument', {
+    get() {
+      throw new DOMException('Blocked a cross-origin frame', 'SecurityError');
+    },
+  });
   const query = document.querySelectorAll.bind(document);
   vi.spyOn(document, 'querySelectorAll').mockImplementation(((selector: string) =>
-    selector === 'iframe, frame' ? [frame] : query(selector)) as typeof document.querySelectorAll);
+    selector === 'iframe, frame' ? [inaccessible, frame] : query(selector)) as typeof document.querySelectorAll);
   const sendMessage = vi.fn((_message: unknown, callback?: () => void) => callback?.());
   type Listener = (message: unknown, sender: unknown, respond: (value: unknown) => void) => void;
   let listener!: Listener;

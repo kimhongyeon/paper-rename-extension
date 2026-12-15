@@ -34,3 +34,27 @@ it('동기화 저장소를 사용할 수 없으면 기본 설정으로 논문 �
     expect.any(Function),
   );
 });
+
+it('사용자 추출 규칙 요청이 실패해도 표준 논문 서지를 수집한다', () => {
+  vi.useFakeTimers();
+  (window as unknown as { happyDOM: { setURL(url: string): void } }).happyDOM.setURL('https://www.riss.kr/detail/2');
+  const title = document.createElement('meta');
+  title.name = 'citation_title';
+  title.content = '신라 문화 연구';
+  document.head.replaceChildren(title);
+  document.body.replaceChildren();
+  const sendMessage = vi.fn((message: { type: string }, callback?: () => void) => {
+    if (message.type === PAPER_MESSAGES.GET_USER_ADAPTER) throw new Error('adapter temporarily unavailable');
+    callback?.();
+  });
+  vi.stubGlobal('chrome', { runtime: { id: 'extension', sendMessage, onMessage: { addListener() {} } } });
+  expect(() => startPaperContent()).not.toThrow();
+  vi.advanceTimersByTime(500);
+  expect(sendMessage).toHaveBeenCalledWith(
+    expect.objectContaining({
+      type: PAPER_MESSAGES.DOWNLOAD_CONTEXT,
+      context: expect.objectContaining({ metadata: expect.objectContaining({ titleMain: '신라 문화 연구' }) }),
+    }),
+    expect.any(Function),
+  );
+});

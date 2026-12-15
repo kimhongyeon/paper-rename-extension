@@ -16,6 +16,7 @@ it('저작권과 서비스 안내는 저자 이름으로 사용하지 않는다'
 it('구분자만 있거나 저작권 문구뿐인 값은 저자를 만들지 않는다', () => {
   assert.deepEqual(splitAuthors(', ; ·'), []);
   assert.deepEqual(splitAuthors('Copyright 2024; KERIS 대국민 서비스'), []);
+  assert.deepEqual(splitAuthors('Copyright 2024; 홍길동, KERIS 대국민 서비스; 김영희'), ['홍길동', '김영희']);
   assert.deepEqual(splitAuthors('홍길동, 김연구'), ['홍길동', '김연구']);
 });
 

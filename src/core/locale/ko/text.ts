@@ -79,28 +79,7 @@ export function splitAuthors(value: unknown): string[] {
     .split(/;|,|\n|\r/)
     .map(cleanAuthorName)
     .filter(Boolean);
-  if (robustPieces.length) {
-    return uniqueValues(robustPieces);
-  }
-  // 값이 구분자뿐이면 아래 호환 경로가 구분자 자체를 저자로 돌려줄 수 있다.
-  if (!robustText.replace(/[;,\s]/g, '')) return [];
-  const text = stripAuthorAffiliations(fixTypography(value))
-    .replace(/\s+외\s+\d+\s*명/g, '')
-    .replace(/\s*\/\s*/g, ';')
-    .replace(/\s+and\s+/gi, ';')
-    .replace(/[;；]/g, ';');
-  const pieces = text
-    .split(/;|ㆍ|·|\n|\r/)
-    .map(cleanAuthorName)
-    .filter(Boolean);
-  if (pieces.length > 1) {
-    return uniqueValues(pieces);
-  }
-  const commaPieces = text
-    .split(/\s*,\s*/)
-    .map(cleanAuthorName)
-    .filter(Boolean);
-  return commaPieces.length > 1 ? uniqueValues(commaPieces) : text ? uniqueValues([cleanAuthorName(text)]) : [];
+  return uniqueValues(robustPieces);
 }
 
 export function cleanAuthorName(value: unknown): string {

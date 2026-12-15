@@ -349,6 +349,23 @@ describe('폴더 정리: 이름 바꾸기(6.5)', () => {
     expect(fake.list()).toEqual(['New.pdf']);
   });
 
+  it('화면이 갱신되기 전 실행을 연속 클릭해도 폴더 권한을 한 번만 요청한다', async () => {
+    const { fake, folder, journal } = setup({ files: ['a.pdf'], decide: () => resolved('New') });
+    const permission = Promise.withResolvers<PermissionState>();
+    const request = vi.spyOn(folder.handle, 'requestPermission').mockReturnValue(permission.promise);
+    await userEvent.click(await screen.findByRole('button', { name: 'PDF 찾고 분석하기' }));
+    const button = await screen.findByRole('button', { name: '고른 1개 바꾸기' });
+    act(() => {
+      fireEvent.click(button);
+      fireEvent.click(button);
+    });
+    expect(request).toHaveBeenCalledOnce();
+    await act(async () => permission.resolve('granted'));
+    expect(await screen.findByText('바꿈 → New.pdf')).toBeTruthy();
+    expect(fake.list()).toEqual(['New.pdf']);
+    expect(journal.begin).toHaveBeenCalledOnce();
+  });
+
   it('권한을 기다리다 화면을 닫으면 나중에 허용돼도 이전 폴더를 변경하지 않는다', async () => {
     const { fake, folder, journal } = setup({ files: ['a.pdf'], decide: () => resolved('New') });
     const permission = Promise.withResolvers<PermissionState>();
@@ -371,6 +388,18 @@ describe('폴더 정리: 이름 바꾸기(6.5)', () => {
     await userEvent.click(await screen.findByRole('button', { name: '고른 1개 바꾸기' }));
     expect(await screen.findByText('폴더 권한을 받지 못해 바꾸지 않았습니다.')).toBeTruthy();
     expect(fake.list()).toEqual(['permission-reject.pdf']);
+  });
+
+  it('권한 요청이 즉시 예외를 내도 파일을 보존하고 다시 시도할 수 있다', async () => {
+    const { fake, folder } = setup({ files: ['permission-throw.pdf'], decide: () => resolved('New') });
+    vi.spyOn(folder.handle, 'requestPermission').mockImplementationOnce(() => { throw new Error('permission unavailable'); });
+    await userEvent.click(await screen.findByRole('button', { name: 'PDF 찾고 분석하기' }));
+    await userEvent.click(await screen.findByRole('button', { name: '고른 1개 바꾸기' }));
+    expect(await screen.findByText('폴더 권한을 받지 못해 바꾸지 않았습니다.')).toBeTruthy();
+    expect(fake.list()).toEqual(['permission-throw.pdf']);
+    await userEvent.click(screen.getByRole('button', { name: '고른 1개 바꾸기' }));
+    expect(await screen.findByText('바꿈 → New.pdf')).toBeTruthy();
+    expect(fake.list()).toEqual(['New.pdf']);
   });
 
   it('실행 준비가 예외로 끝나면 파일은 그대로 두고 다시 분석할 수 있다', async () => {

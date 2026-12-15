@@ -246,6 +246,7 @@ export function FolderRename({ folder, api }: { folder: StoredFolder; api?: Rena
   const consent = useRef<CrossrefConsent>('unknown');
   const session = useRef<RenameSession | null>(null);
   const abort = useRef<AbortController | null>(null);
+  const executing = useRef(false);
 
   useEffect(() => {
     let active = true;
@@ -588,9 +589,15 @@ export function FolderRename({ folder, api }: { folder: StoredFolder; api?: Rena
   });
 
   const execute = () => {
-    if (!naming) return;
+    if (!naming || executing.current) return;
+    executing.current = true;
     // 권한 요청을 맨 먼저(사용자 동작을 잃지 않게). 이미 허용이면 창 없이 granted
-    const asking = folder.handle.requestPermission({ mode: 'readwrite' }).catch(() => 'denied' as const);
+    let asking: Promise<PermissionState>;
+    try {
+      asking = folder.handle.requestPermission({ mode: 'readwrite' }).catch(() => 'denied' as const);
+    } catch {
+      asking = Promise.resolve('denied');
+    }
     const list = jobs;
     const controller = new AbortController();
     abort.current = controller;
@@ -634,7 +641,7 @@ export function FolderRename({ folder, api }: { folder: StoredFolder; api?: Rena
       setPhase('done');
       await lib.journal.trimRuns(KEEP_RUNS).catch(() => 0);
       setUndoVersion((n) => n + 1);
-    });
+    }).finally(() => { executing.current = false; });
   };
 
   const setRow = (id: string, patch: Partial<Row>) =>

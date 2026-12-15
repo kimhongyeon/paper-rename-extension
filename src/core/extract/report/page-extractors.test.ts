@@ -138,6 +138,18 @@ it('제목과 첨부 정보가 모두 없는 상세는 보고서로 추정하지
   expect(extractEminwonContextFromDocument(empty)).toBeNull();
   expect(extractEminwonContextsFromDocument(empty)).toEqual([]);
   expect(deriveReportTitleFromUploadedFiles([{ fileTitle: '' }])).toBe('');
+  expect(deriveReportTitleFromUploadedFiles(null)).toBe('');
+  expect(deriveReportTitleFromUploadedFiles(undefined)).toBe('');
+});
+
+it('문서 주소와 제목이 없어도 표의 보고서명은 읽고 없는 제목은 추정하지 않는다', () => {
+  const doc = documentOf('<table><tr><th>보고서명</th><td>왕궁리 발굴조사 보고서</td></tr></table>');
+  Object.defineProperty(doc, 'location', { configurable: true, value: null });
+  expect(extractTableFactsFromDocument(doc)).toMatchObject({ reportTitle: '왕궁리 발굴조사 보고서' });
+  expect(extractReportTitleFromDocument(doc)).toBe('왕궁리 발굴조사 보고서');
+  const empty = documentOf('<main></main>');
+  Object.defineProperty(empty, 'location', { configurable: true, value: null });
+  expect(extractReportTitleFromDocument(empty)).toBe('');
 });
 
 it('보고서명은 있지만 첨부가 없을 때 빈 파일명과 순번으로 상세 정보를 보존한다', () => {

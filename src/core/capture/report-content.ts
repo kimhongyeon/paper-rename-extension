@@ -140,8 +140,7 @@ export function startReportContent() {
     extensionEnabled = enabled;
   }
 
-  function loadExtensionSettings(callback?: () => void) {
-    const done = typeof callback === 'function' ? callback : () => {};
+  function loadExtensionSettings(done: () => void) {
     if (!hasChromeApi(['storage', 'sync', 'get'])) {
       done();
       return;

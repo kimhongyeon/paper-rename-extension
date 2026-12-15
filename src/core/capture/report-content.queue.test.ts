@@ -37,6 +37,15 @@ it('e-minwon 대기열은 파일 정보와 다운로드 버튼이 갖춰질 때�
     },
   });
   startReportContent();
+  const help = document.createElement('button');
+  help.textContent = '도움말';
+  document.body.append(help);
+  const helpClick = new MouseEvent('click', { bubbles: true, cancelable: true });
+  sent.mockClear();
+  help.dispatchEvent(helpClick);
+  expect(helpClick.defaultPrevented).toBe(false);
+  expect(sent).not.toHaveBeenCalled();
+  help.remove();
   const ask = () => {
     const callback = vi.fn();
     listener!({ type: 'arch-report-start-eminwon-download-queue' }, {}, callback);

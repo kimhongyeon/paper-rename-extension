@@ -99,6 +99,7 @@ export function RenameUndo({
     journal.records().then(
       (records) => {
         if (!active) return;
+        setError((previous) => (previous === t('options.library.rename.undo.readFailed') ? null : previous));
         setRuns(undoRuns(records, folder.pickedAt).runs);
         setOthers(records.filter((record) => record.entry.pickedAt !== folder.pickedAt));
       },

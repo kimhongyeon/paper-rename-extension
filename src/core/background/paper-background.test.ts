@@ -75,6 +75,12 @@ describe('논문 백그라운드의 서지와 다운로드 검증', () => {
         metadata: { titleMain: '논문', authors: ['한국박물관', '문화재연구원'] },
       }),
     ).toBe(false);
+    expect(
+      background.hasContextMetadata({
+        capturedAt: 1,
+        metadata: { titleMain: '논문', authors: [null, '한국박물관', '문화재연구원'] as unknown as string[] },
+      }),
+    ).toBe(false);
   });
 
   it('다른 확장과 보고서의 다운로드, 확장이 직접 시작한 내보내기는 건너뛴다', () => {
@@ -212,6 +218,25 @@ describe('논문 백그라운드의 서지와 다운로드 검증', () => {
     background.clearDownloadDiagnostics(done);
     expect(done).toHaveBeenCalledOnce();
     expect(background._state.recentDiagnostics).toEqual([]);
+  });
+
+  it('저자가 없는 논문도 다운로드 진단을 남기고 콜백 없이 기록을 지울 수 있다', () => {
+    const local = { set: vi.fn((_items: unknown, callback?: () => void) => callback?.()) };
+    vi.stubGlobal('chrome', { runtime: {}, storage: { local } });
+    const background = createPaperBackground();
+    background._state.setDiagnosticsEnabled(true);
+    const diagnostic = background.recordDownloadDiagnostic({
+      status: 'renamed',
+      entry: {
+        tabId: 7,
+        frameId: 0,
+        context: { capturedAt: Date.now(), pageUrl: 'https://www.riss.kr/detail', metadata: { titleMain: '논문 제목' } },
+      },
+    });
+    expect(diagnostic?.context).toMatchObject({ metadata: { titleMain: '논문 제목', authors: [] } });
+    expect(() => background.clearDownloadDiagnostics()).not.toThrow();
+    expect(background._state.recentDiagnostics).toEqual([]);
+    expect(local.set).toHaveBeenLastCalledWith(expect.objectContaining({ paperRenameDownloadDiagnostics: [] }), expect.any(Function));
   });
 
   it.each([undefined, {}, { paperRenameDownloadDiagnostics: 'corrupted' }])(

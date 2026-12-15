@@ -904,6 +904,27 @@ describe('보고서 다운로드의 출처 확인', () => {
     expect(background.resolveDownloadTabId({ referrer: 'https://www.khs.go.kr/a' })).toBe(5);
   });
 
+  it('불완전한 프레임과 대기 기록은 건너뛰고 유효한 출처만 연결한다', () => {
+    const background = createReportBackground();
+    background._state.reset();
+    const sources = background._state.tabSources as Record<string, unknown>;
+    sources['4'] = { pageUrl: 'https://www.khs.go.kr/old', frames: { 1: null }, capturedAt: 2 };
+    sources['5'] = { pageUrl: 'https://www.khs.go.kr/matched', capturedAt: 0 };
+    expect(background.resolveDownloadTabId({ referrer: 'https://www.khs.go.kr/matched' })).toBe(5);
+    expect(background.resolveDownloadTabId({ referrer: 'https://www.khs.go.kr/unknown' })).toBe(-1);
+
+    const pending = background._state.pendingContexts as unknown[];
+    pending.push(
+      null,
+      { tabId: 7 },
+      { tabId: -1, context: { pageUrl: 'https://www.khs.go.kr/a', capturedAt: 50 } },
+      { tabId: 8, context: { pageUrl: 'https://www.khs.go.kr/a', capturedAt: 0 } },
+      { tabId: 9, context: { pageUrl: 'https://www.khs.go.kr/a', capturedAt: 20 } },
+      { tabId: 10, context: { pageUrl: 'https://www.khs.go.kr/a', capturedAt: 10 } },
+    );
+    expect(background.resolveDownloadTabId({ referrer: 'https://www.khs.go.kr/a' })).toBe(9);
+  });
+
   it('보고서 프레임 주소가 참조 주소일 때 같은 탭을 찾고 무관한 프레임은 연결하지 않는다', () => {
     const background = createReportBackground();
     background.rememberTabSource(5, 'heritage', 'https://www.khs.go.kr/report/1', 0);

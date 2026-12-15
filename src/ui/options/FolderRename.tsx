@@ -436,7 +436,8 @@ export function FolderRename({ folder, api }: { folder: StoredFolder; api?: Rena
     const stop = result.stopped;
     if (stop) {
       if (stop.reason === 'locked' || stop.detail === 'no-permission') {
-        applyAi(await lib.aiState());
+        const state = await lib.aiState().catch(() => undefined);
+        if (state !== undefined) applyAi(state);
         setTopicStop(stop.reason);
       }
       let text =

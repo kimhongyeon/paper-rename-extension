@@ -887,6 +887,20 @@ describe('폴더 정리: 주제 폴더 분류(6.7)', () => {
     expect(fake.list()).toContain('topic-throw.pdf');
   });
 
+  it('주제 분류 중 잠금 상태 재조회가 실패해도 멈춘 이유를 알리고 파일을 보존한다', async () => {
+    const { fake, api } = setup({
+      files: ['topic-state-error.pdf', '역사/topic-state-existing.pdf'],
+      decide: (path) => resolved(`문서 ${path}`),
+      runTask: async () => ({ ok: false, reason: 'locked' }),
+    });
+    await analyzeAll(2);
+    vi.spyOn(api, 'aiState').mockRejectedValueOnce(new Error('state unavailable'));
+    await userEvent.click(screen.getByRole('button', { name: '주제 폴더로 분류(AI)' }));
+    expect(await screen.findByText(/키 보관소가 잠겨 주제 분류를 하지 못했습니다/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: '주제 폴더로 분류(AI)' })).not.toHaveProperty('disabled', true);
+    expect(fake.list()).toContain('topic-state-error.pdf');
+  });
+
   it('주제 분류 한도 상태를 읽지 못해도 제한 안내를 표시한다', async () => {
     const { api } = setup({
       files: ['topic-quota-error.pdf', '역사/topic-quota-existing.pdf'],

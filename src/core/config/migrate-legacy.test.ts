@@ -231,6 +231,25 @@ describe('migrateLegacySettings', () => {
     expect((await fakeBrowser.storage.sync.get('presetIndex')).presetIndex).toEqual(ids);
   });
 
+  it('설정 저장과 임시 양식 정리가 모두 실패해도 원래 저장 오류를 전달하고 옛 설정을 보존한다', async () => {
+    const legacy = { template: [fld('title')] };
+    await fakeBrowser.storage.sync.set({ paperRenameSettings: legacy });
+    const originalSet = fakeBrowser.storage.sync.set.bind(fakeBrowser.storage.sync);
+    let indexWrites = 0;
+    fakeBrowser.storage.sync.set = (async (items: Record<string, unknown>) => {
+      if ('settings' in items) throw new Error('settings write failed');
+      if ('presetIndex' in items && ++indexWrites > 1) throw new Error('cleanup failed');
+      return originalSet(items);
+    }) as typeof fakeBrowser.storage.sync.set;
+    try {
+      await expect(migrateLegacySettings()).rejects.toThrow('settings write failed');
+      expect((await fakeBrowser.storage.sync.get('paperRenameSettings')).paperRenameSettings).toEqual(legacy);
+      expect(indexWrites).toBeGreaterThan(1);
+    } finally {
+      fakeBrowser.storage.sync.set = originalSet;
+    }
+  });
+
   it('설정을 쓰지 못하면 방금 만든 프리셋을 지운다', async () => {
     await fakeBrowser.storage.sync.set({ paperRenameSettings: { template: [fld('title')] } });
     const set = fakeBrowser.storage.sync.set.bind(fakeBrowser.storage.sync);

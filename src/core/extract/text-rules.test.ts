@@ -48,6 +48,9 @@ describe('generic 규칙', () => {
     expect(rules.cleanAuthorName('John Smith (MIT) 1')).toBe('John Smith');
     expect(rules.cleanAuthorName('Kim Minsu 김민수')).toBe('Kim Minsu 김민수');
     expect(koTextRules.cleanAuthorName('Kim Minsu 김민수')).toBe('김민수');
+    expect(rules.cleanAuthorName(undefined)).toBe('');
+    expect(rules.cleanAuthorName('Copyright 2025 All rights reserved')).toBe('');
+    expect(rules.splitAuthors('Smith, Jr.')).toEqual(['Smith', 'Jr.']);
   });
 });
 

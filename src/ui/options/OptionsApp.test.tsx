@@ -374,3 +374,19 @@ it('화면을 연 뒤 동기화된 양식과 이름 변경을 반영하고 편�
   await userEvent.click(screen.getByRole('button', { name: '되돌리기' }));
   expect(screen.getByDisplayValue('다른 기기')).toBeTruthy();
 });
+
+it.each([
+  ['#sites', '사이트'],
+  ['#general', '일반'],
+  ['#ai', 'AI'],
+  ['#library', '폴더 정리'],
+  ['#unknown', '양식'],
+])('설정 주소 %s로 열면 %s 탭을 선택한다', async (hash, selected) => {
+  location.hash = hash;
+  try {
+    render(<OptionsApp />);
+    expect(await screen.findByRole('tab', { name: selected, selected: true })).toBeTruthy();
+  } finally {
+    location.hash = '';
+  }
+});

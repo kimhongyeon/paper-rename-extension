@@ -93,6 +93,14 @@ describe('폴더 정리 탭(6.2)', () => {
     expect(await screen.findByText('이 브라우저는 폴더 고르기를 지원하지 않습니다.')).toBeTruthy();
   });
 
+  it('폴더 선택이 실패하면 오류를 보여 주고 다시 선택할 수 있다', async () => {
+    const api = fakeApi({}, { pick: vi.fn(async (): Promise<PickResult> => ({ ok: false, reason: 'error' })) });
+    render(<LibraryPanel api={api} />);
+    await userEvent.click(await screen.findByRole('button', { name: '폴더 고르기' }));
+    expect(await screen.findByText('폴더를 연결하지 못했습니다.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: '폴더 고르기' })).not.toHaveProperty('disabled', true);
+  });
+
   it('브라우저 시작 때도 권한이 있던 같은 폴더면 "유지됩니다", 다른 선택의 기록이면 이번 세션으로 본다', async () => {
     render(<LibraryPanel api={fakeApi({ folder: FOLDER, startup: { pickedAt: 1000, access: 'granted', at: 5 } })} />);
     expect(await screen.findByText('논문 — 브라우저를 다시 열어도 권한이 유지됩니다.')).toBeTruthy();

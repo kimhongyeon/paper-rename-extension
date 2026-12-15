@@ -115,6 +115,20 @@ describe('다운로드와 논문 탭 연결', () => {
     expect(childLooksLikeViewer({ tabId: 3 }, paper)).toBe(true);
   });
 
+  it('두 단계로 열린 원문 뷰어는 직접 열린 뷰어보다 탭 연결 점수를 낮게 준다', () => {
+    const { store, contextScore } = setup();
+    const viewer = 'https://www.riss.kr/viewer/document';
+    store.graph.parents['2'] = { parent: 1, at: 1100 };
+    store.graph.parents['3'] = { parent: 2, at: 1200 };
+    for (const id of ['2', '3']) {
+      store.graph.tops[id] = { url: viewer, firstUrl: viewer, firstSite: 'riss.kr', at: 1200 };
+    }
+    const download = { url: 'https://www.riss.kr/files/other.pdf' };
+    const direct = contextScore(paper, { ...download, tabId: 2 }, 1500);
+    const indirect = contextScore(paper, { ...download, tabId: 3 }, 1500);
+    expect(indirect).toBe(direct - 2);
+  });
+
   it('등록되지 않은 사이트에서도 자식 페이지가 부모와 같은 사이트인지 확인한다', () => {
     const { store, childLooksLikeViewer } = setup();
     const entry = { ...paper, context: { ...paper.context, pageUrl: 'https://archive.example.org/paper/1' } };

@@ -103,9 +103,77 @@ describe('chooseProvider(11.3 규칙)', () => {
       expect(fallback).toBeNull();
     }
   });
+
+  it('이미지를 처리할 내장 모델이 없고 외부가 잠겼으면 잠금 상태를 반환한다', () => {
+    const image = { mediaType: 'image/png' as const, base64: 'AAAA' };
+    expect(chooseProvider({ trigger: 'user', images: [image] }, B, Elocked, false)).toEqual({
+      ok: false,
+      reason: 'locked',
+    });
+    expect(chooseProvider({ trigger: 'auto', images: [image] }, B, Elocked, false)).toEqual({
+      ok: false,
+      reason: 'no-vision',
+    });
+  });
 });
 
 describe('createLlmClient', () => {
+  it('자동 실행은 외부 우선 요청이어도 전송 동의가 없으면 외부를 부르지 않는다', async () => {
+    const external = fakeProvider({ kind: 'external', replies: ['{"title":"외부"}'] });
+    const client = createLlmClient({ providers: { external } });
+    expect(await client.generateObject(request({ trigger: 'auto', prefer: 'external' }))).toEqual({
+      ok: false,
+      reason: 'not-configured',
+    });
+    expect(external.calls).toHaveLength(0);
+  });
+
+  it('이미지 요청에서 지정된 내장 모델이 이미지를 지원하지 않으면 보내지 않는다', async () => {
+    const builtin = fakeProvider({ vision: false });
+    const client = createLlmClient({ providers: { builtin } });
+    const images = [{ mediaType: 'image/png' as const, base64: 'AAAA' }];
+    expect(await client.generateObject(request({ prefer: 'builtin', images }))).toEqual({
+      ok: false,
+      reason: 'no-vision',
+    });
+    expect(builtin.calls).toHaveLength(0);
+  });
+
+  it('토큰 계산이 중단되면 호출 없이 중단으로 반환한다', async () => {
+    const builtin = fakeProvider();
+    builtin.countTokens = async () => {
+      throw Object.assign(new Error('aborted'), { name: 'AbortError' });
+    };
+    expect(await createLlmClient({ providers: { builtin } }).generateObject(request())).toEqual({
+      ok: false,
+      reason: 'aborted',
+    });
+    expect(builtin.calls).toHaveLength(0);
+  });
+
+  it('재시도 허가를 기다리는 동안 중단되면 두 번째 요청을 보내지 않는다', async () => {
+    const builtin = fakeProvider({ replies: ['invalid'] });
+    const controller = new AbortController();
+    const result = await createLlmClient({ providers: { builtin } }).generateObject(
+      request({
+        signal: controller.signal,
+        takeRetrySlot: async () => {
+          controller.abort();
+          return true;
+        },
+      }),
+    );
+    expect(result).toEqual({ ok: false, reason: 'aborted' });
+    expect(builtin.calls).toHaveLength(1);
+  });
+
+  it('내장이 언어를 지원하지 않고 외부가 잠겼으면 잠금 해제를 안내한다', async () => {
+    const builtin = fakeProvider({ replies: [unsupportedLanguage()] });
+    const external = fakeProvider({ kind: 'external', available: false, reason: 'locked' });
+    const client = createLlmClient({ providers: { builtin, external } });
+    expect(await client.generateObject(request())).toEqual({ ok: false, reason: 'locked' });
+    expect(external.calls).toHaveLength(0);
+  });
   it('제공자가 없으면 쓸 수 없다(5.1의 출시 상태)', async () => {
     const client = createLlmClient({ providers: {} });
     expect(await client.status()).toEqual({

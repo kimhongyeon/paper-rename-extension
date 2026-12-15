@@ -8,7 +8,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function run(html: string, url: string, disabledBuiltinSites: string[] = []): Loose[] {
+function run(html: string, url: string, disabledBuiltinSites: string[] = [], failAutoExtract = false): Loose[] {
   (window as unknown as { happyDOM: { setURL(url: string): void } }).happyDOM.setURL(url);
   const parsed = new DOMParser().parseFromString(html, 'text/html');
   document.head.replaceChildren(...[...parsed.head.childNodes].map((node) => document.importNode(node, true)));
@@ -20,6 +20,7 @@ function run(html: string, url: string, disabledBuiltinSites: string[] = []): Lo
       id: 'ext',
       sendMessage(message: Loose, cb?: () => void) {
         messages.push(message);
+        if (message.type === 'llm-auto-extract' && failAutoExtract) throw new Error('temporary messaging failure');
         cb?.();
       },
       onMessage: { addListener() {} },
@@ -43,6 +44,11 @@ describe('자동 실행 글 넘기기', () => {
     expect(sent).toHaveLength(1);
     expect(sent[0]).toMatchObject({ pageUrl: KCI, title: '' });
     expect(sent[0].text).toContain('백제 한성기 몽촌토성의 축조 목적과 기능');
+  });
+
+  it('자동 추정 요청 전송이 실패해도 같은 페이지에서 반복하지 않는다', () => {
+    const html = '<html><body><p>백제 고고학 연구와 저자 정보가 들어 있는 논문 본문</p></body></html>';
+    expect(run(html, KCI, [], true)).toHaveLength(1);
   });
 
   it('이 사이트에서 끄면 자동 추정을 요청하지 않는다', () => {

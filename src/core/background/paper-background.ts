@@ -136,7 +136,6 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
   const matcher = createPaperMatcher(store, {
     hasContextMetadata,
     knownHostPatterns: KNOWN_HOST_PATTERNS || [],
-    isUsableTitle: (title) => isUsableTitle(title),
     extractDcollectionId: (urlText) => extractDcollectionId(urlText),
     filenameFromUrl: (value) => paperFilenameFromUrl(value),
   });

@@ -20,7 +20,6 @@ import {
   downloadValues,
   hostnameOf,
   isDocumentDownload,
-  isLikelyViewerDownload,
   normalizeUrl,
   siteKey,
   VIEWER_LIKE_PATTERN,
@@ -40,8 +39,6 @@ export interface PaperMatchDeps {
   hasContextMetadata(context: StoredContext | null | undefined): boolean;
   /** 같은 학술 DB인지 볼 때 쓰는 호스트 패턴(논문 constants.KNOWN_HOST_PATTERNS) */
   knownHostPatterns: readonly RegExp[];
-  /** 사이트 UI 문구가 섞이지 않은 제목인가(metadata.isUsableTitle) */
-  isUsableTitle(title: unknown): boolean;
   /** dCollection 주소의 항목 번호(metadata.extractDcollectionId) */
   extractDcollectionId(url: string): string;
   /** 주소의 파일명 부분(filename.filenameFromUrl) */
@@ -548,23 +545,8 @@ export function createPaperMatcher(store: ContextStore, deps: PaperMatchDeps) {
         best = { entry: only, score: best ? best.score : 0, reason: 'single-fresh-context' };
       }
     }
-    if ((!best || best.score < 3) && isLikelyViewerDownload(downloadItem)) {
-      const recent = candidates
-        .filter((entry) => {
-          const title = entry && entry.context && entry.context.metadata && entry.context.metadata.titleMain;
-          return (
-            !entry.consumedAt &&
-            isFreshContextEntry(entry, now) &&
-            title &&
-            isActiveTabEntry(entry, focusInfo) &&
-            deps.isUsableTitle(title)
-          );
-        })
-        .sort((left, right) => right.context.capturedAt - left.context.capturedAt)[0];
-      if (recent) {
-        best = { entry: recent, score: 3, reason: 'recent-viewer-context' };
-      }
-    }
+    // 활성 탭의 미사용 최신 정보는 contextScore에서 이미 3점을 받는다.
+    // 그보다 낮은 점수에는 최근 뷰어 정보도 없으므로 다른 후보를 임의로 연결하지 않는다.
     if (!best || best.score < 3) {
       return null;
     }

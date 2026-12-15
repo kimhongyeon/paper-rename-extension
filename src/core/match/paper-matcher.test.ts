@@ -20,7 +20,6 @@ function setup() {
   const matcher = createPaperMatcher(store, {
     hasContextMetadata: (context) => Boolean(context?.metadata?.titleMain),
     knownHostPatterns: KNOWN_HOST_PATTERNS,
-    isUsableTitle: (title) => typeof title === 'string' && title.length > 3,
     extractDcollectionId: () => '',
     filenameFromUrl: (url) => String(url).split('/').pop() ?? '',
   });
@@ -28,6 +27,17 @@ function setup() {
 }
 
 describe('다운로드와 논문 탭 연결', () => {
+  it('뷰어 다운로드는 활성 탭의 최신 서지만 연결하고 다른 탭의 서지는 사용하지 않는다', () => {
+    const { store, selectContextMatch } = setup();
+    const earlier = { ...paper, context: { ...paper.context, capturedAt: 1000 } };
+    const latest = { ...paper, tabId: 2, context: { ...paper.context, capturedAt: 1500 } };
+    store.pendingContexts = [earlier, latest];
+    const download = { url: 'https://files.example.org/document.pdf', referrer: 'https://viewer.example.org/viewer' };
+    expect(selectContextMatch(download, 2000, { activeTabIds: [1, 2] })?.entry).toBe(latest);
+    expect(selectContextMatch(download, 2000, { activeTabIds: [1] })?.entry).toBe(earlier);
+    expect(selectContextMatch(download, 2000, { activeTabIds: [3] })).toBeNull();
+  });
+
   it('명시된 출처와 활성 탭을 검사한다', () => {
     const matcher = setup();
     expect(matcher.hasExplicitContextMatch(null, null)).toBe(false);

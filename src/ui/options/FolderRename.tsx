@@ -512,11 +512,6 @@ export function FolderRename({ folder, api }: { folder: StoredFolder; api?: Rena
       ),
     [rows, scannedFolders, createFolders, topics, mode],
   );
-  const targets = useMemo(
-    () => new Map(rows.map((row) => [row.file.id, targetOf(row, decisions.get(row.file.id))])),
-    [rows, decisions],
-  );
-
   const changeMode = (next: Mode) => {
     setMode(next);
     resetYearFolderChoice();
@@ -552,7 +547,7 @@ export function FolderRename({ folder, api }: { folder: StoredFolder; api?: Rena
     const limits = naming?.limits ?? { maxChars: 180, maxBytes: 0 };
     const items = rows.map((row) => {
       const typed = row.edit ?? row.proposed;
-      const target = targets.get(row.file.id) ?? STAY;
+      const target = targetOf(row, decisions.get(row.file.id));
       const desired = row.include && typed ? normalizeNewName(typed, limits) : null;
       return {
         id: row.file.id,
@@ -566,7 +561,7 @@ export function FolderRename({ folder, api }: { folder: StoredFolder; api?: Rena
       plan: new Map(planNames(items, scan?.names ?? new Map(), limits).map((p) => [p.id, p])),
       desiredOf: new Map(items.map((item) => [item.id, item.desired])),
     };
-  }, [rows, naming, scan, targets]);
+  }, [rows, naming, scan, decisions]);
 
   const jobs: RenameJob[] = rows.flatMap((row): RenameJob[] => {
     const planned = plan.get(row.file.id);
@@ -913,7 +908,7 @@ export function FolderRename({ folder, api }: { folder: StoredFolder; api?: Rena
                   planned={plan.get(row.file.id)}
                   decision={decisions.get(row.file.id)}
                   topic={topics.get(row.file.id) ?? undefined}
-                  target={targets.get(row.file.id) ?? STAY}
+                  target={targetOf(row, decisions.get(row.file.id))}
                   folders={mode === 'rename' ? [] : scannedFolders}
                   disabled={busy || phase === 'done'}
                   onToggle={(include) => setRow(row.file.id, { include, touched: true })}

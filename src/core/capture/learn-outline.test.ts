@@ -1,7 +1,7 @@
 // 5.5: 축약 개요와, 모델이 고른 번호에서 확장이 만드는 어댑터. 한 페이지(A)에서 배워 같은 사이트의 다른 페이지(B)에서 읽는다.
 import fs from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
-import { buildLearnedAdapter, buildOutline, selectorFor } from './learn-outline';
+import { buildLearnedAdapter, buildOutline, labelFor, selectorFor } from './learn-outline';
 import { extractPaperMetadata } from '../extract/paper-document';
 import { setPageUserAdapter } from '../sites/user-adapter-store';
 
@@ -18,6 +18,31 @@ function indexOf(outline: { elements: Element[] }, text: string): number {
 }
 
 describe('축약 개요', () => {
+  it('숨김 탐색 영역은 제외하고 긴 글과 전체 항목 수를 제한한다', () => {
+    const long = '가'.repeat(120);
+    const paper = doc(`<div role="navigation"><p>숨길 탐색</p></div><p>${long}</p>`);
+    const outline = buildOutline(paper);
+    expect(outline.text).not.toContain('숨길 탐색');
+    expect(outline.text).toContain(`${'가'.repeat(100)}…`);
+    expect(outline.text).not.toContain(long);
+
+    const tooShort = buildOutline(doc('<p>너무 긴 제목</p>'), 5);
+    expect(tooShort.elements).toEqual([]);
+    const many = doc(Array.from({ length: 205 }, (_, i) => `<p>문단 ${i}</p>`).join(''));
+    expect(buildOutline(many, 100_000).elements).toHaveLength(200);
+  });
+
+  it('설명 목록과 표에서 유효한 라벨만 읽는다', () => {
+    const paper = doc(
+      '<dl><dd>라벨 없음</dd><dt>저자</dt><dd>김민수</dd></dl><table><tr><td>첫 칸</td><td>둘째 칸</td></tr></table>',
+    );
+    const entries = paper.querySelectorAll('dd');
+    expect(labelFor(entries[0] as Element)).toBe('');
+    expect(labelFor(entries[1] as Element)).toBe('저자');
+    expect(labelFor(paper.querySelector('td') as Element)).toBe('');
+    expect(labelFor(paper.querySelectorAll('td')[1] as Element)).toBe('첫 칸');
+  });
+
   it('번호·태그·클래스·글자, 표 값의 라벨을 적고 nav·footer·script는 뺀다', () => {
     const outline = buildOutline(page('journal-a'));
     expect(outline.text).toContain('h2.paper-heading "조선 후기 읍성 축조와 지방 재정"');
@@ -36,6 +61,15 @@ describe('축약 개요', () => {
 });
 
 describe('고른 번호 → 어댑터', () => {
+  it('클래스 선택자가 불충분하면 itemprop이나 안정적인 id로 구분한다', () => {
+    const paper = doc(
+      '<p>다른 제목</p><p itemprop="headline">선택 제목</p><span>다른 저자</span><span id="author">선택 저자</span>',
+    );
+    expect(selectorFor(paper, [])).toBe('');
+    expect(selectorFor(paper, [paper.querySelector('[itemprop]') as Element])).toBe('[itemprop="headline"]');
+    expect(selectorFor(paper, [paper.querySelector('#author') as Element])).toBe('#author');
+  });
+
   it('A에서 배운 어댑터가 B에서 읽힌다(선택자·표 라벨)', () => {
     const a = page('journal-a');
     const outline = buildOutline(a);

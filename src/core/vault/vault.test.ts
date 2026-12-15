@@ -47,6 +47,33 @@ function setup(options: { ready?: boolean | (() => boolean); minutes?: number } 
 }
 
 describe('키 보관소', () => {
+  it('자동 잠금 설정을 읽는 사이 잠기면 이전에 읽은 키를 반환하지 않는다', async () => {
+    const local = memoryArea();
+    const session = memoryArea();
+    const pending = Promise.withResolvers<number>();
+    const started = Promise.withResolvers<void>();
+    let pause = false;
+    const vault = createVault({
+      local,
+      session,
+      storageReady: async () => true,
+      iterations: 1000,
+      autoLockMinutes: async () => {
+        if (!pause) return 0;
+        started.resolve();
+        return pending.promise;
+      },
+    });
+    await vault.setup(PASSWORD);
+    await vault.setKey('openai', KEY);
+    pause = true;
+    const key = vault.getKey('openai', 'https://api.openai.com/');
+    await started.promise;
+    await vault.lock();
+    pending.resolve(0);
+    expect(await key).toEqual({ ok: false, reason: 'locked' });
+  });
+
   it('잠금 중 세션 삭제가 실패하면 덮어써서 평문 키를 지운다', async () => {
     const { vault, session } = setup();
     await vault.setup(PASSWORD);

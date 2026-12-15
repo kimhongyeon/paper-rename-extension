@@ -144,23 +144,28 @@ function parseVault(value: unknown): StoredVault | null {
 export function createVault(deps: VaultDeps) {
   const now = deps.now ?? (() => Date.now());
   const iterations = deps.iterations ?? PBKDF2_ITERATIONS;
+  // 세션 저장소 삭제와 덮어쓰기가 모두 실패해도 현재 워커에서는 복호화 키를 다시 읽지 않는다.
+  let lockRequested = false;
 
   async function readVault(): Promise<StoredVault | null> {
     return parseVault((await deps.local.get(VAULT_STORAGE_KEY))[VAULT_STORAGE_KEY]);
   }
 
   async function readUnlocked(): Promise<Unlocked | null> {
+    if (lockRequested) return null;
     const value = (await deps.session.get(VAULT_SESSION_KEY))[VAULT_SESSION_KEY] as Unlocked | undefined;
+    if (lockRequested) return null;
     if (!value || typeof value.key !== 'string') return null;
     const minutes = deps.autoLockMinutes ? await deps.autoLockMinutes() : 0;
     if (minutes > 0 && now() - Number(value.lastUsed) >= minutes * 60_000) {
       await lock();
       return null;
     }
-    return value;
+    return lockRequested ? null : value;
   }
 
   async function lock(): Promise<void> {
+    lockRequested = true;
     try {
       await deps.session.remove(VAULT_SESSION_KEY);
     } catch {
@@ -196,6 +201,7 @@ export function createVault(deps: VaultDeps) {
     };
     await deps.local.set({ [VAULT_STORAGE_KEY]: vault });
     await deps.session.set({ [VAULT_SESSION_KEY]: { key: await exportKey(key), items: {}, lastUsed: now() } });
+    lockRequested = false;
     return { ok: true };
   }
 
@@ -227,6 +233,7 @@ export function createVault(deps: VaultDeps) {
     const items = await openAll(vault, key);
     if (!items) return { ok: false, reason: 'corrupt' };
     await deps.session.set({ [VAULT_SESSION_KEY]: { key: await exportKey(key), items, lastUsed: now() } });
+    lockRequested = false;
     return { ok: true };
   }
 
@@ -300,6 +307,7 @@ export function createVault(deps: VaultDeps) {
     };
     await deps.local.set({ [VAULT_STORAGE_KEY]: next });
     await deps.session.set({ [VAULT_SESSION_KEY]: { key: await exportKey(key), items: plain, lastUsed: now() } });
+    lockRequested = false;
     return { ok: true };
   }
 

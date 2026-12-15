@@ -278,6 +278,7 @@ options:
       noPdf: 이 폴더에는 PDF가 없습니다.
       scanFailed: 폴더를 읽지 못했습니다. 권한을 다시 허용하거나 폴더를 다시 고르세요.
       analyzeFailed: 분석을 시작하지 못했습니다.
+      executeFailed: 작업을 마치지 못했습니다. 실행 기록과 파일을 확인해 주세요.
       cancelled: 분석을 멈췄습니다. 끝난 파일까지만 보입니다.
       askConsent: 'DOI가 있는 파일이 {count}개 있습니다. DOI를 api.crossref.org로 보내 서지(제목·저자·학술지·연도)를 가져올까요? 이번 분석에만 적용됩니다. 늘 쓰려면 일반 탭에서 Crossref를 켜세요.'
       allowCrossref: Crossref 쓰기

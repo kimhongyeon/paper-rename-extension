@@ -606,18 +606,27 @@ export function FolderRename({ folder, api }: { folder: StoredFolder; api?: Rena
       setMessage(null);
       setPhase('renaming');
       setProgress({ done: 0, total: list.length });
-      const result = await runRenames(list, {
-        root,
-        journal: lib.journal,
-        runId: lib.newRunId(),
-        pickedAt: folder.pickedAt,
-        limits: naming.limits,
-        signal: controller.signal,
-        onResult: (outcome) => {
-          setProgress((prev) => ({ ...prev, done: prev.done + 1 }));
-          setRows((prev) => prev.map((row) => (row.file.id === outcome.id ? { ...row, result: outcome } : row)));
-        },
-      });
+      let result: Awaited<ReturnType<typeof runRenames>>;
+      try {
+        result = await runRenames(list, {
+          root,
+          journal: lib.journal,
+          runId: lib.newRunId(),
+          pickedAt: folder.pickedAt,
+          limits: naming.limits,
+          signal: controller.signal,
+          onResult: (outcome) => {
+            setProgress((prev) => ({ ...prev, done: prev.done + 1 }));
+            setRows((prev) => prev.map((row) => (row.file.id === outcome.id ? { ...row, result: outcome } : row)));
+          },
+        });
+      } catch {
+        // 일부 파일이 이미 바뀌었을 수 있으므로 낡은 미리보기로 재실행하지 않는다.
+        setMessage({ tone: 'error', text: t('options.library.rename.executeFailed') });
+        setPhase('done');
+        setUndoVersion((n) => n + 1);
+        return;
+      }
       setSummary({
         ...result,
         counted: result.outcomes.filter((o) => o.ok && o.counter).length,

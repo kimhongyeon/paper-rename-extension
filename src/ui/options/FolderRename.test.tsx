@@ -259,6 +259,19 @@ describe('폴더 정리: 이름 바꾸기(6.5)', () => {
     expect(fake.list()).toEqual(['permission-reject.pdf']);
   });
 
+  it('실행 준비가 예외로 끝나면 파일은 그대로 두고 다시 분석할 수 있다', async () => {
+    const { fake, api, journal } = setup({ files: ['run-error.pdf'], decide: () => resolved('제목') });
+    api.newRunId = () => {
+      throw new Error('run identifier unavailable');
+    };
+    await userEvent.click(await screen.findByRole('button', { name: 'PDF 찾고 분석하기' }));
+    await userEvent.click(await screen.findByRole('button', { name: '고른 1개 바꾸기' }));
+    expect(await screen.findByText('작업을 마치지 못했습니다. 실행 기록과 파일을 확인해 주세요.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: '다시 찾고 분석하기' })).not.toHaveProperty('disabled', true);
+    expect(fake.list()).toEqual(['run-error.pdf']);
+    expect(journal.begin).not.toHaveBeenCalled();
+  });
+
   it('오래된 기록 정리가 실패해도 실행 결과와 변경된 파일을 유지한다', async () => {
     const { fake, journal } = setup({ files: ['trim-error.pdf'], decide: () => resolved('완료 제목') });
     vi.mocked(journal.trimRuns).mockRejectedValueOnce(new Error('storage'));

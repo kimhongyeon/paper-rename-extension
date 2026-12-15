@@ -270,6 +270,7 @@ options:
       noPdf: There are no PDFs in this folder.
       scanFailed: "Couldn't read the folder. Allow access again or pick the folder again."
       analyzeFailed: "Couldn't start the analysis."
+      executeFailed: "Couldn't finish. Check the history and files."
       cancelled: Analysis stopped. Only finished files are shown.
       askConsent: '{count} files have a DOI. Send the DOI to api.crossref.org to get the bibliography (title, authors, journal, year)? This applies to this analysis only. To always use it, turn on Crossref in the General tab.'
       allowCrossref: Use Crossref

@@ -233,6 +233,26 @@ describe('폴더 정리: 이름 바꾸기(6.5)', () => {
     expect(fake.list()).toEqual(['a.pdf']);
   });
 
+  it('권한 요청이 예외로 끝나도 파일은 그대로 두고 안내한다', async () => {
+    const { fake } = setup({ files: ['permission-reject.pdf'], decide: () => resolved('New') });
+    fake.root.requestPermission = async () => {
+      throw new Error('permission unavailable');
+    };
+    await userEvent.click(await screen.findByRole('button', { name: 'PDF 찾고 분석하기' }));
+    await userEvent.click(await screen.findByRole('button', { name: '고른 1개 바꾸기' }));
+    expect(await screen.findByText('폴더 권한을 받지 못해 바꾸지 않았습니다.')).toBeTruthy();
+    expect(fake.list()).toEqual(['permission-reject.pdf']);
+  });
+
+  it('오래된 기록 정리가 실패해도 실행 결과와 변경된 파일을 유지한다', async () => {
+    const { fake, journal } = setup({ files: ['trim-error.pdf'], decide: () => resolved('완료 제목') });
+    vi.mocked(journal.trimRuns).mockRejectedValueOnce(new Error('storage'));
+    await userEvent.click(await screen.findByRole('button', { name: 'PDF 찾고 분석하기' }));
+    await userEvent.click(await screen.findByRole('button', { name: '고른 1개 바꾸기' }));
+    expect(await screen.findByText(/바꿈 → 완료 제목.pdf/)).toBeTruthy();
+    expect(fake.list()).toEqual(['완료 제목.pdf']);
+  });
+
   it('줄마다 고치기·빼기: 고친 이름은 정리되고, 쓸 수 없는 이름은 알린다', async () => {
     const { fake } = setup({ files: ['a.pdf', 'b.pdf'], decide: (path) => resolved(`T ${path}`) });
     await userEvent.click(await screen.findByRole('button', { name: 'PDF 찾고 분석하기' }));
@@ -778,6 +798,22 @@ describe('폴더 정리: 주제 폴더 분류(6.7)', () => {
     await analyzeAll(2);
     await userEvent.click(screen.getByRole('button', { name: '주제 폴더로 분류(AI)' }));
     expect(await screen.findByText(/주제 분류를 멈췄습니다\. AI 모델이 오류를 냈습니다/)).toBeTruthy();
+  });
+
+  it('주제 분류 요청이 예외로 끝나면 오류를 안내하고 재시도할 수 있다', async () => {
+    const runTask = vi.fn(async (): Promise<TaskResponse> => {
+      throw new Error('connection');
+    });
+    const { fake } = setup({
+      files: ['topic-throw.pdf', '역사/topic-existing.pdf'],
+      decide: (path) => resolved(`문서 ${path}`),
+      runTask,
+    });
+    await analyzeAll(2);
+    await userEvent.click(screen.getByRole('button', { name: '주제 폴더로 분류(AI)' }));
+    expect(await screen.findByText(/주제 분류를 멈췄습니다\. AI 모델이 오류를 냈습니다/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: '주제 폴더로 분류(AI)' })).toBeTruthy();
+    expect(fake.list()).toContain('topic-throw.pdf');
   });
 
   it('권한 때문에 멈춘 주제 분류는 접근을 허용한 뒤 이어서 실행한다', async () => {

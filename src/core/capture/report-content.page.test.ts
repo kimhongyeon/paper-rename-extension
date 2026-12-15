@@ -56,6 +56,9 @@ it('보고서 정보와 다운로드를 전달하고 기능을 끄면 수집을 
   const response = vi.fn();
   messageListener!({ type: REPORT_MESSAGES.GET_REPORT_TITLE }, {}, response);
   expect(response).toHaveBeenCalledWith({ reportTitle: '왕궁리 발굴조사 보고서' });
+  const queueReply = vi.fn();
+  messageListener!({ type: REPORT_MESSAGES.START_EMINWON_QUEUE }, {}, queueReply);
+  expect(queueReply).toHaveBeenCalledWith(expect.objectContaining({ started: false, reason: 'not-eminwon-frame' }));
   sendMessage.mockClear();
   const link = document.querySelector('#download')!;
   link.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));

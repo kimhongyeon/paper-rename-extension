@@ -189,6 +189,28 @@ describe('다운로드와 논문 탭 연결', () => {
     ).toBeNull();
   });
 
+  it('연구자 프로필에서 받은 파일은 논문 번호가 일치할 때만 해당 서지와 연결한다', () => {
+    const { store, selectContextMatch } = setup();
+    const entry = {
+      ...paper,
+      context: {
+        ...paper.context,
+        pageUrl: 'https://www.researchgate.net/publication/384279905_Archaeology',
+        downloadUrl: undefined,
+      },
+    };
+    store.pendingContexts = [entry];
+    const profile = 'https://www.researchgate.net/profile/Researcher';
+    const download = (id: string) => ({
+      referrer: profile,
+      url: `https://www.researchgate.net/publication/${id}_Archaeology/links/file.pdf`,
+    });
+    expect(selectContextMatch(download('384279905'), 2000)?.entry).toBe(entry);
+    expect(selectContextMatch(download('378913807'), 2000)).toBeNull();
+    store.pendingContexts = [{ ...entry, context: { ...entry.context, pageUrl: 'https://www.researchgate.net/' } }];
+    expect(selectContextMatch(download('384279905'), 2000)).toBeNull();
+  });
+
   it('논문 페이지에서 PDF 자체로 이동하면 기존 서지를 유지한다', () => {
     const { store, navigatedAwayFrom, withResolvedTab, contextIdForEntry } = setup();
     store.graph.tops['1'] = {

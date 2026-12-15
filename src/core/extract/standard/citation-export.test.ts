@@ -53,6 +53,10 @@ it('RIS에 저자가 없으면 추가하지 않고 대체 제목과 발행일을
   });
 });
 
+it('RIS 유형 행이 비어 있고 다른 유효 태그도 없으면 서지를 만들지 않는다', () => {
+  assert.deepEqual(parseRis('TY  -\nincomplete export'), {});
+});
+
 it('BibTeX에 학교만 있고 학위 종류가 없으면 학교만 읽는다', () => {
   assert.deepEqual(parseBibtex('@misc{x, title={유적 조사}, school={서울대학교}}'), {
     titleMain: '유적 조사',

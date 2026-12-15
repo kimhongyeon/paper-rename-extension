@@ -664,6 +664,24 @@ describe('AI로 서지 추정(5.4)', () => {
     expect(api.estimateBib).toHaveBeenCalledWith(TAB, 'builtin');
   });
 
+  it('암호 확인 중 Enter를 다시 보내도 잠금 해제 요청은 한 번만 한다', async () => {
+    const pending = Promise.withResolvers<boolean>();
+    const api = fakeApi({
+      llmStatus: async () => ({ available: true, externalLocked: true, preferExternal: true }),
+      unlockVault: vi.fn(() => pending.promise),
+    });
+    renderPaper(api);
+    await userEvent.click(await screen.findByRole('button', { name: 'AI로 서지 추정' }));
+    const input = (await screen.findByLabelText('잠금 암호')) as HTMLInputElement;
+    await userEvent.type(input, 'password{Enter}');
+    expect(api.unlockVault).toHaveBeenCalledOnce();
+    fireEvent.submit(input.form!);
+    expect(api.unlockVault).toHaveBeenCalledOnce();
+    expect(api.estimateBib).not.toHaveBeenCalled();
+    await act(async () => pending.resolve(false));
+    expect(await screen.findByRole('alert')).toBeTruthy();
+  });
+
   it('외부 AI 접근 대화상자를 닫으면 권한 요청과 분석을 하지 않는다', async () => {
     const api = fakeApi({
       llmStatus: async () => ({ available: false, missingOrigin: 'https://api.openai.com' }),
@@ -758,6 +776,14 @@ describe('AI로 서지 추정(5.4)', () => {
     await screen.findByDisplayValue('페이지 제목');
     expect(screen.queryByRole('button', { name: 'AI로 서지 추정' })).toBeNull();
     expect(api.llmStatus).not.toHaveBeenCalled();
+  });
+
+  it('모델 상태에 실패 이유가 없어도 기본 안내를 보이고 추정을 막는다', async () => {
+    const api = fakeApi({ llmStatus: async () => ({ available: false }) });
+    renderPaper(api);
+    expect(await screen.findByText('쓸 수 있는 AI 모델이 없습니다.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'AI로 서지 추정' })).toHaveProperty('disabled', true);
+    expect(api.estimateBib).not.toHaveBeenCalled();
   });
 
   it('모델을 쓸 수 없으면 단추는 비활성이고 이유를 보인다(숨기지 않는다)', async () => {

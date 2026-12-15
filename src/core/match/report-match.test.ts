@@ -69,3 +69,33 @@ describe('보고서 다운로드 연결', () => {
     expect(state.pendingContexts).toEqual([late]);
   });
 });
+
+it('주소가 한쪽에 포함된 경우만 관련 점수를 부여한다', () => {
+  const { urlScore } = setup();
+  const base = 'https://example.org/files/report.pdf';
+  expect(urlScore({ capturedAt: now, downloadUrl: base }, { url: base + '?download=1' })).toBeGreaterThanOrEqual(8);
+  expect(urlScore({ capturedAt: now, downloadUrl: base + '?download=1' }, { url: base })).toBeGreaterThanOrEqual(8);
+  expect(urlScore({ capturedAt: now, downloadUrl: base }, { url: 'https://unrelated.org/other.pdf' })).toBe(0);
+});
+
+it('오래된 보고서 정보와 무관한 다운로드는 연결하지 않는다', () => {
+  vi.useFakeTimers();
+  try {
+    vi.setSystemTime(now);
+    const context = entry({ capturedAt: now - 31_000, downloadUrl: 'https://www.khs.go.kr/file.pdf' });
+    const { contextScore, chooseContextEntry, state } = setup([context]);
+    expect(contextScore(context, { url: 'https://www.khs.go.kr/file.pdf' }, now)).toBeGreaterThan(0);
+    expect(chooseContextEntry({ url: 'https://example.org/unrelated.pdf' })).toBeNull();
+    expect(state.pendingContexts).toEqual([context]);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it('e-minwon 순서가 없으면 수집 시간이 빠른 순서대로 연결한다', () => {
+  const later = entry({ capturedAt: 20, source: 'eminwon', queueBatchId: 'batch' });
+  const earlier = entry({ capturedAt: 10, source: 'eminwon', queueBatchId: 'batch' });
+  const { chooseContextEntry } = setup([later, earlier]);
+  expect(chooseContextEntry({ url: 'https://e-minwon.go.kr/file' })).toBe(earlier);
+  expect(chooseContextEntry({ url: 'https://e-minwon.go.kr/file' })).toBe(later);
+});

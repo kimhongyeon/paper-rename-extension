@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createPaperBackground } from './paper-background';
 import { PAPER_MESSAGES } from '../messaging/messages';
 import { DEFAULT_SETTINGS } from '../config/settings';
+import * as crossref from '../extract/standard/crossref';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -148,6 +149,25 @@ describe('논문 백그라운드의 서지와 다운로드 검증', () => {
     background.enrichContextWithCrossref({ context: { capturedAt: Date.now(), metadata: incomplete } });
     await vi.waitFor(() => expect(fetch).toHaveBeenCalledOnce());
     expect(incomplete).toEqual({ titleMain: '제목', authors: ['저자'], doi: '10.1234/incomplete' });
+  });
+
+  it('Crossref 응답을 처리하다 예외가 나도 기존 서지를 유지한다', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{"message":{}}', { status: 200 })));
+    vi.stubGlobal('chrome', {});
+    const parse = vi.spyOn(crossref, 'parseCrossrefWork').mockImplementation(() => {
+      throw new Error('invalid response');
+    });
+    try {
+      const background = createPaperBackground();
+      background._state.setSettings({ useCrossref: true });
+      const metadata = { titleMain: '원래 제목', authors: ['기존 저자'], doi: '10.1234/parse-error' };
+      background.enrichContextWithCrossref({ context: { capturedAt: Date.now(), metadata } });
+      await vi.waitFor(() => expect(parse).toHaveBeenCalledOnce());
+      await Promise.resolve();
+      expect(metadata).toEqual({ titleMain: '원래 제목', authors: ['기존 저자'], doi: '10.1234/parse-error' });
+    } finally {
+      parse.mockRestore();
+    }
   });
 
   it('같은 DOI는 10분 뒤 다시 조회하고 조회 기록은 크기 상한을 둔다', () => {

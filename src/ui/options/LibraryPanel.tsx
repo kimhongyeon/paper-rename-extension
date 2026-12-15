@@ -88,9 +88,8 @@ export function LibraryPanel({
     });
   };
 
-  const request = () => {
-    if (!state?.folder) return;
-    const asking = lib.request(state.folder.handle);
+  const request = (folder: StoredFolder) => {
+    const asking = lib.request(folder.handle);
     setBusy(true);
     void asking.then(async (access) => {
       setBusy(false);
@@ -126,8 +125,9 @@ export function LibraryPanel({
       </div>
     );
   if (!state) return <p className="text-sm text-text-muted">{t('common.loading')}</p>;
-  const status = folderStatus(state.folder, state.access, state.startup);
-  const name = state.folder?.name ?? '';
+  const folder = state.folder;
+  const status = folderStatus(folder, state.access, state.startup);
+  const name = folder?.name ?? '';
 
   return (
     <div className="flex flex-col gap-6">
@@ -145,8 +145,8 @@ export function LibraryPanel({
           <p className="text-xs text-text-muted">{t('options.library.everyVisitHint')}</p>
         ) : null}
         <div className="flex flex-wrap gap-2">
-          {status === 'needs-permission' ? (
-            <Button variant="primary" disabled={busy} onClick={request}>
+          {folder && status === 'needs-permission' ? (
+            <Button variant="primary" disabled={busy} onClick={() => request(folder)}>
               {t('options.library.request')}
             </Button>
           ) : null}

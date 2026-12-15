@@ -105,4 +105,27 @@ it('e-minwon 대기열은 파일 정보와 다운로드 버튼이 갖춰질 때�
   expect(sent.mock.calls.some(([message]) => message.context?.queueOrder === '2')).toBe(true);
   vi.advanceTimersByTime(10350);
   expect(boxes.map((box) => box.checked)).toEqual([true, false]);
+
+  // 전체 다운로드 클릭도 순차 처리로 전환하고 진행 중의 중복 클릭은 막는다.
+  const all = document.createElement('button');
+  all.textContent = '전체 다운로드';
+  document.body.append(all);
+  sent.mockClear();
+  const click = new MouseEvent('click', { bubbles: true, cancelable: true });
+  all.dispatchEvent(click);
+  expect(click.defaultPrevented).toBe(true);
+  const first = sent.mock.calls.map(([message]) => message.context).find((item) => item?.queueOrder === '1');
+  expect(first).toBeTruthy();
+  const duplicate = new MouseEvent('click', { bubbles: true, cancelable: true });
+  all.dispatchEvent(duplicate);
+  expect(duplicate.defaultPrevented).toBe(true);
+  const callback = vi.fn();
+  listener!(
+    { type: 'arch-report-eminwon-queue-download-started', queueBatchId: first.queueBatchId, queueOrder: '1' },
+    {},
+    callback,
+  );
+  expect(callback).toHaveBeenCalledWith({ received: true });
+  vi.advanceTimersByTime(350);
+  expect(sent.mock.calls.some(([message]) => message.context?.queueOrder === '2')).toBe(true);
 });

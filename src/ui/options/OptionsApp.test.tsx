@@ -285,6 +285,19 @@ describe('양식 편집기', () => {
     expect(saved.some((preset) => preset.name === '초과 양식')).toBe(false);
   });
 
+  it('가져올 때 저장소 목록을 읽지 못하면 실패를 알리고 기존 양식을 보존한다', async () => {
+    await saveUserPreset(mine);
+    renderEditor();
+    await screen.findByRole('button', { name: /연도 먼저/ });
+    const input = screen.getByLabelText('양식 파일 가져오기');
+    vi.spyOn(storage, 'getItem').mockRejectedValueOnce(new Error('storage unavailable'));
+    await userEvent.upload(input, new File([exportPresetsJson([mine])], 'presets.json', { type: 'application/json' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('0개를 가져왔습니다');
+    expect(alert.textContent).toContain('저장하지 못했습니다');
+    expect((await listUserPresets()).map((preset) => preset.name)).toEqual(['연도 먼저']);
+  });
+
   it('손상되거나 너무 큰 양식 파일을 거절하고 저장된 양식은 유지한다', async () => {
     await saveUserPreset(mine);
     renderEditor();

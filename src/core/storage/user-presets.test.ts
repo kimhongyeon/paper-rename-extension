@@ -176,4 +176,20 @@ describe('import·export', () => {
     expect(result.saved.map((preset) => preset.name)).toEqual(['a']);
     expect(result.failure).toEqual({ ok: false, reason: 'limit' });
   });
+
+  it('가져오는 중 목록 조회가 실패하면 이미 저장한 양식은 보존하고 나머지는 건너뛴다', async () => {
+    const existing = await saveUserPreset(sample('기존'));
+    if (!existing.ok) throw new Error('save failed');
+    const originalGet = fakeBrowser.storage.sync.get.bind(fakeBrowser.storage.sync);
+    const get = vi.spyOn(fakeBrowser.storage.sync, 'get');
+    get.mockImplementationOnce(originalGet).mockRejectedValueOnce(new Error('storage unavailable'));
+    try {
+      const result = await importPresets(exportPresetsJson([sample('첫 양식'), sample('둘째 양식')]));
+      expect(result.saved.map((preset) => preset.name)).toEqual(['첫 양식']);
+      expect(result.failure).toMatchObject({ ok: false, reason: 'storage' });
+    } finally {
+      get.mockRestore();
+    }
+    expect((await listUserPresets()).map((preset) => preset.name)).toEqual(['기존', '첫 양식']);
+  });
 });

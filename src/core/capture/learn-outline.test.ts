@@ -89,7 +89,7 @@ describe('고른 번호 → 어댑터', () => {
           subtitle: [{ selector: 'p.paper-subheading' }],
           author: [{ selector: 'span.writer-name', all: true }],
         },
-        labels: { 간행물: 'containerTitle', 발행년월: 'year', 권호: 'volume' },
+        labels: { 간행물: 'containerTitle', 발행년월: 'year', 권호: 'volume', 수록면: 'page' },
       },
       preview: {
         title: '조선 후기 읍성 축조와 지방 재정',
@@ -99,6 +99,7 @@ describe('고른 번호 → 어댑터', () => {
         year: '2021.09',
         volume: '12',
         issue: '3',
+        page: '45-78',
       },
     });
     if (!built.ok) return;
@@ -110,6 +111,8 @@ describe('고른 번호 → 어댑터', () => {
       year: '2023',
       volume: '14',
       issue: '1',
+      pageFirst: '101',
+      pageLast: '130',
     });
   });
 
@@ -128,7 +131,7 @@ describe('고른 번호 → 어댑터', () => {
         title: [{ selector: 'h1.record-title' }],
         author: [{ selector: 'a.author-link', all: true }],
       },
-      labels: { Journal: 'containerTitle', Published: 'year', DOI: 'DOI' },
+      labels: { Journal: 'containerTitle', Published: 'year', DOI: 'DOI', Pages: 'page' },
     });
     if (!built.ok) return;
     setPageUserAdapter('press.northfield.example.org', built.adapter);
@@ -243,4 +246,33 @@ it('내장 모델이 부제를 호로 골라도 명시된 권호만 저장하고
     adapter: { labels: { 권호: 'volume' } },
   });
   expect(result.ok && result.adapter.fields?.issue).toBeUndefined();
+});
+
+it('수록면을 다른 필드로 잘못 골라도 쪽 범위로만 저장한다', () => {
+  const paper = page('journal-a');
+  const outline = buildOutline(paper);
+  const result = buildLearnedAdapter(paper, outline, {
+    title: [indexOf(outline, '조선 후기 읍성 축조와 지방 재정')],
+    year: [indexOf(outline, '45-78')],
+    page: [indexOf(outline, '2021.09')],
+  });
+  expect(result).toMatchObject({ ok: true, preview: { page: '45-78' }, adapter: { labels: { 수록면: 'page' } } });
+  expect(result.ok && result.preview.year).toBeUndefined();
+});
+
+it.each([
+  '<tr><th>수록면</th><td>78-45</td></tr>',
+  '<tr><th>수록면</th><td>총 34쪽</td></tr>',
+  '<tr><th>수록면</th><td>1-5</td></tr><tr><th>수록면</th><td>11-15</td></tr>',
+  '</table><table><tr><th>수록면</th><td>1-5</td></tr>',
+])('모호한 쪽 정보나 다른 표의 쪽 범위는 보완하지 않는다 %#', (rows) => {
+  const paper = doc(
+    `<h2 class="paper-title">고려 시대 연구</h2><table><tr><th>간행물</th><td>한빛사학</td></tr>${rows}</table>`,
+  );
+  const outline = buildOutline(paper);
+  const result = buildLearnedAdapter(paper, outline, {
+    title: [indexOf(outline, '고려 시대 연구')],
+    containerTitle: [indexOf(outline, '한빛사학')],
+  });
+  expect(result.ok && result.preview).toEqual({ title: '고려 시대 연구', containerTitle: '한빛사학' });
 });

@@ -10,6 +10,7 @@ import { normalizeDoi } from '../extract/standard/doi';
 import {
   cleanLabel,
   cleanValue,
+  parsePages,
   parseVolumeIssue,
   isMetadataUiLabel,
   isUsableTitle,
@@ -178,19 +179,42 @@ export type BuiltAdapter =
 
 // 한 칸에 권·호가 함께 있으면 권 규칙 하나로 두 값을 읽는다.
 // 모델이 건너뛴 칸은 모델이 고른 서지 표 안에서만 보완한다.
-function combinedVolumePicks(outline: PageOutline, picks: LearnPicks): LearnPicks {
+function completeTablePicks(doc: Document, outline: PageOutline, picks: LearnPicks): LearnPicks {
   const selected = new Set(Object.values(picks).flat());
   const tables = new Set([...selected].map((index) => outline.elements[index]?.closest('table, dl')).filter(Boolean));
-  const candidates = outline.elements.flatMap((element, index) => {
+  const volumes: number[] = [];
+  const pages: number[] = [];
+  let pageCells = 0;
+  outline.elements.forEach((element, index) => {
     const table = element.closest('table, dl');
-    if (!table || !tables.has(table) || !/^권호(?:사항)?$/.test(cleanLabel(labelFor(element)))) return [];
-    const { volume, issue } = parseVolumeIssue(element.textContent);
-    return volume && issue ? [index] : [];
+    if (!table || !tables.has(table)) return;
+    const label = cleanLabel(labelFor(element));
+    if (/^권호(?:사항)?$/.test(label)) {
+      const { volume, issue } = parseVolumeIssue(element.textContent);
+      if (volume && issue) volumes.push(index);
+    } else if (/^(?:수록면|수록쪽|페이지|쪽수?|pages?|pagerange)$/i.test(label)) {
+      pageCells += 1;
+      const text = cleanValue(element.textContent);
+      if (!/^(?:pp?\.\s*)?\d+\s*(?:--?|[–—~〜])\s*\d+\s*쪽?$/i.test(text)) return;
+      const { pageFirst, pageLast } = parsePages(text);
+      // 저장한 라벨이 실제로 같은 값을 읽을 때만 보완한다.
+      if (Number(pageFirst) <= Number(pageLast) && valueForLabel(doc, label) === text) pages.push(index);
+    }
   });
-  if (candidates.length !== 1) return picks;
-  const index = candidates[0]!;
-  // 모델이 부제 등을 호로 잘못 고르더라도 명시된 권호 한 쌍을 우선한다.
-  return { ...picks, volume: [index], issue: [] };
+  const result = { ...picks };
+  if (volumes.length === 1) {
+    result.volume = volumes;
+    result.issue = [];
+  }
+  if (pageCells === 1 && pages.length === 1) {
+    // 모델이 수록면을 연도 등으로 골라도 앞 필드에서 먼저 소비하지 않게 한다.
+    for (const field of LEARNABLE_FIELDS) {
+      const indexes = result[field];
+      if (indexes?.includes(pages[0]!)) result[field] = indexes.filter((index) => index !== pages[0]);
+    }
+    result.page = pages;
+  }
+  return result;
 }
 
 /**
@@ -198,7 +222,7 @@ function combinedVolumePicks(outline: PageOutline, picks: LearnPicks): LearnPick
  * 이 페이지에 적용해 값이 나온 칸만 남기고, 쓸 만한 제목이나 저자가 없으면 실패다.
  */
 export function buildLearnedAdapter(doc: Document, outline: PageOutline, modelPicks: LearnPicks): BuiltAdapter {
-  const picks = combinedVolumePicks(outline, modelPicks);
+  const picks = completeTablePicks(doc, outline, modelPicks);
   const fields: Record<string, FieldRule[]> = {};
   const labels: Record<string, LearnableField> = {};
   // 요소 하나는 칸 하나에만 쓴다(5.5 평가: 모델이 부제 요소를 '호'로도 골랐다). LEARNABLE_FIELDS 순서(제목·부제·저자 …)가 앞선다.

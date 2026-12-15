@@ -27,10 +27,9 @@ const CHOSEONG_INITIALS = [
 const KOREAN_ROMAN_SURNAME =
   /^(?:kim|gim|kym|lee|yi|ri|rhee|park|pak|bak|choi|choe|jung|jeong|chung|joung|kang|gang|cho|jo|yoon|yun|you|jang|chang|lim|im|yim|rim|han|oh|o|seo|suh|shin|sin|kwon|gwon|kwun|hwang|whang|ahn|an|song|ryu|yoo|yu|ryoo|hong|jeon|jun|chun|go|ko|koh|moon|mun|yang|ryang|son|sohn|bae|pae|baek|paek|paik|heo|hur|huh|uh|nam|sim|shim|no|noh|roh|ha|kwak|gwak|sung|seong|cha|joo|ju|woo|wu|koo|gu|ku|min|na|ra|ji|jee|chi|eom|um|uhm|chae|won|cheon|bang|pang|kong|gong|hyun|hyeon|ham|hahm|byun|byeon|pyun|yeom|yum|yeo|yuh|chu|chuh|do|doh|so|soh|seok|suk|seon|sun|seol|sul|ma|gil|kil|yeon|yon|wi|wie|pyo|myung|myeong|ki|gi|ban|pan|wang|keum|geum|ok|ohk|yuk|yook|in|maeng|je|jegal|namgung|hwangbo|seonu|dokgo|sagong)$/i;
 
-function matchesSyllableInitial(hangulChar: string | undefined, token: string | undefined): boolean {
-  if (!hangulChar || !token) return false;
+// 호출자는 한글 음절만 남긴 배열과 길이를 확인한 로마자 배열에서 값을 넘긴다.
+function matchesSyllableInitial(hangulChar: string, token: string): boolean {
   const code = hangulChar.charCodeAt(0);
-  if (code < 0xac00 || code > 0xd7a3) return false;
   const choseong = Math.floor((code - 0xac00) / 588);
   const pattern = CHOSEONG_INITIALS[choseong];
   return Boolean(pattern && pattern.test(token));
@@ -53,9 +52,9 @@ export function isRomanizedDuplicate(koreanName: string, latinName: string): boo
   const subTokens = words.flatMap((word) => word.replace(/([a-z])([A-Z])/g, '$1 $2').split(/[-'\s]+/)).filter(Boolean);
 
   if (subTokens.length === syllables.length) {
-    const easternMatch = syllables.every((ch, idx) => matchesSyllableInitial(ch, subTokens[idx]));
+    const easternMatch = syllables.every((ch, idx) => matchesSyllableInitial(ch, subTokens[idx] as string));
     const westernSyllables = syllables.slice(1).concat([syllables[0] as string]);
-    const westernMatch = westernSyllables.every((ch, idx) => matchesSyllableInitial(ch, subTokens[idx]));
+    const westernMatch = westernSyllables.every((ch, idx) => matchesSyllableInitial(ch, subTokens[idx] as string));
     if (easternMatch || westernMatch) {
       return true;
     }
@@ -66,15 +65,15 @@ export function isRomanizedDuplicate(koreanName: string, latinName: string): boo
   const lastWord = words[words.length - 1] as string;
   if (
     KOREAN_ROMAN_SURNAME.test(firstWord) &&
-    matchesSyllableInitial(syllables[0], firstWord) &&
-    matchesSyllableInitial(syllables[1], words[1])
+    matchesSyllableInitial(syllables[0] as string, firstWord) &&
+    matchesSyllableInitial(syllables[1] as string, words[1] as string)
   ) {
     return true;
   }
   if (
     KOREAN_ROMAN_SURNAME.test(lastWord) &&
-    matchesSyllableInitial(syllables[0], lastWord) &&
-    matchesSyllableInitial(syllables[1], firstWord)
+    matchesSyllableInitial(syllables[0] as string, lastWord) &&
+    matchesSyllableInitial(syllables[1] as string, firstWord)
   ) {
     return true;
   }

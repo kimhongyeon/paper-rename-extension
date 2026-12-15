@@ -11,6 +11,9 @@ describe('한글·로마자 중복 저자 판정', () => {
     ['김철수', 'Kim', false],
     ['김', 'Kim Min', false],
     ['김민수', 'Kim 민수', false],
+    ['김민수', 'Kim -', false],
+    ['김', 'Kim Min Su', false],
+    ['123', 'Kim Min Su', false],
     ['', 'Kim Min Su', false],
     ['김민수', '', false],
   ])('%s / %s: %s', (ko, latin, expected) => {

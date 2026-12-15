@@ -164,6 +164,48 @@ describe('analyzeFiles', () => {
     expect(results.get('a.pdf')).toEqual({ status: 'unresolved', reason: 'read-failed', detail: 'too-large' });
     expect(resolve).not.toHaveBeenCalled();
   });
+
+  it('파일 핸들이나 내용을 읽지 못하면 분석하지 않고 읽기 실패를 기록한다', async () => {
+    const [file] = await files('a.pdf');
+    const unreadable = {
+      ...file!,
+      handle: {
+        ...file!.handle,
+        getFile: async () => {
+          throw new Error('gone');
+        },
+      },
+    };
+    const brokenBuffer = {
+      ...file!,
+      handle: {
+        ...file!.handle,
+        getFile: async () =>
+          ({
+            size: 1,
+            arrayBuffer: async () => {
+              throw new Error('read');
+            },
+          }) as unknown as File,
+      },
+    };
+    const resolve = vi.fn();
+    for (const input of [unreadable, brokenBuffer]) {
+      expect((await analyzeFiles([input], { resolve })).get('a.pdf')).toEqual({
+        status: 'unresolved',
+        reason: 'read-failed',
+        detail: 'unreadable',
+      });
+    }
+    expect(resolve).not.toHaveBeenCalled();
+  });
+
+  it('해결기가 중단 결과를 반환하면 다음 파일을 분석하지 않는다', async () => {
+    const list = await files('a.pdf', 'b.pdf');
+    const resolve = vi.fn(async (): Promise<ResolveOutcome> => ({ status: 'unresolved', reason: 'aborted' }));
+    expect((await analyzeFiles(list, { resolve })).size).toBe(0);
+    expect(resolve).toHaveBeenCalledOnce();
+  });
 });
 
 describe('proposeName', () => {

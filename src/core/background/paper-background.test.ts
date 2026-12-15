@@ -168,6 +168,24 @@ describe('논문 백그라운드의 서지와 다운로드 검증', () => {
     expect(done).toHaveBeenCalledOnce();
     expect(background._state.recentDiagnostics).toEqual([]);
   });
+
+  it('진단 저장소가 없어도 기록을 읽고 지우며, 끄면 메모리 기록을 비운다', () => {
+    vi.stubGlobal('chrome', { runtime: {} });
+    const background = createPaperBackground();
+    background._state.setDiagnosticsEnabled(true);
+    background.recordDownloadDiagnostic({ status: 'skipped', downloadItem: { filename: 'paper.pdf' } });
+    const read = vi.fn();
+    background.loadDiagnostics(read);
+    expect(read).toHaveBeenCalledWith([expect.objectContaining({ status: 'skipped' })]);
+    const reply = vi.fn();
+    background.onMessage({ type: PAPER_MESSAGES.SET_DOWNLOAD_DIAGNOSTICS_ENABLED, enabled: false }, {}, reply);
+    expect(reply).toHaveBeenCalledWith({ success: true, enabled: false });
+    background.loadDiagnostics(read);
+    expect(read).toHaveBeenLastCalledWith([]);
+    expect(background._state.recentDiagnostics).toEqual([]);
+    expect(() => background.loadDiagnostics()).not.toThrow();
+    expect(() => background.clearDownloadDiagnostics()).not.toThrow();
+  });
 });
 
 describe('논문 백그라운드 메시지', () => {

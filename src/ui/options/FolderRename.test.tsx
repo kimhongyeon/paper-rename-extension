@@ -1303,6 +1303,21 @@ describe('폴더 정리 방식 선택', () => {
     expect(fake.list()).toEqual(['selected.pdf']);
   });
 
+  it('새 주제 분류에서는 제목을 읽지 못한 파일을 AI에 보내지 않는다', async () => {
+    const runTask = run();
+    const { fake } = setup({
+      files: ['untitled.pdf', 'titled.pdf'],
+      decide: (path) => (path === 'untitled.pdf' ? resolved('', { fields: { year: '2024' } }) : resolved('백제 토기')),
+      runTask,
+    });
+    await choose('fresh');
+    await analyze();
+    await classify();
+    const input = runTask.mock.calls[0]?.[1] as { files: { title: string }[] };
+    expect(input.files.map((file) => file.title)).toEqual(['백제 토기']);
+    expect(fake.list()).toEqual(['titled.pdf', 'untitled.pdf']);
+  });
+
   it('주제 분류에 서지 부제와 학술지, 연도를 정리해 전달한다', async () => {
     const runTask = run();
     setup({

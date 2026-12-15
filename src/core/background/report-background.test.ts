@@ -289,6 +289,20 @@ describe('보고서 다운로드 이름 결정', () => {
     expect(background._state.pendingContexts.map((entry) => entry.context.reportTitle)).toEqual(['갱신', '첫 첨부']);
   });
 
+  it('다운로드 정보가 빠진 메시지는 기존 첨부를 변경하지 않는다', () => {
+    vi.stubGlobal('chrome', { runtime: { id: 'our-extension' } });
+    const background = createReportBackground();
+    const sender = { tab: { id: 3 }, frameId: 0 };
+    background.onMessage(
+      { type: REPORT_MESSAGES.DOWNLOAD_CONTEXT, context: { source: 'heritage', reportTitle: '기존 보고서' } },
+      sender,
+      vi.fn(),
+    );
+    background.onMessage({ type: REPORT_MESSAGES.DOWNLOAD_CONTEXT }, sender, vi.fn());
+    expect(background._state.pendingContexts).toHaveLength(1);
+    expect(background._state.pendingContexts[0]?.context.reportTitle).toBe('기존 보고서');
+  });
+
   it('사이트 설정 조회가 예외를 던져도 원래 다운로드 이름을 유지하고 한 번만 응답한다', () => {
     vi.stubGlobal('chrome', { runtime: { id: 'our-extension' } });
     const warning = vi.spyOn(console, 'warn').mockImplementation(() => {});

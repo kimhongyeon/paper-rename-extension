@@ -160,6 +160,25 @@ it('이미 저장된 논문은 자동 분석하지 않고 완료를 알린다', 
   expect(save).not.toHaveBeenCalled();
 });
 
+it('자동 분석이 빈 서지만 반환하면 저장하지 않고 다음 논문을 계속 분석할 수 있다', async () => {
+  const builtin = fakeProvider({ replies: ['{"title":"","authors":[]}'] });
+  const save = vi.fn();
+  const done = vi.fn();
+  const task = LLM_TASKS.find((item) => item.name === 'extract-bib')!;
+  const background = createLlmBackground({
+    client: createLlmClient({ providers: { builtin } }),
+    tasks: [{ ...task, postProcess: undefined }],
+    estimates: { keyFor: (url) => url, has: (_key, callback) => callback(false), save },
+    onAutoExtractDone: done,
+  });
+  for (const page of [PAGE(1), PAGE(2)]) {
+    background.onMessage({ type: 'llm-auto-extract', pageUrl: page, text: '논문 정보' }, {}, vi.fn());
+    await vi.waitFor(() => expect(done).toHaveBeenCalledWith(page, false));
+  }
+  expect(builtin.calls).toHaveLength(2);
+  expect(save).not.toHaveBeenCalled();
+});
+
 it('자동 실행 횟수 저장소를 읽지 못하면 모델을 호출하지 않는다', async () => {
   const builtin = fakeProvider({ replies: [REPLY] });
   const session = memoryArea();

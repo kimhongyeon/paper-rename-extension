@@ -45,6 +45,16 @@ describe('AI 메시지 오류 응답', () => {
     expect(await current).toEqual({ ok: false, reason: 'aborted' });
     expect(await ask(background, { type: 'llm-cancel', runId: 'same' })).toEqual({ ok: true, cancelled: false });
   });
+
+  it('완료된 실행은 취소 목록에서 제거해 같은 ID를 다시 사용할 수 있다', async () => {
+    const client = createLlmClient({ providers: {} });
+    const background = createLlmBackground({ client, tasks: LLM_TASKS });
+    const run = () => ask(background, { type: 'llm-run', task: 'extract-bib', input: { text: '본문' }, runId: 'done' });
+    expect(await run()).toEqual({ ok: false, reason: 'not-configured' });
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    expect(await ask(background, { type: 'llm-cancel', runId: 'done' })).toEqual({ ok: true, cancelled: false });
+    expect(await run()).toEqual({ ok: false, reason: 'not-configured' });
+  });
   it('상태와 연결 시험에 실패하면 오류를 응답한다', async () => {
     const client = createLlmClient({ providers: {} });
     vi.spyOn(client, 'status').mockRejectedValue(new Error('unavailable'));

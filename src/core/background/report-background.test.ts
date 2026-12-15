@@ -8,6 +8,26 @@ afterEach(() => {
 });
 
 describe('보고서 다운로드 이름 결정', () => {
+  it('임시 저장소가 없으면 수집 메시지를 안전하게 처리하고 프레임 출처만 기억한다', () => {
+    vi.stubGlobal('chrome', { runtime: {} });
+    const background = createReportBackground();
+    expect(() => background.onMessage(null, null, vi.fn())).not.toThrow();
+    expect(() =>
+      background.onMessage(
+        {
+          type: REPORT_MESSAGES.REPORT_METADATA_EXTRACTED,
+          metadata: { url: 'https://www.e-minwon.go.kr/report/1', reportTitle: '보고서' },
+        },
+        { tab: { id: 8 }, frameId: 2 },
+        vi.fn(),
+      ),
+    ).not.toThrow();
+    expect(background._state.tabSources['8']).toMatchObject({
+      pageUrl: 'https://www.e-minwon.go.kr/report/1',
+      frames: { '2': { pageUrl: 'https://www.e-minwon.go.kr/report/1' } },
+    });
+  });
+
   it.each(['missing', 'throws'])('운영체제 정보가 %s여도 보고서 파일명의 바이트 길이를 제한한다', (condition) => {
     vi.stubGlobal('chrome', { runtime: { id: 'our-extension' } });
     vi.stubGlobal(
@@ -409,6 +429,11 @@ it('보고서 정보 조회 중 탭이 이동하면 이전 응답을 버리고 �
   const old = { url: 'https://www.khs.go.kr/report/1', reportTitle: '이전 제목', isTableExtract: true };
   const current = { url: 'https://www.khs.go.kr/report/2', reportTitle: '새 제목', isTableExtract: true };
   background.onMessage({ type: REPORT_MESSAGES.REPORT_METADATA_EXTRACTED, metadata: old }, sender, vi.fn());
+  background.onMessage(
+    { type: REPORT_MESSAGES.REPORT_METADATA_EXTRACTED, metadata: { ...old, reportTitle: '대기 중인 이전 제목' } },
+    sender,
+    vi.fn(),
+  );
   updated(8, { url: current.url }, { url: current.url });
   background.onMessage({ type: REPORT_MESSAGES.REPORT_METADATA_EXTRACTED, metadata: current }, sender, vi.fn());
   expect(reads).toHaveLength(1);

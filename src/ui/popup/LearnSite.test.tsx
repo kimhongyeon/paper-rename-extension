@@ -1,5 +1,5 @@
 // 5.5(PLAN.md 11.6의 2): 팝업의 "AI로 추출 규칙 만들기". 등록·허용 사이트에서만, 이 페이지에서 읽은 값을 보이고 사용자가 저장해야 쓴다.
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { browser } from 'wxt/browser';
@@ -248,4 +248,33 @@ it('이미 저장된 규칙이 있으면 늦게 도착한 자동 제안을 무�
   );
   expect(screen.queryByRole('dialog')).toBeNull();
   expect(api.saveLearned).not.toHaveBeenCalled();
+});
+
+it('자동 제안 대화상자를 닫으면 저장하지 않는다', async () => {
+  const api = fakeApi();
+  await browser.storage.session.set({
+    ['builtinResult:learn:' + TAB.id]: {
+      url: TAB.url,
+      at: Date.now(),
+      result: { automatic: true, ok: true, adapter: ADAPTER, preview: { title: '제안된 제목' } },
+    },
+  });
+  render(<LearnSite api={api} tab={TAB} missing onChanged={vi.fn()} showStatus={vi.fn()} />);
+  fireEvent(await screen.findByRole('dialog'), new Event('cancel', { cancelable: true }));
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(api.saveLearned).not.toHaveBeenCalled();
+});
+
+it('탭이 바뀐 뒤 도착한 이전 사이트의 상태는 무시한다', async () => {
+  const old = Promise.withResolvers<{ access: 'learnable'; learned: boolean }>();
+  const api = fakeApi({
+    learnState: vi.fn().mockReturnValueOnce(old.promise).mockResolvedValue({ access: 'not-allowed', learned: false }),
+  });
+  const props = { api, missing: true, onChanged: vi.fn(), showStatus: vi.fn() };
+  const view = render(<LearnSite {...props} tab={TAB} />);
+  view.rerender(<LearnSite {...props} tab={{ id: 23, url: 'https://example.org/new' }} />);
+  expect(await screen.findByText('먼저 사이트 탭에서 이 사이트를 허용하세요.')).toBeTruthy();
+  await act(async () => old.resolve({ access: 'learnable', learned: false }));
+  expect(screen.getByText('먼저 사이트 탭에서 이 사이트를 허용하세요.')).toBeTruthy();
+  expect(api.llmStatus).not.toHaveBeenCalled();
 });

@@ -81,6 +81,20 @@ describe('팝업 사이트 탭: 학교 프록시 주소', () => {
     expect(await screen.findByText(/허용하면 논문 파일명이 자동으로 바뀝니다/)).toBeTruthy();
     expect(screen.getAllByRole('button')[0]?.textContent).toBe('이 사이트에서 자동으로 이름 바꾸기');
   });
+
+  it('프록시로 추정된 주소도 현재 호스트만 사이트로 허용할 수 있다', async () => {
+    render(<SitePanel tab={{ id: 5, url: HYPHEN }} />);
+    await userEvent.click(await screen.findByRole('button', { name: '이 사이트에서 자동으로 이름 바꾸기' }));
+    await waitFor(async () =>
+      expect(await stored()).toEqual([{ origin: 'https://www-riss-kr-ssl.openlib.uos.ac.kr', kind: 'site' }]),
+    );
+  });
+
+  it('일반 주소에서도 사용자가 선택하면 하위 도메인 전체를 프록시로 허용한다', async () => {
+    render(<SitePanel tab={{ id: 5, url: 'https://library.example.ac.kr/article' }} />);
+    await userEvent.click(await screen.findByRole('button', { name: '학교 프록시로 허용 (*.example.ac.kr 전체)' }));
+    await waitFor(async () => expect(await stored()).toEqual([{ origin: 'https://*.example.ac.kr', kind: 'proxy' }]));
+  });
 });
 
 describe('옵션 사이트 탭: 학교 프록시 주소를 적을 때', () => {
@@ -190,6 +204,27 @@ it('새 사이트의 권한 요청을 거절하면 허용 목록에 추가하지
   await userEvent.click(await screen.findByRole('button', { name: '이 사이트에서 자동으로 이름 바꾸기' }));
   await waitFor(() => expect(fakePermissions().request).toHaveBeenCalledOnce());
   expect(await stored()).toBeUndefined();
+  expect(await screen.findByText(/허용하면 논문 파일명이 자동으로 바뀝니다/)).toBeTruthy();
+});
+
+it('권한 요청이 오류로 끝나도 사이트를 허용하지 않고 다시 시도할 수 있다', async () => {
+  const origin = 'https://denied.example.org';
+  fakePermissions().request.mockRejectedValueOnce(new Error('permission error'));
+  render(<SitePanel tab={{ id: 2, url: origin + '/article' }} />);
+  await userEvent.click(await screen.findByRole('button', { name: '이 사이트에서 자동으로 이름 바꾸기' }));
+  await waitFor(() => expect(fakePermissions().request).toHaveBeenCalledOnce());
+  expect(await stored()).toBeUndefined();
+  expect(await screen.findByRole('button', { name: '이 사이트에서 자동으로 이름 바꾸기' })).toBeTruthy();
+});
+
+it('브라우저 권한 제거가 실패해도 허용 목록에서 제거하고 화면을 갱신한다', async () => {
+  const origin = 'https://journal.example.org';
+  await browser.storage.sync.set({ [ALLOWED_SITES_KEY]: [{ origin, kind: 'site' }] });
+  fakePermissions().grant(allowedSitePatterns(origin));
+  fakePermissions().remove.mockRejectedValueOnce(new Error('permission error'));
+  render(<SitePanel tab={{ id: 2, url: origin + '/article' }} />);
+  await userEvent.click(await screen.findByRole('button', { name: '허용 해제' }));
+  await waitFor(async () => expect(await stored()).toEqual([]));
   expect(await screen.findByText(/허용하면 논문 파일명이 자동으로 바뀝니다/)).toBeTruthy();
 });
 

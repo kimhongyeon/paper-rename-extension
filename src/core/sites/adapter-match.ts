@@ -132,7 +132,7 @@ export function adapterByLegacySource(
 function adapterForPage(pageUrl: unknown, adapters: readonly CompiledAdapter[]): CompiledAdapter | undefined {
   const byUrl = adapterByUrlRules(pageUrl, adapters);
   if (byUrl) return byUrl;
-  const pathname = parse(pageUrl)?.pathname ?? '';
+  const pathname = parse(pageUrl)?.pathname;
   const byPath = pathname ? adapters.find((adapter) => adapter.paths.some((re) => re.test(pathname))) : undefined;
   return byPath || adapterByRegistry(pageUrl, adapters);
 }

@@ -1,9 +1,54 @@
 import { describe, expect, it } from 'vitest';
 import { guardMessage, PAYLOAD_LIMITS } from './guard';
+import { LLM_MESSAGES, PAPER_MESSAGES } from './messages';
 
 const SELF = 'self';
 const content = (url: string) => ({ id: SELF, url, tab: { id: 1 }, frameId: 0 });
 const page = { id: SELF, url: `chrome-extension://${SELF}/popup.html` };
+
+describe('설정 및 편집 메시지의 유효성 검사', () => {
+  it.each([
+    { type: PAPER_MESSAGES.SET_USER_EDITS, target: null, edits: {} },
+    { type: PAPER_MESSAGES.SET_USER_EDITS, target: {}, edits: { title: 'x'.repeat(2001) } },
+    { type: PAPER_MESSAGES.SET_LLM_ESTIMATE, target: {}, fields: { title: 'x'.repeat(2001) } },
+    { type: PAPER_MESSAGES.GET_LLM_ESTIMATE, target: null },
+    { type: PAPER_MESSAGES.SET_USER_ADAPTER, pageUrl: 1, adapter: null },
+    { type: PAPER_MESSAGES.SET_USER_ADAPTER, host: 'x'.repeat(254), adapter: null },
+    { type: PAPER_MESSAGES.SET_USER_ADAPTER, adapter: [] },
+    { type: PAPER_MESSAGES.SET_USER_ADAPTER, adapter: { value: 'x'.repeat(20001) } },
+    { type: LLM_MESSAGES.VAULT_UNLOCK, password: 1 },
+    { type: LLM_MESSAGES.VAULT_SET_AUTO_LOCK, minutes: '5' },
+    { type: LLM_MESSAGES.SAVE_CONFIG, activeExternal: 1 },
+    { type: LLM_MESSAGES.SAVE_CONFIG, model: { provider: 'openai' } },
+    { type: LLM_MESSAGES.SAVE_CONFIG, model: { provider: 'openai', id: 'x'.repeat(201) } },
+    { type: LLM_MESSAGES.SAVE_CONFIG, compatibleBaseUrl: 3 },
+    { type: LLM_MESSAGES.SAVE_CONFIG, compatibleDisableReasoning: 1 },
+    { type: LLM_MESSAGES.SAVE_CONFIG, preferExternal: 1 },
+    { type: LLM_MESSAGES.SAVE_CONFIG, autoEnrichExternal: 1 },
+  ])('잘못된 값을 거부한다 %#', (message) => {
+    expect(guardMessage(message, page, SELF)).toEqual({ ok: false, reason: 'bad-payload' });
+  });
+
+  it('유효한 설정과 편집 값을 전달한다', () => {
+    const messages = [
+      { type: PAPER_MESSAGES.SET_USER_EDITS, target: { pageUrl: 'https://example.org/' }, edits: { title: '제목' } },
+      { type: PAPER_MESSAGES.SET_LLM_ESTIMATE, target: {}, fields: { title: '제목' }, provider: 'builtin' },
+      { type: PAPER_MESSAGES.GET_LLM_ESTIMATE, target: {} },
+      { type: PAPER_MESSAGES.SET_USER_ADAPTER, host: 'example.org', adapter: { labels: {} } },
+      { type: LLM_MESSAGES.VAULT_SET_AUTO_LOCK, minutes: 5 },
+      {
+        type: LLM_MESSAGES.SAVE_CONFIG,
+        activeExternal: null,
+        model: { provider: 'openai', id: 'test' },
+        compatibleBaseUrl: 'https://example.org',
+        compatibleDisableReasoning: true,
+        preferExternal: false,
+        autoEnrichExternal: true,
+      },
+    ];
+    for (const message of messages) expect(guardMessage(message, page, SELF)).toEqual({ ok: true, message });
+  });
+});
 
 describe('guardMessage — 발신자', () => {
   it('다른 확장이 보낸 메시지는 받지 않는다', () => {

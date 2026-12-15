@@ -2,7 +2,16 @@
 import { describe, expect, it } from 'vitest';
 import type { SiteAdapter } from './adapter';
 import { compileAdapter } from './adapter-validate';
-import { controlFromAdapters, reportAdapterForHost, reportLabelMap } from './report-controls';
+import {
+  controlSearchText,
+  getControlSource,
+  siteControlForHost,
+  decodeHtmlEntities,
+  parseJsCallArgs,
+  controlFromAdapters,
+  reportAdapterForHost,
+  reportLabelMap,
+} from './report-controls';
 
 function compiled(raw: SiteAdapter) {
   const result = compileAdapter(raw);
@@ -145,4 +154,26 @@ describe('reportLabelMap', () => {
     });
     expect(reportLabelMap('other.go.kr', [site])).toEqual({});
   });
+});
+it('함수 인수 안의 따옴표와 중첩 호출의 쉼표를 보존한다', () => {
+  expect(parseJsCallArgs(null, 'get')).toEqual([]);
+  expect(parseJsCallArgs(String.raw`get('a\'b',pair(1,2))`, 'get')).toEqual(["a'b", 'pair(1,2)']);
+  expect(decodeHtmlEntities('&#0;&#x0;')).toBe('&#0;&#x0;');
+});
+it('빠진 컨트롤, 이미지 검색이 없는 노드와 오류가 있는 선택자를 처리한다', () => {
+  expect(getControlSource(null)).toBe('');
+  expect(controlSearchText(undefined)).toBe('');
+  expect(controlSearchText({ textContent: 'PDF' } as Element)).toBe('PDF');
+  expect(siteControlForHost(null, 'portal.or.kr')).toBeNull();
+  expect(controlFromAdapters(null, 'portal.or.kr')).toBeNull();
+  const broken = compiled({
+    id: 'broken',
+    kind: 'report',
+    domains: ['broken.org'],
+    download: { relaxedText: true, controls: [{ selector: '[' }] },
+  });
+  expect(siteControlForHost(control('<a id="c">PDF</a>'), 'broken.org', [broken])).toBeNull();
+  expect(controlFromAdapters(control('<a id="c" onclick="fn_get()">PDF</a>'), 'archive.go.kr', ADAPTERS)).toMatchObject(
+    { originalFilename: '' },
+  );
 });

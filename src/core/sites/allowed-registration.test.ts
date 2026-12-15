@@ -6,6 +6,7 @@ import {
   applyAllowGrant,
   CONTENT_SCRIPT_FILE,
   handlePermissionsAdded,
+  handlePermissionsRemoved,
   originFromPattern,
   reconcileAllowedSites,
   recordAllowIntent,
@@ -197,4 +198,88 @@ describe('리뷰에서 찾은 경우', () => {
     await flush();
     expect([...fakeScripting().registered.keys()]).toEqual([scriptIdFor(PROXY)]);
   });
+});
+
+const siteGrant = { origin: SITE, kind: 'site' as const };
+it('권한 조회가 실패하면 새로 등록하지 않고 기존 항목은 미허용으로 둔다', async () => {
+  const browser = api();
+  const contains = vi.fn().mockRejectedValue(new Error('permissions'));
+  const failing = { ...browser, permissions: { ...browser.permissions, contains } };
+  await applyAllowGrant(failing, { ...siteGrant, origin: 'bad' });
+  expect(contains).not.toHaveBeenCalled();
+  await applyAllowGrant(failing, siteGrant);
+  expect(await allowedSites()).toBeUndefined();
+  await browser.storage.sync.set({ allowedSites: [siteGrant] });
+  expect(await reconcileAllowedSites(failing)).toEqual([{ ...siteGrant, granted: false }]);
+});
+it('스크립트 등록 조회가 실패해도 다음 작업을 막지 않고 탭이 닫혀도 등록을 유지한다', async () => {
+  const browser = api();
+  fakePermissions().granted.add(SITE + '/*');
+  const failed = {
+    ...browser,
+    scripting: {
+      ...browser.scripting,
+      getRegisteredContentScripts: vi.fn().mockRejectedValue(new Error('unavailable')),
+    },
+  };
+  await expect(reconcileAllowedSites(failed)).rejects.toThrow('unavailable');
+  const executeScript = vi.fn().mockRejectedValue(new Error('closed'));
+  await applyAllowGrant({ ...browser, scripting: { ...browser.scripting, executeScript } }, { ...siteGrant, tabId: 2 });
+  expect(executeScript).toHaveBeenCalledOnce();
+  expect(fakeScripting().registered.has(scriptIdFor(SITE))).toBe(true);
+});
+it('관련 없는 권한 변경은 허용 목록을 수정하지 않는다', async () => {
+  const browser = api();
+  await browser.storage.sync.set({ allowedSites: [siteGrant] });
+  await handlePermissionsAdded(browser, {});
+  await handlePermissionsRemoved(browser, {});
+  await handlePermissionsRemoved(browser, { origins: PROXY_PATTERNS });
+  expect(await allowedSites()).toEqual([siteGrant]);
+});
+it('잘못된 등록 의도에 딸린 탭에는 주입하지 않는다', async () => {
+  const browser = api();
+  await browser.storage.session.set({
+    [ALLOW_INTENT_KEY]: { ...siteGrant, kind: 'invalid', at: Date.now(), tabId: 7 },
+  });
+  fakePermissions().granted.add(SITE + '/*');
+  const executeScript = vi.fn();
+  await handlePermissionsAdded(
+    { ...browser, scripting: { ...browser.scripting, executeScript } },
+    { origins: [SITE + '/*'] },
+  );
+  expect(executeScript).not.toHaveBeenCalled();
+  expect(await allowedSites()).toEqual([siteGrant]);
+});
+it('remove가 없어도 등록 의도는 한 번만 소비한다', async () => {
+  const browser = api();
+  const session = browser.storage.session;
+  const set = vi.fn((items: Record<string, unknown>) => session.set(items));
+  await recordAllowIntent(browser, siteGrant);
+  fakePermissions().granted.add(SITE + '/*');
+  await handlePermissionsAdded(
+    {
+      ...browser,
+      storage: { ...browser.storage, session: { get: (key) => session.get(key), set } },
+    },
+    { origins: [SITE + '/*'] },
+  );
+  expect(set).toHaveBeenCalledWith({ [ALLOW_INTENT_KEY]: null });
+});
+
+it('스크립팅을 지원하지 않는 환경에는 리스너를 설치하지 않는다', () => {
+  startAllowedRegistration({ permissions: api().permissions } as RegistrationApi);
+  expect(fakePermissions().onAdded.listeners()).toHaveLength(0);
+});
+it('시작과 권한 이벤트에서 저장소가 응답하지 않아도 다음 동기화는 성공한다', async () => {
+  const browser = api();
+  const get = vi.fn().mockRejectedValue(new Error('offline'));
+  const failing = { ...browser, storage: { ...browser.storage, sync: { ...browser.storage.sync, get } } };
+  startAllowedRegistration(failing);
+  await flush();
+  fakePermissions().onAdded.trigger({ origins: [SITE + '/*'] });
+  fakePermissions().onRemoved.trigger({ origins: PROXY_PATTERNS });
+  await browser.storage.sync.set({ allowedSites: [siteGrant] });
+  await flush();
+  expect(get.mock.calls.length).toBeGreaterThanOrEqual(4);
+  expect(await reconcileAllowedSites(browser)).toEqual([{ ...siteGrant, granted: false }]);
 });

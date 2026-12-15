@@ -224,3 +224,18 @@ describe('isOutsideDetailReferrer(4.10)', () => {
     expect(isOutsideDetailReferrer('')).toBe(false);
   });
 });
+it('해석할 수 없는 주소와 대상 주소가 사라진 태그는 매칭하지 않는다', () => {
+  const doc = new DOMParser().parseFromString(
+    '<link rel="canonical"><form action="https://example.org/">',
+    'text/html',
+  );
+  expect(adapterFromDocument(doc, 'bad')).toBeUndefined();
+  const form = doc.querySelector('form')!;
+  const nodes = doc.querySelectorAll('form');
+  form.removeAttribute('action');
+  doc.querySelectorAll = () => nodes;
+  expect(adapterFromDocument(doc, 'bad')).toBeUndefined();
+  expect(isAdapterPage('main', 'bad')).toBe(false);
+  expect(isOutsideDetailPages('bad')).toBe(false);
+  expect(isAdapterPage('main', 'data:')).toBe(false);
+});

@@ -149,3 +149,17 @@ it('report scope follows blob, wrapped URLs and university proxies', () => {
     sitePolicy.setAllowedSites([]);
   }
 });
+it('잘못된 주소와 너무 깊은 프록시 주소는 후보에서 뺀다', () => {
+  assert.equal(sitePolicy.academicSourceUrl(null), '');
+  assert.deepEqual(sitePolicy.allowedSitePatterns('invalid'), []);
+  assert.deepEqual(sitePolicy.trustedCandidates('file:///a'), []);
+  const sites = [{ origin: 'https://*.proxy.example.org', kind: 'proxy' as const }];
+  const url = 'https://a.riss-kr.proxy.example.org/?url=%25gg';
+  for (const candidates of [sitePolicy.urlCandidates, (s: string) => sitePolicy.trustedCandidates(s, sites)]) {
+    assert.deepEqual(candidates('blob:blob:blob:blob:https://riss.kr/'), []);
+    assert.deepEqual(
+      candidates(url).map((u) => u.href),
+      [url],
+    );
+  }
+});

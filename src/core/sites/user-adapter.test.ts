@@ -114,3 +114,23 @@ describe('저장 묶음', () => {
     expect(userAdapterHostOf('nope')).toBe('');
   });
 });
+
+it('속성값은 40자까지 허용한다', () => {
+  expect(isStableSelector(null)).toBe(false);
+  expect(isStableSelector('[name="' + 'a'.repeat(40) + '"]')).toBe(true);
+  expect(isStableSelector('[name="' + 'a'.repeat(41) + '"]')).toBe(false);
+});
+it.each([
+  { fields: [] },
+  { fields: { title: [null] } },
+  { fields: { author: [{ selector: '.a', all: 1 }] } },
+  { labels: [] },
+  { labels: { ' ': 'author' } },
+  { labels: Object.fromEntries(Array.from({ length: 31 }, (_, i) => ['label' + i, 'title'])) },
+])('잘못된 학습 데이터는 거절한다 %j', (raw) => {
+  expect(checkLearnedAdapter(raw).ok).toBe(false);
+});
+it('선택자 없이 라벨만 학습한 항목도 복원한다', () => {
+  const entry = { at: 123, labels: { 제목: 'title' } };
+  expect(parseUserAdapterMap({ 'example.org': entry })).toEqual({ 'example.org': { ...entry, host: 'example.org' } });
+});

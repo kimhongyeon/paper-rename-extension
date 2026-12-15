@@ -84,7 +84,7 @@ export function isStableSelector(selector: unknown): selector is string {
   if (/[:,\\{}@;]/.test(value)) return false;
   if (/\d{3,}/.test(value)) return false;
   for (const match of value.matchAll(/\[[^\]]*=\s*["']?([^"'\]]*)["']?\s*\]/g)) {
-    if ((match[1] ?? '').length > 40) return false;
+    if (match[1]!.length > 40) return false;
   }
   return true;
 }

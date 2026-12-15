@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
-import { it } from 'vitest';
-import { detectSource, isAcademicListPage, pathSignatureSource } from './paper-source';
+import { it, vi } from 'vitest';
+import {
+  detectSourceFromDocument,
+  isAcademicMainPage,
+  detectSource,
+  isAcademicListPage,
+  pathSignatureSource,
+} from './paper-source';
 
 it('dCollection detectSource detects dCollection urls', () => {
   assert.equal(
@@ -62,4 +68,19 @@ it('opaque proxies are recognised by distinctive academic paths', () => {
     pathSignatureSource('https://libproxy.univ.ac.kr/_Lib_Proxy_Url/https://www.riss.kr/search/detail/DetailView.do'),
     'RISS',
   );
+});
+it('주소와 문서가 없거나 손상되면 출처를 추정하지 않는다', () => {
+  assert.equal(isAcademicMainPage(null), false);
+  assert.equal(isAcademicMainPage('bad'), false);
+  assert.equal(isAcademicListPage(undefined), false);
+  assert.equal(pathSignatureSource(null), '');
+  assert.equal(detectSourceFromDocument(null), 'unknown');
+  try {
+    vi.stubGlobal('location', { href: 'https://snu.dcollection.net/' });
+    assert.equal(detectSource(), 'dCollection');
+    vi.stubGlobal('location', undefined);
+    assert.equal(detectSource(), 'unknown');
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

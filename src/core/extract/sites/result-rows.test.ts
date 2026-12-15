@@ -131,6 +131,20 @@ it('RISS 결과에서 출판기관과 연도를 모르면 다른 정보를 만�
   assert.deepEqual(withAuthor.authors, ['홍길동']);
   assert.equal(withAuthor.publisher, '');
 });
+
+it('RISS 결과에 제목 없이 검색 화면 문구만 있으면 서지를 만들어내지 않는다', () => {
+  const result = parseResultText('검색 결과\n원문보기\n다운로드', 'RISS');
+  assert.equal(result.titleMain, '');
+  assert.deepEqual(result.authors, []);
+  assert.equal(result.publisher, '');
+  assert.equal(result.year, '');
+  const titled = parseResultText('정보 검색 결과 분석에 관한 연구\n홍길동', 'RISS');
+  assert.equal(titled.titleMain, '정보 검색 결과 분석에 관한 연구');
+  assert.deepEqual(titled.authors, ['홍길동']);
+  const startsWithSearch = parseResultText('검색 결과 분석에 관한 연구\n홍길동', 'RISS');
+  assert.equal(startsWithSearch.titleMain, '검색 결과 분석에 관한 연구');
+});
+
 it('RISS search result text yields thesis metadata for original-view clicks', () => {
   const actual = parseResultText(
     `

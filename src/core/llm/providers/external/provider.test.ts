@@ -137,6 +137,16 @@ const REQUEST: ProviderRequest = {
 };
 
 describe('외부 제공자(AI SDK, 5.9)', () => {
+  it('호스트 접근 권한이 없으면 사용량을 예약하거나 외부 요청을 보내지 않는다', async () => {
+    const reserve = vi.fn(UNLIMITED.reserve);
+    const settle = vi.fn(UNLIMITED.settle);
+    const { external, fetch } = await setup('openai', { permission: false, usage: { reserve, settle } });
+    await expect(external.generate(REQUEST)).rejects.toMatchObject({ reason: 'no-permission' });
+    expect(reserve).not.toHaveBeenCalled();
+    expect(settle).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
   it.each([
     ['locked', 'locked'],
     ['no-key', 'not-configured'],

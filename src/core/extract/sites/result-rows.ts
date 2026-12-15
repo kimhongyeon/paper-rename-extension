@@ -55,7 +55,7 @@ export function parseResultText(text: unknown, source?: string, pageUrl?: string
     )
     .filter(
       (line) =>
-        !/^(kci\s*(?:등재|후보|엑셀런스)?|scielo|pdf|피인용\s*횟수?|인용하기|인용|초록|미리보기|다운로드|목차|원문|저자\s*정보|논문\s*정보|공유|출력|검색|상세\s*검색|통합\s*검색)$/i.test(
+        !/^(kci\s*(?:등재|후보|엑셀런스)?|scielo|pdf|피인용\s*횟수?|인용하기|인용|초록|미리보기|다운로드|목차|원문|저자\s*정보|논문\s*정보|공유|출력|검색(?:\s*결과)?|상세\s*검색|통합\s*검색)$/i.test(
           line,
         ),
     )
@@ -65,9 +65,7 @@ export function parseResultText(text: unknown, source?: string, pageUrl?: string
   const out = blankMetadata(source, pageUrl || '');
   const title = lines.find(
     (line) =>
-      isUsableTitle(line) &&
-      !/^(저자|발행|학술|권호|수록|검색|결과|국내학술논문|학위논문)/.test(line) &&
-      !/\s\|\s/.test(line),
+      isUsableTitle(line) && !/^(저자|발행|학술|권호|수록|국내학술논문|학위논문)/.test(line) && !/\s\|\s/.test(line),
   );
   if (title) {
     Object.assign(out, splitTitle(title));

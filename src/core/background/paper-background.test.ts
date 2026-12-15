@@ -57,6 +57,9 @@ describe('논문 백그라운드의 서지와 다운로드 검증', () => {
   it('다른 확장과 보고서의 다운로드, 확장이 직접 시작한 내보내기는 건너뛴다', () => {
     vi.stubGlobal('chrome', { runtime: { id: 'our-extension' } });
     const background = createPaperBackground();
+    expect(background.isBlacklistedDownload(null)).toBe(false);
+    expect(background.isPotentialPaperDownload(null)).toBe(false);
+    expect(background.isPotentialPaperDownload({})).toBe(false);
     expect(background.isBlacklistedDownload({ byExtensionName: '국가유산 보고서 파일명 정리' })).toBe(true);
     expect(
       background.isPotentialPaperDownload({ url: 'https://www.riss.kr/paper.pdf', byExtensionId: 'our-extension' }),

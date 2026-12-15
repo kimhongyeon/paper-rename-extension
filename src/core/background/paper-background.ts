@@ -507,14 +507,8 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
       return false;
     }
 
-    return Boolean(
-      metadata.titleMain ||
-      authors.length ||
-      metadata.journalName ||
-      metadata.publisher ||
-      metadata.year ||
-      metadata.pageFirst,
-    );
+    // 앞에서 서지 식별 정보가 있는지 확인했고 저자 오염 검사도 통과했다.
+    return true;
   }
 
   // 서비스 워커는 30초만 쉬어도 내려가며 메모리를 잃는다. 수집한 논문 정보는

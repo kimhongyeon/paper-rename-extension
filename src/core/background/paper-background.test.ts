@@ -63,6 +63,19 @@ describe('논문 백그라운드의 서지와 다운로드 검증', () => {
     ).toBe(true);
   });
 
+  it('학술지·발행기관·첫 쪽 중 하나라도 있으면 서지로 인정하고 기관명이 섞인 저자 오염은 거른다', () => {
+    const background = createPaperBackground();
+    for (const metadata of [{ journalName: '고고학보' }, { publisher: '한국학회' }, { pageFirst: '12' }]) {
+      expect(background.hasContextMetadata({ capturedAt: 1, metadata })).toBe(true);
+    }
+    expect(
+      background.hasContextMetadata({
+        capturedAt: 1,
+        metadata: { titleMain: '논문', authors: ['한국박물관', '문화재연구원'] },
+      }),
+    ).toBe(false);
+  });
+
   it('다른 확장과 보고서의 다운로드, 확장이 직접 시작한 내보내기는 건너뛴다', () => {
     vi.stubGlobal('chrome', { runtime: { id: 'our-extension' } });
     const background = createPaperBackground();

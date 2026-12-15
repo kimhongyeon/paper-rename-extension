@@ -80,6 +80,9 @@ describe('scanSentence', () => {
     ]);
     expect(scanSentence('English style with et al. after the first author, then year', 'paper')?.locale).toBe('en');
     expect(scanSentence('저자, 연도', 'paper')?.locale).toBeNull();
+    expect(scan('대표 저자만, 연도')).toEqual(['authors:max=1', '", "', 'year']);
+    expect(scan('up to three authors, year')).toEqual(['authors:max=3', '", "', 'year']);
+    expect(scanSentence('한국어 양식으로 저자와 제목', 'paper')?.locale).toBe('ko');
   });
 
   it('쪽마다의 필드: 보고서의 유적 이름, 논문 쪽에서는 유적을 모른다', () => {

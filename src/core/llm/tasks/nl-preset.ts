@@ -132,7 +132,7 @@ export function presetFromOutput(value: NlPresetOutput, side: 'paper' | 'report'
   while (merged[merged.length - 1]?.kind === 'text') merged.pop();
   const kept = merged.slice(0, MAX_TOKENS);
   if (!kept.some((token) => token.kind === 'field')) return null;
-  const name = value.name.replace(CONTROL, '').trim().slice(0, PRESET_NAME_MAX_CHARS);
+  const name = value.name.replace(CONTROL_ALL, '').trim().slice(0, PRESET_NAME_MAX_CHARS);
   return { name, locale: value.locale === 'default' ? null : value.locale, tokens: kept };
 }
 

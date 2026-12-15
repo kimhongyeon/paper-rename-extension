@@ -12,7 +12,13 @@ it('RISS 검색 결과의 원문 다운로드는 상세 페이지의 서지로 �
   (window as unknown as { happyDOM: { setURL(url: string): void } }).happyDOM.setURL(
     'https://www.riss.kr/search/Search.do?query=archaeology',
   );
-  document.head.replaceChildren();
+  const listTitle = document.createElement('meta');
+  listTitle.name = 'citation_title';
+  listTitle.content = '한국 고고학 자료 안내';
+  const listAuthor = document.createElement('meta');
+  listAuthor.name = 'citation_author';
+  listAuthor.content = '안내 담당자';
+  document.head.replaceChildren(listTitle, listAuthor);
   const parsed = new DOMParser().parseFromString(
     `<div class="item"><a href="/search/detail/DetailView.do?control_no=A1">백제 문화의 연구</a>
      <span>김연구, 백제학보 2022 한국 고고학 연구 논문 자료입니다</span>
@@ -67,6 +73,7 @@ it('RISS 검색 결과의 원문 다운로드는 상세 페이지의 서지로 �
   expect(contexts.length).toBeGreaterThan(0);
   expect(contexts.every((message) => message.context?.metadata?.titleMain !== '백제 문화의 연구')).toBe(true);
   expect(contexts.at(-1)?.context?.metadata?.titleMain).toContain('신라');
+  expect(contexts.at(-1)?.context?.metadata).not.toMatchObject({ authors: ['안내 담당자'] });
 
   // 상세 페이지가 오류 화면처럼 서지 없이 응답하면 목록에서 읽은 서지만 유지한다.
   await vi.advanceTimersByTimeAsync(500);

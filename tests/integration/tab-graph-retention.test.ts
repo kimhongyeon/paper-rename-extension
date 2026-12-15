@@ -166,9 +166,20 @@ it('a viewer opened minutes ago keeps its lineage when a tab event wakes the wor
       tops: { '41': { url: '', hidden: true, at: now - 4 * 60 * 1000, firstSite: '', firstUrl: '' } },
     },
   };
-  const worker = start({ data, asyncStorage: true, tabs: [{ id: 41, windowId: 1, active: true }] });
+  // 압축한 타이머는 부하에 따라 실제 비동기 저장소보다 다운로드 제한 시간이 먼저 끝날 수 있다.
+  const worker = start({
+    data,
+    asyncStorage: true,
+    fastTimeouts: false,
+    tabs: [{ id: 41, windowId: 1, active: true }],
+  });
   updated(worker, 41, { status: 'complete' });
-  await wait(120);
+  await vi.waitFor(
+    () => {
+      assert.ok(worker.setCalls.some((keys: string[]) => keys.includes('paperRenameTabGraph')));
+    },
+    { timeout: 2000, interval: 20 },
+  );
   assert.equal(storedGraph(worker)?.parents['41']?.parent, 40);
   const results = (await worker.download({
     id: 9,

@@ -101,3 +101,12 @@ it('저장소 조회가 실패해도 진행 중 표시를 해제해 다음 시�
   expect(d.run).toHaveBeenCalledOnce();
   expect(d.show).toHaveBeenCalledOnce();
 });
+
+it('모델이 다른 오류를 반환하면 대기 작업이나 규칙 제안을 만들지 않는다', async () => {
+  const d = setup();
+  d.run.mockResolvedValueOnce({ ok: false, reason: 'invalid-output' });
+  await d.suggest(url, 7);
+  expect(d.defer).not.toHaveBeenCalled();
+  expect(d.session.set).not.toHaveBeenCalled();
+  expect(d.show).not.toHaveBeenCalled();
+});

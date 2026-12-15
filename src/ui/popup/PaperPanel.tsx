@@ -99,6 +99,7 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
   // 5.4: AI로 서지 추정(제목이나 저자가 빌 때). 모델을 쓸 수 없어도 단추를 숨기지 않고 이유를 보인다(11.6).
   const [llm, setLlm] = useState<LlmAvailability | null>(null);
   const [savingPdf, setSavingPdf] = useState(false);
+  const savingPdfRef = useRef(false);
   const [unlockPrompt, setUnlockPrompt] = useState<'estimate' | 'retry' | null>(null);
   const [accessError, setAccessError] = useState('');
   const [providerError, setProviderError] = useState<'auth-failed' | 'connection-failed' | 'empty-response' | null>(
@@ -552,11 +553,21 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
           variant="primary"
           disabled={savingPdf}
           onClick={async () => {
-            if (!info.pdfViewer) return;
+            if (!info.pdfViewer || savingPdfRef.current) return;
+            savingPdfRef.current = true;
+            const generation = infoGeneration.current;
             setSavingPdf(true);
-            const started = await api.saveViewerPdf(info.pdfViewer, preview).catch(() => false);
-            setSavingPdf(false);
-            showStatus(started ? t('popup.paper.pdfStarted') : t('common.saveFailed'));
+            let started = false;
+            try {
+              started = await api.saveViewerPdf(info.pdfViewer, preview);
+            } catch {
+              // 다운로드를 시작하지 못하면 기존 실패 안내를 보인다.
+            } finally {
+              savingPdfRef.current = false;
+              setSavingPdf(false);
+            }
+            if (generation === infoGeneration.current)
+              showStatus(started ? t('popup.paper.pdfStarted') : t('common.saveFailed'));
           }}
         >
           {t('popup.paper.savePdf')}

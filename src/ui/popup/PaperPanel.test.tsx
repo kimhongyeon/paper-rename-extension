@@ -291,7 +291,8 @@ describe('논문 내보내기', () => {
     expect(await screen.findByText('PDF 다운로드를 시작했습니다.')).toBeTruthy();
   });
 
-  it('PDF 다운로드가 예외로 실패해도 오류를 알리고 다시 받을 수 있다', async () => {
+  it('PDF 받기 클릭이 겹쳐도 다운로드를 한 번만 시작한다', async () => {
+    const pending = Promise.withResolvers<boolean>();
     const viewer = { id: 45, url: 'https://www.riss.kr/original.pdf' };
     const api = fakeApi({
       paperInfo: async () => ({
@@ -299,7 +300,55 @@ describe('논문 내보내기', () => {
         original: { ...NO_TITLE.original, titleMain: '백제 고고학 연구' },
         pdfViewer: viewer,
       }),
-      saveViewerPdf: vi.fn().mockRejectedValueOnce(new Error('download unavailable')).mockResolvedValue(true),
+      saveViewerPdf: vi.fn(() => pending.promise),
+    });
+    renderPaper(api);
+    const button = await screen.findByRole('button', { name: '이 이름으로 PDF 받기' });
+    act(() => {
+      fireEvent.click(button);
+      fireEvent.click(button);
+    });
+    expect(api.saveViewerPdf).toHaveBeenCalledOnce();
+    expect(button).toHaveProperty('disabled', true);
+    await act(async () => pending.resolve(true));
+    expect(await screen.findByText('PDF 다운로드를 시작했습니다.')).toBeTruthy();
+    expect(button).toHaveProperty('disabled', false);
+  });
+
+  it('PDF 다운로드 대기 중 탭이 바뀌면 이전 다운로드 결과를 새 논문에 알리지 않는다', async () => {
+    const pending = Promise.withResolvers<boolean>();
+    const viewer = { id: 45, url: 'https://www.riss.kr/original.pdf' };
+    const nextTab: ActiveTab = { id: 23, url: 'https://www.kci.go.kr/detail/second' };
+    const api = fakeApi({
+      paperInfo: async (tab) => ({
+        ...structuredClone(NO_TITLE),
+        pageUrl: tab.url!,
+        original: { ...NO_TITLE.original, titleMain: tab.id === TAB.id ? '이전 논문' : '현재 논문' },
+        ...(tab.id === TAB.id ? { pdfViewer: viewer } : {}),
+      }),
+      saveViewerPdf: vi.fn(() => pending.promise),
+    });
+    const props = { api, settings: DEFAULT_SETTINGS, onSettingsChange: vi.fn(), userPresets: [] };
+    const view = render(<PaperPanel {...props} tab={TAB} />);
+    await userEvent.click(await screen.findByRole('button', { name: '이 이름으로 PDF 받기' }));
+    view.rerender(<PaperPanel {...props} tab={nextTab} />);
+    await screen.findByDisplayValue('현재 논문');
+    await act(async () => pending.resolve(true));
+    expect(screen.queryByText('PDF 다운로드를 시작했습니다.')).toBeNull();
+  });
+
+  it.each(['sync', 'async'] as const)('PDF 다운로드가 %s 예외로 실패해도 알리고 다시 받을 수 있다', async (mode) => {
+    const viewer = { id: 45, url: 'https://www.riss.kr/original.pdf' };
+    const saveViewerPdf = vi.fn().mockResolvedValue(true);
+    if (mode === 'sync') saveViewerPdf.mockImplementationOnce(() => { throw new Error('download unavailable'); });
+    else saveViewerPdf.mockRejectedValueOnce(new Error('download unavailable'));
+    const api = fakeApi({
+      paperInfo: async () => ({
+        ...structuredClone(NO_TITLE),
+        original: { ...NO_TITLE.original, titleMain: '백제 고고학 연구' },
+        pdfViewer: viewer,
+      }),
+      saveViewerPdf,
     });
     renderPaper(api);
     const button = await screen.findByRole('button', { name: '이 이름으로 PDF 받기' });

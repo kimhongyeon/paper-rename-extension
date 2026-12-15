@@ -132,6 +132,13 @@ describe('폴더 정리: 이름 바꾸기(6.5)', () => {
     }
   });
 
+  it('스캔본 첫 쪽에서 읽은 서지임을 표시하고 적용 전에는 파일을 바꾸지 않는다', async () => {
+    const { fake } = setup({ files: ['scan.pdf'], decide: () => resolved('고고학 보고서', { via: 'ocr' }) });
+    await userEvent.click(await screen.findByRole('button', { name: 'PDF 찾고 분석하기' }));
+    expect(await within(row('scan.pdf')).findByText('AI 읽기(첫 쪽 그림)')).toBeTruthy();
+    expect(fake.list()).toEqual(['scan.pdf']);
+  });
+
   it('폴더 읽기에 실패하면 안내하고 다시 시작할 수 있다', async () => {
     const { fake } = setup({ files: ['read-failure.pdf'], decide: () => resolved('제목') });
     const entries = fake.root.entries.bind(fake.root);

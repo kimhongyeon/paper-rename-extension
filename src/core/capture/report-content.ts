@@ -127,6 +127,11 @@ export function startReportContent() {
     return Boolean(current);
   }
 
+  // 런타임이 없는 문서에서는 다운로드를 가로채지 않고 사이트의 원래 동작을 둔다.
+  if (!hasChromeApi(['runtime', 'onMessage', 'addListener'])) {
+    return;
+  }
+
   // 3.10: 통합 설정의 enabled.report(없으면 옛 키)를 본다(core/config/enabled-gate).
   function applyStoredSettings(items: Record<string, unknown> | undefined) {
     const enabled = enabledFrom(items, 'report') && !frameDisabled(items);

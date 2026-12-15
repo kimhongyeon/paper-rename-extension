@@ -281,6 +281,25 @@ describe('폴더 정리: 이름 바꾸기(6.5)', () => {
     expect(fake.list()).toEqual(['완료 제목.pdf']);
   });
 
+  it('두 번째 실행 기록을 만들지 못하면 첫 파일의 기록을 남기고 나머지 원본은 보존한다', async () => {
+    const { fake, journal, stored } = setup({
+      files: ['partial-a.pdf', 'partial-b.pdf'],
+      decide: (path) => resolved(path === 'partial-a.pdf' ? '첫 번째 논문' : '두 번째 논문'),
+    });
+    const begin = vi.mocked(journal.begin);
+    const original = begin.getMockImplementation()!;
+    begin.mockImplementationOnce(original).mockRejectedValueOnce(new Error('journal unavailable'));
+    await userEvent.click(await screen.findByRole('button', { name: 'PDF 찾고 분석하기' }));
+    await userEvent.click(await screen.findByRole('button', { name: '고른 2개 바꾸기' }));
+    expect(await screen.findByText('바꾼 기록을 남기지 못해 멈췄습니다.')).toBeTruthy();
+    expect(fake.list()).toEqual(['partial-b.pdf', '첫 번째 논문.pdf']);
+    expect(fake.read('partial-b.pdf')).toBe('partial-b.pdf');
+    expect([...stored.values()]).toMatchObject([{ from: 'partial-a.pdf', to: '첫 번째 논문.pdf', state: 'done' }]);
+    await userEvent.click(await screen.findByRole('button', { name: '이 실행 되돌리기' }));
+    await waitFor(() => expect(fake.list()).toEqual(['partial-a.pdf', 'partial-b.pdf']));
+    expect(fake.read('partial-a.pdf')).toBe('partial-a.pdf');
+  });
+
   it('줄마다 고치기·빼기: 고친 이름은 정리되고, 쓸 수 없는 이름은 알린다', async () => {
     const { fake } = setup({ files: ['a.pdf', 'b.pdf'], decide: (path) => resolved(`T ${path}`) });
     await userEvent.click(await screen.findByRole('button', { name: 'PDF 찾고 분석하기' }));

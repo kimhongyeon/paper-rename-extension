@@ -7,6 +7,7 @@ describe('한글·로마자 중복 저자 판정', () => {
     ['김민수', 'Min Su Kim', true],
     ['이차원', 'Lee ChaWon', true],
     ['김철수', 'John Smith', false],
+    ['김민수', 'Kim Jin Won', false],
     ['김철수', 'Kim', false],
     ['김', 'Kim Min', false],
     ['김민수', 'Kim 민수', false],

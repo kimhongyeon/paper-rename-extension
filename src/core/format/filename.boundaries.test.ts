@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { renderPaperFilename, renderReportFilename, sanitizeReportFilenameBase } from './filename';
+import {
+  renderPaperFilename,
+  renderReportFilename,
+  sanitizePaperFilenameBase,
+  sanitizeReportFilenameBase,
+} from './filename';
 import type { Template } from './template';
 
 const preset: Template = {
@@ -51,4 +56,17 @@ it('보고서 파일명 길이가 없거나 유효하지 않으면 기본 상한
   const title = '가'.repeat(250);
   expect(sanitizeReportFilenameBase(title).length).toBe(180);
   expect(sanitizeReportFilenameBase(title, -1).length).toBe(180);
+});
+
+it('논문 파일명 정리에 유효하지 않은 길이가 오면 기본 상한을 적용한다', () => {
+  const title = '가'.repeat(250);
+  expect(sanitizePaperFilenameBase(title, 0, 0)).toHaveLength(180);
+  expect(sanitizePaperFilenameBase(title, Number.NaN, 0)).toHaveLength(180);
+});
+
+it('보고서 제목이 금지 문자뿐이면 안전한 기본 파일명을 사용한다', () => {
+  const empty: Template = { ...preset, byType: { default: [] } };
+  expect(renderReportFilename({ reportTitle: '///', originalFilename: 'source.pdf' }, { preset: empty })).toBe(
+    '보고서.pdf',
+  );
 });

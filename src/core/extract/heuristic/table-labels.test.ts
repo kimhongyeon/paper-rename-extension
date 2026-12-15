@@ -87,4 +87,8 @@ it('학위사항에 기관이 없으면 발행기관에서 대학 이름만 가�
 
 it('시작 페이지 라벨에서 숫자만 추출한다', () => {
   assert.equal(applyFactsToMetadata(null, { 시작페이지: 'p.12' }).pageFirst, '12');
+  assert.equal(applyFactsToMetadata({ pageFirst: '3' }, { 시작페이지: 'p.12' }).pageFirst, '3');
+  assert.deepEqual(applyFactsToMetadata(null, { 끝페이지: 'p.19' }), { pageLast: '19' });
+  assert.deepEqual(applyFactsToMetadata(null, { 'End Page': 'p.19' }), { pageLast: '19' });
+  assert.deepEqual(applyFactsToMetadata(null, { 페이지: '12-19' }), { pageFirst: '12', pageLast: '19' });
 });

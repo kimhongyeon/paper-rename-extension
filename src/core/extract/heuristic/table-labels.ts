@@ -232,19 +232,28 @@ export function applyFactsToMetadata(
     '\ubc1c\uac04\ub144\uc6d4',
     'Published',
   ]);
-  const pages = valueByLabels(facts, ['\uc218\ub85d\uba74', '\ud398\uc774\uc9c0', '\ucabd\uc218', 'Pages', 'Page']);
-  const pageFirst = valueByLabels(facts, [
+  const firstPageLabels = [
     '\uc2dc\uc791\ud398\uc774\uc9c0',
     '\uc2dc\uc791 \ud398\uc774\uc9c0',
     'Start Page',
     'First Page',
+  ];
+  const lastPageLabels = ['\ub05d\ud398\uc774\uc9c0', '\ub05d \ud398\uc774\uc9c0', 'End Page', 'Last Page'];
+  // 일반 페이지 라벨의 부분 일치가 시작·끝 페이지를 범위로 잘못 해석하지 않게 한다.
+  const pageRangeFacts = Object.fromEntries(
+    Object.entries(facts || {}).filter(
+      ([label]) => !looksLikeFieldLabel(label, [...firstPageLabels, ...lastPageLabels]),
+    ),
+  );
+  const pages = valueByLabels(pageRangeFacts, [
+    '\uc218\ub85d\uba74',
+    '\ud398\uc774\uc9c0',
+    '\ucabd\uc218',
+    'Pages',
+    'Page',
   ]);
-  const pageLast = valueByLabels(facts, [
-    '\ub05d\ud398\uc774\uc9c0',
-    '\ub05d \ud398\uc774\uc9c0',
-    'End Page',
-    'Last Page',
-  ]);
+  const pageFirst = valueByLabels(facts, firstPageLabels);
+  const pageLast = valueByLabels(facts, lastPageLabels);
   const volumeIssue = valueByLabels(facts, ['\uad8c\ud638\uc0ac\ud56d', '\uad8c\ud638', 'Volume', 'Issue']);
   const volume = valueByLabels(facts, ['\uad8c', 'Volume', 'Vol']);
   const issue = valueByLabels(facts, ['\ud638', 'Issue', 'No']);

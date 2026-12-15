@@ -107,6 +107,21 @@ describe('store', () => {
     }
   });
 
+  it('기존 양식 목록을 읽지 못하면 저장 실패를 반환하고 기존 항목을 건드리지 않는다', async () => {
+    const saved = await saveUserPreset(sample('기존'));
+    if (!saved.ok) throw new Error('save failed');
+    const get = vi.spyOn(fakeBrowser.storage.sync, 'get').mockRejectedValueOnce(new Error('storage unavailable'));
+    try {
+      await expect(saveUserPreset({ ...saved.preset, name: '수정' })).resolves.toMatchObject({
+        ok: false,
+        reason: 'storage',
+      });
+    } finally {
+      get.mockRestore();
+    }
+    expect((await listUserPresets()).map((preset) => preset.name)).toEqual(['기존']);
+  });
+
   it('저장소 용량 초과를 알리고 고아 항목을 남기지 않는다', async () => {
     const set = vi.spyOn(fakeBrowser.storage.sync, 'set');
     set.mockImplementationOnce(async () => undefined); // 프리셋 항목은 써지고

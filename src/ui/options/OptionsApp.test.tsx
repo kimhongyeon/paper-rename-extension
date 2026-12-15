@@ -172,6 +172,18 @@ describe('양식 편집기', () => {
     expect((await screen.findByRole('alert')).textContent).toContain('이름(1~40자)');
   });
 
+  it('양식 목록을 읽지 못하면 저장 오류를 알리고 편집 중인 내용을 유지한다', async () => {
+    renderEditor();
+    await userEvent.click(await screen.findByRole('button', { name: '새 양식' }));
+    const name = screen.getByLabelText('이름') as HTMLInputElement;
+    await userEvent.clear(name);
+    await userEvent.type(name, '편집 중인 양식');
+    vi.spyOn(storage, 'getItem').mockRejectedValueOnce(new Error('storage unavailable'));
+    await userEvent.click(screen.getByRole('button', { name: '저장' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('저장하지 못했습니다');
+    expect(name.value).toBe('편집 중인 양식');
+  });
+
   it('목록에서 열어 본 양식과 활성 양식을 구분하고 확인한 뒤에만 바꾼다', async () => {
     const { onSettingsChange } = renderEditor();
     const list = within(screen.getByRole('navigation', { name: '양식 목록' }));

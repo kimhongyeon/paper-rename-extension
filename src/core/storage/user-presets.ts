@@ -59,12 +59,12 @@ export async function saveUserPreset(input: unknown): Promise<SaveResult> {
       : input,
   );
   if (!parsed) return { ok: false, reason: 'invalid' };
-  const ids = await readIndex();
-  const existing = parsed.id.startsWith('user:') && ids.includes(parsed.id);
-  const preset: Template = { ...parsed, id: existing ? parsed.id : newUserId() };
-  if (!existing && ids.length >= USER_PRESETS_MAX) return { ok: false, reason: 'limit' };
-  if (byteLength(preset) > USER_PRESET_MAX_BYTES) return { ok: false, reason: 'too-large' };
   try {
+    const ids = await readIndex();
+    const existing = parsed.id.startsWith('user:') && ids.includes(parsed.id);
+    const preset: Template = { ...parsed, id: existing ? parsed.id : newUserId() };
+    if (!existing && ids.length >= USER_PRESETS_MAX) return { ok: false, reason: 'limit' };
+    if (byteLength(preset) > USER_PRESET_MAX_BYTES) return { ok: false, reason: 'too-large' };
     await storage.setItem(presetKey(preset.id), preset);
     if (!existing) {
       try {

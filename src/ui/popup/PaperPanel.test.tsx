@@ -53,6 +53,21 @@ const renderPaper = (api: PopupApi) =>
   render(<PaperPanel api={api} tab={TAB} settings={DEFAULT_SETTINGS} onSettingsChange={vi.fn()} userPresets={[]} />);
 
 describe('논문 내보내기', () => {
+  it('화면에 보이는 다운로드 이름을 그대로 복사하고 성공을 알린다', async () => {
+    const api = fakeApi({
+      paperInfo: async () => ({
+        ...structuredClone(NO_TITLE),
+        original: { ...NO_TITLE.original, titleMain: '백제 고고학 연구' },
+      }),
+    });
+    renderPaper(api);
+    await waitFor(() => expect((screen.getByLabelText('제목') as HTMLInputElement).value).toBe('백제 고고학 연구'));
+    const output = screen.getByLabelText('다운로드 이름') as HTMLTextAreaElement;
+    const copyButton = within(output.closest('.output-field') as HTMLElement).getByRole('button', { name: '복사' });
+    await userEvent.click(copyButton);
+    expect(api.copyText).toHaveBeenCalledExactlyOnceWith(output.value);
+    expect(await screen.findByText('이름 복사함')).toBeTruthy();
+  });
   it('수정값 읽기가 실패하면 편집을 막고 다시 읽기에 성공한 뒤 원래 값을 보여 준다', async () => {
     const api = fakeApi({
       paperInfo: vi
@@ -603,6 +618,19 @@ describe('AI로 서지 추정(5.4)', () => {
     await userEvent.click(await screen.findByRole('button', { name: '내장 모델로 계속' }));
     expect(api.unlockVault).not.toHaveBeenCalled();
     expect(api.estimateBib).toHaveBeenCalledWith(TAB, 'builtin');
+  });
+
+  it('외부 AI 접근 대화상자를 닫으면 권한 요청과 분석을 하지 않는다', async () => {
+    const api = fakeApi({
+      llmStatus: async () => ({ available: false, missingOrigin: 'https://api.openai.com' }),
+    });
+    renderPaper(api);
+    await userEvent.click(await screen.findByRole('button', { name: 'AI로 서지 추정' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent(dialog, new Event('cancel', { cancelable: true }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(api.requestPermission).not.toHaveBeenCalled();
+    expect(api.estimateBib).not.toHaveBeenCalled();
   });
 
   it('외부 재시도에서 암호 오류 뒤 재입력하고 한 번만 전송한다', async () => {

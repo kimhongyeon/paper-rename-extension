@@ -53,6 +53,24 @@ const renderPaper = (api: PopupApi) =>
   render(<PaperPanel api={api} tab={TAB} settings={DEFAULT_SETTINGS} onSettingsChange={vi.fn()} userPresets={[]} />);
 
 describe('논문 내보내기', () => {
+  it('원래 제목이 없는 논문도 직접 입력한 제목을 저장한다', async () => {
+    const api = fakeApi({
+      paperInfo: async () => ({
+        ...structuredClone(NO_TITLE),
+        original: { authors: ['홍길동'], source: 'KCI' },
+      }),
+    });
+    renderPaper(api);
+    const title = (await screen.findByLabelText('제목')) as HTMLInputElement;
+    expect(title.value).toBe('');
+    await userEvent.type(title, '직접 입력한 제목');
+    await waitFor(() =>
+      expect(api.saveEdits).toHaveBeenLastCalledWith(expect.objectContaining({ pageUrl: TAB.url, title: undefined }), {
+        titleMain: '직접 입력한 제목',
+      }),
+    );
+  });
+
   it('BibTeX 파일 저장에 성공하면 파일 형식과 저장 완료를 알린다', async () => {
     const api = fakeApi();
     renderPaper(api);

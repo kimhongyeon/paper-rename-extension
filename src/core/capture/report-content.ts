@@ -63,7 +63,7 @@ interface EminwonPlan {
 type EminwonPlanResult = EminwonPlan | import('../sites/modules/eminwon-queue').PlanFailure;
 interface QueueWaiter {
   queueBatchId: unknown;
-  queueOrder: unknown;
+  queueOrder: string;
   timeoutId: number;
   done: (result: Record<string, unknown>) => void;
 }
@@ -538,12 +538,18 @@ export function startReportContent() {
     };
   }
 
-  function contextForQueueDownload(plan: EminwonPlan, targetIndex: number, position: number): ReportPageContext {
-    const context = Object.assign({}, plan.contexts[targetIndex]);
+  function contextForQueueDownload(
+    plan: EminwonPlan,
+    targetIndex: number,
+    position: number,
+  ): ReportPageContext & { queueOrder: string } {
+    const context: ReportPageContext & { queueOrder: string } = {
+      ...plan.contexts[targetIndex],
+      queueOrder: String(position + 1),
+    };
     // 순차 대기열은 두 개 이상의 첨부일 때만 시작한다.
     context.sequenceNumber = String(position + 1);
     context.queueBatchId = plan.queueBatchId;
-    context.queueOrder = String(position + 1);
     context.queueTargetIndex = String(targetIndex);
     context.capturedAt = Date.now();
     return context;
@@ -592,12 +598,12 @@ export function startReportContent() {
     }
     return (
       message.queueBatchId === eminwonQueueWaiter.queueBatchId &&
-      String(message.queueOrder || '') === String(eminwonQueueWaiter.queueOrder || '')
+      String(message.queueOrder || '') === eminwonQueueWaiter.queueOrder
     );
   }
 
   function waitForEminwonQueueDownloadStart(
-    context: ReportPageContext,
+    context: ReportPageContext & { queueOrder: string },
     done: (result: Record<string, unknown>) => void,
   ) {
     clearEminwonQueueWaiter();

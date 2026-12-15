@@ -204,7 +204,7 @@ it('e-minwon 대기열은 파일 정보와 다운로드 버튼이 갖춰질 때�
   expect(ask()).toMatchObject({ started: false, reason: 'queue-already-running' });
   const context = sent.mock.calls.map(([message]) => message.context).find((item) => item?.queueOrder === '1');
   expect(context).toBeTruthy();
-  const ack = (order: string) => {
+  const ack = (order: string | number) => {
     const callback = vi.fn();
     listener!(
       { type: 'arch-report-eminwon-queue-download-started', queueBatchId: context.queueBatchId, queueOrder: order },
@@ -234,7 +234,8 @@ it('e-minwon 대기열은 파일 정보와 다운로드 버튼이 갖춰질 때�
   unrelated.dispatchEvent(unrelatedClick);
   expect(unrelatedClick.defaultPrevented).toBe(false);
   expect(ack('wrong')).toEqual({ received: false });
-  expect(ack('1')).toEqual({ received: true });
+  // 다운로드 시작 알림의 순번이 숫자로 와도 같은 첨부로 인식한다.
+  expect(ack(1)).toEqual({ received: true });
   vi.advanceTimersByTime(1000);
   expect(sent.mock.calls.some(([message]) => message.context?.queueOrder === '2')).toBe(true);
   expect(ack('2')).toEqual({ received: true });

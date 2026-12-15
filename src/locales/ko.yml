@@ -29,7 +29,7 @@ common:
 popup:
   modelOffer:
     estimate: 다운로드 후 서지 추정
-    learn: 다운로드 후 사이트 학습
+    learn: 다운로드 후 추출 규칙 만들기
     waiting: 모델 준비 중
     resume: 팝업을 닫아도 다운로드가 끝나면 작업을 이어갑니다. 논문 탭은 열어 두세요.
     title: Chrome 내장 AI를 사용해 보세요
@@ -95,21 +95,21 @@ popup:
     englishLabel: 영어 인용문
     englishAuthors: 로마자 이름을 모르는 저자가 있어 영어 인용문을 만들 수 없습니다.
   learn:
-    title: 이 사이트 학습
-    learn: 이 사이트 학습
-    relearn: 다시 학습
-    learning: 학습하는 중…
-    forget: 학습한 규칙 지우기
+    title: 추출 규칙
+    learn: AI로 추출 규칙 만들기
+    relearn: 추출 규칙 다시 만들기
+    learning: 추출 규칙 만드는 중…
+    forget: 추출 규칙 삭제
     hint: 'AI가 제목과 저자 위치를 찾습니다. 저장하면 다음부터 AI 없이 읽습니다.'
-    learnedHint: '저장한 규칙으로 읽었습니다. 틀린 부분이 있으면 다시 학습하거나 규칙을 지우세요.'
-    allowFirst: 이 사이트를 학습하려면 먼저 사이트 탭에서 이 사이트를 허용해 주세요.
+    learnedHint: '저장한 추출 규칙을 사용했습니다.'
+    allowFirst: 먼저 사이트 탭에서 이 사이트를 허용하세요.
     previewTitle: 이 규칙으로 이 페이지에서 읽은 값
     previewHint: 값이 맞으면 저장하세요. 다른 논문 페이지에서도 같은 자리를 읽습니다.
-    save: 규칙 저장
+    save: 추출 규칙 저장
     cancel: 취소
-    saved: 이 사이트의 규칙을 저장했습니다.
-    forgotten: 학습한 규칙을 지웠습니다.
-    saveFailed: 규칙을 저장하지 못했습니다.
+    saved: 추출 규칙을 저장했습니다.
+    forgotten: 추출 규칙을 삭제했습니다.
+    saveFailed: 추출 규칙을 저장하지 못했습니다.
     noOutline: 이 페이지를 읽을 수 없습니다. 페이지를 새로 고친 뒤 다시 해 보세요.
     nothingFound: 제목이나 저자가 놓인 자리를 찾지 못했습니다. 논문 상세 페이지에서 해 보세요.
     stale: 페이지가 바뀌었습니다. 다시 해 보세요.
@@ -458,7 +458,7 @@ options:
     autoEnrichHint: '기본은 꺼져 있습니다(켜면 요금이 듭니다). 자동 실행은 시간당 외부 {external}회, 내장 {builtin}회까지만 합니다.'
     sendTitle: 외부 AI 모델로 보내는 것
     sendExtract: 'AI로 서지 추정: 페이지 글 앞부분({chars}자까지)과 주소'
-    sendLearn: '이 사이트 학습: 페이지의 요소 개요(태그·클래스·글자 앞부분)와 주소'
+    sendLearn: 'AI로 추출 규칙 만들기: 페이지의 요소 개요(태그·클래스·글자 앞부분)와 주소'
     sendPreset: '문장으로 만들기: 문장에서 양식을 읽지 못했을 때만 그 문장'
     sendLibrary: '폴더 정리·다운로드 후 자동 보정: 서지를 못 찾은 PDF의 앞 두 쪽 글(스캔본은 첫 쪽 그림). 주제 분류는 주제 폴더 경로, 폴더마다 PDF 이름 몇 개, 논문 제목·학술지·연도. 보내기 전에 그 화면에서도 알립니다'
     sendTest: '연결 시험: "ping"이라는 글자만'
@@ -512,12 +512,15 @@ options:
     notFound: 문장에서 양식에 넣을 항목(저자·연도·제목 등)을 찾지 못했습니다.
     opened: 초안을 열었습니다. 견본 미리보기를 확인한 뒤 저장하세요.
   learned:
-    title: 학습한 사이트
-    hint: 저장한 규칙이 AI 없이 빈칸을 채웁니다. 새 규칙은 논문 페이지의 팝업에서 추가하세요.
-    empty: 학습한 사이트가 없습니다.
-    edit: 고치기
-    delete: 지우기
-    editLabel: '{host}의 읽기 규칙(JSON: fields는 칸별 CSS 선택자, labels는 표 라벨 → 칸)'
+    title: 사이트 목록
+    hint: 논문 페이지의 팝업에서 AI로 추출 규칙을 만들면 다음부터 AI 없이 빈칸을 채웁니다.
+    custom: 사용자 지정 추출 규칙
+    builtin: 기본 추출 규칙
+    none: 추출 규칙 없음
+    inactive: 허용 안 됨
+    edit: 규칙 편집
+    delete: 규칙 삭제
+    editLabel: '{host}의 추출 규칙(JSON: fields는 칸별 CSS 선택자, labels는 표 라벨 → 칸)'
     save: 저장
     cancel: 취소
     saved: 규칙을 저장했습니다. 열려 있는 페이지는 새로 고치면 반영됩니다.

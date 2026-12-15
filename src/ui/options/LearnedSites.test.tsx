@@ -1,8 +1,8 @@
-// 5.5: 옵션의 "학습한 사이트". 규칙을 보이고, 고친 규칙은 저장 전에 검사하며(정규식·다른 칸은 받지 않는다), 지울 수 있다.
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+// 5.5: 옵션의 "사이트별 추출 규칙". 규칙을 보이고, 고친 규칙은 저장 전에 검사하며(정규식·다른 칸은 받지 않는다), 지울 수 있다.
+import { cleanup, fireEvent, render, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { LearnedSites, type LearnedEntry, type LearnedSitesApi } from './LearnedSites';
+import { SiteList, type LearnedEntry, type LearnedSitesApi } from './LearnedSites';
 
 afterEach(cleanup);
 
@@ -24,20 +24,20 @@ function fakeApi(entries: LearnedEntry[] = [ENTRY]) {
   } satisfies LearnedSitesApi;
 }
 
-describe('학습한 사이트(5.5)', () => {
+describe('사이트별 추출 규칙(5.5)', () => {
   it('목록을 보이고, 지우면 목록에서 빠진다', async () => {
     const api = fakeApi();
-    render(<LearnedSites api={api} />);
+    render(<SiteList api={api} sites={[]} renderAllowed={() => null} renderBuiltin={() => null} />);
     expect(await screen.findByText('journal.hanbit.example.org')).toBeTruthy();
-    await userEvent.click(screen.getByRole('button', { name: '지우기' }));
+    await userEvent.click(screen.getByRole('button', { name: '규칙 삭제' }));
     expect(api.save).toHaveBeenCalledWith('journal.hanbit.example.org', null);
-    expect(await screen.findByText('학습한 사이트가 없습니다.')).toBeTruthy();
+    await waitFor(() => expect(screen.queryByText(ENTRY.host)).toBeNull());
   });
 
   it('고친 규칙은 검사를 통과해야 저장한다', async () => {
     const api = fakeApi();
-    render(<LearnedSites api={api} />);
-    await userEvent.click(await screen.findByRole('button', { name: '고치기' }));
+    render(<SiteList api={api} sites={[]} renderAllowed={() => null} renderBuiltin={() => null} />);
+    await userEvent.click(await screen.findByRole('button', { name: '규칙 편집' }));
     const box = screen.getByRole('textbox');
     fireEvent.change(box, { target: { value: '{ nope' } });
     await userEvent.click(screen.getByRole('button', { name: '저장' }));
@@ -60,8 +60,8 @@ describe('학습한 사이트(5.5)', () => {
   it('규칙 저장이 실패하면 편집 내용을 유지하고 취소할 수 있다', async () => {
     const api = fakeApi();
     api.save.mockResolvedValueOnce(false);
-    render(<LearnedSites api={api} />);
-    await userEvent.click(await screen.findByRole('button', { name: '고치기' }));
+    render(<SiteList api={api} sites={[]} renderAllowed={() => null} renderBuiltin={() => null} />);
+    await userEvent.click(await screen.findByRole('button', { name: '규칙 편집' }));
     const box = screen.getByRole('textbox') as HTMLTextAreaElement;
     const draft = JSON.stringify({ fields: { title: [{ selector: 'h1.title' }] } });
     fireEvent.change(box, { target: { value: draft } });
@@ -77,10 +77,34 @@ describe('학습한 사이트(5.5)', () => {
   it('삭제가 실패하면 기존 목록을 유지한다', async () => {
     const api = fakeApi();
     api.save.mockResolvedValueOnce(false);
-    render(<LearnedSites api={api} />);
-    await userEvent.click(await screen.findByRole('button', { name: '지우기' }));
+    render(<SiteList api={api} sites={[]} renderAllowed={() => null} renderBuiltin={() => null} />);
+    await userEvent.click(await screen.findByRole('button', { name: '규칙 삭제' }));
     expect(await screen.findByText('저장하지 못했습니다.')).toBeTruthy();
     expect(screen.getByText('journal.hanbit.example.org')).toBeTruthy();
     expect(api.list).toHaveBeenCalledOnce();
   });
+});
+
+it('기본 사이트와 프록시, 직접 허용한 사이트에 규칙을 한 번씩 표시하고 삭제해도 허용은 유지한다', async () => {
+  const api = fakeApi([ENTRY, { ...ENTRY, host: 'www.kci.go.kr' }, { ...ENTRY, host: 'other.example.org' }]);
+  render(
+    <SiteList
+      api={api}
+      sites={[
+        { origin: 'https://*.example.org', kind: 'proxy' },
+        { origin: 'https://' + ENTRY.host, kind: 'site' },
+      ]}
+      renderAllowed={(site) => site.origin}
+      renderBuiltin={(site) => site.id}
+    />,
+  );
+  const row = (name: string) => screen.getByText(name).closest('li')!;
+  await screen.findByText('www.kci.go.kr');
+  expect(row('kci').textContent).toContain('www.kci.go.kr');
+  expect(row('https://*.example.org').textContent).toContain('other.example.org');
+  expect(screen.getAllByText('사용자 지정 추출 규칙')).toHaveLength(3);
+  const exact = row('https://' + ENTRY.host);
+  await userEvent.click(within(exact).getByRole('button', { name: '규칙 삭제' }));
+  expect(await within(exact).findByText('추출 규칙 없음')).toBeTruthy();
+  expect(api.save).toHaveBeenCalledWith(ENTRY.host, null);
 });

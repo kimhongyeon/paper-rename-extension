@@ -12,7 +12,8 @@ import {
 } from '../../core/sites/site-policy';
 import { proxyAllowHint, type ProxyAllowHint } from '../../core/sites/proxy-hint';
 import { builtinSite, disabledIds, DISABLED_SITES_KEY } from '../../core/sites/site-preferences';
-import { SITES, type SiteEntry } from '../../core/sites/registry';
+import { SiteList } from '../options/LearnedSites';
+import { type SiteEntry } from '../../core/sites/registry';
 import { Switch } from './parts';
 import { Button } from '../components/Button';
 import { t } from '../i18n';
@@ -148,6 +149,26 @@ export function SitePanel({
     />
   );
 
+  const allowedRow = (site: AllowedSite) => {
+    const ok = granted.get(site.origin) === true;
+    return (
+      <div className="flex items-center gap-2">
+        <span className="min-w-0 flex-1 truncate text-text">{site.origin.replace(/^https:\/\//, '')}</span>
+        <span className={`text-xs ${ok ? 'text-text-muted' : 'text-danger'}`}>
+          {kindLabel(site.kind)}
+          {ok ? '' : t('popup.site.needsDevice')}
+        </span>
+        {ok ? null : (
+          <Button size="sm" onClick={() => requestAllow(site.origin, site.kind)}>
+            {t('popup.site.allow')}
+          </Button>
+        )}
+        <Button size="sm" variant="ghost" onClick={() => void removeSite(site)}>
+          {t('popup.site.remove')}
+        </Button>
+      </div>
+    );
+  };
   return (
     <div className="flex flex-col gap-4 text-sm" aria-live="polite">
       {siteError && (
@@ -158,11 +179,7 @@ export function SitePanel({
       {mode === 'options' ? (
         <>
           <AddSiteForm onAllow={requestAllow} />
-          <details>
-            <summary className="cursor-pointer font-medium">{t('popup.site.defaults')}</summary>
-            <p className="my-2 text-xs text-text-muted">{t('popup.site.registered')}</p>
-            <div className="flex flex-col gap-3">{SITES.filter((site) => site.pages !== false).map(siteSwitch)}</div>
-          </details>
+          <SiteList sites={sites} renderAllowed={allowedRow} renderBuiltin={siteSwitch} />
         </>
       ) : (
         <section className="flex flex-col gap-2">
@@ -245,35 +262,20 @@ export function SitePanel({
         </section>
       )}
 
-      <section className="flex flex-col gap-2">
-        <h3 className="font-medium text-text">{t('popup.site.allowedList')}</h3>
-        {sites.length ? (
-          <ul className="flex flex-col gap-1.5">
-            {sites.map((site) => {
-              const ok = granted.get(site.origin) === true;
-              return (
-                <li key={site.origin} className="flex items-center gap-2">
-                  <span className="min-w-0 flex-1 truncate text-text">{site.origin.replace(/^https:\/\//, '')}</span>
-                  <span className={`text-xs ${ok ? 'text-text-muted' : 'text-danger'}`}>
-                    {kindLabel(site.kind)}
-                    {ok ? '' : t('popup.site.needsDevice')}
-                  </span>
-                  {ok ? null : (
-                    <Button size="sm" onClick={() => requestAllow(site.origin, site.kind)}>
-                      {t('popup.site.allow')}
-                    </Button>
-                  )}
-                  <Button size="sm" variant="ghost" onClick={() => void removeSite(site)}>
-                    {t('popup.site.remove')}
-                  </Button>
-                </li>
-              );
-            })}
-          </ul>
-        ) : (
-          <p className="text-text-muted">{t('popup.site.none')}</p>
-        )}
-      </section>
+      {mode === 'popup' && (
+        <section className="flex flex-col gap-2">
+          <h3 className="font-medium text-text">{t('popup.site.allowedList')}</h3>
+          {sites.length ? (
+            <ul className="flex flex-col gap-1.5">
+              {sites.map((site) => {
+                return <li key={site.origin}>{allowedRow(site)}</li>;
+              })}
+            </ul>
+          ) : (
+            <p className="text-text-muted">{t('popup.site.none')}</p>
+          )}
+        </section>
+      )}
     </div>
   );
 }

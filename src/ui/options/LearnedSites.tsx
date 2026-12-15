@@ -1,6 +1,6 @@
-// 옵션의 "학습한 사이트"(PLAN.md 11.6의 2, 5.5): 팝업에서 학습시킨 사이트의 읽기 규칙을 보고, 고치고, 지운다.
-// 고친 규칙은 저장 전에 화면에서 한 번, 백그라운드에서 다시 한 번 검사한다(core/sites/user-adapter). 새 사이트는 여기서
-// 만들지 않는다(팝업에서 그 사이트 페이지를 보며 학습한다).
+import type { ReactNode } from 'react';
+import { hostMatchesDomain, SITES, siteForHost, type SiteEntry } from '../../core/sites/registry';
+import { parseAllowedOrigin, type AllowedSite } from '../../core/sites/site-policy';
 import { useEffect, useId, useState } from 'react';
 import { browser } from 'wxt/browser';
 import { PAPER_MESSAGES } from '../../core/messaging/messages';
@@ -113,7 +113,14 @@ function Editor({
   );
 }
 
-export function LearnedSites({ api = browserLearnedSitesApi }: { api?: LearnedSitesApi }) {
+interface SiteListProps {
+  api?: LearnedSitesApi;
+  sites: AllowedSite[];
+  renderAllowed: (site: AllowedSite) => ReactNode;
+  renderBuiltin: (site: SiteEntry) => ReactNode;
+}
+
+export function SiteList({ api = browserLearnedSitesApi, sites, renderAllowed, renderBuiltin }: SiteListProps) {
   const [entries, setEntries] = useState<LearnedEntry[] | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const [status, showStatus] = useStatus();
@@ -133,39 +140,73 @@ export function LearnedSites({ api = browserLearnedSitesApi }: { api?: LearnedSi
     }
   };
 
+  // 권한은 출처별, 규칙은 호스트별로 저장된다. 정확한 주소를 와일드카드보다 우선한다.
+  const origins = sites.map((site) => ({ site, parsed: parseAllowedOrigin(site.origin) }));
+  const rows = new Map<string, LearnedEntry[]>();
+  for (const site of sites) rows.set(site.origin, []);
+  const defaults = SITES.filter((site) => site.pages !== false);
+  for (const site of defaults) rows.set(site.id, []);
+  for (const entry of entries ?? []) {
+    const match =
+      origins.find(({ parsed }) => parsed && !parsed.wildcard && parsed.host === entry.host) ??
+      origins.find(({ parsed }) => parsed?.wildcard && hostMatchesDomain(entry.host, parsed.host));
+    const builtin = siteForHost(entry.host);
+    const key = match?.site.origin ?? (builtin && builtin.pages !== false ? builtin.id : entry.host);
+    if (!rows.has(key)) rows.set(key, []);
+    rows.get(key)!.push(entry);
+  }
   return (
     <section className="flex flex-col gap-2">
       <h2 className="text-sm font-semibold text-text">{t('options.learned.title')}</h2>
       <p className="text-xs text-text-muted">{t('options.learned.hint')}</p>
-      {entries && !entries.length ? <p className="text-xs text-text-muted">{t('options.learned.empty')}</p> : null}
-      <ul className="flex flex-col gap-2">
-        {(entries ?? []).map((entry) => (
-          <li key={entry.host} className="flex flex-col gap-1 rounded-md border border-border p-2">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-sm font-medium text-text">{entry.host}</span>
-              <span className="text-xs text-text-muted">
-                {[...Object.keys(entry.fields ?? {}), ...Object.values(entry.labels ?? {})].join(', ')}
-              </span>
-              <span className="ml-auto flex gap-1.5">
-                <Button size="sm" onClick={() => setEditing(entry.host)}>
-                  {t('options.learned.edit')}
-                </Button>
-                <Button size="sm" onClick={() => void save(entry.host, null)}>
-                  {t('options.learned.delete')}
-                </Button>
-              </span>
-            </div>
-            {editing === entry.host ? (
-              <Editor
-                entry={entry}
-                onSave={(adapter) => void save(entry.host, adapter)}
-                onCancel={() => setEditing(null)}
-              />
-            ) : null}
-          </li>
-        ))}
-      </ul>
       {status}
+      <ul className="divide-y divide-border">
+        {Array.from(rows, ([key, rules]) => {
+          const allowed = sites.find((site) => site.origin === key);
+          const builtin = defaults.find((site) => site.id === key);
+          return (
+            <li key={key} className="flex flex-col gap-1 py-3">
+              {allowed ? (
+                renderAllowed(allowed)
+              ) : builtin ? (
+                renderBuiltin(builtin)
+              ) : (
+                <span className="text-xs text-text-muted">{t('options.learned.inactive')}</span>
+              )}
+              {entries && !rules.length && (
+                <span className="text-xs text-text-muted">
+                  {t(builtin ? 'options.learned.builtin' : 'options.learned.none')}
+                </span>
+              )}
+              {rules.map((entry) => (
+                <div key={entry.host} className="flex flex-col gap-2">
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <strong>{t('options.learned.custom')}</strong>
+                    {allowed?.origin !== 'https://' + entry.host && (
+                      <span className="break-all text-text-muted">{entry.host}</span>
+                    )}
+                    <span className="ml-auto flex gap-1">
+                      <Button size="sm" onClick={() => setEditing(entry.host)}>
+                        {t('options.learned.edit')}
+                      </Button>
+                      <Button size="sm" variant="ghost" onClick={() => void save(entry.host, null)}>
+                        {t('options.learned.delete')}
+                      </Button>
+                    </span>
+                  </div>
+                  {editing === entry.host && (
+                    <Editor
+                      entry={entry}
+                      onSave={(adapter) => void save(entry.host, adapter)}
+                      onCancel={() => setEditing(null)}
+                    />
+                  )}
+                </div>
+              ))}
+            </li>
+          );
+        })}
+      </ul>
     </section>
   );
 }

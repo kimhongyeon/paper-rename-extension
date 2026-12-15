@@ -384,7 +384,7 @@ async function main() {
     await clickOption('사이트');
     await sleep(300);
     check(
-      (await optionText()).includes('사이트 허용하기') && (await optionText()).includes('허용한 사이트'),
+      (await optionText()).includes('사이트 허용하기') && (await optionText()).includes('사이트 목록'),
       '사이트 탭',
     );
     await setTheme('light');

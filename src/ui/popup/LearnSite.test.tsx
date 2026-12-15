@@ -1,4 +1,4 @@
-// 5.5(PLAN.md 11.6의 2): 팝업의 "이 사이트 학습". 등록·허용 사이트에서만, 이 페이지에서 읽은 값을 보이고 사용자가 저장해야 쓴다.
+// 5.5(PLAN.md 11.6의 2): 팝업의 "AI로 추출 규칙 만들기". 등록·허용 사이트에서만, 이 페이지에서 읽은 값을 보이고 사용자가 저장해야 쓴다.
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -53,60 +53,58 @@ function fakeApi(overrides: Partial<PopupApi> = {}) {
 const renderPaper = (api: PopupApi) =>
   render(<PaperPanel api={api} tab={TAB} settings={DEFAULT_SETTINGS} onSettingsChange={vi.fn()} userPresets={[]} />);
 
-describe('이 사이트 학습(5.5)', () => {
+describe('AI로 추출 규칙 만들기(5.5)', () => {
   it('학습하면 이 페이지에서 읽은 값을 보이고, 저장하면 규칙을 저장하고 페이지 정보를 다시 읽는다', async () => {
     const api = fakeApi();
     renderPaper(api);
-    await userEvent.click(await screen.findByRole('button', { name: '이 사이트 학습' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'AI로 추출 규칙 만들기' }));
     expect(await screen.findByText('이 규칙으로 이 페이지에서 읽은 값')).toBeTruthy();
     expect(screen.getByText('고려 시대 사찰 기와의 편년 연구')).toBeTruthy();
     expect(screen.getByText('한빛사학')).toBeTruthy();
     expect(api.saveLearned).not.toHaveBeenCalled();
-    await userEvent.click(screen.getByRole('button', { name: '규칙 저장' }));
+    await userEvent.click(screen.getByRole('button', { name: '추출 규칙 저장' }));
     expect(api.saveLearned).toHaveBeenCalledWith(TAB, ADAPTER);
-    expect(await screen.findByText('이 사이트의 규칙을 저장했습니다.')).toBeTruthy();
+    expect(await screen.findByText('추출 규칙을 저장했습니다.')).toBeTruthy();
     await waitFor(() => expect(api.paperInfo).toHaveBeenCalledTimes(2));
-    expect(screen.getByRole('button', { name: '다시 학습' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: '추출 규칙 다시 만들기' })).toBeTruthy();
   });
 
   it('취소하면 저장하지 않는다', async () => {
     const api = fakeApi();
     renderPaper(api);
-    await userEvent.click(await screen.findByRole('button', { name: '이 사이트 학습' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'AI로 추출 규칙 만들기' }));
     await userEvent.click(await screen.findByRole('button', { name: '취소' }));
     expect(api.saveLearned).not.toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: '이 사이트 학습' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'AI로 추출 규칙 만들기' })).toBeTruthy();
   });
 
   it('허용하지 않은 사이트는 먼저 허용하라고 안내하고 모델을 부르지 않는다', async () => {
     const api = fakeApi({ learnState: vi.fn(async () => ({ access: 'not-allowed' as const, learned: false })) });
     renderPaper(api);
-    expect(
-      await screen.findByText('이 사이트를 학습하려면 먼저 사이트 탭에서 이 사이트를 허용해 주세요.'),
-    ).toBeTruthy();
-    expect(screen.queryByRole('button', { name: '이 사이트 학습' })).toBeNull();
+    expect(await screen.findByText('먼저 사이트 탭에서 이 사이트를 허용하세요.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'AI로 추출 규칙 만들기' })).toBeNull();
     expect(api.learnSite).not.toHaveBeenCalled();
   });
 
   it('학습한 사이트는 규칙을 지울 수 있다', async () => {
     const api = fakeApi({ learnState: vi.fn(async () => ({ access: 'learnable' as const, learned: true })) });
     renderPaper(api);
-    await userEvent.click(await screen.findByRole('button', { name: '학습한 규칙 지우기' }));
+    await userEvent.click(await screen.findByRole('button', { name: '추출 규칙 삭제' }));
     expect(api.saveLearned).toHaveBeenCalledWith(TAB, null);
-    expect(await screen.findByText('학습한 규칙을 지웠습니다.')).toBeTruthy();
+    expect(await screen.findByText('추출 규칙을 삭제했습니다.')).toBeTruthy();
   });
 
   it('규칙 저장에 실패하면 미리보기를 보존하고 다시 저장할 수 있다', async () => {
     const saveLearned = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
     const api = fakeApi({ saveLearned });
     renderPaper(api);
-    await userEvent.click(await screen.findByRole('button', { name: '이 사이트 학습' }));
-    await userEvent.click(await screen.findByRole('button', { name: '규칙 저장' }));
-    expect(await screen.findByText('규칙을 저장하지 못했습니다.')).toBeTruthy();
+    await userEvent.click(await screen.findByRole('button', { name: 'AI로 추출 규칙 만들기' }));
+    await userEvent.click(await screen.findByRole('button', { name: '추출 규칙 저장' }));
+    expect(await screen.findByText('추출 규칙을 저장하지 못했습니다.')).toBeTruthy();
     expect(screen.getByText('고려 시대 사찰 기와의 편년 연구')).toBeTruthy();
     expect(api.paperInfo).toHaveBeenCalledTimes(1);
-    await userEvent.click(screen.getByRole('button', { name: '규칙 저장' }));
-    expect(await screen.findByText('이 사이트의 규칙을 저장했습니다.')).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: '추출 규칙 저장' }));
+    expect(await screen.findByText('추출 규칙을 저장했습니다.')).toBeTruthy();
     expect(saveLearned).toHaveBeenCalledTimes(2);
   });
 
@@ -116,9 +114,9 @@ describe('이 사이트 학습(5.5)', () => {
       saveLearned: vi.fn(async () => false),
     });
     renderPaper(api);
-    await userEvent.click(await screen.findByRole('button', { name: '학습한 규칙 지우기' }));
-    expect(await screen.findByText('규칙을 저장하지 못했습니다.')).toBeTruthy();
-    expect(screen.getByRole('button', { name: '학습한 규칙 지우기' })).toBeTruthy();
+    await userEvent.click(await screen.findByRole('button', { name: '추출 규칙 삭제' }));
+    expect(await screen.findByText('추출 규칙을 저장하지 못했습니다.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: '추출 규칙 삭제' })).toBeTruthy();
     expect(api.paperInfo).toHaveBeenCalledTimes(1);
   });
 
@@ -129,7 +127,7 @@ describe('이 사이트 학습(5.5)', () => {
   ] as const)('학습 실패 이유가 %s이면 해당 안내를 표시한다', async (reason, message) => {
     const api = fakeApi({ learnSite: vi.fn(async () => ({ ok: false as const, reason })) });
     renderPaper(api);
-    await userEvent.click(await screen.findByRole('button', { name: '이 사이트 학습' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'AI로 추출 규칙 만들기' }));
     expect(await screen.findByText(message)).toBeTruthy();
     expect(api.saveLearned).not.toHaveBeenCalled();
   });
@@ -137,7 +135,7 @@ describe('이 사이트 학습(5.5)', () => {
   it('모델 실행 실패는 공통 안내로 표시한다', async () => {
     const api = fakeApi({ learnSite: vi.fn(async () => ({ ok: false as const, reason: 'error' as const })) });
     renderPaper(api);
-    await userEvent.click(await screen.findByRole('button', { name: '이 사이트 학습' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'AI로 추출 규칙 만들기' }));
     expect(await screen.findByText(t('llm.reason.error'))).toBeTruthy();
   });
 
@@ -160,7 +158,7 @@ describe('이 사이트 학습(5.5)', () => {
     const api = fakeApi();
     const onChanged = vi.fn();
     render(<LearnSite api={api} tab={TAB} missing onChanged={onChanged} showStatus={vi.fn()} />);
-    await screen.findByRole('button', { name: '이 사이트 학습' });
+    await screen.findByRole('button', { name: 'AI로 추출 규칙 만들기' });
     await browser.storage.session.set({
       [key]: {
         url: TAB.url,
@@ -170,7 +168,7 @@ describe('이 사이트 학습(5.5)', () => {
     });
     expect(await screen.findByText('돌아온 제목')).toBeTruthy();
     expect(api.saveLearned).not.toHaveBeenCalled();
-    await userEvent.click(screen.getByRole('button', { name: '규칙 저장' }));
+    await userEvent.click(screen.getByRole('button', { name: '추출 규칙 저장' }));
     expect(api.saveLearned).toHaveBeenCalledWith(TAB, ADAPTER);
     expect(onChanged).toHaveBeenCalledOnce();
     await waitFor(async () => expect((await browser.storage.session.get(key))[key]).toBeUndefined());
@@ -179,7 +177,7 @@ describe('이 사이트 학습(5.5)', () => {
   it('찾지 못하면 이유를 보이고, 모델을 쓸 수 없으면 단추는 비활성이고 이유를 보인다', async () => {
     const api = fakeApi({ learnSite: vi.fn(async () => ({ ok: false as const, reason: 'nothing-found' as const })) });
     renderPaper(api);
-    await userEvent.click(await screen.findByRole('button', { name: '이 사이트 학습' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'AI로 추출 규칙 만들기' }));
     expect(
       await screen.findByText('제목이나 저자가 놓인 자리를 찾지 못했습니다. 논문 상세 페이지에서 해 보세요.'),
     ).toBeTruthy();
@@ -187,7 +185,7 @@ describe('이 사이트 학습(5.5)', () => {
     const off = fakeApi({ llmStatus: vi.fn(async () => ({ available: false, reason: 'needs-download' as const })) });
     renderPaper(off);
     await waitFor(() =>
-      expect((screen.getByRole('button', { name: '이 사이트 학습' }) as HTMLButtonElement).disabled).toBe(true),
+      expect((screen.getByRole('button', { name: 'AI로 추출 규칙 만들기' }) as HTMLButtonElement).disabled).toBe(true),
     );
   });
 });

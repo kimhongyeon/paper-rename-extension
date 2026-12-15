@@ -24,7 +24,7 @@ common:
 popup:
   modelOffer:
     estimate: Estimate after download
-    learn: Learn after download
+    learn: Create extraction rules after download
     waiting: Waiting for model
     resume: Work resumes after download, even if you close this popup. Keep the paper tab open.
     title: Try Chrome’s built-in AI
@@ -90,20 +90,20 @@ popup:
     englishLabel: English citation
     englishAuthors: Can't make an English citation because some authors have no romanized name on the page.
   learn:
-    title: Learn this site
-    learn: Learn this site
-    relearn: Learn again
-    learning: Learning…
-    forget: Forget learned rules
+    title: Extraction rules
+    learn: Create extraction rules with AI
+    relearn: Recreate extraction rules
+    learning: Creating extraction rules…
+    forget: Delete extraction rules
     hint: 'AI locates the title and authors. Save the rule to read future pages without AI.'
-    learnedHint: 'Using a saved rule. If the details are wrong, retrain or delete it.'
-    allowFirst: To learn this site, first allow it on the Site tab.
+    learnedHint: 'Using saved extraction rules.'
+    allowFirst: Allow this site on the Site tab first.
     previewTitle: Values these rules read on this page
     previewHint: Save if the values are right. The same places are read on other paper pages.
     save: Save rules
     cancel: Cancel
     saved: Saved the rules for this site.
-    forgotten: Forgot the learned rules.
+    forgotten: Deleted extraction rules.
     saveFailed: Could not save the rules.
     noOutline: This page can't be read. Reload the page and try again.
     nothingFound: Couldn't find where the title or authors are. Try on a paper detail page.
@@ -450,7 +450,7 @@ options:
     autoEnrichHint: 'Off by default (it costs money when on). Automatic runs are limited to {external} external and {builtin} built-in runs per hour.'
     sendTitle: What is sent to the external AI model
     sendExtract: 'Estimate with AI: the start of the page text (up to {chars} characters) and the address'
-    sendLearn: 'Learn this site: an outline of the page elements (tags, classes, text starts) and the address'
+    sendLearn: 'Create extraction rules with AI: an outline of the page elements (tags, classes, text starts) and the address'
     sendPreset: "Make from a sentence: the sentence, only when it couldn't be read without AI"
     sendLibrary: "Folder cleanup and fixing after download: for PDFs whose citation wasn't found, the text of the first two pages (for scans, an image of the first page). Topic sorting sends the topic folder paths, a few PDF names per folder, and each paper's title, journal and year. Those screens also tell you before sending"
     sendTest: 'Connection test: only the word "ping"'
@@ -504,12 +504,15 @@ options:
     notFound: Couldn't find any fields (author, year, title …) in the sentence.
     opened: Opened a draft. Check the sample preview, then save.
   learned:
-    title: Learned sites
+    title: Site list
     hint: Saved rules fill gaps without AI. Add rules from the popup on a paper page.
-    empty: No learned sites.
-    edit: Edit
-    delete: Delete
-    editLabel: 'Reading rules for {host} (JSON: fields are CSS selectors per field, labels map table labels to fields)'
+    custom: Custom extraction rules
+    builtin: Default extraction rules
+    none: No extraction rules
+    inactive: Not allowed
+    edit: Edit rules
+    delete: Delete rules
+    editLabel: 'Extraction rules for {host} (JSON: fields are CSS selectors per field, labels map table labels to fields)'
     save: Save
     cancel: Cancel
     saved: Saved the rules. Reload open pages to use them.

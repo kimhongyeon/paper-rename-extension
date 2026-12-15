@@ -7,13 +7,17 @@ import { DEFAULT_SETTINGS, readSettings, type Settings } from '../../core/config
 import * as migration from '../../core/config/migrate-legacy';
 import type { Template } from '../../core/format/template';
 import type { ActiveTab, PaperInfo, PopupApi } from './api';
-import { App, ensureSettings } from './App';
+import { App, ensureSettings, resetPopupScroll } from './App';
 import { PaperPanel } from './PaperPanel';
 import { ReportPanel } from './ReportPanel';
 import * as sitePanel from './SitePanel';
 import { fieldValueFromText, filenameByteLimit, presetSide, resolvePreset, type ReportMeta } from './format';
 
 afterEach(cleanup);
+
+it('닫힌 팝업의 스크롤 초기화 요청은 안전하게 무시한다', () => {
+  expect(() => resetPopupScroll(null)).not.toThrow();
+});
 
 const TAB: ActiveTab = { id: 22, url: 'https://www.riss.kr/search/detail/DetailView.do?control_no=A1' };
 

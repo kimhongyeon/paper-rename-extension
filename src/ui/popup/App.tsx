@@ -20,6 +20,11 @@ import { t } from '../i18n';
 
 type PanelId = 'paper' | 'report' | 'site';
 
+/** 닫히는 중인 팝업에는 스크롤할 요소가 없을 수 있다. */
+export function resetPopupScroll(viewport: HTMLElement | null): void {
+  if (viewport) viewport.scrollTop = 0;
+}
+
 /** 통합 설정이 있는지 확인하고, 없으면 옛 키에서 만든다. */
 export async function ensureSettings(): Promise<void> {
   if (parseSettings(await storage.getItem(SETTINGS_KEY))) return;
@@ -145,7 +150,7 @@ export function App({ api }: { api: PopupApi }) {
           api={api}
           tab={tab}
           onTabChange={() => {
-            if (viewport.current) viewport.current.scrollTop = 0;
+            resetPopupScroll(viewport.current);
           }}
         />
       ) : (

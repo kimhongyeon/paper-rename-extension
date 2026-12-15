@@ -54,6 +54,15 @@ const renderPaper = (api: PopupApi) =>
   render(<PaperPanel api={api} tab={TAB} settings={DEFAULT_SETTINGS} onSettingsChange={vi.fn()} userPresets={[]} />);
 
 describe('AI로 추출 규칙 만들기(5.5)', () => {
+  it('탭 주소와 번호가 없는 경우 규칙 생성이나 모델 호출을 제공하지 않는다', async () => {
+    const api = fakeApi({ learnState: vi.fn(async () => ({ access: 'unsupported' as const, learned: false })) });
+    render(<LearnSite api={api} tab={{}} missing onChanged={vi.fn()} showStatus={vi.fn()} />);
+    await waitFor(() => expect(api.learnState).toHaveBeenCalledWith({}));
+    expect(screen.queryByRole('button', { name: 'AI로 추출 규칙 만들기' })).toBeNull();
+    expect(api.llmStatus).not.toHaveBeenCalled();
+    expect(api.learnSite).not.toHaveBeenCalled();
+  });
+
   it('저장된 규칙을 읽지 못하면 생성과 저장을 막고 다시 읽은 뒤 기존 규칙을 표시한다', async () => {
     const learnState = vi
       .fn()
@@ -339,6 +348,35 @@ it('이미 저장된 규칙이 있으면 늦게 도착한 자동 제안을 무�
     ).toBeUndefined(),
   );
   expect(screen.queryByRole('dialog')).toBeNull();
+  expect(api.saveLearned).not.toHaveBeenCalled();
+});
+
+it('자동 제안의 늦은 모델 상태는 전환한 탭의 사용 불가 상태를 덮지 않는다', async () => {
+  const pending = Promise.withResolvers<Awaited<ReturnType<PopupApi['llmStatus']>>>();
+  const llmStatus = vi
+    .fn()
+    .mockResolvedValueOnce({ available: true })
+    .mockReturnValueOnce(pending.promise)
+    .mockResolvedValue({ available: false, reason: 'not-configured' });
+  const api = fakeApi({ llmStatus });
+  const props = { api, missing: true, onChanged: vi.fn(), showStatus: vi.fn() };
+  const view = render(<LearnSite {...props} tab={TAB} />);
+  await screen.findByRole('button', { name: 'AI로 추출 규칙 만들기' });
+  await browser.storage.session.set({
+    ['builtinResult:learn:' + TAB.id]: {
+      url: TAB.url,
+      at: Date.now(),
+      result: { automatic: true, ok: true, adapter: ADAPTER, preview: { title: '이전 탭의 제안' } },
+    },
+  });
+  await screen.findByRole('dialog');
+  await waitFor(() => expect(llmStatus).toHaveBeenCalledTimes(2));
+  view.rerender(<LearnSite {...props} tab={{ id: 23, url: 'https://example.org/new' }} />);
+  const button = await screen.findByRole('button', { name: 'AI로 추출 규칙 만들기' });
+  await waitFor(() => expect(button).toHaveProperty('disabled', true));
+  await act(async () => pending.resolve({ available: true }));
+  expect(button).toHaveProperty('disabled', true);
+  expect(screen.queryByText('이전 탭의 제안')).toBeNull();
   expect(api.saveLearned).not.toHaveBeenCalled();
 });
 

@@ -1,6 +1,6 @@
 // 6.9(PLAN.md 12.5): 옵션 "폴더 정리" 탭의 다운로드 후 자동 보정. 켤 수 있는 조건(저장 폴더 = 고른 폴더), 켜기·끄기,
 // 전송 알림(Crossref·모델), 권한 안내, 최근 결과, 영어 화면.
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { FolderHandle, StoredFolder } from '../../core/library/folder-store';
@@ -136,6 +136,52 @@ describe('다운로드 후 자동 보정(6.9)', () => {
     expect(lines[1]).toContain('b.pdf — 지은 이름이 지금 이름과 같아 그대로 둠');
     expect(lines[2]).toContain('a.pdf — 바꿈 → Shell.pdf');
     expect(screen.getByText(/되돌리기/)).toBeTruthy();
+  });
+
+  it('설정 변경 알림이 겹칠 때 늦은 이전 조회가 최신 설정을 덮지 않는다', async () => {
+    const old = Promise.withResolvers<AutoFixState>();
+    const initial: AutoFixState = {
+      enabled: false,
+      downloadFolder: 'papers/논문',
+      useCrossref: true,
+      external: null,
+      log: [],
+    };
+    const load = vi
+      .fn()
+      .mockResolvedValueOnce(initial)
+      .mockReturnValueOnce(old.promise)
+      .mockResolvedValue({ ...initial, enabled: true });
+    const { api, push } = fakeApi({}, { load });
+    render(<AutoFixSection folder={FOLDER} status="persistent" api={api} />);
+    const box = (await toggle()) as HTMLInputElement;
+    act(() => {
+      push({});
+      push({});
+    });
+    await waitFor(() => expect(box.checked).toBe(true));
+    await act(async () => old.resolve(initial));
+    expect(box.checked).toBe(true);
+  });
+
+  it('이전 설정 조회가 늦게 끝나도 사용자가 켠 자동 보정을 다시 끄지 않는다', async () => {
+    const old = Promise.withResolvers<AutoFixState>();
+    const initial: AutoFixState = {
+      enabled: false,
+      downloadFolder: 'papers/논문',
+      useCrossref: true,
+      external: null,
+      log: [],
+    };
+    const load = vi.fn().mockResolvedValueOnce(initial).mockReturnValueOnce(old.promise);
+    const { api, push } = fakeApi({}, { load });
+    render(<AutoFixSection folder={FOLDER} status="persistent" api={api} />);
+    const box = (await toggle()) as HTMLInputElement;
+    act(() => push({}));
+    await userEvent.click(box);
+    await waitFor(() => expect(box.checked).toBe(true));
+    await act(async () => old.resolve(initial));
+    expect(box.checked).toBe(true);
   });
 
   it('결과의 이름이나 건너뛴 이유가 빠져도 최근 기록을 표시한다', async () => {

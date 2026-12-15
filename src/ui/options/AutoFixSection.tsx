@@ -1,6 +1,6 @@
 // 옵션 "폴더 정리" 탭의 다운로드 후 자동 보정(PLAN.md 12.5, 6.9, 기본 꺼짐). 켜기·끄기, 켤 수 있는 조건(저장 폴더 = 고른 폴더),
 // 전송 알림(Crossref·모델), 크롬 다운로드 목록의 "파일 없음" 안내, 최근 결과. 바꾼 것은 이름 바꾸기의 "되돌리기"로 돌린다.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { autoFixReadiness, type AutoFixLogEntry, type AutoFixSkip } from '../../core/library/auto-fix';
 import type { FolderStatus } from '../../core/library/folder-status';
 import type { StoredFolder } from '../../core/library/folder-store';
@@ -53,23 +53,28 @@ export function AutoFixSection({
   const [lib] = useState(() => api ?? (defaultApi ??= createBrowserAutoFixApi()));
   const [state, setState] = useState<AutoFixState | null>(null);
   const [error, setError] = useState(false);
+  const requestSequence = useRef(0);
 
   useEffect(() => {
     let active = true;
-    const load = () =>
+    const sequence = requestSequence;
+    const load = () => {
+      const request = ++sequence.current;
       void lib.load().then(
         (next) => {
-          if (active) {
+          if (active && request === sequence.current) {
             setState(next);
             setError(false);
           }
         },
-        () => active && setError(true),
+        () => active && request === sequence.current && setError(true),
       );
+    };
     load();
     const stop = lib.watch(load);
     return () => {
       active = false;
+      sequence.current++;
       stop();
     };
   }, [lib]);
@@ -78,10 +83,11 @@ export function AutoFixSection({
   const readiness = autoFixReadiness(state.downloadFolder, folder);
   const ready = readiness === 'ready';
   const toggle = (enabled: boolean) => {
+    const request = ++requestSequence.current;
     setError(false);
     void lib.save(enabled).then(
-      () => setState((prev) => (prev ? { ...prev, enabled } : prev)),
-      () => setError(true),
+      () => request === requestSequence.current && setState((prev) => (prev ? { ...prev, enabled } : prev)),
+      () => request === requestSequence.current && setError(true),
     );
   };
 

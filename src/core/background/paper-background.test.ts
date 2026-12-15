@@ -238,6 +238,17 @@ describe('논문 백그라운드 메시지', () => {
     expect(done).toHaveBeenCalledExactlyOnceWith(false);
   });
 
+  it('자동 추정 결과는 완료 콜백이 없어도 저장하고 잘못된 결과는 무시한다', () => {
+    vi.stubGlobal('chrome', {});
+    const background = createPaperBackground();
+    const key = 'url:https://example.org/paper';
+    expect(() => background.saveLlmEstimate(key, { titleMain: '자동 추정 제목' })).not.toThrow();
+    const found = vi.fn();
+    background.hasLlmEstimate(key, found);
+    expect(found).toHaveBeenCalledExactlyOnceWith(true);
+    expect(() => background.saveLlmEstimate('invalid', { titleMain: '잘못된 대상' })).not.toThrow();
+  });
+
   it('동시에 요청한 추정 조회는 저장소를 한 번 읽고 각각 응답한다', () => {
     let finish: ((value: unknown) => void) | undefined;
     const get = vi.fn((_keys: unknown, callback: (value: unknown) => void) => {

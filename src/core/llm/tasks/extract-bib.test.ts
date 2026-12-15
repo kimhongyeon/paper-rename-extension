@@ -165,6 +165,26 @@ describe('refineExtraction(제품 규칙으로 다듬기)', () => {
     });
   });
 
+  it('학술지명만 제목으로 반환되고 부제가 없으면 저자가 있는 경우에만 결과를 유지한다', () => {
+    expect(refineExtraction({ ...base, title: '문화유산과 현대', containerTitle: '문화유산과 현대' })).toMatchObject({
+      title: '',
+      authors: ['김영희'],
+    });
+    expect(
+      refineExtraction({ title: '문화유산과 현대', containerTitle: '문화유산과 현대', authors: [], ungrounded: [] }),
+    ).toBeNull();
+  });
+
+  it('학위 줄에 대학원 없이 대학교만 있으면 대학교까지 발행처로 사용한다', () => {
+    const result = refineExtraction({
+      ...base,
+      title: '고고학 연구',
+      containerTitle: '서울대학교 고고학과 석사학위논문',
+    });
+    expect(result).toMatchObject({ publisher: '서울대학교' });
+    expect(result).not.toHaveProperty('containerTitle');
+  });
+
   it('후처리 전체: 낫표를 바꿔 적은 제목도 대조를 통과한다', () => {
     const text =
       '역사와 현실 제127호 (2023년 3월)\n「삼국사기」 지리지 군현 기사의 사료적 검토\n윤재현 (한국외국어대학교)';
@@ -341,6 +361,15 @@ describe('총서와 저자 보수적 판별', () => {
     expect(
       groundExtraction({ title, authors: [publisher], publisher }, title + '\n편자: ' + publisher)?.authors,
     ).toEqual([publisher]);
+  });
+
+  it('저자 표기가 없는 독립 기관명은 본문에 있어도 저자로 추정하지 않는다', () => {
+    const title = '왕궁리 조사 보고서';
+    const author = '한국문화유산연구원';
+    const result = groundExtraction({ title, authors: [author] }, `${title}\n${author}`, { report: true });
+    expect(result).toMatchObject({ title, authors: [], ungrounded: ['authors'] });
+    const credited = groundExtraction({ title, authors: [author] }, `${title}\n편자: ${author}`, { report: true });
+    expect(credited?.authors).toEqual([author]);
   });
 
   it('학위 줄의 기관만 발행처로 옮기고 기존 발행처는 덮어쓰지 않는다', () => {

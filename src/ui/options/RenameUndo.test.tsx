@@ -1,10 +1,60 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 import { createFakeFs } from '../../../tests/helpers/fake-fs';
 import { RenameUndo } from './RenameUndo';
 
 afterEach(cleanup);
+
+it('되돌리기를 멈추면 파일과 실행 기록을 보존한다', async () => {
+  const fake = createFakeFs();
+  fake.put('b.pdf', '원본');
+  const pending = Promise.withResolvers<{ maxChars: number; maxBytes: number }>();
+  const entry = { runId: 'r1', pickedAt: 42, dir: [], from: 'a.pdf', to: 'b.pdf', state: 'done' as const, at: 1 };
+  const journal = { records: vi.fn().mockResolvedValue([{ id: 1, entry }]), drop: vi.fn() };
+  const busy = vi.fn();
+  render(
+    <RenameUndo
+      folder={{ handle: fake.root, name: '논문', pickedAt: 42 }}
+      journal={journal}
+      limits={() => pending.promise}
+      disabled={false}
+      version={0}
+      onBusy={busy}
+      onUndone={vi.fn()}
+    />,
+  );
+  await userEvent.click(await screen.findByRole('button', { name: '이 실행 되돌리기' }));
+  await userEvent.click(await screen.findByRole('button', { name: '멈추기' }));
+  await act(async () => pending.resolve({ maxChars: 180, maxBytes: 235 }));
+  expect(await screen.findByText('멈췄습니다. 나머지는 되돌리지 않았습니다.')).toBeTruthy();
+  expect(fake.read('b.pdf')).toBe('원본');
+  expect(journal.drop).not.toHaveBeenCalled();
+  expect(busy.mock.calls).toEqual([[true], [false]]);
+});
+
+it('폴더 권한 요청이 실패하면 파일과 기록을 건드리지 않는다', async () => {
+  const fake = createFakeFs();
+  fake.put('b.pdf', '원본');
+  vi.spyOn(fake.root, 'requestPermission').mockRejectedValue(new Error('permission failed'));
+  const entry = { runId: 'r1', pickedAt: 42, dir: [], from: 'a.pdf', to: 'b.pdf', state: 'done' as const, at: 1 };
+  const journal = { records: vi.fn().mockResolvedValue([{ id: 1, entry }]), drop: vi.fn() };
+  render(
+    <RenameUndo
+      folder={{ handle: fake.root, name: '논문', pickedAt: 42 }}
+      journal={journal}
+      limits={async () => ({ maxChars: 180, maxBytes: 235 })}
+      disabled={false}
+      version={0}
+      onBusy={vi.fn()}
+      onUndone={vi.fn()}
+    />,
+  );
+  await userEvent.click(await screen.findByRole('button', { name: '이 실행 되돌리기' }));
+  expect(await screen.findByText('폴더 권한을 받지 못해 되돌리지 않았습니다.')).toBeTruthy();
+  expect(fake.read('b.pdf')).toBe('원본');
+  expect(journal.drop).not.toHaveBeenCalled();
+});
 
 it('기록을 처음 읽지 못해도 나중에 다시 읽으면 오류 안내를 지운다', async () => {
   const fake = createFakeFs();

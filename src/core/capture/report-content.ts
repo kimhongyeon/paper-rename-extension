@@ -418,14 +418,10 @@ export function startReportContent() {
   function buildEminwonDownloadPlanInDocument(
     rootDoc: Document,
     control: Element | null | undefined,
-    forcedTriggerKind: string | null | undefined,
+    triggerKind: string,
     contexts: ReportPageContext[],
   ): EminwonPlanResult {
-    const triggerKind = forcedTriggerKind || extractors.classifyEminwonDownloadControl(control);
-    if (!triggerKind) {
-      return createPlanFailure('not-download-control');
-    }
-
+    // 호출자가 다운로드 유형과 비어 있지 않은 파일 정보를 확인한 뒤 문서별로 찾는다.
     const checkboxes = getEminwonFileCheckboxes(contexts, rootDoc);
     if (checkboxes.length === 0) {
       return createPlanFailure('no-file-checkboxes', {
@@ -434,13 +430,6 @@ export function startReportContent() {
     }
 
     const fileCount = Math.min(contexts.length, checkboxes.length);
-    if (fileCount === 0) {
-      return createPlanFailure('no-mapped-files', {
-        contextCount: contexts.length,
-        checkboxCount: checkboxes.length,
-      });
-    }
-
     const targetIndexes = extractors.chooseEminwonDownloadTargetIndexes(
       fileCount,
       checkedFileIndexes(checkboxes),

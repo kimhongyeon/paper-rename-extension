@@ -95,11 +95,10 @@ function paperSettingsFrom(config: RuntimeConfig): PaperSettings {
 const defaultPaperSettings = (): PaperSettings => paperSettingsFrom(defaultRuntimeConfig());
 
 /** 테스트가 넘기는 일부 값(예: { useCrossref: true })을 기본값 위에 얹는다 */
-function withPaperSettings(partial: unknown): PaperSettings {
+function withPaperSettings(partial: Partial<PaperSettings>): PaperSettings {
   const next = defaultPaperSettings();
-  const value = (partial || {}) as Partial<PaperSettings>;
-  if (typeof value.enabled === 'boolean') next.enabled = value.enabled;
-  if (typeof value.useCrossref === 'boolean') next.useCrossref = value.useCrossref;
+  if (typeof partial.enabled === 'boolean') next.enabled = partial.enabled;
+  if (typeof partial.useCrossref === 'boolean') next.useCrossref = partial.useCrossref;
   return next;
 }
 
@@ -1403,7 +1402,7 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
       setDiagnosticsEnabled(enabled: unknown) {
         diagnosticsEnabled = Boolean(enabled);
       },
-      setSettings(settings: unknown) {
+      setSettings(settings: Partial<PaperSettings>) {
         settingsCache = withPaperSettings(settings);
       },
     },

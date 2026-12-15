@@ -301,6 +301,16 @@ describe('일반 설정', () => {
     expect(onSettingsChange).toHaveBeenLastCalledWith({ ...DEFAULT_SETTINGS, theme: 'dark' });
     expect(localStorage.getItem('theme')).toBe('dark');
   });
+
+  it('파일명 길이는 Enter로 저장하고 논문 자동 변경도 끌 수 있다', async () => {
+    const { onSettingsChange } = renderGeneral();
+    const input = screen.getByLabelText('파일 이름 최대 길이(글자)');
+    await userEvent.clear(input);
+    await userEvent.type(input, '100{Enter}');
+    expect(onSettingsChange).toHaveBeenLastCalledWith({ ...DEFAULT_SETTINGS, maxFilenameLength: 100 });
+    await userEvent.click(screen.getByRole('switch', { name: '논문 파일명 자동 변경' }));
+    expect(onSettingsChange).toHaveBeenLastCalledWith({ ...DEFAULT_SETTINGS, enabled: { paper: false, report: true } });
+  });
 });
 
 describe('옵션 페이지 전체', () => {

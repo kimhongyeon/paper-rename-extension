@@ -65,3 +65,18 @@ describe('PDF 리더 오류 처리', () => {
     });
   });
 });
+
+it('암호 요청 중 문서 종료에 실패해도 암호화 상태를 반환한다', async () => {
+  let reject!: (reason: Error) => void;
+  const task: PdfLoadingTaskLike = {
+    promise: new Promise((_resolve, rejectPromise) => {
+      reject = rejectPromise;
+    }),
+    destroy: vi.fn().mockRejectedValue(new Error('close failed')),
+  };
+  const result = readPdf(bytes, { pdfjs: { getDocument: () => task } });
+  task.onPassword?.(() => undefined, 1);
+  reject(new Error('password required'));
+  expect(await result).toEqual({ ok: false, reason: 'encrypted' });
+  expect(task.destroy).toHaveBeenCalledTimes(2);
+});

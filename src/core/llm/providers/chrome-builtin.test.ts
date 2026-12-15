@@ -241,3 +241,34 @@ describe('LlmClient와 함께', () => {
     expect(log.prompts).toHaveLength(0);
   });
 });
+
+it('토큰 사용량을 제공하지 않는 모델은 측정값만 사용하고 세션을 해제한다', async () => {
+  const { api, log } = fakeLanguageModel({ measure: 12 });
+  const create = api.create;
+  api.create = async (options) => {
+    const session = await create(options);
+    return { ...session, contextUsage: undefined };
+  };
+  expect(await createChromeBuiltinProvider(() => api).countTokens('sys', 'prompt')).toBe(12);
+  expect(log.destroyed).toBe(1);
+});
+
+it('알 수 없는 모델 상태는 일반 오류로 처리하고 세션을 생성하지 않는다', async () => {
+  const { api, log } = fakeLanguageModel();
+  api.availability = async () => 'unexpected' as LanguageModelAvailability;
+  await expect(createChromeBuiltinProvider(() => api).generate(request)).rejects.toMatchObject({ reason: 'error' });
+  expect(log.created).toHaveLength(0);
+});
+
+it('모델이 Error 이외의 값을 던져도 원인을 전달하고 세션을 해제한다', async () => {
+  const { api, log } = fakeLanguageModel();
+  const create = api.create;
+  api.create = async (options) => ({
+    ...(await create(options)),
+    async prompt() {
+      throw 'model failure';
+    },
+  });
+  await expect(createChromeBuiltinProvider(() => api).generate(request)).rejects.toBe('model failure');
+  expect(log.destroyed).toBe(1);
+});

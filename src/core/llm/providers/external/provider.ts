@@ -49,7 +49,7 @@ export const VISION: Readonly<Record<VaultProvider, boolean>> = {
   openai_compatible: false,
 };
 const capabilitiesFor = (provider: VaultProvider): LlmCapabilities => ({ ...CAPABILITIES, vision: VISION[provider] });
-const UNAVAILABLE = (reason: ProviderStatus['reason']): ProviderStatus => ({
+const UNAVAILABLE = (reason: NonNullable<ProviderStatus['reason']>): ProviderStatus & { reason: typeof reason } => ({
   available: false,
   reason,
   capabilities: CAPABILITIES,
@@ -137,7 +137,9 @@ export function createExternalProvider(
 ): LlmProvider & { ping(): Promise<{ ok: true } | { ok: false; reason: string }> } {
   let lastId: LlmProviderId = 'openai';
 
-  async function resolveActive(): Promise<{ ok: true; active: Active } | { ok: false; status: ProviderStatus }> {
+  async function resolveActive(): Promise<
+    { ok: true; active: Active } | { ok: false; status: ReturnType<typeof UNAVAILABLE> }
+  > {
     const config = await deps.config();
     const provider = config.activeExternal;
     if (!provider) return { ok: false, status: UNAVAILABLE('not-configured') };
@@ -170,7 +172,7 @@ export function createExternalProvider(
     signal?: AbortSignal,
   ): Promise<string> {
     const resolved = await resolveActive();
-    if (!resolved.ok) throw new LlmProviderError(resolved.status.reason ?? 'not-configured');
+    if (!resolved.ok) throw new LlmProviderError(resolved.status.reason);
     const { active } = resolved;
     const key = await deps.vault.getKey(active.provider, `${active.origin}/`);
     if (!key.ok) throw new LlmProviderError(key.reason === 'locked' ? 'locked' : 'not-configured');

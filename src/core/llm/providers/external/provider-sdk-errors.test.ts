@@ -62,6 +62,16 @@ it('출력 파싱 중 예상치 못한 오류가 나면 응답을 반환하지 �
   expect(settle).toHaveBeenCalledExactlyOnceWith(reservation, null, false);
 });
 
+it('SDK가 Error 객체가 아닌 값을 던져도 내부 값을 드러내지 않고 실패로 정산한다', async () => {
+  sdk.generate.mockReset();
+  sdk.generate.mockRejectedValueOnce('server details: test-key');
+  const { reservation, settle, external } = setup();
+  const error = await external.generate(request).catch((caught: unknown) => caught);
+  expect(error).toMatchObject({ reason: 'error' });
+  expect(JSON.stringify(error)).not.toContain('test-key');
+  expect(settle).toHaveBeenCalledExactlyOnceWith(reservation, null, false);
+});
+
 it('SDK가 생성된 원문 없이 형식 오류를 알리면 빈 원문을 반환하고 사용량을 정산한다', async () => {
   sdk.generate.mockReset();
   sdk.generate.mockRejectedValueOnce(

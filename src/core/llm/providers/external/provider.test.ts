@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { createLlmClient } from '../../client';
 import { DEFAULT_LLM_CONFIG, type LlmConfig } from '../../llm-config';
 import { secureFetch } from './http';
-import { createExternalProvider, type ExternalDeps } from './provider';
+import { createExternalProvider, modelFor, type ExternalDeps } from './provider';
 import type { ProviderRequest } from '../../provider';
 import { runLlmTask } from '../../run-task';
 import { LLM_TASKS } from '../../tasks';
@@ -137,6 +137,15 @@ const REQUEST: ProviderRequest = {
 };
 
 describe('외부 제공자(AI SDK, 5.9)', () => {
+  it('호환 모델 생성기는 주소가 생략돼도 모델 ID를 유지한다', () => {
+    const model = modelFor(
+      { provider: 'openai_compatible', model: 'local-model', origin: 'https://example.org' },
+      KEY,
+      vi.fn(),
+    );
+    expect(model).toMatchObject({ modelId: 'local-model' });
+  });
+
   it('호스트 접근 권한이 없으면 사용량을 예약하거나 외부 요청을 보내지 않는다', async () => {
     const reserve = vi.fn(UNLIMITED.reserve);
     const settle = vi.fn(UNLIMITED.settle);

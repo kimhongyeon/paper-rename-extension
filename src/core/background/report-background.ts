@@ -765,14 +765,23 @@ export function createReportBackground(options: CreateReportBackgroundOptions = 
       const area = reportMetadataArea();
       if (!area) return;
       const key = `${REPORT_METADATA_KEY_PREFIX}${tabId}`;
-      area.get(key, (result) => {
-        consumeLastError();
-        const existing = (result && result[key]) as { url?: string; isTableExtract?: boolean } | undefined;
-        const samePage = existing && sameUrl(existing.url, metadata.url);
-        if (!existing || !samePage || metadata.isTableExtract || !existing.isTableExtract) {
-          area.set({ [key]: metadata }, () => consumeLastError());
-        }
-      });
+      try {
+        area.get(key, (result) => {
+          // 이전 표 정보의 우선순위를 확인하지 못한 채 덮어쓰지 않는다.
+          if (consumeLastError()) return;
+          const existing = (result && result[key]) as { url?: string; isTableExtract?: boolean } | undefined;
+          const samePage = existing && sameUrl(existing.url, metadata.url);
+          if (!existing || !samePage || metadata.isTableExtract || !existing.isTableExtract) {
+            try {
+              area.set({ [key]: metadata }, () => consumeLastError());
+            } catch {
+              // 저장소가 닫혔다면 현재 문서의 값은 다음 수집 때 다시 받을 수 있다.
+            }
+          }
+        });
+      } catch {
+        // 읽지 못한 기존 정보를 보존한다.
+      }
       return;
     }
 

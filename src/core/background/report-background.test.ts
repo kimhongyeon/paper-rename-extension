@@ -112,6 +112,61 @@ describe('보고서 다운로드 이름 결정', () => {
     expect(saved.reportMetadata_8).toEqual(newerTable);
   });
 
+  it.each(['lastError', 'exception'])('보고서 표 정보 조회가 %s로 실패하면 기존 정보를 덮어쓰지 않는다', (failure) => {
+    const runtime: { lastError?: Error } = {};
+    const table = { url: 'https://www.khs.go.kr/report/1', reportTitle: '표 제목', isTableExtract: true };
+    const saved: Record<string, unknown> = { reportMetadata_8: table };
+    let fail = true;
+    const session = {
+      get: vi.fn((key: string, callback: (value: unknown) => void) => {
+        if (fail && failure === 'exception') throw new Error('unavailable');
+        if (fail) runtime.lastError = new Error('unavailable');
+        callback({ [key]: saved[key] });
+        runtime.lastError = undefined;
+      }),
+      set: vi.fn((items: Record<string, unknown>, callback: () => void) => {
+        Object.assign(saved, items);
+        callback();
+      }),
+    };
+    vi.stubGlobal('chrome', { runtime, storage: { session } });
+    const background = createReportBackground();
+    const message = {
+      type: REPORT_MESSAGES.REPORT_METADATA_EXTRACTED,
+      metadata: { ...table, reportTitle: '일반 제목', isTableExtract: false },
+    };
+    background.onMessage(message, { tab: { id: 8 } }, vi.fn());
+    expect(session.set).not.toHaveBeenCalled();
+    expect(saved.reportMetadata_8).toEqual(table);
+    fail = false;
+    background.onMessage(message, { tab: { id: 8 } }, vi.fn());
+    expect(session.set).not.toHaveBeenCalled();
+    expect(saved.reportMetadata_8).toEqual(table);
+  });
+
+  it('보고서 정보 저장소 쓰기 예외가 나도 다음 수집을 처리한다', () => {
+    const saved: Record<string, unknown> = {};
+    const get = vi.fn((key: string, callback: (value: unknown) => void) => callback({ [key]: saved[key] }));
+    const set = vi
+      .fn()
+      .mockImplementationOnce(() => {
+        throw new Error('unavailable');
+      })
+      .mockImplementation((items: Record<string, unknown>, callback: () => void) => {
+        Object.assign(saved, items);
+        callback();
+      });
+    vi.stubGlobal('chrome', { runtime: {}, storage: { session: { get, set } } });
+    const background = createReportBackground();
+    const metadata = { url: 'https://www.khs.go.kr/report/1', reportTitle: '보고서 제목', isTableExtract: true };
+    const send = () =>
+      background.onMessage({ type: REPORT_MESSAGES.REPORT_METADATA_EXTRACTED, metadata }, { tab: { id: 8 } }, vi.fn());
+    expect(send).not.toThrow();
+    expect(saved.reportMetadata_8).toBeUndefined();
+    send();
+    expect(saved.reportMetadata_8).toEqual(metadata);
+  });
+
   it('설정과 임시 저장소가 응답하지 않아도 다운로드 판단을 끝내고 늦은 복원은 무시한다', () => {
     vi.useFakeTimers();
     let finishSettings: ((items: Record<string, unknown>) => void) | undefined;

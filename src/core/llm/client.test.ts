@@ -115,9 +115,59 @@ describe('chooseProvider(11.3 규칙)', () => {
       reason: 'no-vision',
     });
   });
+
+  it('명시한 제공자가 없거나 실패 이유가 없으면 안전한 기본 이유를 사용한다', () => {
+    const unavailable = candidate('builtin', false);
+    const remote = candidate('external', false);
+    const image = { mediaType: 'image/png' as const, base64: 'AAAA' };
+    expect(chooseProvider({ trigger: 'user', prefer: 'builtin' }, undefined, E, false)).toEqual({
+      ok: false,
+      reason: 'unsupported',
+    });
+    expect(chooseProvider({ trigger: 'user', prefer: 'external' }, B, remote, false)).toEqual({
+      ok: false,
+      reason: 'not-configured',
+    });
+    expect(chooseProvider({ trigger: 'user', images: [image] }, B, remote, false)).toEqual({
+      ok: false,
+      reason: 'unsupported',
+    });
+    expect(chooseProvider({ trigger: 'user' }, unavailable, undefined, false)).toEqual({
+      ok: false,
+      reason: 'unsupported',
+    });
+  });
 });
 
 describe('createLlmClient', () => {
+  it('토큰 계산 중 취소되면 생성 요청을 보내지 않는다', async () => {
+    const builtin = fakeProvider();
+    const controller = new AbortController();
+    builtin.countTokens = async () => {
+      controller.abort();
+      return 1;
+    };
+    expect(
+      await createLlmClient({ providers: { builtin } }).generateObject(request({ signal: controller.signal })),
+    ).toEqual({
+      ok: false,
+      reason: 'aborted',
+    });
+    expect(builtin.calls).toHaveLength(0);
+  });
+
+  it('토큰 계산의 제공자 오류를 사용자에게 전달한다', async () => {
+    const builtin = fakeProvider();
+    builtin.countTokens = async () => {
+      throw new LlmProviderError('too-long');
+    };
+    expect(await createLlmClient({ providers: { builtin } }).generateObject(request())).toEqual({
+      ok: false,
+      reason: 'too-long',
+    });
+    expect(builtin.calls).toHaveLength(0);
+  });
+
   it('자동 실행은 외부 우선 요청이어도 전송 동의가 없으면 외부를 부르지 않는다', async () => {
     const external = fakeProvider({ kind: 'external', replies: ['{"title":"외부"}'] });
     const client = createLlmClient({ providers: { external } });

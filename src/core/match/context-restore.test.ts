@@ -1,14 +1,18 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import {
+  applyTabRemovalToState,
   cleanupContexts,
   contextTabIds,
   createContextStore,
   PAGE_CONTEXTS_STORAGE_KEY,
+  persistContexts,
+  pruneStoreGraph,
   RECENT_CONTEXTS_STORAGE_KEY,
   restoreContexts,
   type ContextEntry,
   writeContextsToStorage,
 } from './context-store';
+import { recordTabParent } from './tab-graph';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -46,6 +50,32 @@ it('복원 요청이 겹치면 저장소는 한 번만 읽고 모든 대기자�
   expect(store.restoreInFlight).toBe(false);
 });
 
+it('저장소 읽기에 실패하면 기존 저장본을 덮어쓰지 않고 다음 저장 때 다시 복원한다', () => {
+  let fail = true;
+  const capturedAt = Date.now();
+  const stored = { tabId: 1, frameId: 0, context: { capturedAt } };
+  const runtime: { lastError?: Error } = {};
+  const area = {
+    get: vi.fn((_keys, callback) => {
+      runtime.lastError = fail ? new Error('storage unavailable') : undefined;
+      callback(fail ? {} : { [RECENT_CONTEXTS_STORAGE_KEY]: [stored] });
+      runtime.lastError = undefined;
+    }),
+    set: vi.fn(),
+  };
+  vi.stubGlobal('chrome', { runtime, storage: { session: area } });
+  const store = createContextStore(60_000);
+  persistContexts(store);
+  expect(area.set).not.toHaveBeenCalled();
+  expect(store.contextsRestored).toBe(false);
+  expect(store.restoreInFlight).toBe(false);
+  fail = false;
+  persistContexts(store);
+  expect(area.get).toHaveBeenCalledTimes(2);
+  expect(store.pendingContexts).toEqual([stored]);
+  expect(area.set).toHaveBeenCalledOnce();
+});
+
 it('기한이 지난 항목과 잘못된 항목을 정리하고 유효한 탭 ID만 계보에 유지한다', () => {
   const store = createContextStore(1000);
   store.pendingContexts = [
@@ -57,6 +87,31 @@ it('기한이 지난 항목과 잘못된 항목을 정리하고 유효한 탭 ID
   cleanupContexts(store, 3000);
   expect(store.pendingContexts.map((entry) => entry.tabId)).toEqual([2]);
   expect([...contextTabIds(store)]).toEqual([2]);
+});
+
+it('시간이 주어지지 않으면 현재 시각으로 만료된 정보와 오래된 계보를 정리한다', () => {
+  const store = createContextStore(1000);
+  store.pendingContexts = [
+    { tabId: 1, frameId: 0, context: { capturedAt: Date.now() - 2000 } },
+    { tabId: 2, frameId: 0, context: { capturedAt: Date.now() } },
+  ];
+  recordTabParent(store.graph, 3, 1, Date.now() - 3 * 60 * 60 * 1000);
+  cleanupContexts(store, undefined);
+  pruneStoreGraph(store, undefined);
+  expect(store.pendingContexts.map((entry) => entry.tabId)).toEqual([2]);
+  expect(store.graph.parents).toEqual({});
+});
+
+it('부모 탭이 닫혀도 자식 탭이 남아 있으면 다운로드에 필요한 부모 문맥을 보존한다', () => {
+  const store = createContextStore(60_000);
+  const parent = { tabId: 1, frameId: 0, context: { capturedAt: Date.now() } };
+  const child = { tabId: 2, frameId: 0, context: { capturedAt: Date.now() } };
+  store.pendingContexts = [parent, child];
+  store.pageContexts = [parent, child];
+  recordTabParent(store.graph, 2, 1, Date.now());
+  applyTabRemovalToState(store, 1);
+  expect(store.pendingContexts).toEqual([parent, child]);
+  expect(store.pageContexts).toEqual([child]);
 });
 
 it('복원 중 닫힌 탭의 저장된 정보는 되살리지 않고 다른 탭의 정보는 보존한다', () => {

@@ -217,7 +217,13 @@ export function restoreContexts(store: ContextStore, callback?: () => void): voi
   }
   store.restoreInFlight = true;
   area.get([RECENT_CONTEXTS_STORAGE_KEY, PAGE_CONTEXTS_STORAGE_KEY, TAB_GRAPH_STORAGE_KEY], (result) => {
-    consumeLastError();
+    if (consumeLastError()) {
+      // 읽지 못한 저장본에 빈 메모리를 덮어쓰지 않는다. 다음 저장 요청에서 복원을 다시 시도한다.
+      store.restoreInFlight = false;
+      const callbacks = store.restoreCallbacks.splice(0);
+      callbacks.forEach((fn) => fn());
+      return;
+    }
     const storedGraph = result && result[TAB_GRAPH_STORAGE_KEY];
     if (storedGraph && typeof storedGraph === 'object') {
       // 메모리에 있는 최신 관계가 저장본보다 우선한다.

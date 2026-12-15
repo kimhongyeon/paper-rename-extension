@@ -11,6 +11,7 @@ import * as presetStorage from '../../core/storage/user-presets';
 import { GeneralPanel } from './GeneralPanel';
 import { OptionsApp } from './OptionsApp';
 import { PresetEditor } from './PresetEditor';
+import * as presetsHook from '../hooks/use-user-presets';
 
 afterEach(() => {
   cleanup();
@@ -106,6 +107,18 @@ describe('양식 편집기', () => {
     await userEvent.click(screen.getByRole('button', { name: '저장' }));
     expect(await screen.findByText('저장했습니다.')).toBeTruthy();
     expect((await listUserPresets()).map((preset) => preset.name)).toContain('보존할 양식');
+  });
+
+  it('손상된 내 양식 목록에 기본 양식이 섞여도 기본 양식 삭제를 막는다', async () => {
+    const builtin = structuredClone(BUILTIN_PAPER_PRESETS[0]!);
+    vi.spyOn(presetsHook, 'useUserPresets').mockReturnValue({ userPresets: [builtin], reload: vi.fn(async () => {}) });
+    const remove = vi.spyOn(presetStorage, 'deleteUserPreset');
+    const { onSettingsChange } = renderEditor();
+    await userEvent.click(screen.getByRole('button', { name: '지우기' }));
+    await userEvent.click(within(screen.getByText('정말 지울까요?')).getByRole('button', { name: '지우기' }));
+    expect(remove).not.toHaveBeenCalled();
+    expect(onSettingsChange).not.toHaveBeenCalled();
+    expect(BUILTIN_PAPER_PRESETS[0]?.id).toBe(builtin.id);
   });
 
   it('기본 양식의 학위논문 배열은 미리 볼 수 있지만 직접 고칠 수 없다', async () => {

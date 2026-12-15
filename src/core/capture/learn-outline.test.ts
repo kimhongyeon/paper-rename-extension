@@ -48,6 +48,7 @@ describe('축약 개요', () => {
     expect(outline.text).toContain('h2.paper-heading "조선 후기 읍성 축조와 지방 재정"');
     expect(outline.text).toMatch(/\[\d+\] td "한빛사학" \(label: 간행물\)/);
     expect(outline.text).not.toContain('소개');
+    expect(outline.text).not.toContain('breadcrumb');
     expect(outline.text).not.toContain('© 한빛학회');
     expect(outline.text.split('\n')).toHaveLength(outline.elements.length);
   });
@@ -88,7 +89,7 @@ describe('고른 번호 → 어댑터', () => {
           subtitle: [{ selector: 'p.paper-subheading' }],
           author: [{ selector: 'span.writer-name', all: true }],
         },
-        labels: { 간행물: 'containerTitle', 발행년월: 'year' },
+        labels: { 간행물: 'containerTitle', 발행년월: 'year', 권호: 'volume' },
       },
       preview: {
         title: '조선 후기 읍성 축조와 지방 재정',
@@ -96,6 +97,8 @@ describe('고른 번호 → 어댑터', () => {
         author: '김민수;이서연',
         containerTitle: '한빛사학',
         year: '2021.09',
+        volume: '12',
+        issue: '3',
       },
     });
     if (!built.ok) return;
@@ -105,6 +108,8 @@ describe('고른 번호 → 어댑터', () => {
       authors: ['박지훈'],
       journalName: '한빛사학',
       year: '2023',
+      volume: '14',
+      issue: '1',
     });
   });
 
@@ -190,4 +195,52 @@ it('오류신고 링크를 저자로 쓰지 않고 DOI 미리보기는 추출 �
   const outline = buildOutline(paper);
   const result = buildLearnedAdapter(paper, outline, { title: [0], author: [1], DOI: [2] });
   expect(result.ok && result.preview).toEqual({ title: '백제학 연구의 흐름', DOI: '10.23269/jbs.2025..53.5' });
+});
+
+it.each(['volume', 'issue', 'both'])('권호 한 칸을 %s로 지정해도 한 규칙으로 두 값을 미리 본다', (field) => {
+  const a = page('journal-a');
+  const outline = buildOutline(a);
+  const cell = indexOf(outline, '제12권 제3호');
+  const built = buildLearnedAdapter(a, outline, {
+    title: [indexOf(outline, '조선 후기 읍성 축조와 지방 재정')],
+    volume: field === 'issue' ? [] : [cell],
+    issue: field === 'volume' ? [] : [cell],
+  });
+  expect(built).toMatchObject({
+    ok: true,
+    adapter: { labels: { 권호: 'volume' } },
+    preview: { volume: '12', issue: '3' },
+  });
+});
+
+it.each([
+  '<tr><th>권호</th><td>제12권</td></tr>',
+  '<tr><th>권호</th><td>제12권 제3호</td></tr><tr><th>권호</th><td>제13권 제4호</td></tr>',
+  '</table><table><tr><th>권호</th><td>제99권 제9호</td></tr>',
+])('불완전하거나 중복된 권호 및 다른 표의 권호는 자동 보완하지 않는다 %#', (rows) => {
+  const paper = doc(
+    `<h2 class="paper-title">고려 시대 연구</h2><table><tr><th>간행물</th><td>한빛사학</td></tr>${rows}</table>`,
+  );
+  const outline = buildOutline(paper);
+  const result = buildLearnedAdapter(paper, outline, {
+    title: [indexOf(outline, '고려 시대 연구')],
+    containerTitle: [indexOf(outline, '한빛사학')],
+  });
+  expect(result.ok && result.preview).toEqual({ title: '고려 시대 연구', containerTitle: '한빛사학' });
+});
+
+it('내장 모델이 부제를 호로 골라도 명시된 권호만 저장하고 나누어 보여 준다', () => {
+  const paper = page('journal-a');
+  const outline = buildOutline(paper);
+  const result = buildLearnedAdapter(paper, outline, {
+    title: [indexOf(outline, '조선 후기 읍성 축조와 지방 재정')],
+    volume: [indexOf(outline, '제12권 제3호')],
+    issue: [indexOf(outline, '경상도 사례를 중심으로')],
+  });
+  expect(result).toMatchObject({
+    ok: true,
+    preview: { volume: '12', issue: '3' },
+    adapter: { labels: { 권호: 'volume' } },
+  });
+  expect(result.ok && result.adapter.fields?.issue).toBeUndefined();
 });

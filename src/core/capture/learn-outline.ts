@@ -7,7 +7,15 @@
 // 콘텐츠 스크립트에서 돈다: zod·템플릿 엔진을 가져오지 않는다.
 import { readAdapterValue, valueForLabel } from '../extract/sites/adapter-fields';
 import { normalizeDoi } from '../extract/standard/doi';
-import { cleanLabel, cleanValue, isMetadataUiLabel, isUsableTitle, qAll, type ParentNodeLike } from '../extract/text';
+import {
+  cleanLabel,
+  cleanValue,
+  parseVolumeIssue,
+  isMetadataUiLabel,
+  isUsableTitle,
+  qAll,
+  type ParentNodeLike,
+} from '../extract/text';
 import {
   checkLearnedAdapter,
   isStableSelector,
@@ -97,7 +105,11 @@ export function buildOutline(doc: Document, maxChars = OUTLINE_MAX_CHARS): PageO
   const visit = (element: Element) => {
     if (elements.length >= OUTLINE_MAX_ITEMS || size >= maxChars) return;
     if (SKIP_TAGS.has(element.tagName.toUpperCase()) || hidden(element)) return;
-    if (element.getAttribute('role') === 'navigation') return;
+    if (
+      element.getAttribute('role') === 'navigation' ||
+      element.matches('.breadcrumb, .breadcrumbs, [itemtype$="/BreadcrumbList"]')
+    )
+      return;
     const text = ownText(element);
     if (text.length >= 2) {
       const label = labelFor(element);
@@ -164,11 +176,29 @@ export type BuiltAdapter =
   | { ok: true; adapter: LearnedAdapter; preview: Partial<Record<LearnableField, string>> }
   | { ok: false; reason: 'nothing-found' | 'invalid' };
 
+// 한 칸에 권·호가 함께 있으면 권 규칙 하나로 두 값을 읽는다.
+// 모델이 건너뛴 칸은 모델이 고른 서지 표 안에서만 보완한다.
+function combinedVolumePicks(outline: PageOutline, picks: LearnPicks): LearnPicks {
+  const selected = new Set(Object.values(picks).flat());
+  const tables = new Set([...selected].map((index) => outline.elements[index]?.closest('table, dl')).filter(Boolean));
+  const candidates = outline.elements.flatMap((element, index) => {
+    const table = element.closest('table, dl');
+    if (!table || !tables.has(table) || !/^권호(?:사항)?$/.test(cleanLabel(labelFor(element)))) return [];
+    const { volume, issue } = parseVolumeIssue(element.textContent);
+    return volume && issue ? [index] : [];
+  });
+  if (candidates.length !== 1) return picks;
+  const index = candidates[0]!;
+  // 모델이 부제 등을 호로 잘못 고르더라도 명시된 권호 한 쌍을 우선한다.
+  return { ...picks, volume: [index], issue: [] };
+}
+
 /**
  * 모델이 칸마다 고른 번호 → 학습한 어댑터. 표 값은 라벨로(다른 페이지에서 행 순서가 달라도 맞는다), 나머지는 선택자로.
  * 이 페이지에 적용해 값이 나온 칸만 남기고, 쓸 만한 제목이나 저자가 없으면 실패다.
  */
-export function buildLearnedAdapter(doc: Document, outline: PageOutline, picks: LearnPicks): BuiltAdapter {
+export function buildLearnedAdapter(doc: Document, outline: PageOutline, modelPicks: LearnPicks): BuiltAdapter {
+  const picks = combinedVolumePicks(outline, modelPicks);
   const fields: Record<string, FieldRule[]> = {};
   const labels: Record<string, LearnableField> = {};
   // 요소 하나는 칸 하나에만 쓴다(5.5 평가: 모델이 부제 요소를 '호'로도 골랐다). LEARNABLE_FIELDS 순서(제목·부제·저자 …)가 앞선다.
@@ -211,6 +241,13 @@ export function buildLearnedAdapter(doc: Document, outline: PageOutline, picks: 
     if (rules) kept.fields = { ...kept.fields, [field]: rules };
     for (const [label, target] of Object.entries(checked.adapter.labels ?? {}))
       if (target === field) kept.labels = { ...kept.labels, [label]: target };
+  }
+  if (preview.volume) {
+    const { volume, issue } = parseVolumeIssue(preview.volume);
+    if (volume && issue) {
+      preview.volume = volume;
+      preview.issue ||= issue;
+    }
   }
   if (!preview.title && !preview.author) return { ok: false, reason: 'nothing-found' };
   return { ok: true, adapter: kept, preview };

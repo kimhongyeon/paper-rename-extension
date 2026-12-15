@@ -9,6 +9,7 @@ import type { ActiveTab, PaperInfo, PopupApi } from './api';
 import { App } from './App';
 import { PaperPanel } from './PaperPanel';
 import { ReportPanel } from './ReportPanel';
+import * as sitePanel from './SitePanel';
 import { fieldValueFromText, filenameByteLimit, presetSide, resolvePreset, type ReportMeta } from './format';
 
 afterEach(cleanup);
@@ -372,6 +373,34 @@ describe('보고서 화면', () => {
 });
 
 describe('팝업 전체', () => {
+  it('사이트 상태 조회가 실패해도 논문 탭은 사용할 수 있다', async () => {
+    const read = vi.spyOn(sitePanel, 'readSiteState').mockRejectedValueOnce(new Error('storage unavailable'));
+    try {
+      render(<App api={fakeApi()} />);
+      expect(await screen.findByRole('switch', { name: '논문 파일명 자동 변경' })).toBeTruthy();
+      expect(screen.getByRole('tab', { name: '사이트' })).toBeTruthy();
+      expect(read).toHaveBeenCalledOnce();
+    } finally {
+      read.mockRestore();
+    }
+  });
+
+  it('팝업을 닫은 뒤 사이트 상태가 도착해도 화면을 다시 열지 않는다', async () => {
+    const state = await sitePanel.readSiteState(TAB);
+    const pending = Promise.withResolvers<typeof state>();
+    const read = vi.spyOn(sitePanel, 'readSiteState').mockReturnValueOnce(pending.promise);
+    try {
+      const view = render(<App api={fakeApi()} />);
+      await screen.findByRole('tab', { name: '논문' });
+      view.unmount();
+      await act(async () => pending.resolve(state));
+      expect(screen.queryByRole('tab', { name: '논문' })).toBeNull();
+      expect(read).toHaveBeenCalledOnce();
+    } finally {
+      read.mockRestore();
+    }
+  });
+
   it('통합 설정이 없으면 옛 키에서 먼저 만든다(꺼 둔 쪽을 켜지 않는다)', async () => {
     await storage.setItem('sync:paperRenameSettings', { enabled: false });
     render(<App api={fakeApi()} />);

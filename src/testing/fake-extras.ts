@@ -76,9 +76,9 @@ export interface FakePermissions {
 export interface FakeScripting {
   registered: Map<string, FakeRegisteredScript>;
   getRegisteredContentScripts: (filter?: { ids?: string[] }) => Promise<FakeRegisteredScript[]>;
-  registerContentScripts: ReturnType<typeof vi.fn>;
-  unregisterContentScripts: ReturnType<typeof vi.fn>;
-  executeScript: ReturnType<typeof vi.fn>;
+  registerContentScripts: Mock<(scripts: FakeRegisteredScript[]) => Promise<void>>;
+  unregisterContentScripts: Mock<(filter?: { ids?: string[] }) => Promise<void>>;
+  executeScript: Mock<() => Promise<never[]>>;
 }
 
 let permissions: FakePermissions;

@@ -2,7 +2,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createPaperBackground } from './paper-background';
 import { PAPER_MESSAGES } from '../messaging/messages';
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
 
 describe('논문 백그라운드의 서지와 다운로드 검증', () => {
   it('제목과 저자가 없거나 지나치게 긴 저자 목록은 사용하지 않는다', () => {
@@ -262,5 +265,25 @@ describe('논문 백그라운드 메시지', () => {
     expect(decide).toHaveBeenCalledTimes(2);
     expect(decide).toHaveBeenNthCalledWith(1, undefined);
     expect(decide).toHaveBeenNthCalledWith(2, undefined);
+  });
+
+  it('설정 저장소가 응답하지 않아도 다운로드는 시간 제한 후 진행한다', () => {
+    vi.useFakeTimers();
+    let finish: ((items: Record<string, unknown>) => void) | undefined;
+    const get = vi.fn((_keys: unknown, callback: (items: Record<string, unknown>) => void) => {
+      finish = callback;
+    });
+    vi.stubGlobal('chrome', { runtime: {}, storage: { sync: { get } } });
+    const background = createPaperBackground();
+    const decide = vi.fn();
+    background.decidePaperFilename({ url: 'https://www.riss.kr/paper.pdf', tabId: 7 }, decide);
+    expect(get).toHaveBeenCalledOnce();
+    vi.advanceTimersByTime(3299);
+    expect(decide).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(decide).toHaveBeenCalledExactlyOnceWith(undefined);
+    finish?.({});
+    vi.runAllTimers();
+    expect(decide).toHaveBeenCalledOnce();
   });
 });

@@ -91,6 +91,15 @@ describe('논문 백그라운드의 서지와 다운로드 검증', () => {
     expect(metadata.authors).toEqual(['기존 저자']);
   });
 
+  it('같은 DOI는 10분 뒤 다시 조회하고 조회 기록은 크기 상한을 둔다', () => {
+    const background = createPaperBackground();
+    expect(background.shouldQueryCrossref('10.1234/example', 1000)).toBe(true);
+    expect(background.shouldQueryCrossref('10.1234/example', 600999)).toBe(false);
+    expect(background.shouldQueryCrossref('10.1234/example', 601000)).toBe(true);
+    for (let i = 0; i < 101; i++) expect(background.shouldQueryCrossref(`10.1234/${i}`, 601000)).toBe(true);
+    expect(background.shouldQueryCrossref('10.1234/example', 601001)).toBe(true);
+  });
+
   it('진단 기록은 사용자가 켰을 때만 남기고 긴 값을 잘라 보관한다', () => {
     const background = createPaperBackground();
     background._state.reset();

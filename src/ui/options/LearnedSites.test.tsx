@@ -56,4 +56,31 @@ describe('학습한 사이트(5.5)', () => {
       }),
     );
   });
+
+  it('규칙 저장이 실패하면 편집 내용을 유지하고 취소할 수 있다', async () => {
+    const api = fakeApi();
+    api.save.mockResolvedValueOnce(false);
+    render(<LearnedSites api={api} />);
+    await userEvent.click(await screen.findByRole('button', { name: '고치기' }));
+    const box = screen.getByRole('textbox') as HTMLTextAreaElement;
+    const draft = JSON.stringify({ fields: { title: [{ selector: 'h1.title' }] } });
+    fireEvent.change(box, { target: { value: draft } });
+    await userEvent.click(screen.getByRole('button', { name: '저장' }));
+    expect(await screen.findByText('저장하지 못했습니다.')).toBeTruthy();
+    expect(box.value).toBe(draft);
+    expect(api.list).toHaveBeenCalledOnce();
+    await userEvent.click(screen.getByRole('button', { name: '취소' }));
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(screen.getByText('journal.hanbit.example.org')).toBeTruthy();
+  });
+
+  it('삭제가 실패하면 기존 목록을 유지한다', async () => {
+    const api = fakeApi();
+    api.save.mockResolvedValueOnce(false);
+    render(<LearnedSites api={api} />);
+    await userEvent.click(await screen.findByRole('button', { name: '지우기' }));
+    expect(await screen.findByText('저장하지 못했습니다.')).toBeTruthy();
+    expect(screen.getByText('journal.hanbit.example.org')).toBeTruthy();
+    expect(api.list).toHaveBeenCalledOnce();
+  });
 });

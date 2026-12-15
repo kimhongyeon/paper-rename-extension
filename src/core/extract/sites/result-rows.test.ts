@@ -83,6 +83,15 @@ it('KCI 검색 결과에 저자가 없으면 발행기관을 저자로 쓰지 �
   }
 });
 
+it('KCI 결과에 제목만 있으면 뒤의 서지 항목을 만들어내지 않는다', () => {
+  const result = parseResultText('백제 유적의 공간 연구', 'KCI');
+  assert.equal(result.titleMain, '백제 유적의 공간 연구');
+  assert.deepEqual(result.authors, []);
+  assert.equal(result.publisher, '');
+  assert.equal(result.journalName, '');
+  assert.equal(result.year, '');
+});
+
 it('KCI 목록에 기관을 식별할 수 없으면 첫 항목만 저자로 쓰고 발행기관을 만들어내지 않는다', () => {
   const result = parseResultText('백제 유적의 공간 연구\n홍길동 | 미분류 | 2024', 'KCI');
   assert.deepEqual(result.authors, ['홍길동']);

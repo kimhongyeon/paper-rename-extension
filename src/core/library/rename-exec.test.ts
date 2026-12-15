@@ -387,6 +387,35 @@ describe('파일 시스템 오류 복구', () => {
     expect(fake.list()).toEqual(['2024', 'a.pdf']);
     expect([...rows.values()]).toMatchObject([{ state: 'pending', op: 'mkdir' }]);
   });
+
+  it('폴더 생성과 실패 기록 정리가 모두 실패해도 원본을 옮기지 않는다', async () => {
+    const { fake, root } = fs();
+    fake.put('a.pdf', '원본');
+    root.getDirectoryHandle = async () => {
+      throw domError('UnknownError');
+    };
+    const { journal, rows } = memoryJournal();
+    journal.drop = async () => {
+      throw new Error('journal unavailable');
+    };
+    const result = await runRenames(
+      [
+        {
+          id: 'a',
+          dir: root,
+          dirPath: [],
+          current: 'a.pdf',
+          desired: 'b.pdf',
+          createIn: { parent: root, parentPath: [], name: '2024' },
+        },
+      ],
+      { root, journal, runId: 'run', pickedAt: 1, limits: LIMITS },
+    );
+    expect(result).toEqual({ outcomes: [{ id: 'a', ok: false, reason: 'error' }], stopped: null });
+    expect(fake.list()).toEqual(['a.pdf']);
+    expect(fake.read('a.pdf')).toBe('원본');
+    expect([...rows.values()]).toMatchObject([{ state: 'pending', op: 'mkdir' }]);
+  });
 });
 
 describe('runRenames', () => {

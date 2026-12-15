@@ -87,6 +87,9 @@ it('e-minwon 대기열은 파일 정보와 다운로드 버튼이 갖춰질 때�
     listener!({ type: 'arch-report-start-eminwon-download-queue' }, {}, callback);
     return callback.mock.calls[0]?.[0];
   };
+  const unrelatedReply = vi.fn();
+  listener!({ type: 'unrelated-message' }, {}, unrelatedReply);
+  expect(unrelatedReply).not.toHaveBeenCalled();
   expect(ask()).toMatchObject({ started: false, reason: 'no-eminwon-contexts' });
   const emptyTitle = vi.fn();
   listener!({ type: 'arch-report-get-title' }, {}, emptyTitle);
@@ -272,6 +275,10 @@ it('e-minwon 대기열은 파일 정보와 다운로드 버튼이 갖춰질 때�
   const all = document.createElement('button');
   all.textContent = '전체 다운로드';
   document.body.append(all);
+  sent.mockClear();
+  // 첨부가 여러 개면 전체 다운로드 누름만으로 단일 첨부 정보를 보내지 않는다.
+  all.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, cancelable: true }));
+  expect(sent.mock.calls.some(([message]) => message.context?.fileTitle)).toBe(false);
   sent.mockClear();
   const click = new MouseEvent('click', { bubbles: true, cancelable: true });
   // 즉시 전파 중단을 제공하지 않는 환경에서는 일반 전파 중단을 쓴다.

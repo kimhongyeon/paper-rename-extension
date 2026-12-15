@@ -140,6 +140,17 @@ describe('buildMigration', () => {
     expect(buildMigration({ report: { enabled: false } }).settings.enabled).toEqual({ paper: true, report: false });
   });
 
+  it('손상된 이전 파일명 길이와 폴더는 정규화한 값으로 옮긴다', () => {
+    expect(buildMigration({ paper: { maxFilenameLength: '잘못된 값', downloadFolder: null } }).settings).toMatchObject({
+      maxFilenameLength: 180,
+      downloadFolder: '',
+    });
+    expect(
+      buildMigration({ paper: { maxFilenameLength: 500, downloadFolder: ` ${'가'.repeat(250)} ` } }).settings,
+    ).toMatchObject({ maxFilenameLength: 240, downloadFolder: '가'.repeat(200) });
+    expect(buildMigration({ paper: { maxFilenameLength: 42.9 } }).settings.maxFilenameLength).toBe(42);
+  });
+
   it('사용자 프리셋 여러 개는 같은 이름으로, 이름·내용이 맞지 않는 것은 건너뛴다', () => {
     const customPresets = JSON.parse(
       JSON.stringify({

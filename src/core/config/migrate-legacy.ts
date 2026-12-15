@@ -18,14 +18,7 @@ import {
   presetFromLegacyPaper,
   presetFromLegacyReport,
 } from './legacy-settings';
-import {
-  DEFAULT_SETTINGS,
-  MAX_FILENAME_LENGTH,
-  parseSettings,
-  SETTINGS_KEY,
-  settingsItem,
-  type Settings,
-} from './settings';
+import { DEFAULT_SETTINGS, parseSettings, SETTINGS_KEY, settingsItem, type Settings } from './settings';
 import { storage } from 'wxt/utils/storage';
 import { localMessage } from './app';
 
@@ -116,15 +109,12 @@ export function buildMigration(stored: LegacyStored): MigrationPlan {
     });
   }
 
-  const maxLength = Number(paper.maxFilenameLength);
   const settings: Settings = {
     ...DEFAULT_SETTINGS,
     enabled: { paper: paper.enabled !== false, report: report.enabled !== false },
-    maxFilenameLength:
-      Number.isInteger(maxLength) && maxLength >= MAX_FILENAME_LENGTH.min && maxLength <= MAX_FILENAME_LENGTH.max
-        ? maxLength
-        : MAX_FILENAME_LENGTH.default,
-    downloadFolder: String(paper.downloadFolder ?? '').slice(0, 200),
+    // normalizeLegacyPaperSettings가 길이 범위와 폴더 문자열을 이미 정리했다.
+    maxFilenameLength: Number(paper.maxFilenameLength),
+    downloadFolder: String(paper.downloadFolder),
     useCrossref: paper.useCrossref === true,
     activePreset: {
       paper: paperActive ?? DEFAULT_SETTINGS.activePreset.paper,

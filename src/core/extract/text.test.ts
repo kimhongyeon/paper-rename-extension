@@ -1,11 +1,29 @@
 import assert from 'node:assert/strict';
 import { it } from 'vitest';
-import { isUsableTitle } from './text';
+import { isUsableTitle, parsePages, qAll, splitTitleText } from './text';
 
 it('site tagline sentences are not usable titles', () => {
   assert.equal(isUsableTitle('KCI 국내학술지 인용색인 정보 포털입니다.'), false);
   assert.equal(isUsableTitle('논문 검색'), false);
   assert.equal(isUsableTitle('백제 한성기 몽촌토성의 성격과 기능'), true);
+});
+
+it('잘못된 CSS 선택자는 추출을 중단하지 않고 빈 결과를 돌려준다', () => {
+  const doc = new DOMParser().parseFromString('<p>본문</p>', 'text/html');
+  assert.deepEqual(qAll(doc, '[[invalid'), []);
+});
+
+it('페이지 숫자가 없는 값은 쪽수를 만들지 않는다', () => {
+  assert.deepEqual(parsePages('쪽수 미상'), {});
+  assert.deepEqual(parsePages('pp. 11–25'), { pageFirst: '11', pageLast: '25' });
+});
+
+it('열기 버튼 문구는 논문 제목으로 쓰지 않되 실제 제목의 숫자 범위는 유지한다', () => {
+  assert.equal(isUsableTitle('인용 열기 버튼'), false);
+  assert.deepEqual(splitTitleText('조사 2010-2020: 유적의 변화'), {
+    titleMain: '조사 2010-2020',
+    titleSub: '유적의 변화',
+  });
 });
 
 it('site names and button labels are never used as paper titles', () => {

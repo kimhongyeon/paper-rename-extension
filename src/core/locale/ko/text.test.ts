@@ -1,10 +1,16 @@
 import assert from 'node:assert/strict';
 import { it } from 'vitest';
 import * as citation from '../../../../tests/helpers/paper-citation-adapter';
-import { splitAuthors, splitTitle } from './text';
+import { cleanAuthorName, splitAuthors, splitTitle } from './text';
 
 it('author cleanup removes romanization and duplicate affiliation numbers', () => {
   assert.deepEqual(splitAuthors('이차원 Lee ChaWon 1·이차원 Lee ChaWon 1'), ['이차원']);
+});
+
+it('저작권과 서비스 안내는 저자 이름으로 사용하지 않는다', () => {
+  assert.equal(cleanAuthorName('Copyright 2024 All rights reserved'), '');
+  assert.equal(cleanAuthorName('KERIS 대국민 서비스'), '');
+  assert.equal(cleanAuthorName('홍길동 (서울대학교)'), '홍길동');
 });
 
 it('splitTitle removes brackets paper prefixes like [논문]', () => {

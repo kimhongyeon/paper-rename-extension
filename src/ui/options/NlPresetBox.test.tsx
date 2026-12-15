@@ -75,6 +75,17 @@ describe('문장으로 만들기(5.6, D16: 문장 읽기가 먼저)', () => {
     expect(onDraft).not.toHaveBeenCalled();
   });
 
+  it('보고서 양식을 문장에서 만들면 보고서 미리보기로 열고 아직 저장하지 않는다', async () => {
+    const api = fakeApi();
+    renderEditor(api);
+    await userEvent.selectOptions(screen.getByLabelText(t('options.nlPreset.side')), 'report');
+    await make('발행기관 연도 제목');
+    expect(((await screen.findByLabelText('이름')) as HTMLInputElement).value).toBe('발행기관 연도 제목');
+    expect(screen.getByRole('region', { name: '미리보기' }).textContent).toContain('보고서');
+    expect(api.run).not.toHaveBeenCalled();
+    expect(await listUserPresets()).toEqual([]);
+  });
+
   it('모델 사용 불가 사유가 없으면 설정 안내를 보여 준다', async () => {
     const api = fakeApi({ status: vi.fn(async () => ({ available: false })) });
     const onDraft = vi.fn();

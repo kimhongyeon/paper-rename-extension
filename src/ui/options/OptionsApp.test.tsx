@@ -133,6 +133,9 @@ describe('양식 편집기', () => {
     await userEvent.click(screen.getByRole('button', { name: '저자 넣기' }));
     expect(preview('학위논문')).toBe('2024 『백제 한성기 토기의 편년』이수민.pdf');
     expect(preview('일반 논문')).toBe('2025 「근대 문학의 매체성과 독자: 잡지 문화를 중심으로」.pdf');
+    await userEvent.click(screen.getByRole('button', { name: '학위논문용 지우기(기본 배열을 씀)' }));
+    expect(screen.getByText('학위논문도 기본 배열을 씁니다.')).toBeTruthy();
+    expect(preview('학위논문')).toBe('2024 『백제 한성기 토기의 편년』.pdf');
   });
 
   it('저장하지 않고 다른 양식으로 가려 하면 먼저 묻는다(confirm 창 없이)', async () => {
@@ -176,8 +179,9 @@ describe('양식 편집기', () => {
     const dialog = screen.getByRole('dialog', { name: '논문 양식을 바꿀까요?' });
     expect(dialog.textContent).toContain('기본 확장 양식');
     expect(dialog.textContent).toContain('APA 인용 양식');
-    await userEvent.click(within(dialog).getByRole('button', { name: '취소' }));
+    fireEvent(dialog, new Event('cancel', { cancelable: true }));
     expect(onSettingsChange).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).toBeNull();
     await userEvent.click(toggle);
     await userEvent.click(screen.getByRole('button', { name: '활성화' }));
     expect(onSettingsChange).toHaveBeenCalledExactlyOnceWith({

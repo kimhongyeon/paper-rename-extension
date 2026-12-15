@@ -19,10 +19,27 @@ it('문서 로딩 중에는 기다렸다가 DOM 준비 후 보고서 정보를 �
   document.head.replaceChildren();
   document.body.replaceChildren(...Array.from(parsed.body.childNodes, (node) => document.importNode(node, true)));
   const sendMessage = vi.fn((_message: unknown, callback?: () => void) => callback?.());
-  vi.stubGlobal('chrome', { runtime: { sendMessage, onMessage: { addListener() {} } } });
+  let enabled = true;
+  let changed!: (changes: Record<string, unknown>, area: string) => void;
+  vi.stubGlobal('chrome', {
+    runtime: { sendMessage, onMessage: { addListener() {} } },
+    storage: {
+      sync: {
+        get: (_keys: unknown, callback: (value: unknown) => void) =>
+          callback({ settings: { enabled: { report: enabled } } }),
+      },
+      onChanged: { addListener: (fn: typeof changed) => (changed = fn) },
+    },
+  });
   startReportContent();
   expect(sendMessage).not.toHaveBeenCalled();
+  enabled = false;
+  changed({ settings: { newValue: {} } }, 'sync');
   document.dispatchEvent(new Event('DOMContentLoaded'));
+  expect(sendMessage).not.toHaveBeenCalled();
+  enabled = true;
+  changed({ settings: { newValue: {} } }, 'sync');
+  vi.advanceTimersByTime(0);
   expect(sendMessage).toHaveBeenCalledWith(
     expect.objectContaining({
       type: REPORT_MESSAGES.REPORT_METADATA_EXTRACTED,

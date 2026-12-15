@@ -111,6 +111,24 @@ describe('논문 내보내기', () => {
 });
 
 describe('AI로 서지 추정(5.4)', () => {
+  it('추정 시작 뒤 보관소가 잠기면 다시 잠금 해제를 제안하고 취소할 수 있다', async () => {
+    const llmStatus = vi
+      .fn()
+      .mockResolvedValueOnce({ available: true })
+      .mockResolvedValueOnce({ available: true })
+      .mockResolvedValue({ available: true, externalLocked: true, preferExternal: true });
+    const api = fakeApi({
+      llmStatus,
+      estimateBib: vi.fn(async () => ({ ok: false as const, reason: 'locked' as const })),
+    });
+    renderPaper(api);
+    await userEvent.click(await screen.findByRole('button', { name: 'AI로 서지 추정' }));
+    expect(await screen.findByLabelText('잠금 암호')).toBeTruthy();
+    expect(api.estimateBib).toHaveBeenCalledOnce();
+    await userEvent.click(screen.getByRole('button', { name: '취소' }));
+    expect(screen.queryByLabelText('잠금 암호')).toBeNull();
+    expect(api.saveEstimate).not.toHaveBeenCalled();
+  });
   it('내장 모델 작업이 재개되면 사용자 수정을 보존하고 추정을 중복 저장하지 않는다', async () => {
     const api = fakeApi({
       paperInfo: async () => ({ ...structuredClone(NO_TITLE), edits: { titleMain: '사용자가 고친 제목' } }),

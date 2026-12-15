@@ -43,6 +43,17 @@ describe('축약 개요', () => {
     expect(labelFor(paper.querySelectorAll('td')[1] as Element)).toBe('첫 칸');
   });
 
+  it('스크립트가 만든 표 행의 첫 요소가 셀이 아니면 이를 서지 라벨로 쓰지 않는다', () => {
+    const paper = doc('<table><tbody><tr></tr></tbody></table>');
+    const row = paper.querySelector('tr')!;
+    const decoration = paper.createElement('span');
+    decoration.textContent = '장식 문구';
+    const value = paper.createElement('td');
+    value.textContent = '김민수';
+    row.append(decoration, value);
+    expect(labelFor(value)).toBe('');
+  });
+
   it('설명 목록에서 중간 요소를 건너뛰고 라벨을 찾으며 body가 없으면 빈 개요를 만든다', () => {
     const paper = doc('<dl><dt>발행기관</dt><dd>첫 값</dd><dd>둘째 값</dd></dl>');
     expect(labelFor(paper.querySelectorAll('dd')[1] as Element)).toBe('발행기관');
@@ -88,6 +99,15 @@ describe('고른 번호 → 어댑터', () => {
       '<section><div><p class="title">첫 제목</p><p class="selected">둘째 제목</p><p class="title selected">선택 제목</p></div></section>',
     );
     expect(selectorFor(shared, [shared.querySelector('p.title.selected') as Element])).toBe('p.title.selected');
+  });
+
+  it('제목 요소에 클래스가 없으면 안정적인 부모 범위로 다른 문단과 구분한다', () => {
+    const paper = doc('<p>다른 글</p><section class="paper"><div class="details"><p>선택 제목</p></div></section>');
+    const target = paper.querySelector('.details p') as Element;
+    const selector = selectorFor(paper, [target]);
+    expect(selector).toBe('div.details p');
+    const next = doc('<p>다른 글</p><section class="paper"><div class="details"><p>다음 논문</p></div></section>');
+    expect(next.querySelector(selector)?.textContent).toBe('다음 논문');
   });
 
   it('A에서 배운 어댑터가 B에서 읽힌다(선택자·표 라벨)', () => {

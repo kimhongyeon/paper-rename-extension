@@ -91,6 +91,29 @@ describe('논문 백그라운드의 서지와 다운로드 검증', () => {
     expect(metadata.authors).toEqual(['기존 저자']);
   });
 
+  it('완전한 서지는 Crossref에 보내지 않고 실패한 응답도 기존 서지를 바꾸지 않는다', async () => {
+    const fetch = vi.fn(async () => new Response('unavailable', { status: 503 }));
+    vi.stubGlobal('fetch', fetch);
+    vi.stubGlobal('chrome', {});
+    const background = createPaperBackground();
+    background._state.setSettings({ useCrossref: true });
+    const complete = {
+      titleMain: '제목',
+      authors: ['저자'],
+      year: '2024',
+      journalName: '학술지',
+      volume: '12',
+      pageFirst: '1',
+      doi: '10.1234/complete',
+    };
+    background.enrichContextWithCrossref({ context: { capturedAt: Date.now(), metadata: complete } });
+    expect(fetch).not.toHaveBeenCalled();
+    const incomplete = { titleMain: '제목', authors: ['저자'], doi: '10.1234/incomplete' };
+    background.enrichContextWithCrossref({ context: { capturedAt: Date.now(), metadata: incomplete } });
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledOnce());
+    expect(incomplete).toEqual({ titleMain: '제목', authors: ['저자'], doi: '10.1234/incomplete' });
+  });
+
   it('같은 DOI는 10분 뒤 다시 조회하고 조회 기록은 크기 상한을 둔다', () => {
     const background = createPaperBackground();
     expect(background.shouldQueryCrossref('10.1234/example', 1000)).toBe(true);
@@ -354,6 +377,33 @@ describe('논문 백그라운드 메시지', () => {
     finish?.([{ id: 7 }]);
     vi.runAllTimers();
     expect(decide).toHaveBeenCalledOnce();
+  });
+
+  it('설정과 활성 탭 조회가 예외를 던져도 수집된 서지로 다운로드를 마친다', () => {
+    const syncGet = vi.fn(() => {
+      throw new Error('settings unavailable');
+    });
+    const query = vi.fn(() => {
+      throw new Error('tabs unavailable');
+    });
+    vi.stubGlobal('chrome', { runtime: {}, storage: { sync: { get: syncGet } }, tabs: { query } });
+    const background = createPaperBackground();
+    background.rememberContext(
+      {
+        pageUrl: 'https://www.riss.kr/search/detail/DetailView.do?control_no=A1',
+        capturedAt: Date.now(),
+        source: 'RISS',
+        metadata: { titleMain: '자료 제목', authors: ['저자'] },
+      },
+      { tab: { id: 7 } },
+    );
+    const decide = vi.fn();
+    background.decidePaperFilename({ url: 'https://www.riss.kr/paper.pdf', tabId: 7 }, decide);
+    expect(syncGet).toHaveBeenCalled();
+    expect(query).toHaveBeenCalledOnce();
+    expect(decide).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ filename: expect.stringContaining('자료 제목') }),
+    );
   });
 });
 

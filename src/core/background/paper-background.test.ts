@@ -278,6 +278,37 @@ describe('논문 백그라운드 메시지', () => {
     expect(response).toHaveBeenLastCalledWith({ success: false });
   });
 
+  it('dCollection PDF 뷰어는 같은 출처와 자료 번호의 최신 상세 정보만 불러온다', () => {
+    vi.stubGlobal('chrome', {});
+    const background = createPaperBackground();
+    const response = vi.fn();
+    const now = Date.now();
+    const remember = (pageUrl: string, tabId: number, capturedAt: number, titleMain: string) =>
+      background.rememberContext(
+        { pageUrl, capturedAt, metadata: { titleMain, authors: ['저자'] } },
+        { tab: { id: tabId } },
+      );
+    const pageUrl = 'https://scholar.dcollection.net/srch/srchDetail/000001';
+    remember(pageUrl, 7, now - 2000, '이전 서지');
+    remember(pageUrl, 8, now - 1000, '최신 서지');
+    remember('https://scholar.dcollection.net/srch/srchDetail/000002', 9, now, '다른 자료');
+    const viewerUrl = 'https://scholar.dcollection.net/public_resource/pdf/000001_20261214.pdf';
+    background.onMessage({ type: PAPER_MESSAGES.GET_TAB_PAGE_INFO, tabId: 99, viewerUrl }, null, response);
+    expect(response).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        success: true,
+        pageUrl,
+        metadata: expect.objectContaining({ titleMain: '최신 서지' }),
+      }),
+    );
+    background.onMessage(
+      { type: PAPER_MESSAGES.GET_TAB_PAGE_INFO, tabId: 99, viewerUrl: viewerUrl.replace('scholar', 'other') },
+      null,
+      response,
+    );
+    expect(response).toHaveBeenLastCalledWith({ success: false });
+  });
+
   it('진단 기록을 켜고 조회한 다음 끄면 기록이 지워진다', () => {
     vi.stubGlobal('chrome', {});
     const background = createPaperBackground();
@@ -396,6 +427,36 @@ describe('논문 백그라운드 메시지', () => {
       expect.objectContaining({ filename: expect.stringContaining('자료 제목') }),
     );
     finish?.([{ id: 7 }]);
+    vi.runAllTimers();
+    expect(decide).toHaveBeenCalledOnce();
+  });
+
+  it('사용자 수정 정보 조회가 늦어 시간 제한을 넘으면 나중에 응답해도 다운로드 이름을 다시 정하지 않는다', () => {
+    vi.useFakeTimers();
+    let finishEdits: ((items: Record<string, unknown>) => void) | undefined;
+    const session = {
+      get: vi.fn((keys: string[], callback: (items: Record<string, unknown>) => void) => {
+        if (keys.includes('paperRenameUserEdits')) finishEdits = callback;
+        else callback({});
+      }),
+      set: vi.fn((_items: unknown, callback?: () => void) => callback?.()),
+    };
+    vi.stubGlobal('chrome', { runtime: {}, storage: { session } });
+    const background = createPaperBackground();
+    background.rememberContext(
+      {
+        pageUrl: 'https://www.riss.kr/search/detail/DetailView.do?control_no=A1',
+        capturedAt: Date.now(),
+        metadata: { titleMain: '자료 제목', authors: ['저자'] },
+      },
+      { tab: { id: 7 } },
+    );
+    const decide = vi.fn();
+    background.decidePaperFilename({ url: 'https://www.riss.kr/paper.pdf', tabId: 7 }, decide);
+    expect(finishEdits).toBeTypeOf('function');
+    vi.advanceTimersByTime(3300);
+    expect(decide).toHaveBeenCalledExactlyOnceWith(undefined);
+    finishEdits?.({});
     vi.runAllTimers();
     expect(decide).toHaveBeenCalledOnce();
   });

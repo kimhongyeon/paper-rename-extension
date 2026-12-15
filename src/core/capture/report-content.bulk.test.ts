@@ -43,6 +43,9 @@ it('전체 다운로드를 행별 클릭으로 바꾸고 같은 클릭의 중복
   const noTargets = new MouseEvent('click', { bubbles: true, cancelable: true });
   bulk.dispatchEvent(noTargets);
   expect(noTargets.defaultPrevented).toBe(false);
+  const backgroundClick = new MouseEvent('click', { bubbles: true, cancelable: true });
+  document.dispatchEvent(backgroundClick);
+  expect(backgroundClick.defaultPrevented).toBe(false);
   vi.advanceTimersByTime(500);
   expect(clicks[0]).toHaveBeenCalledOnce();
   expect(clicks[1]).toHaveBeenCalledOnce();

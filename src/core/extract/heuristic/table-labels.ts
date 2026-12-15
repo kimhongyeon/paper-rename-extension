@@ -172,13 +172,19 @@ export function parseThesisDetails(value: unknown): { institution: string; depar
   ) {
     institution = institutionParts[0] as string;
   }
-  const department =
+  let department =
     parts.find(
       (part) =>
         part !== institution &&
         !parseYear(part) &&
         /(?:\ud559\uacfc|\uc804\uacf5|\ud559\ubd80|\uacc4\uc5f4)/.test(part),
     ) || '';
+  if (institution && department.startsWith(`${institution} `)) {
+    department = department
+      .slice(institution.length)
+      .replace(/^\s*[^\s]*대학원\s*/, '')
+      .trim();
+  }
   const degreeSource = parts.find((part) => /(?:\uc11d\uc0ac|\ubc15\uc0ac|\ud559\uc704\ub17c\ubb38)/.test(part)) || '';
   let degree = '';
   if (/\ubc15\uc0ac/.test(degreeSource)) {

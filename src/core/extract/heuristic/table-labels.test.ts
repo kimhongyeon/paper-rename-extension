@@ -59,6 +59,22 @@ it('학위사항에서 기관, 학과와 학위를 구분한다', () => {
   });
 });
 
+it('학위사항의 학교와 학과가 한 칸에 붙어 있어도 학과에 학교를 중복하지 않는다', () => {
+  assert.deepEqual(parseThesisDetails('서울대학교 대학원 고고학과, 석사, 2024'), {
+    institution: '서울대학교',
+    department: '고고학과',
+    degree: '석사학위논문',
+  });
+  assert.deepEqual(parseThesisDetails('서울대학교 일반대학원 문화재학과, 박사'), {
+    institution: '서울대학교',
+    department: '문화재학과',
+    degree: '박사학위논문',
+  });
+  const metadata = applyFactsToMetadata(null, { 학위논문사항: '서울대학교 대학원 고고학과, 석사, 2024' });
+  assert.equal(metadata.thesisInstitution, '서울대학교');
+  assert.equal(metadata.thesisDept, '고고학과');
+});
+
 it('분리된 페이지와 기존 서지값을 함께 적용한다', () => {
   const result = applyFactsToMetadata(
     { titleMain: '기존 제목', authors: ['기존 저자'] },

@@ -861,6 +861,24 @@ describe('폴더 정리: 옮기기(6.6)', () => {
     ]);
   });
 
+  it('기존 논문 폴더 아래 새 연도 폴더를 제안하고 확인 후 만든다', async () => {
+    const { fake, begun } = setup({
+      files: ['논문/a.pdf', '논문/2022/old.pdf'],
+      decide: (path) =>
+        path === '논문/a.pdf'
+          ? resolved('새 논문', { fields: { titleMain: '새 논문', year: '2024' }, kind: 'article' })
+          : resolved('old'),
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'PDF 찾고 분석하기' }));
+    await userEvent.click(await screen.findByRole('checkbox', { name: /이번에만 누락된 연도 폴더 만들기/ }));
+    expect(select('논문/a.pdf').value).toBe('n:논문/2024');
+    expect(fake.list('논문')).toContain('a.pdf');
+    await userEvent.click(screen.getByRole('button', { name: '고른 1개 바꾸기' }));
+    await screen.findByText(/1개를 바꿨습니다/);
+    expect(fake.list('논문/2024')).toEqual(['새 논문.pdf']);
+    expect(begun).toContainEqual(expect.objectContaining({ op: 'mkdir', dir: ['논문'], from: '2024' }));
+  });
+
   it('새 연도 폴더 선택은 첫 분석에만 쓰고 다시 찾을 때 초기화한다', async () => {
     setup({
       files: ['b.pdf', '2023/y.pdf'],

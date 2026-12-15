@@ -22,6 +22,21 @@ const tight = (calls: number): UsageSettings => ({
 });
 
 describe('사용 한도 관문', () => {
+  it('DB 업그레이드 중 사용 기록 저장소가 이미 있으면 다시 만들지 않고 기록을 보존한다', async () => {
+    const factory = new IDBFactory();
+    const open = factory.open.bind(factory);
+    vi.spyOn(factory, 'open').mockImplementation((name, version) => {
+      const request = open(name, version);
+      request.addEventListener('upgradeneeded', () => {
+        const store = request.result.createObjectStore('calls', { autoIncrement: true });
+        store.createIndex('at', 'at');
+        store.add({ at: 100, provider: 'openai', task: 'existing' });
+      });
+      return request;
+    });
+    const ledger = createUsageLedger(factory, IDBKeyRange);
+    await expect(ledger.since(0)).resolves.toEqual([expect.objectContaining({ at: 100, task: 'existing' })]);
+  });
   it('사용량 DB 열기에 실패하면 오류를 알리고 다음 시도에 다시 연다', async () => {
     const factory = new IDBFactory();
     const open = factory.open.bind(factory);

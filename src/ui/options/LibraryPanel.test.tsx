@@ -95,6 +95,58 @@ describe('폴더 정리 탭(6.2)', () => {
     expect(screen.queryByText('아직 고른 폴더가 없습니다.')).toBeNull();
   });
 
+  it('이전 조회의 지연된 실패가 최신 폴더 상태를 오류로 바꾸지 않는다', async () => {
+    const old = Promise.withResolvers<StoredFolder | null>();
+    let notify!: () => void;
+    const api = fakeApi(
+      { folder: FOLDER, access: 'error' },
+      {
+        load: vi.fn().mockResolvedValueOnce(FOLDER).mockReturnValueOnce(old.promise).mockResolvedValue(FOLDER),
+        watchStartup: (listener) => {
+          notify = listener;
+          return () => {};
+        },
+      },
+    );
+    render(<LibraryPanel api={api} />);
+    await screen.findByText(/논문 — 이 폴더를 쓸 수 없습니다/);
+    await act(async () => notify());
+    await act(async () => notify());
+    await waitFor(() => expect(api.load).toHaveBeenCalledTimes(3));
+    await act(async () => old.reject(new Error('늦은 조회 실패')));
+    expect(screen.getByText(/논문 — 이 폴더를 쓸 수 없습니다/)).toBeTruthy();
+    expect(screen.queryByText('연결된 폴더를 읽지 못했습니다.')).toBeNull();
+  });
+
+  it('이전 조회의 지연된 성공이 최신 조회 오류를 지우지 않는다', async () => {
+    const old = Promise.withResolvers<StoredFolder | null>();
+    let notify!: () => void;
+    const api = fakeApi(
+      { folder: FOLDER, access: 'error' },
+      {
+        load: vi
+          .fn()
+          .mockResolvedValueOnce(FOLDER)
+          .mockReturnValueOnce(old.promise)
+          .mockRejectedValueOnce(new Error('최신 조회 실패'))
+          .mockResolvedValue(FOLDER),
+        watchStartup: (listener) => {
+          notify = listener;
+          return () => {};
+        },
+      },
+    );
+    render(<LibraryPanel api={api} />);
+    await screen.findByText(/논문 — 이 폴더를 쓸 수 없습니다/);
+    await act(async () => notify());
+    await act(async () => notify());
+    expect(await screen.findByText('연결된 폴더를 읽지 못했습니다.')).toBeTruthy();
+    await act(async () => old.resolve(FOLDER));
+    expect(screen.getByText('연결된 폴더를 읽지 못했습니다.')).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: '다시 불러오기' }));
+    expect(await screen.findByText(/논문 — 이 폴더를 쓸 수 없습니다/)).toBeTruthy();
+  });
+
   it('고른 폴더가 없으면 안내와 "폴더 고르기", 누르면 선택 창이 클릭에서 바로 열리고 연결된다', async () => {
     const api = fakeApi({}, { pick: vi.fn(() => new Promise<never>(() => {})) });
     render(<LibraryPanel api={api} />);

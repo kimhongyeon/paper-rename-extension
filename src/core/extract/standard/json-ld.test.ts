@@ -46,6 +46,40 @@ it('깨진 스크립트를 건너뛰고 그래프의 논문을 판정한다', ()
   expect(parseJsonLd(doc)).toMatchObject({ titleMain: '유적 조사 연구', authors: ['홍길동'] });
 });
 
+it('빈 논문 노드를 건너뛰고 기관·학술지 객체와 쪽 범위를 읽는다', () => {
+  const result = extractFromJsonLdObject([
+    { '@type': 'ScholarlyArticle' },
+    {
+      '@type': 'Article',
+      headline: '백제 문화 연구',
+      author: { name: '홍길동' },
+      publisher: { name: '문화재단' },
+      isPartOf: { headline: '역사학보' },
+      pageStart: '쪽 10',
+      pagination: '10-28',
+      datePublished: '연도 미상',
+    },
+  ]);
+  expect(result).toMatchObject({
+    titleMain: '백제 문화 연구',
+    authors: ['홍길동'],
+    publisher: '문화재단',
+    journalName: '역사학보',
+    pageFirst: '10',
+    pageLast: '28',
+  });
+  expect(result).not.toHaveProperty('year');
+});
+
+it('빈 스크립트와 관련 없는 그래프는 무시하고 배열 안의 학술 논문을 판정한다', () => {
+  const doc = new DOMParser().parseFromString(
+    '<script type="application/ld+json"></script><script type="application/ld+json">[{"@type":"Organization","name":"기관"},{"@type":"ScholarlyArticle","headline":"연구 제목","author":"저자"}]</script>',
+    'text/html',
+  );
+  expect(parseJsonLd(doc)).toMatchObject({ titleMain: '연구 제목', authors: ['저자'] });
+  expect(hasScholarlyArticleJsonLd(doc)).toBe(true);
+});
+
 const htmlDoc = (html: string) => new DOMParser().parseFromString(html, 'text/html');
 it('JSON-LD @graph skips WebSite and Organization nodes without crashing or stealing titleMain', () => {
   const webSiteFirst = `<html><head><script type="application/ld+json">${JSON.stringify({

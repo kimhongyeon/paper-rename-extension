@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { LLM_PAGE_TEXT_MAX_CHARS } from '../messaging/messages';
 import * as paperDocument from '../extract/paper-document';
+import { blankMetadata } from '../extract/paper-metadata';
 import { startPaperContent } from './paper-content';
 
 afterEach(() => {
@@ -63,11 +64,16 @@ it('팝업에 페이지 글 상한을 지키고 오래된 학습 개요는 거�
   const outline = ask({ type: 'paper-rename-get-page-outline' }).value as { success: boolean; outlineId: number };
   expect(outline.success).toBe(true);
   expect(
+    ask({ type: 'paper-rename-build-learned-adapter', outlineId: outline.outlineId, picks: { title: [9999] } }).value,
+  ).toEqual({ success: false, reason: 'nothing-found' });
+  expect(
     ask({ type: 'paper-rename-build-learned-adapter', outlineId: outline.outlineId + 1, picks: {} }).value,
   ).toEqual({ success: false, reason: 'stale' });
   expect(ask({ type: 'unrelated' }).handled).toBe(false);
   document.body.textContent = '  \n  ';
   expect(ask({ type: 'paper-rename-get-page-text' }).value).toMatchObject({ success: false });
+  document.body.replaceChildren();
+  expect(ask({ type: 'paper-rename-get-page-text' }).value).toEqual({ success: false, text: '' });
   document.body.remove();
   expect(ask({ type: 'paper-rename-get-page-text' }).value).toEqual({ success: false, text: '' });
   document.documentElement.append(document.createElement('body'));
@@ -97,6 +103,16 @@ it('서지 추출 중 오류가 나면 마지막 정상 결과를 유지한다',
     },
   });
   startPaperContent();
+  const partial = vi.spyOn(paperDocument, 'extractPaperMetadata').mockReturnValueOnce({
+    ...blankMetadata('RISS', location.href),
+    doi: '10.1234/example',
+  });
+  const partialReply = vi.fn();
+  listener!({ type: 'paper-rename-get-page-info' }, {}, partialReply);
+  expect(partialReply).toHaveBeenCalledWith(
+    expect.objectContaining({ metadata: expect.objectContaining({ titleMain: '백제 고고학 연구' }) }),
+  );
+  partial.mockRestore();
   const failure = vi.spyOn(paperDocument, 'extractPaperMetadata').mockImplementation(() => {
     throw new Error('invalid page');
   });

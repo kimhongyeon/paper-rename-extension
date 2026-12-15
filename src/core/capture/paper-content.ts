@@ -268,7 +268,8 @@ export function startPaperContent() {
           extracted.journalName ||
           extracted.publisher ||
           extracted.year ||
-          extracted.pageFirst);
+          extracted.pageFirst ||
+          (!lastMetadata && typeof extracted.doi === 'string' && extracted.doi.trim()));
       if (isExtractedValid) {
         lastMetadata = extracted;
       }

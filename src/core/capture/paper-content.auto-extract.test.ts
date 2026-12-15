@@ -59,6 +59,16 @@ describe('자동 실행 글 넘기기', () => {
     expect(sent[0]).toMatchObject({ doi: '', text: '백제 고고학 연구 본문' });
   });
 
+  it('제목이나 저자가 없어도 확인된 DOI는 자동 분석 요청에 보존한다', () => {
+    vi.spyOn(paperDocument, 'extractPaperMetadata').mockReturnValue({
+      ...blankMetadata('KCI', KCI),
+      doi: '10.1234/example',
+    });
+    const sent = run('<html><body><p>백제 고고학 연구 본문</p></body></html>', KCI);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({ doi: '10.1234/example', text: '백제 고고학 연구 본문' });
+  });
+
   it('자동 추정 요청 전송이 실패해도 같은 페이지에서 반복하지 않는다', () => {
     const html = '<html><body><p>백제 고고학 연구와 저자 정보가 들어 있는 논문 본문</p></body></html>';
     expect(run(html, KCI, [], true)).toHaveLength(1);

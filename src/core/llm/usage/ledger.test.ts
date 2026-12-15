@@ -224,3 +224,33 @@ describe('사용 한도 관문', () => {
     });
   });
 });
+
+it('사용 기록 추가가 IndexedDB 요청 단계에서 실패하면 오류를 전달한다', async () => {
+  const error = new Error('write failed');
+  const factory = new IDBFactory();
+  const originalOpen = factory.open.bind(factory);
+  vi.spyOn(factory, 'open').mockImplementation((name, version) => {
+    const request = originalOpen(name, version);
+    request.addEventListener('success', () => {
+      const originalTransaction = request.result.transaction.bind(request.result);
+      vi.spyOn(request.result, 'transaction').mockImplementation((storeNames, mode) => {
+        const tx = originalTransaction(storeNames, mode);
+        const originalStore = tx.objectStore.bind(tx);
+        vi.spyOn(tx, 'objectStore').mockImplementation((storeName) => {
+          const store = originalStore(storeName);
+          vi.spyOn(store, 'add').mockImplementation(() => {
+            const failed = { error, onerror: null } as unknown as IDBRequest<IDBValidKey>;
+            queueMicrotask(() => failed.onerror?.(new Event('error')));
+            return failed;
+          });
+          return store;
+        });
+        return tx;
+      });
+    });
+    return request;
+  });
+  const ledger = createUsageLedger(factory, IDBKeyRange);
+  const gate = createUsageGate({ ledger, settings: async () => DEFAULT_USAGE_SETTINGS, now: () => 1_800_000_000_000 });
+  expect(await gate.reserve(call())).toEqual({ ok: false, reason: 'ledger' });
+});

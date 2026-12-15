@@ -76,6 +76,7 @@ describe('기존 양식 설정 변환', () => {
         { kind: 'text', text: '문화재' },
         { kind: 'text' },
         { kind: 'text', value: '', text: '무시할 대체값' },
+        { kind: 'unsupported', value: '넣지 않을 값' },
         { kind: 'field', value: 'reportTitle' },
       ],
     });

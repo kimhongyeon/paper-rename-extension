@@ -16,6 +16,7 @@ it('잘못된 CSS 선택자는 추출을 중단하지 않고 빈 결과를 돌�
 it('페이지 숫자가 없는 값은 쪽수를 만들지 않는다', () => {
   assert.deepEqual(parsePages('쪽수 미상'), {});
   assert.deepEqual(parsePages('pp. 11–25'), { pageFirst: '11', pageLast: '25' });
+  assert.deepEqual(parsePages('p. 42'), { pageFirst: '42', pageLast: '' });
 });
 
 it('열기 버튼 문구는 논문 제목으로 쓰지 않되 실제 제목의 숫자 범위는 유지한다', () => {
@@ -27,7 +28,20 @@ it('열기 버튼 문구는 논문 제목으로 쓰지 않되 실제 제목의 �
 });
 
 it('짧은 UI 문구를 제외하고 숫자와 낱말 사이의 붙임표를 제목에 보존한다', () => {
-  for (const label of ['구분', '순서', '번호', '목록', '선택', '기능', '열기', '닫기', '보기', '상세', '정보', '검색']) {
+  for (const label of [
+    '구분',
+    '순서',
+    '번호',
+    '목록',
+    '선택',
+    '기능',
+    '열기',
+    '닫기',
+    '보기',
+    '상세',
+    '정보',
+    '검색',
+  ]) {
     assert.equal(isUsableTitle(label), false, label);
   }
   assert.deepEqual(splitTitleText('기원전 1-2세기 토기 - 제작 기법'), {

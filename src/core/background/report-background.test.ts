@@ -789,6 +789,25 @@ describe('보고서 다운로드의 출처 확인', () => {
     expect(background.resolveDownloadTabId({ referrer: 'https://unknown.example/' })).toBe(-1);
   });
 
+  it('손상되거나 만료된 출처와 ZIP 상태만 정리하고 최신 기록은 보존한다', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(2_000_000);
+    const background = createReportBackground();
+    background._state.reset();
+    background.rememberTabSource(1, 'heritage', 'https://www.khs.go.kr/recent', 0);
+    const sources = background._state.tabSources as Record<string, unknown>;
+    sources['2'] = null;
+    sources['3'] = { capturedAt: 0 };
+    const zip = background._state.zipDownloadStates as Record<string, unknown>;
+    zip['1'] = { createdAt: 2_000_000 };
+    zip['2'] = null;
+    zip['3'] = { createdAt: 0 };
+    background.cleanupContexts(2_000_000);
+    expect(Object.keys(sources)).toEqual(['1']);
+    expect(Object.keys(zip)).toEqual(['1']);
+    expect(background.resolveDownloadTabId({ referrer: 'https://www.khs.go.kr/recent' })).toBe(1);
+  });
+
   it('손상된 탭 출처가 있어도 다른 정상 출처로 다운로드 탭을 찾는다', () => {
     const background = createReportBackground();
     background._state.reset();

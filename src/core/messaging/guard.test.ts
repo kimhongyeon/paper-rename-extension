@@ -1,10 +1,100 @@
 import { describe, expect, it } from 'vitest';
 import { guardMessage, PAYLOAD_LIMITS } from './guard';
-import { LLM_MESSAGES, PAPER_MESSAGES } from './messages';
+import { LLM_MESSAGES, PAPER_MESSAGES, REPORT_MESSAGES, LLM_PAGE_TEXT_MAX_CHARS } from './messages';
 
 const SELF = 'self';
 const content = (url: string) => ({ id: SELF, url, tab: { id: 1 }, frameId: 0 });
 const page = { id: SELF, url: `chrome-extension://${SELF}/popup.html` };
+
+describe('자동 분석과 보고서 메시지의 검증', () => {
+  const sender = content('https://www.kci.go.kr/article');
+  it.each([
+    { text: '' },
+    { text: ' '.repeat(10) },
+    { text: 'x'.repeat(LLM_PAGE_TEXT_MAX_CHARS + 1) },
+    { text: '본문', doi: 'x'.repeat(PAYLOAD_LIMITS.TEXT + 1) },
+    { text: '본문', title: Symbol('invalid') },
+  ])('자동 분석의 잘못된 입력을 거부한다 %#', (payload) => {
+    expect(guardMessage({ type: LLM_MESSAGES.AUTO_EXTRACT, ...payload }, sender, SELF)).toEqual({
+      ok: false,
+      reason: 'bad-payload',
+    });
+  });
+  it('자동 분석의 출처는 발신 프레임으로 정하고 숫자 제목은 비운다', () => {
+    const result = guardMessage(
+      { type: LLM_MESSAGES.AUTO_EXTRACT, pageUrl: 'https://other.example/', text: '본문', title: 1 },
+      sender,
+      SELF,
+    );
+    expect(result).toEqual({
+      ok: true,
+      message: { type: LLM_MESSAGES.AUTO_EXTRACT, pageUrl: sender.url, doi: '', title: '', text: '본문' },
+    });
+  });
+  it('보고서 정보에 중첩 객체나 지나치게 긴 값이 있으면 거부한다', () => {
+    const reportSender = content('https://www.heritage.go.kr/report');
+    expect(guardMessage({ type: REPORT_MESSAGES.PAGE_READY, extra: Symbol('invalid') }, reportSender, SELF)).toEqual({
+      ok: false,
+      reason: 'bad-payload',
+    });
+    expect(
+      guardMessage({ type: REPORT_MESSAGES.REPORT_METADATA_EXTRACTED, metadata: { nested: {} } }, reportSender, SELF),
+    ).toEqual({ ok: false, reason: 'bad-payload' });
+    expect(
+      guardMessage(
+        {
+          type: REPORT_MESSAGES.REPORT_METADATA_EXTRACTED,
+          metadata: { reportTitle: '제목', url: 'https://other.example' },
+        },
+        reportSender,
+        SELF,
+      ),
+    ).toMatchObject({ ok: true, message: { metadata: { url: reportSender.url } } });
+  });
+  it('순환 참조된 모델 입력과 사용량 설정은 거부한다', () => {
+    const cycle: Record<string, unknown> = {};
+    cycle.self = cycle;
+    expect(guardMessage({ type: LLM_MESSAGES.RUN, task: 'extract-bib', input: cycle }, page, SELF)).toEqual({
+      ok: false,
+      reason: 'bad-payload',
+    });
+    expect(guardMessage({ type: LLM_MESSAGES.USAGE_SAVE, settings: cycle }, page, SELF)).toEqual({
+      ok: false,
+      reason: 'bad-payload',
+    });
+  });
+
+  it('입력이 없는 실행과 실행 식별자가 있는 실행을 전달한다', () => {
+    expect(guardMessage({ type: LLM_MESSAGES.RUN, task: 'extract-bib' }, page, SELF)).toEqual({
+      ok: true,
+      message: { type: LLM_MESSAGES.RUN, task: 'extract-bib', input: undefined },
+    });
+    expect(
+      guardMessage({ type: LLM_MESSAGES.RUN, task: 'extract-bib', prefer: 'external', runId: 'run-1' }, page, SELF),
+    ).toEqual({
+      ok: true,
+      message: { type: LLM_MESSAGES.RUN, task: 'extract-bib', input: undefined, prefer: 'external', runId: 'run-1' },
+    });
+    expect(guardMessage({ type: PAPER_MESSAGES.SET_LLM_ESTIMATE, target: {}, fields: null }, page, SELF)).toEqual({
+      ok: false,
+      reason: 'bad-payload',
+    });
+  });
+
+  it('보고서 프레임 URL이 없으면 발신 출처를 기준으로 판정한다', () => {
+    const sender = { id: SELF, origin: 'https://www.heritage.go.kr', tab: { id: 1 } };
+    expect(guardMessage({ type: REPORT_MESSAGES.EMINWON_CONTEXT_REQUEST }, sender, SELF)).toEqual({
+      ok: true,
+      message: { type: REPORT_MESSAGES.EMINWON_CONTEXT_REQUEST },
+    });
+    expect(
+      guardMessage({ type: REPORT_MESSAGES.EMINWON_CONTEXT_REQUEST }, { ...sender, origin: 'null' }, SELF),
+    ).toEqual({
+      ok: false,
+      reason: 'not-report-frame',
+    });
+  });
+});
 
 describe('설정 및 편집 메시지의 유효성 검사', () => {
   it.each([

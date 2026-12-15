@@ -294,6 +294,10 @@ describe('resolveBib: 모델', () => {
       ),
     });
     expect(await resolveBib(read({ doiCandidates: [] }), d)).toEqual({ status: 'unresolved', reason: 'no-result' });
+    expect(await resolveBib(read({ doiCandidates: [], textStatus: 'scanned' }), d)).toEqual({
+      status: 'unresolved',
+      reason: 'no-result',
+    });
   });
 });
 
@@ -346,6 +350,18 @@ describe('resolveBib: 읽기 실패·취소', () => {
     expect(await resolveBib(read(), deps().d, second.signal)).toEqual({ status: 'unresolved', reason: 'aborted' });
   });
 
+  it('마지막 Crossref 조회 중 취소되면 모델 요청을 시작하지 않는다', async () => {
+    const controller = new AbortController();
+    const { d, runTask } = deps({
+      crossref: vi.fn(async () => {
+        controller.abort();
+        return { ok: false, reason: 'rate-limited' } as const;
+      }),
+    });
+    expect(await resolveBib(read(), d, controller.signal)).toEqual({ status: 'unresolved', reason: 'aborted' });
+    expect(runTask).not.toHaveBeenCalled();
+  });
+
   it('Crossref가 중단되면 aborted', async () => {
     const { d } = deps({ crossref: vi.fn(async () => ({ ok: false, reason: 'aborted' }) as const) });
     expect(await resolveBib(read(), d)).toEqual({ status: 'unresolved', reason: 'aborted' });
@@ -370,6 +386,18 @@ describe('도우미', () => {
       publisher: 'P',
     });
     expect(fieldsFromTask(null)).toEqual({});
+    expect(fieldsFromTask({ title: 'Title', subtitle: 'Subtitle' })).toEqual({
+      titleMain: 'Title',
+      titleSub: 'Subtitle',
+    });
+  });
+
+  it('Crossref 요청이 예외로 끝나도 다음 요청을 처리한다', async () => {
+    const fetchWork = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(work('Next title'));
+    const session = createCrossrefSession(fetchWork);
+    await expect(session('10.1000/first')).rejects.toThrow('offline');
+    await expect(session('10.1000/next')).resolves.toMatchObject({ ok: true });
+    expect(fetchWork).toHaveBeenCalledTimes(2);
   });
 
   it('createCrossrefSession: 같은 DOI는 한 번만, 429 뒤에는 묻지 않고, 하나씩 보낸다', async () => {

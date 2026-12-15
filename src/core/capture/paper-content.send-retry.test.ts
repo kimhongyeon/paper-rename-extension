@@ -40,3 +40,28 @@ it('일시적인 서지 메시지 전송 오류 이후 다운로드를 누르면
     expect.any(Function),
   );
 });
+
+it('메시지 응답에서 확장 컨텍스트가 무효화되면 이후 전송을 중단한다', () => {
+  vi.useFakeTimers();
+  (window as unknown as { happyDOM: { setURL(url: string): void } }).happyDOM.setURL('https://www.riss.kr/detail/2');
+  const title = document.createElement('meta');
+  title.name = 'citation_title';
+  title.content = '신라 문화 연구';
+  document.head.replaceChildren(title);
+  document.body.replaceChildren();
+  const sendMessage = vi.fn((_message: unknown, callback?: () => void) => callback?.());
+  vi.stubGlobal('chrome', {
+    runtime: {
+      id: 'extension',
+      sendMessage,
+      onMessage: { addListener() {} },
+      get lastError() {
+        throw new Error('Extension context invalidated');
+      },
+    },
+  });
+  expect(() => startPaperContent()).not.toThrow();
+  expect(sendMessage).toHaveBeenCalledOnce();
+  vi.advanceTimersByTime(6000);
+  expect(sendMessage).toHaveBeenCalledOnce();
+});

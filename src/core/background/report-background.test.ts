@@ -105,10 +105,15 @@ describe('보고서 다운로드 이름 결정', () => {
     expect(sessionGet).toHaveBeenCalledOnce();
     vi.advanceTimersByTime(1500);
     expect(decide).toHaveBeenCalledExactlyOnceWith(undefined);
-    finishSession?.({});
+    finishSession?.({
+      archReportDownloadState: {
+        pendingContexts: [{ tabId: 3, context: { reportTitle: '늦은 정보', capturedAt: Date.now() } }],
+      },
+    });
     finishSettings?.({});
     vi.runAllTimers();
     expect(decide).toHaveBeenCalledOnce();
+    expect(background._state.pendingContexts).toEqual([]);
   });
 });
 

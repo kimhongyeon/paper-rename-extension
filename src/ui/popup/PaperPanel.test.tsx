@@ -53,6 +53,14 @@ const renderPaper = (api: PopupApi) =>
   render(<PaperPanel api={api} tab={TAB} settings={DEFAULT_SETTINGS} onSettingsChange={vi.fn()} userPresets={[]} />);
 
 describe('논문 내보내기', () => {
+  it('BibTeX 파일 저장에 성공하면 파일 형식과 저장 완료를 알린다', async () => {
+    const api = fakeApi();
+    renderPaper(api);
+    await userEvent.click(await screen.findByRole('button', { name: '.bib 저장' }));
+    expect(api.saveTextFile).toHaveBeenCalledWith(expect.stringMatching(/\.bib$/), expect.stringContaining('@'));
+    expect(await screen.findByText('.bib 저장함')).toBeTruthy();
+  });
+
   it('화면에 보이는 다운로드 이름을 그대로 복사하고 성공을 알린다', async () => {
     const api = fakeApi({
       paperInfo: async () => ({
@@ -734,6 +742,28 @@ describe('AI로 서지 추정(5.4)', () => {
     expect((screen.getByLabelText('저자') as HTMLInputElement).value).toBe('홍길동');
     expect(api.saveEstimate).toHaveBeenCalledWith(expect.anything(), expect.anything(), 'external');
     expect(screen.queryByRole('button', { name: '외부 모델로 다시 시도' })).toBeNull();
+  });
+
+  it('외부 재시도는 내장 모델이 추정한 저자를 바꾸고 페이지 제목은 유지한다', async () => {
+    const api = fakeApi({
+      paperInfo: async () => ({
+        ...structuredClone(NO_TITLE),
+        original: { ...NO_TITLE.original, titleMain: '페이지 제목', authors: ['내장 추정 저자'] },
+        sources: { ...NO_TITLE.sources, titleMain: 'page', authors: 'llm' },
+        estimateProvider: 'builtin' as const,
+      }),
+      llmStatus: async () => ({ available: true, externalAvailable: true }),
+      estimateBib: async () => ({
+        ok: true as const,
+        fields: { titleMain: '외부 제목', authors: ['외부 추정 저자'] },
+        provider: 'external' as const,
+      }),
+    });
+    renderPaper(api);
+    await userEvent.click(await screen.findByRole('button', { name: '외부 모델로 다시 시도' }));
+    await waitFor(() => expect((screen.getByLabelText('저자') as HTMLInputElement).value).toBe('외부 추정 저자'));
+    expect((screen.getByLabelText('제목') as HTMLInputElement).value).toBe('페이지 제목');
+    expect(api.saveEstimate).toHaveBeenCalledOnce();
   });
 
   it('5.11: 외부 모델을 쓸 수 없거나 외부 모델이 만든 추정이면 단추가 없다', async () => {

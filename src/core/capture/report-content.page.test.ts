@@ -75,6 +75,12 @@ it('보고서 정보와 다운로드를 전달하고 기능을 끄면 수집을 
   ]);
   enabled = false;
   changed!({ settings: { newValue: { enabled: { report: false } } } }, 'sync');
+  const disabledQueueReply = vi.fn();
+  messageListener!({ type: REPORT_MESSAGES.START_EMINWON_QUEUE }, {}, disabledQueueReply);
+  expect(disabledQueueReply).toHaveBeenCalledWith({ started: false, reason: 'extension-disabled' });
+  const disabledContextsReply = vi.fn();
+  messageListener!({ type: REPORT_MESSAGES.EMINWON_GET_CONTEXTS }, {}, disabledContextsReply);
+  expect(disabledContextsReply).toHaveBeenCalledWith({ contexts: [] });
   sendMessage.mockClear();
   vi.advanceTimersByTime(300);
   link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));

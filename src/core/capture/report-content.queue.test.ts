@@ -43,6 +43,16 @@ it('e-minwon 대기열은 파일 정보와 다운로드 버튼이 갖춰질 때�
     return callback.mock.calls[0]?.[0];
   };
   expect(ask()).toMatchObject({ started: false, reason: 'no-eminwon-contexts' });
+  const emptyTitle = vi.fn();
+  listener!({ type: 'arch-report-get-title' }, {}, emptyTitle);
+  expect(emptyTitle).not.toHaveBeenCalled();
+  const unsolicitedAck = vi.fn();
+  listener!(
+    { type: 'arch-report-eminwon-queue-download-started', queueBatchId: 'unknown', queueOrder: '1' },
+    {},
+    unsolicitedAck,
+  );
+  expect(unsolicitedAck).toHaveBeenCalledExactlyOnceWith({ received: false });
   const table = document.createElement('table');
   for (const index of [1]) {
     const row = document.createElement('tr');
@@ -54,6 +64,14 @@ it('e-minwon 대기열은 파일 정보와 다운로드 버튼이 갖춰질 때�
     table.append(row);
   }
   document.body.append(table);
+  const duplicateRow = table.querySelector('tr')!.cloneNode(true);
+  table.append(duplicateRow);
+  const duplicateReply = vi.fn();
+  listener!({ type: 'arch-report-eminwon-get-contexts' }, {}, duplicateReply);
+  expect(duplicateReply).toHaveBeenCalledWith({
+    contexts: [expect.objectContaining({ fileTitle: '왕궁리 조사 보고서 1권.pdf' })],
+  });
+  duplicateRow.parentNode!.removeChild(duplicateRow);
   const singleDownload = document.createElement('button');
   singleDownload.id = 'button_download';
   singleDownload.textContent = '다운로드';

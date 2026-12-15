@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createPaperBackground } from './paper-background';
 import { PAPER_MESSAGES } from '../messaging/messages';
+import { DEFAULT_SETTINGS } from '../config/settings';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -878,6 +879,51 @@ describe('논문 백그라운드 메시지', () => {
     finish?.({});
     vi.runAllTimers();
     expect(decide).toHaveBeenCalledOnce();
+  });
+
+  it('시간 초과 뒤 기능이 꺼진 설정이 도착해도 다운로드에 중복 응답하지 않는다', () => {
+    vi.useFakeTimers();
+    let finish!: (items: Record<string, unknown>) => void;
+    const get = vi.fn((_keys: unknown, callback: (items: Record<string, unknown>) => void) => {
+      finish = callback;
+    });
+    vi.stubGlobal('chrome', { runtime: {}, storage: { sync: { get } } });
+    const background = createPaperBackground();
+    const decide = vi.fn();
+    background.decidePaperFilename({ url: 'https://www.riss.kr/paper.pdf', tabId: 7 }, decide);
+    vi.advanceTimersByTime(3300);
+    expect(decide).toHaveBeenCalledExactlyOnceWith(undefined);
+    finish({ settings: { ...DEFAULT_SETTINGS, enabled: { ...DEFAULT_SETTINGS.enabled, paper: false } } });
+    vi.runAllTimers();
+    expect(decide).toHaveBeenCalledExactlyOnceWith(undefined);
+  });
+
+  it('시간 초과 뒤 논문 출처 복원이 끝나도 활성 탭 조회나 이름 결정을 다시 하지 않는다', () => {
+    vi.useFakeTimers();
+    let finishRestore!: (items: Record<string, unknown>) => void;
+    const session = {
+      get: vi.fn((keys: string[], callback: (items: Record<string, unknown>) => void) => {
+        if (keys.includes('paperRenameRecentContexts')) finishRestore = callback;
+        else callback({});
+      }),
+      set: vi.fn((_items: unknown, callback?: () => void) => callback?.()),
+    };
+    const query = vi.fn();
+    vi.stubGlobal('chrome', { runtime: {}, storage: { session }, tabs: { query } });
+    const background = createPaperBackground();
+    const decide = vi.fn();
+    background.decidePaperFilename({ url: 'https://www.riss.kr/paper.pdf', tabId: 7 }, decide);
+    expect(finishRestore).toBeTypeOf('function');
+    vi.advanceTimersByTime(3300);
+    expect(decide).toHaveBeenCalledExactlyOnceWith(undefined);
+    finishRestore({
+      paperRenameRecentContexts: [
+        { tabId: 7, frameId: 0, context: { pageUrl: 'https://www.riss.kr/detail/1', capturedAt: Date.now(), metadata: { titleMain: '늦은 제목' } } },
+      ],
+    });
+    vi.runAllTimers();
+    expect(query).not.toHaveBeenCalled();
+    expect(decide).toHaveBeenCalledExactlyOnceWith(undefined);
   });
 
   it('활성 탭 조회가 멈추거나 늦게 응답해도 파일명 결정은 한 번만 한다', () => {

@@ -131,4 +131,16 @@ it('새로고침 없이 상세 주소가 바뀌면 새 논문의 서지를 다�
       }),
     }),
   );
+
+  // 수집 리스너가 설치된 다음 보고서 사이트로 이동해도 논문 정보를 보내지 않는다.
+  browser.setURL('https://www.khs.go.kr/report/detail');
+  window.dispatchEvent(new Event('popstate'));
+  vi.advanceTimersByTime(300);
+  const download = document.createElement('a');
+  download.href = 'https://www.khs.go.kr/report.pdf';
+  download.textContent = 'PDF 다운로드';
+  document.body.append(download);
+  sendMessage.mockClear();
+  download.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+  expect(contexts()).toEqual([]);
 });

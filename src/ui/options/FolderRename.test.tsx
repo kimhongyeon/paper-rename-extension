@@ -341,6 +341,31 @@ describe('폴더 정리: 이름 바꾸기(6.5)', () => {
     expect(calls.map((c) => c.path)).toEqual(['a.pdf', 'b.pdf', 'a.pdf']);
   });
 
+  it('제공자 권한과 보관소 잠금이 모두 필요하면 권한을 받은 뒤 암호를 확인한다', async () => {
+    let unlocked = false;
+    const { api, calls } = setup({
+      files: ['both.pdf'],
+      external: 'openai',
+      vaultLocked: true,
+      missingOrigin: 'https://api.openai.com',
+      decide: () => (unlocked ? resolved('복원한 제목') : { status: 'locked' }),
+    });
+    vi.mocked(api.unlock).mockImplementation(async (password) => {
+      unlocked = password === 'pw';
+      return unlocked ? { ok: true } : { ok: false, reason: 'wrong' };
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'PDF 찾고 분석하기' }));
+    await userEvent.click(await screen.findByRole('button', { name: '접근 허용하고 계속' }));
+    expect(api.requestPermission).toHaveBeenCalledWith('https://api.openai.com');
+    expect(api.unlock).not.toHaveBeenCalled();
+    expect(calls).toHaveLength(1);
+    const input = await screen.findByLabelText(/키 보관소가 잠겨/);
+    await userEvent.type(input, 'pw{Enter}');
+    await screen.findByRole('button', { name: '고른 1개 바꾸기' });
+    expect(api.unlock).toHaveBeenCalledWith('pw');
+    expect(calls).toHaveLength(2);
+  });
+
   it('잠금은 한 번 묻고, 풀면 잠겨서 못 읽은 파일만 다시 분석한다', async () => {
     let unlocked = false;
     const { calls, api } = setup({
@@ -512,6 +537,20 @@ describe('폴더 정리: 사용 한도(6.6b)', () => {
     expect(banner.textContent).toContain('사용 한도에 도달해 파일 1개를 보내지 않았습니다');
     expect(banner.textContent).not.toContain('지금은 다시 쓸 수 있습니다');
     expect(banner.textContent).toContain('AI 탭');
+  });
+
+  it('한도 조회가 예외로 실패해도 제한이 풀렸다고 표시하지 않고 파일을 건드리지 않는다', async () => {
+    const { api, fake } = setup({ files: ['q-error.pdf'], decide: () => quota });
+    vi.mocked(api.usageStatus).mockRejectedValue(new Error('usage unavailable'));
+    await userEvent.click(await screen.findByRole('button', { name: 'PDF 찾고 분석하기' }));
+    const banner = await waitFor(() => {
+      const found = document.querySelector('[data-ask="quota"]');
+      if (!found) throw new Error('no banner');
+      return found as HTMLElement;
+    });
+    expect(banner.textContent).toContain('사용 한도에 도달해 파일 1개를 보내지 않았습니다');
+    expect(banner.textContent).not.toContain('지금은 다시 쓸 수 있습니다');
+    expect(fake.read('q-error.pdf')).toBeDefined();
   });
 
   it('일부만 다시 분석해도(Crossref 허락) 한도에 걸린 줄이 남아 있으면 배너가 남는다', async () => {

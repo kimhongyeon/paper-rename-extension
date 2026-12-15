@@ -175,6 +175,81 @@ it('탭 이동과 종료 시 오래된 보고서 정보만 정리한다', () => 
   expect(remove).toHaveBeenLastCalledWith(['reportMetadata_5'], expect.any(Function));
 });
 
+it('저장된 상태를 복원하는 중 닫힌 탭은 되살리지 않고 다른 탭은 유지한다', () => {
+  let finishRestore!: (value: unknown) => void;
+  let removeTab!: (tabId: number) => void;
+  const event = { addListener: vi.fn() };
+  const set = vi.fn((_items: unknown, callback: () => void) => callback());
+  const session = {
+    get: vi.fn((_key: unknown, callback: (value: unknown) => void) => (finishRestore = callback)),
+    set,
+    remove: vi.fn((_keys: unknown, callback: () => void) => callback()),
+  };
+  vi.stubGlobal('chrome', {
+    runtime: { onInstalled: event, onStartup: event },
+    storage: {
+      sync: { get: (_keys: unknown, callback: (value: unknown) => void) => callback({}) },
+      session,
+      onChanged: event,
+    },
+    downloads: { onCreated: event, onChanged: event },
+    tabs: { onRemoved: { addListener: (fn: typeof removeTab) => (removeTab = fn) }, onUpdated: event },
+  });
+  const background = createReportBackground();
+  background.registerListeners();
+  removeTab(3);
+  expect(set).not.toHaveBeenCalled();
+  const at = Date.now();
+  finishRestore({
+    archReportDownloadState: {
+      pendingContexts: [],
+      tabSources: {
+        3: { source: 'heritage', pageUrl: 'https://www.khs.go.kr/old', frames: {}, capturedAt: at },
+        4: { source: 'heritage', pageUrl: 'https://www.khs.go.kr/other', frames: {}, capturedAt: at },
+      },
+    },
+  });
+  expect(background._state.tabSources['3']).toBeUndefined();
+  expect(background._state.tabSources['4']?.pageUrl).toBe('https://www.khs.go.kr/other');
+  expect(set).toHaveBeenCalledOnce();
+  expect(set.mock.calls[0]?.[0]).toMatchObject({
+    archReportDownloadState: { tabSources: { 4: { pageUrl: 'https://www.khs.go.kr/other' } } },
+  });
+  expect(
+    (set.mock.calls[0]?.[0] as { archReportDownloadState: { tabSources: object } }).archReportDownloadState.tabSources,
+  ).not.toHaveProperty('3');
+});
+
+it('관련 없는 저장소 변경이나 다운로드 변경은 설정 조회와 다운로드 검색을 일으키지 않는다', () => {
+  let changed!: (changes: Record<string, unknown>, area: string) => void;
+  let downloadChanged!: (delta: unknown) => void;
+  const event = { addListener: vi.fn() };
+  const get = vi.fn((_keys: unknown, callback: (items: object) => void) => callback({}));
+  const search = vi.fn();
+  vi.stubGlobal('chrome', {
+    runtime: { onInstalled: event, onStartup: event },
+    storage: { sync: { get }, onChanged: { addListener: (fn: typeof changed) => (changed = fn) } },
+    downloads: {
+      onCreated: event,
+      onChanged: { addListener: (fn: typeof downloadChanged) => (downloadChanged = fn) },
+      search,
+    },
+    tabs: { onRemoved: event, onUpdated: event },
+  });
+  const background = createReportBackground();
+  background.registerListeners();
+  expect(get).toHaveBeenCalledOnce();
+  changed({ settings: {} }, 'local');
+  changed({ unrelated: {} }, 'sync');
+  expect(get).toHaveBeenCalledOnce();
+  changed({ settings: {} }, 'sync');
+  expect(get).toHaveBeenCalledTimes(2);
+  downloadChanged(null);
+  downloadChanged({ id: 'invalid', filename: {} });
+  downloadChanged({ id: 1, paused: {} });
+  expect(search).not.toHaveBeenCalled();
+});
+
 describe('보고서 다운로드의 출처 확인', () => {
   it('다른 확장에서 시작한 다운로드와 우리 확장 다운로드를 구분한다', () => {
     vi.stubGlobal('chrome', { runtime: { id: 'our-extension' } });

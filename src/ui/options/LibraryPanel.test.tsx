@@ -61,6 +61,27 @@ describe('폴더 정리 탭(6.2)', () => {
     expect(stop).toHaveBeenCalledOnce();
   });
 
+  it('이전 조회가 늦게 끝나도 새로 연결된 폴더 상태를 덮지 않는다', async () => {
+    const old = Promise.withResolvers<StoredFolder | null>();
+    let notify!: () => void;
+    const api = fakeApi(
+      { folder: FOLDER },
+      {
+        load: vi.fn().mockReturnValueOnce(old.promise).mockResolvedValue(FOLDER),
+        watchStartup: (listener) => {
+          notify = listener;
+          return () => {};
+        },
+      },
+    );
+    render(<LibraryPanel api={api} />);
+    await act(async () => notify());
+    expect(await screen.findByText('논문 — 지금은 쓸 수 있습니다.')).toBeTruthy();
+    await act(async () => old.resolve(null));
+    expect(screen.getByText('논문 — 지금은 쓸 수 있습니다.')).toBeTruthy();
+    expect(screen.queryByText('아직 고른 폴더가 없습니다.')).toBeNull();
+  });
+
   it('고른 폴더가 없으면 안내와 "폴더 고르기", 누르면 선택 창이 클릭에서 바로 열리고 연결된다', async () => {
     const api = fakeApi({}, { pick: vi.fn(() => new Promise<never>(() => {})) });
     render(<LibraryPanel api={api} />);

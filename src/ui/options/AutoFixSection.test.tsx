@@ -184,6 +184,16 @@ describe('다운로드 후 자동 보정(6.9)', () => {
     expect(screen.queryByText('저장하지 못했습니다.')).toBeNull();
   });
 
+  it('화면을 닫은 후 늦게 끝난 설정 조회는 반영하지 않는다', async () => {
+    const pending = Promise.withResolvers<AutoFixState>();
+    const { api } = fakeApi({}, { load: vi.fn(() => pending.promise) });
+    const view = render(<AutoFixSection folder={FOLDER} status="persistent" api={api} />);
+    view.unmount();
+    pending.resolve({ enabled: true, downloadFolder: '논문', useCrossref: false, external: null, log: [] });
+    await pending.promise;
+    expect(screen.queryByRole('checkbox')).toBeNull();
+  });
+
   it('영어 화면', async () => {
     useUiLanguage('en');
     render(<AutoFixSection folder={FOLDER} status="persistent" api={fakeApi({ downloadFolder: 'papers' }).api} />);

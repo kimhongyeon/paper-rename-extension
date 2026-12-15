@@ -114,6 +114,20 @@ describe('다운로드와 논문 탭 연결', () => {
     expect(childLooksLikeViewer({ tabId: 3 }, paper)).toBe(true);
   });
 
+  it('등록되지 않은 사이트에서도 자식 페이지가 부모와 같은 사이트인지 확인한다', () => {
+    const { store, childLooksLikeViewer } = setup();
+    const entry = { ...paper, context: { ...paper.context, pageUrl: 'https://archive.example.org/paper/1' } };
+    store.graph.tops['2'] = {
+      url: 'https://archive.example.org/reading/1',
+      firstUrl: 'https://archive.example.org/reading/1',
+      firstSite: 'example.org',
+      at: 2000,
+    };
+    expect(childLooksLikeViewer({ tabId: 2, url: 'https://cdn.example.org/document.bin' }, entry)).toBe(true);
+    store.graph.tops['2']!.firstUrl = 'https://unrelated.example.net/reading/1';
+    expect(childLooksLikeViewer({ tabId: 2, url: 'https://cdn.example.org/document.bin' }, entry)).toBe(false);
+  });
+
   it('상세 화면 밖에서는 다운로드 주소가 명확히 일치하는 경우에만 서지를 연결한다', () => {
     const { store, selectContextMatch } = setup();
     const work = 'https://www.academia.edu/150000001/Archaeology';

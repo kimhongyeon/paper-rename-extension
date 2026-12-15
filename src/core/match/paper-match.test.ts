@@ -36,6 +36,7 @@ describe('다운로드 주소와 파일 판정', () => {
     expect(normalizeUrl('%broken')).toBe('%broken');
     expect(hostnameOf('invalid')).toBe('');
     expect(siteKey('https://lib.example.ac.kr/path')).toBe('example.ac.kr');
+    expect(siteKey('http://localhost/path')).toBe('localhost');
     expect(siteKey('not-a-url')).toBe('');
   });
   it('dCollection 항목 번호와 다른 종류의 번호를 구분한다', () => {

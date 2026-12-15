@@ -83,7 +83,8 @@ export function doisInText(text: string, page: number): DoiCandidate[] {
     for (const match of line.matchAll(/10\.\d{4,9}\/[^\s"'<>]+/gi)) {
       const doi = normalizeDoi(match[0]);
       if (!doi || /\/$/.test(doi)) continue;
-      const before = line.slice(Math.max(0, (match.index ?? 0) - 30), match.index ?? 0);
+      const index = match.index as number;
+      const before = line.slice(Math.max(0, index - 30), index);
       out.push({ doi, source: 'text', page, labelled: LABEL.test(before) });
     }
   }

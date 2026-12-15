@@ -127,7 +127,7 @@ function findMentions(text: string, side: Side): Mention[] {
     .sort((a, b) => b.length - a.length);
   for (const { field, re } of all) {
     for (const match of text.matchAll(re)) {
-      const start = match.index ?? 0;
+      const start = match.index as number;
       const end = start + match[0].length;
       if (taken.some(([s, e]) => start < e && end > s)) continue;
       taken.push([start, end]);
@@ -177,7 +177,7 @@ function wrapsOf(text: string, mentions: Mention[]): Map<FieldKey, Wrap> {
   const taken: Array<[number, number]> = [];
   for (const [pattern, wrap] of BRACKETS) {
     for (const match of text.matchAll(pattern)) {
-      const start = match.index ?? 0;
+      const start = match.index as number;
       const end = start + match[0].length;
       // 이미 다른 괄호 말로 읽은 자리(겹낫표 안의 "낫표")와 필드 이름 안은 건너뛴다
       if (taken.some(([s, e]) => start < e && end > s)) continue;

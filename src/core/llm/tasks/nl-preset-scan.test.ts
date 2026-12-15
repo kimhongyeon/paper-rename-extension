@@ -82,6 +82,8 @@ describe('scanSentence', () => {
     expect(scanSentence('저자, 연도', 'paper')?.locale).toBeNull();
     expect(scan('대표 저자만, 연도')).toEqual(['authors:max=1', '", "', 'year']);
     expect(scan('up to three authors, year')).toEqual(['authors:max=3', '", "', 'year']);
+    expect(scan('저자는 0명만, 제목')).toEqual(['authors', '", "', 'title']);
+    expect(scan('up to 0 authors, title')).toEqual(['authors', '", "', 'title']);
     expect(scanSentence('한국어 양식으로 저자와 제목', 'paper')?.locale).toBe('ko');
   });
 

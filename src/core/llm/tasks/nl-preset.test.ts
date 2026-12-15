@@ -83,6 +83,13 @@ describe('presetFromOutput', () => {
     ]);
   });
 
+  it('잘못된 토큰 옵션은 저장하지 않고 뒤의 유효한 필드는 보존한다', () => {
+    const invalid = { ...field('authors'), maxAuthors: 999 };
+    expect(presetFromOutput(out([invalid, field('title')]), 'paper')?.tokens).toEqual([
+      { kind: 'field', field: 'title' },
+    ]);
+  });
+
   it('이름은 40자까지, 제어 문자 없이. 언어는 말했을 때만', () => {
     const preset = presetFromOutput(out([field('title')], { name: `${'가'.repeat(50)}\u0001`, locale: 'en' }), 'paper');
     expect(preset?.name).toBe('가'.repeat(40));

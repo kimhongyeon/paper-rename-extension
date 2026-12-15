@@ -316,6 +316,21 @@ describe('보고서 다운로드 이름 결정', () => {
     expect(decide).toHaveBeenCalledOnce();
     expect(background._state.pendingContexts).toEqual([]);
   });
+
+  it('설정 조회가 즉시 실패해도 다운로드 판단을 한 번 완료한다', () => {
+    const get = vi.fn(() => {
+      throw new Error('storage unavailable');
+    });
+    vi.stubGlobal('chrome', { runtime: {}, storage: { sync: { get } } });
+    const background = createReportBackground();
+    const decide = vi.fn();
+
+    expect(() =>
+      background.decideReportFilename({ url: 'https://www.khs.go.kr/report.pdf', tabId: 3 }, decide),
+    ).not.toThrow();
+    expect(get).toHaveBeenCalled();
+    expect(decide).toHaveBeenCalledExactlyOnceWith(undefined);
+  });
 });
 
 it('탭 이동과 종료 시 오래된 보고서 정보만 정리한다', () => {

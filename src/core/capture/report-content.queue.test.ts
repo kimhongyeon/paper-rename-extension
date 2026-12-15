@@ -287,8 +287,14 @@ it('e-minwon 대기열은 파일 정보와 다운로드 버튼이 갖춰질 때�
   expect(callback).toHaveBeenCalledWith({ received: true });
   vi.advanceTimersByTime(350);
   expect(sent.mock.calls.some(([message]) => message.context?.queueOrder === '2')).toBe(true);
+  // 선택 복원 중 페이지의 change 처리기가 다시 비활성화해도 복원은 한 번만 진행한다.
+  const disableDuringRestore = vi.fn(() => {
+    changed({ settings: { newValue: { enabled: { report: false } } } }, 'sync');
+  });
+  boxes[0]!.addEventListener('change', disableDuringRestore, { once: true });
   enabled = false;
   changed({ settings: { newValue: { enabled: { report: false } } } }, 'sync');
+  expect(disableDuringRestore).toHaveBeenCalledOnce();
   expect(ask()).toEqual({ started: false, reason: 'extension-disabled' });
   const disabledContexts = vi.fn();
   listener!({ type: 'arch-report-eminwon-get-contexts' }, {}, disabledContexts);

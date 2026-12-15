@@ -58,6 +58,11 @@ it('보고서 표와 정의 목록에서 정보를 읽고 날짜의 연도를 �
   expect(extractReportTitleFromDocument(doc)).toBe('왕궁리 발굴조사 보고서');
 });
 
+it('부모 요소가 없는 표 제목은 값이 없는 항목으로 건너뛴다', () => {
+  const doc = new DOMParser().parseFromString('<th>보고서명</th>', 'application/xml');
+  expect(extractTableFactsFromDocument(doc, 'www.heritage.go.kr')).toEqual({});
+});
+
 it('목록형 상세 정보는 값이 있는 첫 항목을 쓰고 잘못된 항목은 건너뛴다', () => {
   const doc = documentOf(
     `<div class="infos"><ul>

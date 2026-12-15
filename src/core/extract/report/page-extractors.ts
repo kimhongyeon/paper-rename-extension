@@ -380,8 +380,8 @@ function extractEminwonContextsFromDocument(doc: Document | null | undefined) {
     return Object.assign({}, facts, {
       reportTitle,
       sourceKind: 'e-minwon',
-      fileTitle: file.fileTitle || '',
-      originalFilename: file.fileTitle || '',
+      fileTitle: file.fileTitle,
+      originalFilename: file.fileTitle,
       attachmentTitle: '',
       sequenceNumber: sequenceNumber,
     });

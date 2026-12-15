@@ -50,6 +50,14 @@ describe('휴리스틱 추출기', () => {
     });
   });
 
+  it('인용문 저자 칸이 안내 문구뿐이면 상세 화면 저자를 지우지 않는다', () => {
+    const html =
+      '<h1 id="artiTitle">유적 조사 연구</h1><div class="author">김연구</div>' +
+      '<pre>author={Copyright 2024 All rights reserved} title={인용문 제목}</pre>';
+    const result = siteDomExtractor('KCI').extract(input(html));
+    expect(fromSourced(result!)).toMatchObject({ title: '인용문 제목', author: [{ literal: '김연구' }] });
+  });
+
   it('명시적으로 인용문 모듈만 쓰는 어댑터는 상세 DOM의 저자를 임의로 추가하지 않는다', () => {
     const page = input('<div class="author">다른 논문 저자</div><pre>title={인용문 제목}</pre>');
     const result = siteDomExtractor('unknown').extract({
@@ -76,6 +84,12 @@ describe('휴리스틱 추출기', () => {
     );
     const result = siteDomExtractor('KCI').extract({ document, url: new URL('https://www.kci.go.kr/article') });
     expect(fromSourced(result!)).toMatchObject({ title: 'XML 논문 제목', issued: { year: 2024 } });
+  });
+
+  it('문서 요소도 없는 빈 문서에서는 인용문을 만들어내지 않는다', () => {
+    const document = window.document.implementation.createDocument(null, '', null);
+    Object.defineProperties(document, { body: { value: null }, documentElement: { value: null } });
+    expect(siteDomExtractor('KCI').extract({ document, url: new URL('https://www.kci.go.kr/article') })).toBeNull();
   });
 
   it('heuristic: 제목·저자·본문 연도·doi.org 링크', () => {

@@ -91,3 +91,20 @@ it('동기화 설정의 최신 변경만 반영하며 조회 실패 시 마지�
   changed({ settings: {} }, 'sync');
   expect(await controls.skip({ url: kci })).toBe(true);
 });
+
+it('사이트 권한이 있을 때만 허용된 사이트로 판정하고 프록시는 제외한다', async () => {
+  m.query.mockResolvedValue([]);
+  m.storage.mockResolvedValue({
+    allowedSites: [
+      { origin, kind: 'site' },
+      { origin: 'https://*.proxy.example.org', kind: 'proxy' },
+    ],
+  });
+  const controls = startSiteControls();
+  expect(await controls.allowed(origin + '/article')).toBe(true);
+  expect(await controls.allowed('https://other.example.org/article')).toBe(false);
+  expect(await controls.allowed('https://library.proxy.example.org/article')).toBe(false);
+  m.contains.mockResolvedValue(false);
+  m.removed.mock.calls[0]![0]();
+  expect(await controls.allowed(origin + '/article')).toBe(false);
+});

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createContextStore, type ContextEntry } from './context-store';
 import { createPaperMatcher, KNOWN_HOST_PATTERNS } from './paper-matcher';
+import { setAllowedSites } from '../sites/site-policy';
 
 const paper: ContextEntry = {
   tabId: 1,
@@ -126,6 +127,32 @@ describe('다운로드와 논문 탭 연결', () => {
     expect(childLooksLikeViewer({ tabId: 2, url: 'https://cdn.example.org/document.bin' }, entry)).toBe(true);
     store.graph.tops['2']!.firstUrl = 'https://unrelated.example.net/reading/1';
     expect(childLooksLikeViewer({ tabId: 2, url: 'https://cdn.example.org/document.bin' }, entry)).toBe(false);
+  });
+
+  it('허용한 외부 뷰어는 논문을 읽은 뒤 직접 연 경우에만 부모 서지를 연결한다', () => {
+    setAllowedSites([{ origin: 'https://reader.example.org', kind: 'site' }]);
+    const { store, selectContextMatch } = setup();
+    const viewer = 'https://reader.example.org/viewer/123';
+    store.graph.tops['1'] = {
+      url: paper.context.pageUrl!,
+      firstUrl: paper.context.pageUrl!,
+      firstSite: 'riss.kr',
+      at: 1000,
+    };
+    store.graph.tops['2'] = { url: viewer, firstUrl: viewer, firstSite: 'example.org', at: 1200 };
+    const download = {
+      tabId: 2,
+      referrer: viewer,
+      url: 'https://reader.example.org/file/123.pdf',
+      mime: 'application/pdf',
+    };
+    expect(selectContextMatch(download, 1500)).toBeNull();
+    store.graph.parents['2'] = { parent: 1, at: 900 };
+    expect(selectContextMatch(download, 1500)).toBeNull();
+    store.graph.parents['2'] = { parent: 1, at: 1100 };
+    expect(selectContextMatch(download, 1500)?.entry).toBe(paper);
+    store.graph.tops['2']!.url = 'https://reader.example.org/another-page';
+    expect(selectContextMatch(download, 1500)).toBeNull();
   });
 
   it('상세 화면 밖에서는 다운로드 주소가 명확히 일치하는 경우에만 서지를 연결한다', () => {

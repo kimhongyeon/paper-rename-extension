@@ -9,6 +9,13 @@ it('검색 행에 구분자만 있으면 저자나 발행기관을 만들어내�
   assert.equal(result.publisher, '');
 });
 
+it('긴 검색 결과 행에서 기관을 찾지 못하면 다른 항목을 발행기관으로 만들지 않는다', () => {
+  const result = parseResultText('Archaeological excavations\nJohn Smith | Proceedings | 2024 | online');
+  assert.deepEqual(result.authors, ['John Smith']);
+  assert.equal(result.year, '2024');
+  assert.equal(result.publisher, '');
+});
+
 it('KCI 행에 연도가 연속으로 나와도 앞서 확인한 발행연도를 유지한다', () => {
   const result = parseResultText(
     '백제 유적의 공간 분포와 고고학적 해석에 관한 장문의 조사 연구\n홍길동\n한국고고학회\n고고학보\n2024\n2023',

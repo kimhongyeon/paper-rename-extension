@@ -1,7 +1,7 @@
 // 옵션 AI 탭의 "외부 AI 사용 한도"(PLAN.md 11.10, 6.6b): 최근 1시간·24시간 사용량과 한도, 제공자별 합계, 한도·보관 기간 고치기,
 // 기록 지우기(두 단계 확인), 막혀 있으면 맨 위에 언제 다시 쓸 수 있는지.
 // - 한도 칸을 비우면 제한 없음(호출 수는 비울 수 없다). 저장 전에 화면에서 먼저 검사하고, 백그라운드가 한 번 더 본다.
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { UsageStatus } from '../../core/llm/usage/ledger';
 import {
   checkUsageSettings,
@@ -78,10 +78,13 @@ export function UsageLimitsSection({
   const [confirmClear, setConfirmClear] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
+  const requestSequence = useRef(0);
 
   const reload = useCallback(
     async (savedDraft?: Draft) => {
+      const request = ++requestSequence.current;
       const next = await api.usageStatus();
+      if (request !== requestSequence.current) return next;
       setStatus(next);
       if (next && savedDraft) setDraft((current) => (current === savedDraft ? null : current));
       return next;
@@ -90,13 +93,14 @@ export function UsageLimitsSection({
   );
 
   useEffect(() => {
-    let active = true;
+    const sequence = requestSequence;
+    const request = ++sequence.current;
     void api.usageStatus().then((loaded) => {
-      if (!active) return;
+      if (request !== sequence.current) return;
       setStatus(loaded);
     });
     return () => {
-      active = false;
+      sequence.current++;
     };
   }, [api, revision]);
 

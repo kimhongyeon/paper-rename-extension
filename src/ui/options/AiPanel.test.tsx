@@ -529,6 +529,30 @@ describe('사용 한도(6.6b)', () => {
     );
   });
 
+  it('저장 후 늦은 재조회가 화면 복귀 후의 최신 사용량을 덮지 않는다', async () => {
+    const old = Promise.withResolvers<UsageStatus | null>();
+    const recent = idleUsage();
+    recent.totals.hour.calls = 7;
+    const api = {
+      usageStatus: vi
+        .fn()
+        .mockResolvedValueOnce(idleUsage())
+        .mockReturnValueOnce(old.promise)
+        .mockResolvedValue(recent),
+      saveUsage: vi.fn().mockResolvedValue({ ok: true }),
+      clearUsage: vi.fn(),
+    };
+    const props = { api, providerLabel: (provider: string) => provider };
+    const view = render(<UsageLimitsSection {...props} revision={0} />);
+    await screen.findByLabelText('최근 1시간 호출 수 한도');
+    await userEvent.click(screen.getByRole('button', { name: '한도 저장' }));
+    await waitFor(() => expect(api.usageStatus).toHaveBeenCalledTimes(2));
+    view.rerender(<UsageLimitsSection {...props} revision={1} />);
+    await waitFor(() => expect(document.querySelector('[data-metric="calls"]')?.textContent).toContain('7 사용'));
+    await act(async () => old.resolve(idleUsage()));
+    expect(document.querySelector('[data-metric="calls"]')?.textContent).toContain('7 사용');
+  });
+
   it('호환 서버에 저장한 추론 끄기 설정을 읽고 해제할 수 있다', async () => {
     const { api } = fakeApi({ exists: true, unlocked: true });
     vi.mocked(api.state).mockResolvedValue({

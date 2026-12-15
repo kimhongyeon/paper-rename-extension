@@ -262,9 +262,6 @@ function extractTableFactsFromDocument(doc: Document | null | undefined, hostnam
 
   // iha.go.kr(무형유산지식새김) 등 li > strong(라벨) + p(값) 구조의 메타데이터
   for (const item of Array.from(doc.querySelectorAll('.infos li'))) {
-    if (!item.querySelector) {
-      continue;
-    }
     const labelEl = item.querySelector('strong');
     const valueEl = item.querySelector('p');
     if (!labelEl || !valueEl) {
@@ -299,9 +296,6 @@ function cleanupReportTitleCandidate(value: unknown): string {
 }
 
 function commonPrefix(values: string[]): string {
-  if (!values.length) {
-    return '';
-  }
   let prefix = values[0] as string;
   for (const value of values.slice(1)) {
     while (prefix && !value.startsWith(prefix)) {

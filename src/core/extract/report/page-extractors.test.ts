@@ -11,6 +11,7 @@ import {
   inferSequenceNumberForDownload,
   isDownloadControl,
   reportAgency,
+  stripTags,
 } from './page-extractors';
 
 const documentOf = (html: string) => new DOMParser().parseFromString(html, 'text/html');
@@ -19,6 +20,11 @@ it('기관명 뒤 설명은 제외하고 안내 문구나 지나치게 긴 값�
   expect(extractAgencyFromText('발행기관: 국립경주문화유산연구소 발행연도: 2024')).toBe('국립경주문화유산연구소');
   expect(extractAgencyFromText('발행기관: 국가유산 협업포털 직접 입력')).toBe('');
   expect(extractAgencyFromText(`발행기관: ${'가'.repeat(81)}`)).toBe('');
+});
+
+it('빈 HTML은 빈 글로 처리하고 스크립트와 스타일을 추출하지 않는다', () => {
+  expect(stripTags(null)).toBe('');
+  expect(stripTags('<p>보고서 제목</p><script>잘못된 제목</script><style>.hidden {}</style>')).toBe('보고서 제목');
 });
 
 it('주소가 없는 문서의 다운로드 판정은 현재 호스트를 쓰고, 그것도 없으면 안전하게 건너뛴다', () => {
@@ -90,6 +96,8 @@ it('보고서 제목에서 AI 버튼을 제외하고 페이지 제목에서 사�
   expect(extractReportTitleFromDocument(doc)).toBe('왕궁리 발굴조사 보고서');
   const fallback = documentOf('<title>백제 유적 보고서 | 국가유산포털</title><main></main>');
   expect(extractReportTitleFromDocument(fallback)).toBe('백제 유적 보고서');
+  const emptyMeta = documentOf('<meta property="og:title" content=""><title>백제 유적 보고서</title>');
+  expect(extractReportTitleFromDocument(emptyMeta)).toBe('백제 유적 보고서');
   expect(extractReportTitleFromDocument(null)).toBe('');
 });
 

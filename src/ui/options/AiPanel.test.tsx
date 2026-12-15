@@ -90,6 +90,53 @@ async function chooseOpenai() {
 }
 
 describe('AI 탭(5.10)', () => {
+  it('잠금 암호를 바꾸고 입력값을 지운 뒤 보관소를 잠근다', async () => {
+    const { api } = fakeApi({ exists: true, unlocked: true });
+    render(<AiPanel api={api} />);
+    await userEvent.click(await screen.findByRole('button', { name: '잠금 암호 바꾸기' }));
+    await userEvent.type(screen.getByLabelText('지금 암호'), 'Old-Password-123');
+    await userEvent.type(screen.getByLabelText('새 암호'), 'New-Password-123');
+    await userEvent.click(screen.getByRole('button', { name: '저장' }));
+    expect(api.changePassword).toHaveBeenCalledWith('Old-Password-123', 'New-Password-123');
+    expect(await screen.findByText('잠금 암호를 바꿨습니다.')).toBeTruthy();
+    expect(screen.queryByLabelText('지금 암호')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: '지금 잠그기' }));
+    expect(await screen.findByText('잠겨 있습니다. 외부 AI 모델을 쓰려면 잠금을 푸세요.')).toBeTruthy();
+    expect(api.lock).toHaveBeenCalledOnce();
+  });
+
+  it('접근 권한이 거절되면 키와 설정을 저장하지 않는다', async () => {
+    const { api } = fakeApi({ exists: true, unlocked: true }, { requestPermission: vi.fn(async () => false) });
+    render(<AiPanel api={api} />);
+    await chooseOpenai();
+    await userEvent.type(screen.getByLabelText(/^API 키/), KEY);
+    await userEvent.click(screen.getByRole('button', { name: '저장하고 연결' }));
+    expect(await screen.findByText('제공자 주소에 접근할 권한을 받지 못했습니다.')).toBeTruthy();
+    expect(api.setKey).not.toHaveBeenCalled();
+    expect(api.saveConfig).not.toHaveBeenCalled();
+  });
+
+  it('보관소 초기화를 취소하면 저장된 키를 지우지 않는다', async () => {
+    const { api } = fakeApi({ exists: true, unlocked: true });
+    render(<AiPanel api={api} />);
+    await userEvent.click(await screen.findByRole('button', { name: '보관소 초기화' }));
+    await userEvent.click(screen.getByRole('button', { name: '취소' }));
+    expect(api.reset).not.toHaveBeenCalled();
+    expect(screen.queryByText('저장한 키와 잠금 암호를 모두 지웁니다. 되돌릴 수 없습니다.')).toBeNull();
+  });
+
+  it('선택한 제공자의 저장된 키를 지우는 요청을 전달한다', async () => {
+    const { api } = fakeApi({
+      exists: true,
+      unlocked: true,
+      items: { openai: { origin: 'https://api.openai.com', last4: 'cdef' } },
+    });
+    render(<AiPanel api={api} />);
+    await userEvent.selectOptions(await screen.findByLabelText('제공자'), 'openai');
+    await userEvent.click(await screen.findByRole('button', { name: '키 지우기' }));
+    expect(api.removeKey).toHaveBeenCalledWith('openai');
+    expect(await screen.findByText('키를 지웠습니다.')).toBeTruthy();
+  });
   it('제공자를 바꾸면 해당 모델만 불러오고 입력 중인 키를 넘기지 않는다', async () => {
     const { api } = fakeApi();
     vi.mocked(api.state).mockResolvedValue({

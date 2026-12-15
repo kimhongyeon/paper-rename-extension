@@ -43,6 +43,25 @@ describe('인용 양식 항목 편집', () => {
     expect(changed).toHaveBeenLastCalledWith([{ kind: 'field', field: 'title' }]);
   });
 
+  it('고른 항목을 다시 누르면 옵션을 닫고 항목은 유지한다', async () => {
+    const changed = setup([{ kind: 'field', field: 'title' }]);
+    const chip = screen.getByRole('button', { name: '제목 (1번째)' });
+    await userEvent.click(chip);
+    expect(screen.getByRole('region', { name: '고른 칩' })).toBeTruthy();
+    await userEvent.click(chip);
+    expect(screen.queryByRole('region', { name: '고른 칩' })).toBeNull();
+    expect(screen.getByRole('button', { name: '제목 (1번째)' })).toBeTruthy();
+    expect(changed).not.toHaveBeenCalled();
+  });
+
+  it('보고서 양식은 보고서 항목을 팔레트 앞에 보여 준다', () => {
+    render(<TokenEditor tokens={[]} side="report" onChange={vi.fn()} />);
+    const buttons = screen.getAllByRole('button');
+    expect(buttons.indexOf(screen.getByRole('button', { name: '허가번호 넣기' }))).toBeLessThan(
+      buttons.indexOf(screen.getByRole('button', { name: '저자 넣기' })),
+    );
+  });
+
   it('키보드로 순서를 바꾸고 항목을 삭제한다', () => {
     const changed = setup([
       { kind: 'field', field: 'title' },
@@ -143,6 +162,17 @@ describe('인용 양식 항목 편집', () => {
     await userEvent.click(screen.getByRole('button', { name: '연도 넣기' }));
     expect(changed).toHaveBeenLastCalledWith([
       { kind: 'group', prefix: '[', suffix: ']', tokens: [{ kind: 'field', field: 'year' }] },
+    ]);
+  });
+
+  it('앞뒤 글자가 없는 묶음은 빈 칸으로 표시하고 수정할 수 있다', async () => {
+    const changed = setup([{ kind: 'group', tokens: [{ kind: 'field', field: 'year' }] }]);
+    await userEvent.click(screen.getByRole('button', { name: '… (1번째)' }));
+    expect((screen.getByLabelText('앞') as HTMLInputElement).value).toBe('');
+    expect((screen.getByLabelText('뒤') as HTMLInputElement).value).toBe('');
+    fireEvent.change(screen.getByLabelText('앞'), { target: { value: '[' } });
+    expect(changed).toHaveBeenLastCalledWith([
+      { kind: 'group', prefix: '[', tokens: [{ kind: 'field', field: 'year' }] },
     ]);
   });
 

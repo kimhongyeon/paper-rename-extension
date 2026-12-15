@@ -155,3 +155,24 @@ it('자동 실행 횟수 저장소를 읽지 못하면 모델을 호출하지 �
   await vi.waitFor(() => expect(done).toHaveBeenCalledExactlyOnceWith(PAGE(2), false));
   expect(builtin.calls).toHaveLength(0);
 });
+
+it('하나의 자동 분석이 진행 중이면 다른 요청은 동시에 시작하지 않는다', () => {
+  const builtin = fakeProvider({ replies: [REPLY] });
+  let finishLookup: ((has: boolean) => void) | undefined;
+  const has = vi.fn((_key: string, callback: (has: boolean) => void) => {
+    finishLookup = callback;
+  });
+  const done = vi.fn();
+  const background = createLlmBackground({
+    client: createLlmClient({ providers: { builtin } }),
+    tasks: LLM_TASKS,
+    estimates: { keyFor: (url) => url, has, save: vi.fn() },
+    onAutoExtractDone: done,
+  });
+  background.onMessage({ type: 'llm-auto-extract', pageUrl: PAGE(1), text: '본문' }, {}, vi.fn());
+  background.onMessage({ type: 'llm-auto-extract', pageUrl: PAGE(2), text: '본문' }, {}, vi.fn());
+  expect(has).toHaveBeenCalledOnce();
+  finishLookup?.(true);
+  expect(done).toHaveBeenCalledExactlyOnceWith(PAGE(1), false);
+  expect(builtin.calls).toHaveLength(0);
+});

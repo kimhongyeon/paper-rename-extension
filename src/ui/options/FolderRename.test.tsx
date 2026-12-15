@@ -5,6 +5,8 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { NamingConfig } from '../../core/library/analyze';
 import * as folderScan from '../../core/library/scan';
+import * as renamePlan from '../../core/library/rename-plan';
+import * as folderRules from '../../core/library/classify-rules';
 import type { StoredFolder } from '../../core/library/folder-store';
 import type { JournalEntry } from '../../core/library/rename-journal';
 import type { CrossrefConsent, ResolveOutcome, TaskResponse } from '../../core/pdf/resolve-bib';
@@ -947,6 +949,42 @@ describe('폴더 정리: 옮기기(6.6)', () => {
     expect(select('b.pdf').value).toBe('');
     expect(checkbox('b.pdf').checked).toBe(false);
     expect([...select('b.pdf').options].some((o) => o.value.startsWith('n:'))).toBe(false);
+  });
+
+  it('새 폴더를 만들 상위 폴더를 확인할 수 없으면 파일을 옮기지 않는다', async () => {
+    const classify = vi.spyOn(folderRules, 'classifyByRules').mockReturnValue({
+      status: 'create',
+      parentKey: 'missing-parent',
+      name: '2024',
+      preselect: true,
+    });
+    try {
+      const { fake, begun } = setup({ files: ['missing-parent.pdf'], decide: () => resolved('새 이름') });
+      await userEvent.click(await screen.findByRole('button', { name: 'PDF 찾고 분석하기' }));
+      expect(await screen.findByRole('button', { name: '고른 0개 바꾸기' })).toHaveProperty('disabled', true);
+      expect(fake.list()).toEqual(['missing-parent.pdf']);
+      expect(begun).toEqual([]);
+    } finally {
+      classify.mockRestore();
+    }
+  });
+
+  it('미리보기의 목적지 폴더를 확인할 수 없으면 파일을 옮기지 않는다', async () => {
+    const originalPlan = renamePlan.planNames;
+    const plan = vi.spyOn(renamePlan, 'planNames').mockImplementation((...args) =>
+      originalPlan(...args).map((item) =>
+        item.id === 'missing-target.pdf' && item.status === 'rename' ? { ...item, toKey: 'missing-folder' } : item,
+      ),
+    );
+    try {
+      const { fake, begun } = setup({ files: ['missing-target.pdf'], decide: () => resolved('새 이름') });
+      await userEvent.click(await screen.findByRole('button', { name: 'PDF 찾고 분석하기' }));
+      expect(await screen.findByRole('button', { name: '고른 0개 바꾸기' })).toHaveProperty('disabled', true);
+      expect(fake.list()).toEqual(['missing-target.pdf']);
+      expect(begun).toEqual([]);
+    } finally {
+      plan.mockRestore();
+    }
   });
 
   it('제안이 없어도 직접 고르면 옮긴다(이름이 같아도)', async () => {

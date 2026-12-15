@@ -2,7 +2,7 @@
 // 필드를 못 찾을 때만 모델 출력을 쓴다.
 import { describe, expect, it } from 'vitest';
 import type { Token } from '../../format/template';
-import { scanSentence } from './nl-preset-scan';
+import { scanSentence, wrapsOf } from './nl-preset-scan';
 import { groundedPreset, type NlPresetOutput } from './nl-preset';
 
 const shape = (tokens: Token[] | undefined) =>
@@ -18,6 +18,16 @@ const shape = (tokens: Token[] | undefined) =>
           : 'group',
   );
 const scan = (text: string, side: 'paper' | 'report' = 'paper') => shape(scanSentence(text, side)?.tokens);
+
+describe('괄호 표현과 필드명 구분', () => {
+  it('필드 이름 안에 들어간 괄호는 무시하고 독립된 괄호 표현만 적용한다', () => {
+    const wraps = wrapsOf('문서(제목) 연도 괄호', [
+      { field: 'title', start: 0, end: 6 },
+      { field: 'year', start: 7, end: 9 },
+    ]);
+    expect([...wraps]).toEqual([['year', 'parens']]);
+  });
+});
 
 describe('scanSentence', () => {
   it('말한 순서대로, 말한 필드만', () => {

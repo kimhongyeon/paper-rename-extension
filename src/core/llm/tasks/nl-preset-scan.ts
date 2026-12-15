@@ -172,7 +172,7 @@ function separatorBetween(text: string, left: Mention, right: Mention): string {
 }
 
 /** 괄호 말을 가장 가까운 언급(같은 필드를 다시 부른 것 포함)에 붙여 필드마다의 괄호를 돌려준다 */
-function wrapsOf(text: string, mentions: Mention[]): Map<FieldKey, Wrap> {
+export function wrapsOf(text: string, mentions: Mention[]): Map<FieldKey, Wrap> {
   const wraps = new Map<FieldKey, Wrap>();
   const taken: Array<[number, number]> = [];
   for (const [pattern, wrap] of BRACKETS) {

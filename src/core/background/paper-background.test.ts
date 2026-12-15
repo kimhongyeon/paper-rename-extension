@@ -765,6 +765,24 @@ describe('논문 백그라운드 메시지', () => {
     expect(new TextEncoder().encode(filename).length).toBeLessThanOrEqual(235);
   });
 
+  it('잘못된 탭 이벤트와 자기 자신을 부모로 가리키는 이벤트는 수집한 논문 정보를 지우지 않는다', () => {
+    vi.stubGlobal('chrome', {});
+    const background = createPaperBackground();
+    background.rememberContext(
+      { pageUrl: 'https://www.riss.kr/detail/1', capturedAt: Date.now(), metadata: { titleMain: '백제 토기 연구' } },
+      { tab: { id: 7 } },
+    );
+    background.recordHiddenTop(-1);
+    background.handleTabRelation({ id: 7, openerTabId: 7 });
+    background.handleTabRelation(null);
+    expect(background._state.pendingContexts).toHaveLength(1);
+    const decide = vi.fn();
+    background.decidePaperFilename({ url: 'https://www.riss.kr/paper.pdf', tabId: 7 }, decide);
+    expect(decide).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ filename: expect.stringContaining('백제 토기 연구') }),
+    );
+  });
+
   it('사이트별로 자동 변경을 끄면 해당 사이트만 원래 파일명을 유지한다', () => {
     vi.stubGlobal('chrome', {});
     const siteDisabled = vi.fn((url: unknown) => String(url).includes('www.riss.kr'));

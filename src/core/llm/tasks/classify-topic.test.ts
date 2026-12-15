@@ -123,3 +123,22 @@ it('내장 모델의 생성 후보는 이번 묶음의 파일·폴더 ID와 none
   const { builtin: external } = await run('{"items":[]}');
   expect(external.calls[0]?.jsonSchema).toEqual(z.toJSONSchema(ClassifyTopicOutput));
 });
+
+it('새 주제는 명시적으로 허용한 경우에만 안전한 한 단계 이름으로 받는다', async () => {
+  const folders = ['new:백제 토기', 'new:../escape', 'new:CON'];
+  const answer = JSON.stringify({
+    items: folders.map((folder, i) => ({ file: 'f' + (i + 1), folder, reason: 'test' })),
+  });
+  const builtin = fakeProvider({ replies: [answer, answer] });
+  const client = createLlmClient({ providers: { builtin } });
+  for (const allowNew of [true, false]) {
+    const response = await runLlmTask(client, LLM_TASKS, {
+      task: 'classify-topic',
+      input: { ...INPUT, allowNew, folders: allowNew ? [] : INPUT.folders },
+    });
+    expect(response).toMatchObject({
+      ok: true,
+      value: { items: [{ folder: allowNew ? 'new:백제 토기' : 'none' }, { folder: 'none' }, { folder: 'none' }] },
+    });
+  }
+});

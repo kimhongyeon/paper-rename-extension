@@ -1,12 +1,10 @@
 // 폴더 정리의 주제 폴더 분류(PLAN.md 12.4 4번, 6.7). 모델 부르기(runTask)는 넘겨받고, 나머지는 순수하다.
-// - 주제 폴더: 스캔한 폴더 중 경로에 주제 조각(연도·자료 유형이 아닌 이름)이 있는 것. 모델은 이 목록의 ID만 고를 수 있다.
-// - 넣는 파일: 서지(제목)를 얻었고 아직 주제 폴더 밖에 있는 파일(사용자 결정 2026-12-06). 주제 폴더에 넣어 둔 파일은 묻지 않는다.
-// - 모델이 고른 폴더도 그 파일의 연도·유형과 확실히 어긋나는 규칙 조각이 있으면 버린다(모르는 값은 어긋남이 아니다, 6.6과 같다).
-// - 규칙 결정과 합치기: 규칙이 옮길 곳을 못 정했으면(none·stay·ambiguous) 주제 폴더, 규칙이 옮길 곳을 정했으면
-//   주제 폴더가 그 아래(더 구체적)일 때만 주제 폴더. 주제 제안은 기본으로 고르지 않는다(사용자 결정).
+// 기존 주제 폴더 ID를 사용하고, 새 주제를 허용한 모드에서는 루트 아래의 안전한 이름 한 조각도 받는다.
+// 기존 폴더의 연도·유형이 문서와 충돌하면 그 제안은 버린다.
 // - 묶음(파일 20개, JSON 상한 안)마다 부르고, 처음 실패에서 멈춘다(남은 묶음을 보내지 않는다).
 import {
   CLASSIFY_TOPIC_NAME,
+  topicName,
   TOPIC_BATCH_FILES,
   TOPIC_MAX_FOLDERS,
   TOPIC_SAMPLES_PER_FOLDER,
@@ -15,6 +13,7 @@ import {
 } from '../llm/tasks/classify-topic';
 import { PAYLOAD_LIMITS } from '../messaging/guard';
 import type { TaskResponse } from '../pdf/resolve-bib';
+import { nameKey } from './rename-plan';
 import { compatible, segmentOf, type ClassifyItem, type FolderRef, type RuleDecision } from './classify-rules';
 
 /** 주제 폴더로 옮기자는 결정(규칙 결정과 같은 move 모양 + 근거) */
@@ -22,7 +21,7 @@ export interface TopicMove {
   status: 'move';
   key: string;
   by: ['topic'];
-  preselect: false;
+  preselect: true;
   reason: string;
 }
 
@@ -122,7 +121,7 @@ export function planTopicBatches(folders: readonly TopicFolder[], files: readonl
 export function splitBatch(batch: TopicBatch): [TopicBatch, TopicBatch] {
   const half = Math.ceil(batch.input.files.length / 2);
   const part = (files: ClassifyTopicInput['files']): TopicBatch => ({
-    input: { folders: batch.input.folders, files },
+    input: { ...batch.input, files },
     files: new Map(files.map((file) => [file.id, batch.files.get(file.id) as string])),
   });
   return [part(batch.input.files.slice(0, half)), part(batch.input.files.slice(half))];
@@ -138,13 +137,43 @@ function stopOf(reason: string): TopicStop {
   return 'error';
 }
 
+export type TopicDestination = { key: string; reason: string; create?: boolean };
 export interface TopicResult {
   /** 화면의 파일 ID → 고른 폴더 key와 근거(none이면 null). 묻지 못한 파일은 없다 */
-  picks: Map<string, { key: string; reason: string } | null>;
+  picks: Map<string, TopicDestination | null>;
   stopped?: { reason: TopicStop; detail: string };
 }
 
+// 새로 제안한 이름끼리 앞의 두 단어 이상이 같으면 가장 긴 공통 주제로 묶는다.
+// 기존 파일·폴더와 충돌할 때는 원래 제안을 유지한다.
+function groupNewTopics(picks: TopicResult['picks'], rootNames: ReadonlyMap<string, string>) {
+  const groups = new Map<string, TopicDestination[]>();
+  for (const pick of picks.values()) {
+    if (!pick?.create) continue;
+    const words = pick.key.split(/\s+/);
+    if (words.length < 2) continue;
+    const prefix = nameKey(words.slice(0, 2).join(' '));
+    const group = groups.get(prefix) ?? [];
+    group.push(pick);
+    groups.set(prefix, group);
+  }
+  for (const group of groups.values()) {
+    if (group.length < 2) continue;
+    const common = group[0]!.key.split(/\s+/);
+    for (const pick of group) {
+      const words = pick.key.split(/\s+/);
+      const mismatch = common.findIndex((word, i) => nameKey(word) !== nameKey(words[i] ?? ''));
+      if (mismatch >= 0) common.length = mismatch;
+    }
+    const key = common.join(' ');
+    if (rootNames.has(nameKey(key)) || segmentOf(key).kind !== 'other') continue;
+    for (const pick of group) pick.key = key;
+  }
+}
+
 export async function classifyTopics(options: {
+  // 명시적으로 새 폴더를 허용한 경우에만 루트의 기존 항목 이름을 받는다.
+  rootNames?: readonly string[];
   folders: readonly TopicFolder[];
   files: readonly TopicFile[];
   runTask: (task: string, input: unknown, signal?: AbortSignal) => Promise<TaskResponse>;
@@ -152,6 +181,9 @@ export async function classifyTopics(options: {
   onProgress?: (done: number, total: number) => void;
 }): Promise<TopicResult & { truncated: boolean }> {
   const plan = planTopicBatches(options.folders, options.files);
+  const rootNames = new Map(options.rootNames?.map((name) => [nameKey(name), name]));
+  const proposed = new Map<string, string>();
+  if (options.rootNames && !options.folders.length) for (const batch of plan.batches) batch.input.allowNew = true;
   const byId = new Map(options.files.map((file) => [file.id, file]));
   const folderByKey = new Map(options.folders.map((folder) => [folder.key, folder]));
   const picks: TopicResult['picks'] = new Map();
@@ -174,9 +206,27 @@ export async function classifyTopics(options: {
         truncated: plan.truncated,
       };
     const items = (response.value as { items?: TopicPick[] } | null)?.items ?? [];
+    const unmatched: TopicFile[] = [];
     for (const [inputId, fileId] of batch.files) {
       const pick = items.find((item) => item.file === inputId);
       // none·모르는 ID는 목록에 없어 undefined
+      const name = batch.input.allowNew && pick ? topicName(pick.folder) : null;
+      if (name && segmentOf(name).kind === 'other') {
+        const normalized = nameKey(name);
+        const existing = rootNames.get(normalized);
+        if (existing) {
+          const known = options.folders.find((f) => f.key === existing);
+          picks.set(fileId, known ? { key: existing, reason: pick!.reason } : null);
+        } else {
+          if (!proposed.has(normalized)) proposed.set(normalized, name);
+          picks.set(fileId, { key: proposed.get(normalized)!, reason: pick!.reason, create: true });
+        }
+        continue;
+      }
+      if (batch.input.allowNew) {
+        picks.set(fileId, null);
+        continue;
+      }
       const key = pick ? plan.folders.get(pick.folder) : undefined;
       const folder = key === undefined ? undefined : folderByKey.get(key);
       const file = byId.get(fileId) as TopicFile;
@@ -187,43 +237,31 @@ export async function classifyTopics(options: {
             file,
           )
         : false;
+      if (options.rootNames && !fitsRules) {
+        unmatched.push(file);
+        continue;
+      }
       picks.set(fileId, folder && fitsRules ? { key: folder.key, reason: pick?.reason ?? '' } : null);
     }
-    done += batch.files.size;
+    // 기존 폴더 분류와 새 주제 작명을 분리해 기존 폴더 ID 제약을 유지한다.
+    if (unmatched.length) {
+      const followup = planTopicBatches([], unmatched).batches;
+      for (const part of followup) part.input.allowNew = true;
+      queue.unshift(...followup);
+    }
+    done += batch.files.size - unmatched.length;
     options.onProgress?.(done, options.files.length);
   }
+  groupNewTopics(picks, rootNames);
   return { picks, truncated: plan.truncated };
 }
 
-/** 규칙이 정한 자리는 늘 고른 폴더 아래의 폴더다(빈 key가 아니다) */
-const under = (key: string, base: string) => key.startsWith(`${base}/`);
-
-/**
- * 규칙 결정과 주제 제안을 합친다. 줄의 기본(미리 고른 옮길 곳)을 나쁘게 만들지 않는다:
- * - 규칙이 미리 고른 옮길 곳(move·create, preselect)이 있으면 규칙 그대로(주제 제안은 화면이 힌트로만 보인다).
- * - 규칙이 자리를 못 정했으면(none) 주제 제안.
- * - 미리 고르지 않은 규칙 자리(지금 폴더·여럿 중 하나·주제 폴더 파일의 제안)는 주제 폴더가 그 아래(더 구체적)일 때만 주제 제안.
- */
+/** 사용자가 주제 분류를 요청하면 미리보기에 반영한다. 제안이 없는 파일은 기존 규칙을 유지한다. */
 export function combineDecision(
   rule: RuleDecision | undefined,
-  topic: { key: string; reason: string } | null | undefined,
-  currentKey: string,
+  topic: TopicDestination | null | undefined,
 ): FolderDecision | undefined {
   if (!topic) return rule;
-  const move: TopicMove = { status: 'move', key: topic.key, by: ['topic'], preselect: false, reason: topic.reason };
-  if (!rule || rule.status === 'none') return move;
-  if ((rule.status === 'move' || rule.status === 'create') && rule.preselect) return rule;
-  const targets =
-    rule.status === 'move'
-      ? [rule.key]
-      : rule.status === 'create'
-        ? [rule.parentKey ? `${rule.parentKey}/${rule.name}` : rule.name]
-        : rule.status === 'stay'
-          ? [currentKey]
-          : rule.keys;
-  return targets.some((target) => under(topic.key, target)) ? move : rule;
+  if (topic.create) return { status: 'create', parentKey: '', name: topic.key, preselect: true };
+  return { status: 'move', key: topic.key, by: ['topic'], preselect: true, reason: topic.reason };
 }
-
-/** 주제 제안이 결정이 되었는가(아니면 화면은 힌트로만 보인다) */
-export const isTopicMove = (decision: FolderDecision | undefined): decision is TopicMove =>
-  decision?.status === 'move' && decision.by[0] === 'topic';

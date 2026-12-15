@@ -210,7 +210,7 @@ options:
   tabLibrary: 폴더 정리
   library:
     folderTitle: 정리할 폴더
-    intro: '선택한 폴더 안의 PDF만 읽고 정리합니다.'
+    intro: '폴더에 모아 둔 PDF에서 제목·저자·발행연도를 찾아 선택한 인용 양식에 맞게 파일명을 제안합니다. 이름만 바꾸거나 주제별로 나눌 수 있습니다.'
     pickHint: '다운로드·문서·데스크톱·홈 폴더 안에서 하위 폴더를 선택하세요.'
     statusNone: 아직 고른 폴더가 없습니다.
     statusPersistent: '{name} — 브라우저를 다시 열어도 권한이 유지됩니다.'
@@ -252,15 +252,15 @@ options:
         off: 꺼져 있거나 저장 폴더가 바뀌어 건너뜀
         notInFolder: 고른 폴더에서 이 파일을 찾지 못해 건너뜀(다른 곳에 저장됨)
         unresolved: 서지를 찾지 못해 그대로 둠
-        needsUser: 키 보관소가 잠겼거나 외부 모델이 필요해 그대로 둠(폴더 정리의 이름 바꾸기에서 할 수 있습니다)
+        needsUser: 키 보관소가 잠겼거나 외부 모델이 필요해 그대로 둠(폴더 정리에서 직접 변경 가능)
         renameFailed: 이름을 바꾸지 못함
         journal: 실행 기록을 남기지 못해 바꾸지 않음
-      undoHint: 바꾼 것은 위 이름 바꾸기의 "되돌리기"로 돌릴 수 있습니다(최근 실행부터).
+      undoHint: 바꾼 것은 위의 "되돌리기"로 돌릴 수 있습니다(최근 실행부터).
       readFailed: 자동 보정 설정을 읽지 못했습니다.
       saveFailed: 저장하지 못했습니다.
     rename:
-      title: 이름 바꾸기
-      intro: '하위 4단계까지 PDF 이름과 이동할 폴더를 제안합니다. 파일은 삭제하거나 덮어쓰지 않습니다.'
+      title: PDF 이름과 폴더 정리
+      intro: '하위 폴더 4단계까지 찾습니다. 미리보기에서 이름과 이동할 폴더를 확인한 뒤 선택한 파일만 변경합니다.'
       noticeBuiltin: '동의하면 DOI만 api.crossref.org로 보냅니다. 내장 AI는 앞 두 쪽의 글을 읽고, 이미지 지원 시 스캔본 첫 쪽도 읽습니다.'
       noticeExternal: '동의하면 DOI만 api.crossref.org로 보냅니다. 외부 모델 우선이거나 내장 모델을 쓸 수 없으면 앞 두 쪽의 글이나 스캔본 첫 쪽 이미지를 {provider}에 보냅니다.'
       provider:
@@ -298,18 +298,31 @@ options:
       folderStay: 그대로
       folderRoot: (고른 폴더)
       folderNew: '새 폴더 {path}'
+      mode:
+        label: 정리 방식
+        rename: 이름만 변경
+        renameHint: 폴더 위치는 그대로 두고 PDF 이름만 바꿉니다.
+        existing: 기존 폴더 활용
+        existingHint: 연도·자료 유형에 맞는 폴더를 찾습니다. 분석 후 AI로 기존 주제 폴더도 추천받을 수 있습니다.
+        extend: 기존 폴더 우선 + 새 주제 추가
+        extendHint: 분석 후 AI 분류를 누르면 기존 주제에 맞지 않는 PDF에 새 폴더를 제안합니다. 이미 주제별로 정리한 파일은 그대로 둡니다.
+        fresh: AI로 새로 분류
+        freshHint: 분석 후 AI 분류를 누르면 하위 폴더의 PDF도 다시 분류합니다. 새 폴더는 선택한 폴더 바로 아래에 만듭니다.
       createFolders: '이번에만 누락된 연도 폴더 만들기 (연도별로 정리된 곳만)'
       suggestTopic: '제안: {path} (주제 폴더에 있는 파일이라 고르지 않음)'
-      suggestTopicAi: '주제 폴더 제안(AI): {path} — {reason} (고르지 않음)'
-      suggestTopicAiNoReason: '주제 폴더 제안(AI): {path} (고르지 않음)'
+      suggestTopicAi: '주제 폴더 제안(AI): {path} — {reason}'
+      suggestTopicAiNoReason: '주제 폴더 제안(AI): {path}'
       topic:
+        secondPass: 기존 폴더와 맞지 않는 문서만 AI에 한 번 더 요청합니다.
+        freshBuiltin: 내장 AI가 제목·부제·학술지·연도로 주제를 제안합니다. 적용 전까지 파일과 폴더는 바뀌지 않습니다.
+        freshExternal: 외부 AI를 사용하면 제목·부제·학술지·연도를 {provider}에 보냅니다. 기존 폴더 목록은 보내지 않습니다.
         button: 주제 폴더로 분류(AI)
         unlock: 잠금 풀고 이어서 분류
         noticeBuiltin: '이 기기의 내장 AI 모델이 주제 폴더 경로·폴더마다 PDF 이름 몇 개와 논문 제목·학술지·연도를 읽고, 맞는 주제 폴더를 제안합니다. 주제 폴더에 이미 있는 파일은 묻지 않습니다.'
         noticeExternal: '외부 모델 우선이거나 내장 모델을 쓸 수 없을 때는 주제 폴더 경로·폴더마다 PDF 이름 몇 개와 논문 제목·학술지·연도가 외부 AI 모델({provider})로 전송되고, 맞는 주제 폴더를 제안합니다(파일 20개마다 호출 한 번). 주제 폴더에 이미 있는 파일은 묻지 않습니다.'
-        none: 주제 폴더(연도·자료 유형이 아닌 이름의 폴더)가 있으면 AI로 주제 폴더를 제안할 수 있습니다.
+        none: 기존 주제 폴더가 없습니다. 새 폴더를 제안받으려면 정리 방식에서 ‘AI로 새로 분류’를 선택하세요.
         progress: '주제 분류 중… {done} / {total}'
-        done: '{count}개 파일에 주제 폴더를 제안했습니다. 미리 고르지 않았으니 줄마다 확인하고 고르세요.'
+        done: '{count}개 파일에 주제 폴더를 제안했습니다. 미리보기에서 확인한 뒤 적용하세요.'
         nothing: 맞는 주제 폴더를 찾지 못했습니다.
         truncated: '주제 폴더가 많아 앞 {max}개만 보냈습니다.'
         locked: 키 보관소가 잠겨 주제 분류를 하지 못했습니다. 잠금을 풀면 이어서 분류합니다(잠겨서 못 읽은 파일이 있으면 그것을 먼저 다시 분석하니, 그 뒤 단추를 다시 누르세요).

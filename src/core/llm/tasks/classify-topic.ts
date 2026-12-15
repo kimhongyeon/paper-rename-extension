@@ -1,6 +1,6 @@
-// LLM 작업 classify-topic(PLAN.md 12.4 4번, 6.7): 폴더 정리에서 서지를 얻은 파일을 사용자의 **기존 주제 폴더** 중 하나로 고른다.
+// LLM 작업 classify-topic(PLAN.md 12.4 4번, 6.7): 폴더 정리에서 서지를 얻은 파일을 기존 주제에 배정하거나 새 주제명을 제안한다.
 // - 입력: 주제 폴더(짧은 ID·경로·PDF 이름 표본)와 파일(짧은 ID·서지 몇 칸). 폴더 이름·표본·서지는 untrusted로 감싼다.
-// - 출력: 파일마다 폴더 ID 또는 none과 짧은 근거. 모델은 폴더를 만들 수 없다: 입력에 없는 폴더 ID는 none이다.
+// - 출력: 파일마다 폴더 ID 또는 none과 짧은 근거. 새 주제 제안은 사용자가 켠 경우에만 이름 한 조각으로 받는다.
 // - 모르는 파일 ID는 버리고, 빠지거나 겹친 파일은 none(처음 답), 입력에 없는 폴더 ID도 none. 모양이 틀린 답은 그 묶음만 실패.
 // - 폴더 ID → 실제 폴더는 부르는 쪽이 자기 목록으로 바꾼다(모델이 쓴 글로 폴더를 찾지 않는다).
 import { z } from 'zod';
@@ -22,30 +22,45 @@ export const TOPIC_REASON_MAX = 120;
 const folderId = z.string().regex(/^d\d{1,3}$/);
 const fileId = z.string().regex(/^f\d{1,3}$/);
 
-export const ClassifyTopicInput = z.object({
-  folders: z
-    .array(
-      z.object({
-        id: folderId,
-        path: z.string().min(1).max(PATH_MAX),
-        samples: z.array(z.string().max(NAME_MAX)).max(TOPIC_SAMPLES_PER_FOLDER),
-      }),
-    )
-    .min(1)
-    .max(TOPIC_MAX_FOLDERS),
-  files: z
-    .array(
-      z.object({
-        id: fileId,
-        title: z.string().min(1).max(FIELD_MAX),
-        subtitle: z.string().max(FIELD_MAX).optional(),
-        journal: z.string().max(FIELD_MAX).optional(),
-        year: z.string().max(10).optional(),
-      }),
-    )
-    .min(1)
-    .max(TOPIC_BATCH_FILES),
-});
+// 새 폴더는 선택한 루트 바로 아래 한 단계만 허용한다. 임의 경로·숨김 파일·장치 이름은 거절한다.
+export function topicName(value: string): string | null {
+  if (!value.startsWith('new:')) return null;
+  const name = value.slice(4).normalize('NFC').trim();
+  if (
+    !/^[\p{L}\p{N}][\p{L}\p{M}\p{N} _&()·-]{0,47}$/u.test(name) ||
+    !/\p{L}/u.test(name) ||
+    /^(con|prn|aux|nul|com[0-9]|lpt[0-9])$/i.test(name.normalize('NFKC'))
+  )
+    return null;
+  return name;
+}
+
+export const ClassifyTopicInput = z
+  .object({
+    allowNew: z.boolean().optional(),
+    folders: z
+      .array(
+        z.object({
+          id: folderId,
+          path: z.string().min(1).max(PATH_MAX),
+          samples: z.array(z.string().max(NAME_MAX)).max(TOPIC_SAMPLES_PER_FOLDER),
+        }),
+      )
+      .max(TOPIC_MAX_FOLDERS),
+    files: z
+      .array(
+        z.object({
+          id: fileId,
+          title: z.string().min(1).max(FIELD_MAX),
+          subtitle: z.string().max(FIELD_MAX).optional(),
+          journal: z.string().max(FIELD_MAX).optional(),
+          year: z.string().max(10).optional(),
+        }),
+      )
+      .min(1)
+      .max(TOPIC_BATCH_FILES),
+  })
+  .refine((input) => (input.allowNew ? input.folders.length === 0 : input.folders.length > 0));
 export type ClassifyTopicInput = z.infer<typeof ClassifyTopicInput>;
 
 // 출력 스키마는 평범하게 둔다(catch·default·max를 넣으면 JSON 스키마에 default 등이 들어가 엄격한 구조화 출력이 거절할 수 있다).
@@ -78,8 +93,16 @@ export function topicPicks(value: ClassifyTopicOutput, input: ClassifyTopicInput
   for (const item of value.items) {
     // 모르는 파일 ID의 답은 아래에서 입력 파일로만 꺼내므로 저절로 버려진다
     if (answers.has(item.file)) continue;
-    const folder = folders.has(item.folder) ? item.folder : TOPIC_NONE;
-    answers.set(item.file, { file: item.file, folder, reason: folder === TOPIC_NONE ? '' : cleanReason(item.reason) });
+    const name =
+      input.allowNew && !/^(?:none|null|undefined|[df]\d+|미분류)$/i.test(item.folder.trim())
+        ? topicName(item.folder.startsWith('new:') ? item.folder : 'new:' + item.folder)
+        : null;
+    const folder = folders.has(item.folder) ? item.folder : name ? 'new:' + name : TOPIC_NONE;
+    answers.set(item.file, {
+      file: item.file,
+      folder,
+      reason: folder === TOPIC_NONE || name ? '' : cleanReason(item.reason),
+    });
   }
   return {
     items: input.files.map((file) => answers.get(file.id) ?? { file: file.id, folder: TOPIC_NONE, reason: '' }),
@@ -87,11 +110,10 @@ export function topicPicks(value: ClassifyTopicOutput, input: ClassifyTopicInput
 }
 
 const SYSTEM = [
-  "You sort academic documents into the user's existing topic folders.",
-  'You get a list of folders (id, path, and a few PDF file names already in the folder) and a list of documents (id and bibliographic fields).',
-  'For every document id, answer exactly one item: folder is the id of the one folder whose topic clearly matches the document, or "none" when no folder clearly fits or you are unsure.',
-  'Never invent folder ids and never suggest new folders. Judge by topic (subject, region, period, method), not by year or document type.',
-  'reason: a short phrase (under 100 characters) saying why the folder fits, written in the same language as the folder names. Leave it empty for "none".',
+  'Group academic documents by topic. Return one item per file ID, exactly once, in input order.',
+  'Use the mode in the instructions. In CREATE mode assign each document a short subject name in the language of its title. Reuse the exact same topic name across related titles. Prefer the shared subject, not the entire title. For example, papers about Roman pottery production and Roman pottery trade both belong to Roman pottery.',
+  'In EXISTING mode only use listed folder IDs or none.',
+  'Use none only for an unclear subject. Never return paths. Leave reason empty for new names and none, otherwise give a brief reason in the folder language.',
 ].join(' ');
 
 function buildPrompt(input: ClassifyTopicInput): string {
@@ -114,11 +136,14 @@ function buildPrompt(input: ClassifyTopicInput): string {
     )
     .join('\n');
   return [
+    input.allowNew ? 'Mode: CREATE' : 'Mode: EXISTING',
     'Folders:',
     untrusted(folders),
     'Documents:',
     untrusted(files),
-    'Return only document IDs for file and folder IDs or "none" for folder. Use matching topic words in the title and folder as evidence.',
+    input.allowNew
+      ? 'For folder, write the new topic itself in the same language as the title. Use one to three words. Do not translate.'
+      : 'Return only document IDs for file and folder IDs or "none" for folder. Use matching topic words in the title and folder as evidence.',
   ].join('\n');
 }
 
@@ -127,12 +152,12 @@ export const classifyTopic = defineTask<ClassifyTopicInput, ClassifyTopicOutput>
   input: ClassifyTopicInput,
   output: ClassifyTopicOutput,
   // Chrome이 f1.pdf나 실제 경로로 답하면 파일을 식별할 수 없다. 이 묶음의 ID만 생성하게 한다.
-  builtinConstraint: ({ files, folders }) =>
+  builtinConstraint: ({ files, folders, allowNew }) =>
     z.object({
       items: z.array(
         Item.extend({
           file: z.enum(files.map(({ id }) => id)),
-          folder: z.enum([...folders.map(({ id }) => id), TOPIC_NONE]),
+          folder: allowNew ? z.string() : z.enum([...folders.map(({ id }) => id), TOPIC_NONE]),
         }),
       ),
     }),

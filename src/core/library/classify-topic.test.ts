@@ -4,7 +4,6 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   classifyTopics,
   combineDecision,
-  isTopicMove,
   planTopicBatches,
   TOPIC_BATCH_MAX_CHARS,
   topicFolders,
@@ -187,41 +186,48 @@ describe('classifyTopics', () => {
 });
 
 describe('combineDecision', () => {
-  const topic = (key: string) => ({ key, reason: '근거' });
-  const moveTo = (key: string) => ({ status: 'move', key, by: ['topic'], preselect: false, reason: '근거' });
-
-  it('주제 제안이 없으면 규칙 그대로, 규칙이 자리를 못 정했으면 주제 폴더(고르지 않음)', () => {
-    expect(combineDecision({ status: 'none' }, null, '')).toEqual({ status: 'none' });
-    expect(combineDecision(undefined, undefined, '')).toBeUndefined();
-    expect(combineDecision({ status: 'none' }, topic('백제'), '')).toEqual(moveTo('백제'));
-    expect(combineDecision(undefined, topic('백제'), '')).toEqual(moveTo('백제'));
+  const rule: RuleDecision = { status: 'move', key: '2024', by: ['year'], preselect: true };
+  it('AI가 주제를 정하지 못하면 규칙에 따른 제안을 유지한다', () => {
+    expect(combineDecision(rule, null)).toBe(rule);
+    expect(combineDecision(undefined, undefined)).toBeUndefined();
   });
-
-  it('규칙이 미리 고른 옮길 곳이 있으면 규칙 그대로(아래의 더 구체적인 주제 폴더여도: 기본을 나쁘게 하지 않는다)', () => {
-    const rule: RuleDecision = { status: 'move', key: '논문/2024', by: ['type', 'year'], preselect: true };
-    expect(combineDecision(rule, topic('논문/2024/백제'), '')).toBe(rule);
-    expect(combineDecision(rule, topic('백제'), '')).toBe(rule);
-    const create: RuleDecision = { status: 'create', parentKey: '논문', name: '2025', preselect: true };
-    expect(combineDecision(create, topic('논문/2025/x'), '')).toBe(create);
+  it('주제 분류를 요청한 경우 기존 폴더와 새 폴더를 구분하여 선택한다', () => {
+    expect(combineDecision(rule, { key: '2024/백제', reason: '토기' })).toEqual({
+      status: 'move',
+      key: '2024/백제',
+      by: ['topic'],
+      preselect: true,
+      reason: '토기',
+    });
+    expect(combineDecision(undefined, { key: '백제', create: true, reason: '토기' })).toEqual({
+      status: 'create',
+      parentKey: '',
+      name: '백제',
+      preselect: true,
+    });
   });
+});
 
-  it('미리 고르지 않은 규칙 자리는 주제 폴더가 그 아래일 때만', () => {
-    const quiet: RuleDecision = { status: 'move', key: '논문/2024', by: ['type', 'year'], preselect: false };
-    expect(combineDecision(quiet, topic('논문/2024/백제'), '')).toEqual(moveTo('논문/2024/백제'));
-    expect(combineDecision(quiet, topic('논문/2024백제'), '')).toBe(quiet);
-    const create: RuleDecision = { status: 'create', parentKey: '', name: '2025', preselect: false };
-    expect(combineDecision(create, topic('2025/백제'), '')).toEqual(moveTo('2025/백제'));
-    expect(combineDecision(create, topic('백제'), '')).toBe(create);
-    const nested: RuleDecision = { status: 'create', parentKey: '논문', name: '2025', preselect: false };
-    expect(combineDecision(nested, topic('논문/2025/x'), '')).toEqual(moveTo('논문/2025/x'));
-    expect(combineDecision({ status: 'stay' }, topic('논문/백제'), '논문')).toEqual(moveTo('논문/백제'));
-    expect(combineDecision({ status: 'stay' }, topic('백제'), '논문')).toEqual({ status: 'stay' });
-    const ambiguous: RuleDecision = { status: 'ambiguous', keys: ['a/2024', 'b/2024'] };
-    expect(combineDecision(ambiguous, topic('b/2024/백제'), '')).toEqual(moveTo('b/2024/백제'));
-    expect(combineDecision(ambiguous, topic('c'), '')).toBe(ambiguous);
-    expect(isTopicMove(moveTo('x') as never)).toBe(true);
-    expect(isTopicMove(quiet)).toBe(false);
+it('같은 주제는 한 폴더에 모으고 기존 파일이나 경로와 충돌하는 이름은 만들지 않는다', async () => {
+  const names = ['백제', '토기', 'Pottery', 'pottery', '../bad', '2024'];
+  const result = await classifyTopics({
+    folders: [folder('백제')],
+    rootNames: ['백제', '토기'],
+    files: names.map((_, i) => file(String(i))),
+    runTask: async () => ({
+      ok: true,
+      provider: 'chrome-builtin',
+      value: { items: names.map((name, i) => ({ file: 'f' + (i + 1), folder: 'new:' + name, reason: 'r' })) },
+    }),
   });
+  expect([...result.picks.values()]).toEqual([
+    { key: '백제', reason: 'r' },
+    null,
+    { key: 'Pottery', reason: 'r', create: true },
+    { key: 'Pottery', reason: 'r', create: true },
+    null,
+    null,
+  ]);
 });
 
 it('부제는 300자로 제한하고 설명과 분류 항목이 없는 응답도 처리한다', async () => {
@@ -235,4 +241,25 @@ it('부제는 300자로 제한하고 설명과 분류 항목이 없는 응답도
   expect(runTask.mock.calls[0]![1].files[0].subtitle).toBe('가'.repeat(300));
   expect(result.picks.get('a')).toEqual({ key: '백제', reason: '' });
   expect((await classifyTopics({ folders, files, runTask })).picks.get('a')).toBeNull();
+});
+
+it('내장 모델이 지나치게 세분한 새 폴더는 공통 주제로 묶고 기존 항목과 충돌하면 유지한다', async () => {
+  const names = ['백제 토기 제작', '백제 토기 유통', '신라 고분 금관', '신라 고분 묘제', '백제 성곽'];
+  const result = await classifyTopics({
+    folders: [],
+    rootNames: ['백제 토기'],
+    files: names.map((_, i) => file(String(i))),
+    runTask: async () => ({
+      ok: true,
+      provider: 'chrome-builtin',
+      value: { items: names.map((name, i) => ({ file: 'f' + (i + 1), folder: 'new:' + name, reason: '' })) },
+    }),
+  });
+  expect([...result.picks.values()].map((p) => p?.key)).toEqual([
+    '백제 토기 제작',
+    '백제 토기 유통',
+    '신라 고분',
+    '신라 고분',
+    '백제 성곽',
+  ]);
 });

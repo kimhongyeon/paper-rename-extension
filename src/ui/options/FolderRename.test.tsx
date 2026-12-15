@@ -363,7 +363,12 @@ describe('폴더 정리: 이름 바꾸기(6.5)', () => {
   });
 
   it('잠금 해제 안내를 닫으면 암호를 지우고 나중에 다시 열 수 있다', async () => {
-    setup({ files: ['dismiss-vault.pdf'], external: 'openai', vaultLocked: true, decide: () => ({ status: 'locked' }) });
+    setup({
+      files: ['dismiss-vault.pdf'],
+      external: 'openai',
+      vaultLocked: true,
+      decide: () => ({ status: 'locked' }),
+    });
     await userEvent.click(await screen.findByRole('button', { name: 'PDF 찾고 분석하기' }));
     const dialog = await screen.findByRole('dialog');
     const password = within(dialog).getByLabelText(/키 보관소/);
@@ -672,7 +677,7 @@ describe('폴더 정리: 주제 폴더 분류(6.7)', () => {
     await screen.findByRole('button', { name: `고른 ${count}개 바꾸기` });
   };
 
-  it('단추 앞에 전송 알림, 주제 폴더 밖 파일만 묻고, 제안은 근거와 함께 보이되 고르지 않는다(골라야 옮긴다)', async () => {
+  it('단추 앞에 전송 알림, 주제 폴더 밖 파일만 묻고, 제안은 근거와 함께 미리 고른다', async () => {
     const runTask = vi.fn(async (_task: string, input: unknown) => {
       const files = (input as { files: { id: string; title: string }[] }).files;
       return reply(
@@ -697,10 +702,10 @@ describe('폴더 정리: 주제 폴더 분류(6.7)', () => {
     };
     expect(input.folders).toEqual([{ id: 'd1', path: '백제유적', samples: ['t-old.pdf'] }]);
     expect(input.files.map((f) => f.title)).toEqual(['백제 토기', '신라 금관']);
-    expect(within(row('t-bj.pdf')).getByText('주제 폴더 제안(AI): 백제유적/ — 백제 유적 (고르지 않음)')).toBeTruthy();
+    expect(within(row('t-bj.pdf')).getByText('주제 폴더 제안(AI): 백제유적/ — 백제 유적')).toBeTruthy();
     // 규칙 힌트("주제 폴더에 있는 파일이라…")는 보이지 않는다
     expect(row('t-bj.pdf').querySelector('[data-hint]')).toBeNull();
-    expect(select('t-bj.pdf').value).toBe('');
+    expect(select('t-bj.pdf').value).toBe('f:백제유적');
     expect(screen.getByRole('button', { name: '고른 3개 바꾸기' })).toBeTruthy();
     fireEvent.change(select('t-bj.pdf'), { target: { value: 'f:백제유적' } });
     expect(select('t-bj.pdf').value).toBe('f:백제유적');
@@ -721,7 +726,7 @@ describe('폴더 정리: 주제 폴더 분류(6.7)', () => {
     expect(document.querySelector('[data-notice="topic"]')?.textContent).toContain('이 기기의 내장 AI 모델이');
   });
 
-  it('규칙이 미리 고른 연도 폴더는 그대로 두고(그 아래 주제 폴더여도), AI 제안은 힌트로만 보인다', async () => {
+  it('AI 분류를 누르면 연도 아래의 주제 폴더를 미리 고른다', async () => {
     const runTask = vi.fn(async () => reply([{ file: 'f1', folder: 'd1', reason: '주제' }]));
     setup({
       files: ['t-yr.pdf', '2024/백제/t-keep.pdf'],
@@ -732,10 +737,10 @@ describe('폴더 정리: 주제 폴더 분류(6.7)', () => {
     expect(select('t-yr.pdf').value).toBe('f:2024');
     await userEvent.click(screen.getByRole('button', { name: '주제 폴더로 분류(AI)' }));
     expect(
-      await screen.findByText('1개 파일에 주제 폴더를 제안했습니다. 미리 고르지 않았으니 줄마다 확인하고 고르세요.'),
+      await screen.findByText('1개 파일에 주제 폴더를 제안했습니다. 미리보기에서 확인한 뒤 적용하세요.'),
     ).toBeTruthy();
-    expect(select('t-yr.pdf').value).toBe('f:2024');
-    expect(within(row('t-yr.pdf')).getByText('주제 폴더 제안(AI): 2024/백제/ — 주제 (고르지 않음)')).toBeTruthy();
+    expect(select('t-yr.pdf').value).toBe('f:2024/백제');
+    expect(within(row('t-yr.pdf')).getByText('주제 폴더 제안(AI): 2024/백제/ — 주제')).toBeTruthy();
     const input = runTask.mock.calls[0] as unknown as [string, { files: { title: string }[] }];
     expect(input[1].files.map((f) => f.title)).toEqual(['Y t-yr.pdf']);
   });
@@ -979,5 +984,72 @@ describe('폴더 정리: 되돌리기(6.8)', () => {
     await waitFor(() => expect(start.disabled).toBe(true));
     release();
     await waitFor(() => expect(start.disabled).toBe(false));
+  });
+});
+
+describe('폴더 정리 방식 선택', () => {
+  const choose = async (mode: string) =>
+    userEvent.selectOptions(await screen.findByRole('combobox', { name: '정리 방식' }), mode);
+  const target = (path: string) => within(row(path)).getByRole('combobox', { name: '옮길 폴더' }) as HTMLSelectElement;
+  const analyze = async () => {
+    await userEvent.click(await screen.findByRole('button', { name: 'PDF 찾고 분석하기' }));
+    await screen.findByRole('button', { name: /고른 .*개 바꾸기/ });
+  };
+  const classify = async () => {
+    await userEvent.click(await screen.findByRole('button', { name: '주제 폴더로 분류(AI)' }));
+    await screen.findByText(/개 파일에 주제 폴더를 제안했습니다/);
+  };
+  const run = () =>
+    vi.fn(async (_task: string, input: unknown): Promise<TaskResponse> => {
+      const { files, folders } = input as { files: { id: string; title: string }[]; folders: unknown[] };
+      return {
+        ok: true,
+        provider: 'chrome-builtin',
+        value: {
+          items: files.map((f) => ({
+            file: f.id,
+            folder: folders.length ? (f.title === '백제' ? 'd1' : 'none') : 'new:토기 연구',
+            reason: '토기',
+          })),
+        },
+      };
+    });
+  it('기존 주제를 활용하고 새 폴더와 이동은 일괄 실행할 때만 적용한다', async () => {
+    const runTask = run();
+    const { fake, begun } = setup({
+      files: ['mix1.pdf', 'mix2.pdf', '백제/keep.pdf'],
+      decide: (path) => resolved(path === 'mix1.pdf' ? '백제' : path === 'mix2.pdf' ? '토기' : 'keep'),
+      runTask,
+    });
+    await choose('extend');
+    await analyze();
+    await classify();
+    expect(runTask).toHaveBeenCalledTimes(2);
+    expect(runTask.mock.calls[1]?.[1]).toMatchObject({ allowNew: true, folders: [], files: [{ title: '토기' }] });
+    expect(target('mix1.pdf').value).toBe('f:백제');
+    expect(target('mix2.pdf').value).toBe('n:토기 연구');
+    expect(target('백제/keep.pdf').value).toBe('');
+    expect(begun).toHaveLength(0);
+    expect(fake.list()).not.toContain('토기 연구');
+    await userEvent.click(screen.getByRole('button', { name: '고른 2개 바꾸기' }));
+    await screen.findByText(/2개를 바꿨습니다/);
+    expect(fake.list('토기 연구')).toEqual(['토기.pdf']);
+    expect(fake.list('백제')).toContain('백제.pdf');
+    expect(begun).toContainEqual(expect.objectContaining({ op: 'mkdir', from: '토기 연구' }));
+  });
+  it('새 분류는 기존 주제 안의 파일도 포함하고 폴더 목록을 보내지 않는다. 이름만 변경으로 전환하면 이동하지 않는다', async () => {
+    const runTask = run();
+    const { fake } = setup({ files: ['기존/fresh.pdf'], decide: () => resolved('도기'), runTask });
+    await choose('fresh');
+    await analyze();
+    await classify();
+    expect(runTask.mock.calls[0]?.[1]).toMatchObject({ allowNew: true, folders: [], files: [{ title: '도기' }] });
+    expect(target('기존/fresh.pdf').value).toBe('n:토기 연구');
+    await choose('rename');
+    expect(screen.queryByRole('combobox', { name: '옮길 폴더' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: '고른 1개 바꾸기' }));
+    await screen.findByText(/1개를 바꿨습니다/);
+    expect(fake.list('기존')).toEqual(['도기.pdf']);
+    expect(fake.list()).toEqual(['기존']);
   });
 });

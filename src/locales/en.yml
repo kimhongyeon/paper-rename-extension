@@ -202,7 +202,7 @@ options:
   tabLibrary: Folder
   library:
     folderTitle: Folder to organize
-    intro: 'Only PDFs in the selected folder and its subfolders are processed.'
+    intro: 'Find titles, authors and publication years in your PDFs and preview filenames in your citation style. Rename files in place or organize them by topic.'
     pickHint: 'Choose a subfolder inside Downloads, Documents, Desktop or Home.'
     statusNone: No folder picked yet.
     statusPersistent: '{name} — access stays after you reopen the browser.'
@@ -247,12 +247,12 @@ options:
         needsUser: Left as is because the key vault is locked or an external model is needed (use Rename in folder organizing)
         renameFailed: "Couldn't rename"
         journal: "Not renamed because the run record couldn't be saved"
-      undoHint: 'Renamed files can be restored with "Undo" in Rename above (latest run first).'
+      undoHint: 'Renamed files can be restored with "Undo" above (latest run first).'
       readFailed: "Couldn't read the auto-fix settings."
       saveFailed: "Couldn't save."
     rename:
-      title: Rename
-      intro: 'Preview names and destinations up to four folders deep. Files are never deleted or overwritten.'
+      title: PDF names and folders
+      intro: 'Scan up to four subfolder levels. Review names and destinations before applying changes to selected files.'
       noticeBuiltin: 'With permission, only DOIs go to api.crossref.org. Built-in AI reads the first two pages of text or the first scanned page if supported.'
       noticeExternal: 'With permission, only DOIs go to api.crossref.org. If external AI is preferred or built-in AI is unavailable, {provider} receives the first two pages of text or the first scanned page.'
       provider:
@@ -290,18 +290,31 @@ options:
       folderStay: Keep here
       folderRoot: (chosen folder)
       folderNew: 'New folder {path}'
+      mode:
+        label: Organization
+        rename: Rename in place
+        renameHint: Keep PDFs in their current folders and change only their names.
+        existing: Use existing folders
+        existingHint: Match folders by year and document type. After analysis, AI can also suggest existing topic folders.
+        extend: Prefer existing folders and add topics
+        extendHint: AI suggests new topics only when no existing topic fits. Files already sorted by topic stay in place.
+        fresh: Regroup by topic with AI
+        freshHint: Reclassify PDFs including those in subfolders, ignoring current categories. New topics go directly under the selected folder.
       createFolders: 'Create missing year folders this time, only where year folders exist'
       suggestTopic: 'Suggested: {path} (not selected because the file is in a topic folder)'
-      suggestTopicAi: 'Topic folder suggested (AI): {path} — {reason} (not selected)'
-      suggestTopicAiNoReason: 'Topic folder suggested (AI): {path} (not selected)'
+      suggestTopicAi: 'Topic folder suggested (AI): {path} — {reason}'
+      suggestTopicAiNoReason: 'Topic folder suggested (AI): {path}'
       topic:
+        secondPass: Only unmatched documents are sent for a second AI pass.
+        freshBuiltin: Built-in AI groups PDFs by title, subtitle, journal and year. Review changes before applying them.
+        freshExternal: When using external AI, titles, subtitles, journals and years go to {provider}. Current folders are not sent.
         button: Sort into topic folders (AI)
         unlock: Unlock and continue sorting
         noticeBuiltin: 'The built-in AI model on this device reads the topic folder paths, a few PDF names in each folder, and the paper titles, journals and years, then suggests a matching topic folder. Files already in a topic folder are not included.'
         noticeExternal: 'If you prefer an external model or the built-in model is unavailable, pressing this sends the topic folder paths, a few PDF names in each folder, and the paper titles, journals and years to the external AI model ({provider}), which suggests a matching topic folder (one call per 20 files). Files already in a topic folder are not included.'
-        none: If there are topic folders (folders not named after a year or document type), AI can suggest one for each file.
+        none: No topic folders found. Choose “Regroup by topic with AI” to suggest new ones.
         progress: 'Sorting by topic… {done} / {total}'
-        done: 'Suggested a topic folder for {count} files. They are not selected; check each row and select them.'
+        done: 'Suggested a topic folder for {count} files. Review the preview before applying changes.'
         nothing: No matching topic folder was found.
         truncated: 'There are many topic folders, so only the first {max} were sent.'
         locked: The key vault is locked, so files could not be sorted by topic. Unlock it to continue (files that could not be read while locked are analyzed again first; then press the button again).

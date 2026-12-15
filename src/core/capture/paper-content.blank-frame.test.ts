@@ -40,3 +40,33 @@ it('주소가 없는 프레임은 referrer를 출처로 삼아 논문 정보를 
     expect.any(Function),
   );
 });
+
+it.each(['same-origin', 'blocked'] as const)('빈 프레임에서 부모 주소가 %s인 경우 안전한 출처를 사용한다', (access) => {
+  vi.useFakeTimers();
+  (window as unknown as { happyDOM: { setURL(url: string): void } }).happyDOM.setURL('about:blank');
+  const referrer = 'https://www.riss.kr/detail/from-referrer';
+  const parentUrl = 'https://www.kci.go.kr/detail/from-parent';
+  vi.spyOn(document, 'referrer', 'get').mockReturnValue(referrer);
+  vi.stubGlobal('parent', {
+    get location() {
+      if (access === 'blocked') throw new DOMException('cross-origin', 'SecurityError');
+      return { href: parentUrl };
+    },
+  });
+  const title = document.createElement('meta');
+  title.name = 'citation_title';
+  title.content = '백제 토기 연구';
+  document.head.replaceChildren(title);
+  document.body.replaceChildren();
+  const sendMessage = vi.fn((_message: unknown, callback?: () => void) => callback?.());
+  vi.stubGlobal('chrome', { runtime: { sendMessage, onMessage: { addListener() {} } } });
+  startPaperContent();
+  vi.advanceTimersByTime(500);
+  expect(sendMessage).toHaveBeenCalledWith(
+    expect.objectContaining({
+      type: PAPER_MESSAGES.DOWNLOAD_CONTEXT,
+      context: expect.objectContaining({ pageUrl: access === 'blocked' ? referrer : parentUrl }),
+    }),
+    expect.any(Function),
+  );
+});

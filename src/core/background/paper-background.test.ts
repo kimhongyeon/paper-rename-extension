@@ -8,6 +8,13 @@ afterEach(() => {
 });
 
 describe('논문 백그라운드의 서지와 다운로드 검증', () => {
+  it('Chrome 런타임이 없으면 리스너 등록을 안전하게 건너뛴다', () => {
+    vi.stubGlobal('chrome', undefined);
+    const background = createPaperBackground();
+    expect(() => background.registerListeners()).not.toThrow();
+    expect(background._state.pendingContexts).toEqual([]);
+  });
+
   it('자동 변경 상태를 Chrome 툴바에 반영하고 일부 기능이 없어도 오류 없이 처리한다', () => {
     const action = { setBadgeText: vi.fn(), setBadgeBackgroundColor: vi.fn(), setTitle: vi.fn() };
     vi.stubGlobal('chrome', { action });

@@ -481,6 +481,39 @@ describe('AI로 서지 추정(5.4)', () => {
     },
   );
 
+  it('AI 상태 확인을 기다리는 동안 논문이 바뀌면 이전 논문 분석을 시작하지 않는다', async () => {
+    const nextTab: ActiveTab = { id: 23, url: 'https://www.kci.go.kr/detail/second' };
+    const pending = Promise.withResolvers<Awaited<ReturnType<PopupApi['llmStatus']>>>();
+    const llmStatus = vi
+      .fn()
+      .mockResolvedValueOnce({ available: true })
+      .mockReturnValueOnce(pending.promise)
+      .mockResolvedValue({ available: true });
+    const api = fakeApi({
+      llmStatus,
+      paperInfo: vi.fn(async (tab) =>
+        tab.id === TAB.id
+          ? structuredClone(NO_TITLE)
+          : {
+              ...structuredClone(NO_TITLE),
+              pageUrl: nextTab.url!,
+              original: { authors: ['저자'], titleMain: '두 번째 논문' },
+            },
+      ),
+    });
+    const props = { api, settings: DEFAULT_SETTINGS, onSettingsChange: vi.fn(), userPresets: [] };
+    const view = render(<PaperPanel {...props} tab={TAB} />);
+    const button = await screen.findByRole('button', { name: 'AI로 서지 추정' });
+    await waitFor(() => expect(button).not.toHaveProperty('disabled', true));
+    await userEvent.click(button);
+    await waitFor(() => expect(llmStatus).toHaveBeenCalledTimes(2));
+    view.rerender(<PaperPanel {...props} tab={nextTab} />);
+    await waitFor(() => expect((screen.getByLabelText('제목') as HTMLInputElement).value).toBe('두 번째 논문'));
+    await act(async () => pending.resolve({ available: true }));
+    expect(api.estimateBib).not.toHaveBeenCalled();
+    expect(api.saveEstimate).not.toHaveBeenCalled();
+  });
+
   it('외부 우선이면 잠금 해제 전에는 보내지 않고 내장 모델로 계속할 수 있다', async () => {
     const api = fakeApi({ llmStatus: async () => ({ available: true, externalLocked: true, preferExternal: true }) });
     renderPaper(api);

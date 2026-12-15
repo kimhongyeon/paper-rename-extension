@@ -8,6 +8,31 @@ afterEach(() => {
 });
 
 describe('논문 백그라운드의 서지와 다운로드 검증', () => {
+  it('자동 변경 상태를 Chrome 툴바에 반영하고 일부 기능이 없어도 오류 없이 처리한다', () => {
+    const action = { setBadgeText: vi.fn(), setBadgeBackgroundColor: vi.fn(), setTitle: vi.fn() };
+    vi.stubGlobal('chrome', { action });
+    const background = createPaperBackground();
+    background.updateActionState({ enabled: false });
+    expect(action.setBadgeText).toHaveBeenLastCalledWith({ text: 'OFF' });
+    expect(action.setBadgeBackgroundColor).toHaveBeenCalledWith({ color: '#5f6368' });
+    expect(action.setTitle).toHaveBeenCalledWith({ title: expect.any(String) });
+    background.updateActionState({ enabled: true });
+    expect(action.setBadgeText).toHaveBeenLastCalledWith({ text: '' });
+    vi.stubGlobal('chrome', { action: {} });
+    expect(() => background.updateActionState({ enabled: false })).not.toThrow();
+  });
+
+  it('상태 표시를 별도 관리자에게 맡기면 Chrome 툴바를 직접 변경하지 않는다', () => {
+    const setBadgeText = vi.fn();
+    const onEnabledChange = vi.fn();
+    vi.stubGlobal('chrome', { action: { setBadgeText } });
+    const background = createPaperBackground({ onEnabledChange });
+    background.updateActionState({ enabled: false });
+    background.updateActionState();
+    expect(onEnabledChange.mock.calls).toEqual([[false], [true]]);
+    expect(setBadgeText).not.toHaveBeenCalled();
+  });
+
   it('제목과 저자가 없거나 지나치게 긴 저자 목록은 사용하지 않는다', () => {
     const background = createPaperBackground();
     expect(background.hasContextMetadata(null)).toBe(false);

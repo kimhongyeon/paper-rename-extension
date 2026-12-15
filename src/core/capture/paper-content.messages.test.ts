@@ -1,0 +1,54 @@
+import { afterEach, expect, it, vi } from 'vitest';
+import { LLM_PAGE_TEXT_MAX_CHARS } from '../messaging/messages';
+import { startPaperContent } from './paper-content';
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+it('팝업에 페이지 글 상한을 지키고 오래된 학습 개요는 거부한다', () => {
+  vi.useFakeTimers();
+  (window as unknown as { happyDOM: { setURL(url: string): void } }).happyDOM.setURL('https://www.riss.kr/article');
+  const heading = document.createElement('h1');
+  heading.className = 'paper-title';
+  heading.textContent = '백제 고고학 연구';
+  const text = document.createElement('p');
+  text.textContent = '가'.repeat(LLM_PAGE_TEXT_MAX_CHARS + 50);
+  document.body.replaceChildren(heading, text);
+  type Listener = (message: unknown, sender: unknown, callback: (value: unknown) => void) => boolean;
+  let listener: Listener | undefined;
+  vi.stubGlobal('chrome', {
+    runtime: {
+      id: 'extension',
+      onMessage: {
+        addListener(fn: Listener) {
+          listener = fn;
+        },
+      },
+      sendMessage(_message: unknown, callback?: (value?: unknown) => void) {
+        callback?.();
+      },
+    },
+  });
+  startPaperContent();
+  const ask = (message: unknown) => {
+    const callback = vi.fn();
+    const handled = listener!(message, {}, callback);
+    return { handled, value: callback.mock.calls[0]?.[0] };
+  };
+  const page = ask({ type: 'paper-rename-get-page-text' });
+  expect(page.handled).toBe(true);
+  expect(page.value).toMatchObject({ success: true });
+  expect((page.value as { text: string }).text).toHaveLength(LLM_PAGE_TEXT_MAX_CHARS);
+  expect(ask({ type: 'paper-rename-build-learned-adapter', outlineId: 0, picks: {} }).value).toEqual({
+    success: false,
+    reason: 'stale',
+  });
+  const outline = ask({ type: 'paper-rename-get-page-outline' }).value as { success: boolean; outlineId: number };
+  expect(outline.success).toBe(true);
+  expect(
+    ask({ type: 'paper-rename-build-learned-adapter', outlineId: outline.outlineId + 1, picks: {} }).value,
+  ).toEqual({ success: false, reason: 'stale' });
+  expect(ask({ type: 'unrelated' }).handled).toBe(false);
+});

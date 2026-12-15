@@ -97,7 +97,10 @@ export function parseResultText(text: unknown, source?: string, pageUrl?: string
       }
     }
   } else if (joined.length <= 50) {
-    parts = joined.split('|').map(cleanValue).filter(Boolean);
+    // RISS 단일 행은 제목 앞의 자료 유형과 제목을 저자·발행기관으로 오인하지 않는다.
+    const shortText =
+      source === PAPER_SOURCES.RISS && title ? lines.slice(lines.indexOf(title) + 1).join(' | ') : joined;
+    parts = shortText.split('|').map(cleanValue).filter(Boolean);
     if (parts.length) {
       out.authors = splitAuthors(parts[0]);
     }

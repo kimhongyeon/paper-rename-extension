@@ -3,6 +3,38 @@ import { it } from 'vitest';
 import { parseResultText, parseScholarResultRow } from './result-rows';
 
 const htmlDoc = (html: string) => new DOMParser().parseFromString(html, 'text/html');
+
+it('KCI 파이프 형식에서 저자와 발행기관, 권호와 쪽을 구분한다', () => {
+  const result = parseResultText(
+    '백제 성곽의 구조와 변천\n홍길동 | 김영희 | 한국고고학회 | 한국고고학보 | Vol.12 No.3 | pp.10-20 | 2024',
+    'KCI',
+    'https://www.kci.go.kr/search',
+  );
+  assert.deepEqual(result.authors, ['홍길동', '김영희']);
+  assert.equal(result.publisher, '한국고고학회');
+  assert.equal(result.journalName, '한국고고학보');
+  assert.equal(result.year, '2024');
+  assert.equal(result.volume, '12');
+  assert.equal(result.issue, '3');
+  assert.equal(result.pageFirst, '10');
+  assert.equal(result.pageLast, '20');
+});
+
+it('빈 결과와 구글 스칼라 행이 없을 때 임의의 제목을 만들지 않는다', () => {
+  assert.equal(parseResultText(null).titleMain, '');
+  assert.equal(parseScholarResultRow(null).titleMain, '');
+  assert.equal(parseScholarResultRow(htmlDoc('<main></main>').body).titleMain, '');
+});
+
+it('RISS 결과에서 출판기관과 연도를 모르면 다른 정보를 만들어내지 않는다', () => {
+  const result = parseResultText('학위논문 1\n백제 유적의 조사와 연구\n원문보기', 'RISS');
+  assert.equal(result.titleMain, '백제 유적의 조사와 연구');
+  assert.equal(result.publisher, '');
+  assert.equal(result.year, '');
+  const withAuthor = parseResultText('학위논문 1\n백제 유적의 조사와 연구\n홍길동', 'RISS');
+  assert.deepEqual(withAuthor.authors, ['홍길동']);
+  assert.equal(withAuthor.publisher, '');
+});
 it('RISS search result text yields thesis metadata for original-view clicks', () => {
   const actual = parseResultText(
     `

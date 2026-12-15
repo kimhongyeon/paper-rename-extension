@@ -276,6 +276,19 @@ describe('보고서 다운로드 이름 결정', () => {
     ]);
   });
 
+  it('대기열 순서가 없는 동일 묶음은 최신 정보로 갱신하되 순서가 있는 첨부와 구분한다', () => {
+    vi.stubGlobal('chrome', { runtime: { id: 'our-extension' } });
+    const background = createReportBackground();
+    const sender = { tab: { id: 3 }, frameId: 0 };
+    const context = { source: 'eminwon', queueBatchId: 'batch', reportTitle: '처음' };
+    const send = (value: Record<string, unknown>) =>
+      background.onMessage({ type: REPORT_MESSAGES.DOWNLOAD_CONTEXT, context: value }, sender, vi.fn());
+    send(context);
+    send({ ...context, reportTitle: '갱신' });
+    send({ ...context, queueOrder: '1', reportTitle: '첫 첨부' });
+    expect(background._state.pendingContexts.map((entry) => entry.context.reportTitle)).toEqual(['갱신', '첫 첨부']);
+  });
+
   it('사이트 설정 조회가 예외를 던져도 원래 다운로드 이름을 유지하고 한 번만 응답한다', () => {
     vi.stubGlobal('chrome', { runtime: { id: 'our-extension' } });
     const warning = vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -831,6 +844,24 @@ it('보고서 상태를 복원하는 동안 저장소가 사라져도 출처를 
       '3': { pageUrl: 'https://www.khs.go.kr/report/3' },
       '4': { pageUrl: 'https://www.khs.go.kr/report/4' },
     },
+  });
+});
+
+it('주소가 없는 프레임 알림은 기존 탭 주소를 지우지 않고 프레임에 빈 주소를 기록한다', () => {
+  vi.stubGlobal('chrome', { runtime: {} });
+  const background = createReportBackground();
+  const send = (pageUrl: string, frameId: number) =>
+    background.onMessage(
+      { type: REPORT_MESSAGES.PAGE_READY, source: 'heritage', pageUrl },
+      { tab: { id: 3 }, frameId },
+      vi.fn(),
+    );
+  send('https://www.khs.go.kr/report/3', 0);
+  send('', 1);
+  expect(background._state.tabSources['3']).toMatchObject({
+    source: 'heritage',
+    pageUrl: 'https://www.khs.go.kr/report/3',
+    frames: { 1: { source: 'heritage', pageUrl: '' } },
   });
 });
 

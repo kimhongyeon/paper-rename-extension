@@ -15,6 +15,10 @@ it('팝업에 페이지 글 상한을 지키고 오래된 학습 개요는 거�
   heading.textContent = '백제 고고학 연구';
   const text = document.createElement('p');
   text.textContent = '가'.repeat(LLM_PAGE_TEXT_MAX_CHARS + 50);
+  const title = document.createElement('meta');
+  title.name = 'citation_title';
+  title.content = '백제 고고학 연구';
+  document.head.replaceChildren(title);
   document.body.replaceChildren(heading, text);
   type Listener = (message: unknown, sender: unknown, callback: (value: unknown) => void) => boolean;
   let listener: Listener | undefined;
@@ -41,6 +45,11 @@ it('팝업에 페이지 글 상한을 지키고 오래된 학습 개요는 거�
   expect(page.handled).toBe(true);
   expect(page.value).toMatchObject({ success: true });
   expect((page.value as { text: string }).text).toHaveLength(LLM_PAGE_TEXT_MAX_CHARS);
+  expect(ask({ type: 'paper-rename-get-page-info' }).value).toMatchObject({
+    success: true,
+    academic: true,
+    metadata: { titleMain: '백제 고고학 연구' },
+  });
   expect(ask({ type: 'paper-rename-build-learned-adapter', outlineId: 0, picks: {} }).value).toEqual({
     success: false,
     reason: 'stale',

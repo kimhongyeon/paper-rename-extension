@@ -1,0 +1,77 @@
+import { afterEach, expect, it, vi } from 'vitest';
+import { startReportContent } from './report-content';
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+it('e-minwon 대기열은 파일 정보와 다운로드 버튼이 갖춰질 때만 시작한다', () => {
+  vi.useFakeTimers();
+  (window as unknown as { happyDOM: { setURL(url: string): void } }).happyDOM.setURL(
+    'https://www.e-minwon.go.kr/ge/ee/getLinkGrndsRptp.do?id=1',
+  );
+  document.head.replaceChildren();
+  document.body.replaceChildren();
+  type Listener = (message: unknown, sender: unknown, callback: (value: unknown) => void) => void;
+  let listener: Listener | undefined;
+  const sent = vi.fn();
+  vi.stubGlobal('chrome', {
+    runtime: {
+      id: 'test-id',
+      sendMessage: sent,
+      onMessage: {
+        addListener(fn: Listener) {
+          listener = fn;
+        },
+      },
+    },
+    storage: {
+      sync: { get: (_keys: unknown, callback: (value: unknown) => void) => callback({}) },
+      onChanged: { addListener() {} },
+    },
+  });
+  startReportContent();
+  const ask = () => {
+    const callback = vi.fn();
+    listener!({ type: 'arch-report-start-eminwon-download-queue' }, {}, callback);
+    return callback.mock.calls[0]?.[0];
+  };
+  expect(ask()).toMatchObject({ started: false, reason: 'no-eminwon-contexts' });
+  const table = document.createElement('table');
+  for (const index of [1, 2]) {
+    const row = document.createElement('tr');
+    const cell = document.createElement('td');
+    const box = document.createElement('input');
+    box.type = 'checkbox';
+    cell.append(box, document.createTextNode(`왕궁리 조사 보고서 ${index}권.pdf`));
+    row.append(cell);
+    table.append(row);
+  }
+  document.body.append(table);
+  expect(ask()).toMatchObject({ started: false, reason: 'download-button-not-found' });
+  const button = document.createElement('button');
+  button.id = 'button_download';
+  button.textContent = '다운로드';
+  document.body.append(button);
+  expect(ask()).toMatchObject({ started: true, targetCount: 2 });
+  expect(ask()).toMatchObject({ started: false, reason: 'queue-already-running' });
+  const context = sent.mock.calls.map(([message]) => message.context).find((item) => item?.queueOrder === '1');
+  expect(context).toBeTruthy();
+  const ack = (order: string) => {
+    const callback = vi.fn();
+    listener!(
+      { type: 'arch-report-eminwon-queue-download-started', queueBatchId: context.queueBatchId, queueOrder: order },
+      {},
+      callback,
+    );
+    return callback.mock.calls[0]?.[0];
+  };
+  expect(ack('wrong')).toEqual({ received: false });
+  expect(ack('1')).toEqual({ received: true });
+  vi.advanceTimersByTime(1000);
+  expect(sent.mock.calls.some(([message]) => message.context?.queueOrder === '2')).toBe(true);
+  expect(ack('2')).toEqual({ received: true });
+  vi.advanceTimersByTime(1000);
+  expect(Array.from(table.querySelectorAll('input')).every((box) => !box.checked)).toBe(true);
+});

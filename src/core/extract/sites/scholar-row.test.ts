@@ -161,8 +161,10 @@ describe('결과 행을 읽는 화면(4.8: 호스트 정규식 → 어댑터의 
 });
 
 it('저자 선택자가 없는 규칙은 제목만 읽는다', () => {
-  const element = document.createElement('div');
-  element.innerHTML = '<h3>A Result</h3><div class="author">J Smith</div>';
+  const element = new DOMParser().parseFromString(
+    '<div><h3>A Result</h3><div class="author">J Smith</div></div>',
+    'text/html',
+  ).body.firstElementChild!;
   expect(readScholarRow(element, { row: 'div', title: 'h3' })).toEqual({
     title: 'A Result',
     authors: [],
@@ -173,9 +175,9 @@ it('저자 선택자가 없는 규칙은 제목만 읽는다', () => {
 });
 
 it('너무 긴 저자 조각은 버리고 연도 없는 학술지는 그대로 보존한다', () => {
-  const element = document.createElement('div');
+  const element = new DOMParser().parseFromString('<div><h3>Pottery</h3><div class="authors"></div></div>', 'text/html')
+    .body.firstElementChild!;
   const byline = `J Smith, ${'A'.repeat(41)} - Archaeology Quarterly - example.org`;
-  element.innerHTML = '<h3>Pottery</h3><div class="authors"></div>';
   element.querySelector('.authors')!.textContent = byline;
   expect(readScholarRow(element, { row: 'div', title: 'h3', byline: '.authors' })).toMatchObject({
     authors: ['J Smith'],
@@ -185,8 +187,10 @@ it('너무 긴 저자 조각은 버리고 연도 없는 학술지는 그대로 �
 });
 
 it('저자와 출처만 있는 줄에서 연도를 지어내지 않는다', () => {
-  const element = document.createElement('div');
-  element.innerHTML = '<h3>Pottery</h3><div class="authors">J Smith - example.org</div>';
+  const element = new DOMParser().parseFromString(
+    '<div><h3>Pottery</h3><div class="authors">J Smith - example.org</div></div>',
+    'text/html',
+  ).body.firstElementChild!;
   expect(readScholarRow(element, { row: 'div', title: 'h3', byline: '.authors' })).toMatchObject({
     authors: ['J Smith'],
     journal: '',

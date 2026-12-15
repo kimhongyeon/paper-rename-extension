@@ -242,3 +242,22 @@ it('Google Scholar result rows yield title, authors, journal and year', () => {
 });
 
 // ── 0.2.1: 다인 공저, 뷰어 재사용, JSON-LD @graph, 학위논문 BibTeX 정합성 ──
+
+it('KCI 줄바꿈 결과에서 분야나 설명이 나오면 뒤의 정보를 서지로 오인하지 않는다', () => {
+  const result = parseResultText(
+    '백제 유적 조사 연구\n홍길동\n한국고고학회\n한국고고학보\n12(3)\npp.10-20\n2024\nAbstract available\n2099',
+    'KCI',
+  );
+  assert.equal(result.journalName, '한국고고학보');
+  assert.equal(result.volume, '12');
+  assert.equal(result.issue, '3');
+  assert.equal(result.pageFirst, '10');
+  assert.equal(result.pageLast, '20');
+  assert.equal(result.year, '2024');
+});
+
+it('스칼라 행이 DOM 요소가 아니면 추출하지 않는다', () => {
+  const invalid = {} as Element;
+  assert.equal(parseScholarResultRow(invalid, 'https://scholar.google.com').titleMain, '');
+  assert.equal(parseScholarResultRow(invalid, 'https://scholar.google.com').year, '');
+});

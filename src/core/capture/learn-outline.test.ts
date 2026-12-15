@@ -1,9 +1,10 @@
 // 5.5: 축약 개요와, 모델이 고른 번호에서 확장이 만드는 어댑터. 한 페이지(A)에서 배워 같은 사이트의 다른 페이지(B)에서 읽는다.
 import fs from 'node:fs';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildLearnedAdapter, buildOutline, labelFor, selectorFor } from './learn-outline';
 import { extractPaperMetadata } from '../extract/paper-document';
 import { setPageUserAdapter } from '../sites/user-adapter-store';
+import * as userAdapter from '../sites/user-adapter';
 
 const HOST = 'journal.hanbit.example.org';
 const page = (name: string) =>
@@ -208,6 +209,19 @@ describe('고른 번호 → 어댑터', () => {
       ok: false,
       reason: 'nothing-found',
     });
+  });
+
+  it('만들어진 규칙이 최종 검사를 통과하지 못하면 미리보거나 저장 가능한 결과를 내지 않는다', () => {
+    const paper = doc('<h2 class="paper-title">고려 시대 연구</h2>');
+    const outline = buildOutline(paper);
+    const validate = vi
+      .spyOn(userAdapter, 'checkLearnedAdapter')
+      .mockReturnValueOnce({ ok: false, errors: ['invalid'] });
+    try {
+      expect(buildLearnedAdapter(paper, outline, { title: [0] })).toEqual({ ok: false, reason: 'invalid' });
+    } finally {
+      validate.mockRestore();
+    }
   });
 
   it('같은 요소를 두 칸에 고르면 앞 칸에만 쓴다(부제를 호로도 고른 경우)', () => {

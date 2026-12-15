@@ -254,6 +254,8 @@ it('e-minwon 대기열은 파일 정보와 다운로드 버튼이 갖춰질 때�
   expect(sent.mock.calls.some(([message]) => message.context?.queueOrder === '2')).toBe(false);
   vi.advanceTimersByTime(1000);
   expect(sent.mock.calls.some(([message]) => message.context?.queueOrder === '2')).toBe(true);
+  // 이전 시간 제한이 두 번째 첨부의 대기 상태를 완료하지 못해야 한다.
+  (expiredCallback as () => void)();
   expect(ack('2')).toEqual({ received: true });
   vi.advanceTimersByTime(1000);
   expect(Array.from(table.querySelectorAll('input')).every((box) => !box.checked)).toBe(true);
@@ -362,11 +364,12 @@ it('e-minwon 대기열은 파일 정보와 다운로드 버튼이 갖춰질 때�
   const final = sent.mock.calls.map(([message]) => message.context).find((item) => item?.queueOrder === '1');
   vi.advanceTimersByTime(350);
   expect(visibleClick).toHaveBeenCalledTimes(beforeRestart + 1);
-  const finalAck = (order: string) => listener!(
-    { type: 'arch-report-eminwon-queue-download-started', queueBatchId: final.queueBatchId, queueOrder: order },
-    {},
-    vi.fn(),
-  );
+  const finalAck = (order: string) =>
+    listener!(
+      { type: 'arch-report-eminwon-queue-download-started', queueBatchId: final.queueBatchId, queueOrder: order },
+      {},
+      vi.fn(),
+    );
   finalAck('1');
   vi.advanceTimersByTime(700);
   finalAck('2');

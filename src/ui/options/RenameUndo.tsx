@@ -89,6 +89,7 @@ export function RenameUndo({
   const [others, setOthers] = useState<JournalRecord[]>([]);
   const [running, setRunning] = useState(false);
   const [permissionPending, setPermissionPending] = useState(false);
+  const undoing = useRef(false);
   const [progress, setProgress] = useState({ done: 0, total: 0 });
   const [result, setResult] = useState<{ outcomes: UndoOutcome[]; stopped: UndoStop | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -116,44 +117,55 @@ export function RenameUndo({
   const latest = runs[0];
 
   const undo = (run: UndoRun) => {
+    if (undoing.current) return;
+    undoing.current = true;
     // 권한 요청을 맨 먼저(사용자 동작을 잃지 않게)
-    const asking = folder.handle.requestPermission({ mode: 'readwrite' }).catch(() => 'denied' as const);
+    let asking: Promise<PermissionState>;
+    try {
+      asking = folder.handle.requestPermission({ mode: 'readwrite' }).catch(() => 'denied' as const);
+    } catch {
+      asking = Promise.resolve('denied');
+    }
     const controller = new AbortController();
     abort.current = controller;
     setPermissionPending(true);
     onBusy(true);
-    void asking.then(async (access) => {
-      if (controller.signal.aborted) return;
-      setPermissionPending(false);
-      setResult(null);
-      setError(null);
-      if (access !== 'granted') {
-        setError(t('options.library.rename.undo.noPermission'));
-        onBusy(false);
-        return;
-      }
-      setRunning(true);
-      setProgress({ done: 0, total: run.records.length });
-      try {
-        const done = await undoRun(run, {
-          root: folder.handle as DirLike,
-          journal,
-          limits: await limits(),
-          signal: controller.signal,
-          onResult: () => setProgress((prev) => ({ ...prev, done: prev.done + 1 })),
-        });
-        setResult(done);
-      } catch {
-        setError(t('options.library.rename.undo.failed'));
-      } finally {
-        setRunning(false);
-        onBusy(false);
-        // 다시 읽을 때까지 지난 목록의 단추를 보이지 않는다
-        setRuns([]);
-        setReload((n) => n + 1);
-        onUndone();
-      }
-    });
+    void asking
+      .then(async (access) => {
+        if (controller.signal.aborted) return;
+        setPermissionPending(false);
+        setResult(null);
+        setError(null);
+        if (access !== 'granted') {
+          setError(t('options.library.rename.undo.noPermission'));
+          onBusy(false);
+          return;
+        }
+        setRunning(true);
+        setProgress({ done: 0, total: run.records.length });
+        try {
+          const done = await undoRun(run, {
+            root: folder.handle as DirLike,
+            journal,
+            limits: await limits(),
+            signal: controller.signal,
+            onResult: () => setProgress((prev) => ({ ...prev, done: prev.done + 1 })),
+          });
+          setResult(done);
+        } catch {
+          setError(t('options.library.rename.undo.failed'));
+        } finally {
+          setRunning(false);
+          onBusy(false);
+          // 다시 읽을 때까지 지난 목록의 단추를 보이지 않는다
+          setRuns([]);
+          setReload((n) => n + 1);
+          onUndone();
+        }
+      })
+      .finally(() => {
+        undoing.current = false;
+      });
   };
 
   const clearOthers = async () => {

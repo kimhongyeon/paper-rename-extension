@@ -368,13 +368,11 @@ export function startReportContent() {
     if (!extensionEnabled || !canSendMessage()) {
       return;
     }
-    sendReportMessage(
-      {
-        type: PAGE_READY_TYPE,
-        source: isEminwonContextFrame() ? REPORT_SOURCES.EMINWON : sourceName(),
-        pageUrl: (bridgedEminwonContexts[0] && bridgedEminwonContexts[0].pageUrl) || location.href,
-      },
-    );
+    sendReportMessage({
+      type: PAGE_READY_TYPE,
+      source: isEminwonContextFrame() ? REPORT_SOURCES.EMINWON : sourceName(),
+      pageUrl: (bridgedEminwonContexts[0] && bridgedEminwonContexts[0].pageUrl) || location.href,
+    });
   }
 
   function childFrames(): HTMLIFrameElement[] {
@@ -607,19 +605,21 @@ export function startReportContent() {
     done: (result: Record<string, unknown>) => void,
   ) {
     clearEminwonQueueWaiter();
-    const timeoutId = window.setTimeout(() => {
+    const waiter: QueueWaiter = {
+      queueBatchId: context.queueBatchId,
+      queueOrder: context.queueOrder,
+      timeoutId: 0,
+      done,
+    };
+    waiter.timeoutId = window.setTimeout(() => {
+      // 늦게 실행된 이전 제한시간이 다음 첨부의 대기를 끝내지 않게 한다.
+      if (eminwonQueueWaiter && eminwonQueueWaiter !== waiter) return;
       settleEminwonQueueWaiter({
         started: false,
         reason: 'download-start-timeout',
       });
     }, EMINWON_QUEUE_ACK_TIMEOUT_MS);
-
-    eminwonQueueWaiter = {
-      queueBatchId: context.queueBatchId,
-      queueOrder: context.queueOrder,
-      timeoutId,
-      done,
-    };
+    eminwonQueueWaiter = waiter;
   }
 
   function runEminwonDownloadQueue(plan: EminwonPlan, options?: { immediateFirstClick?: boolean }) {
@@ -1010,12 +1010,10 @@ export function startReportContent() {
     if (isEminwonContextFrame()) {
       const metadata = eminwonMetadataFromContext(buildEminwonContexts()[0]);
       if (metadata) {
-        sendReportMessage(
-          {
-            type: REPORT_METADATA_EXTRACTED_TYPE,
-            metadata,
-          },
-        );
+        sendReportMessage({
+          type: REPORT_METADATA_EXTRACTED_TYPE,
+          metadata,
+        });
       }
       return;
     }
@@ -1034,23 +1032,21 @@ export function startReportContent() {
       const year = tableFacts.year || extractors.extractYearFromText(visibleText);
       const agency = extractors.reportAgency(location.hostname, tableFacts.agency, visibleText);
 
-      sendReportMessage(
-        {
-          type: REPORT_METADATA_EXTRACTED_TYPE,
-          metadata: {
-            reportTitle,
-            year,
-            agency,
-            permitNumber: tableFacts.permitNumber || '',
-            siteName: tableFacts.siteName || '',
-            province: tableFacts.province || '',
-            district: tableFacts.district || '',
-            submittedDate: tableFacts.submittedDate || '',
-            isTableExtract,
-            url: location.href,
-          },
+      sendReportMessage({
+        type: REPORT_METADATA_EXTRACTED_TYPE,
+        metadata: {
+          reportTitle,
+          year,
+          agency,
+          permitNumber: tableFacts.permitNumber || '',
+          siteName: tableFacts.siteName || '',
+          province: tableFacts.province || '',
+          district: tableFacts.district || '',
+          submittedDate: tableFacts.submittedDate || '',
+          isTableExtract,
+          url: location.href,
         },
-      );
+      });
     }
   }
 

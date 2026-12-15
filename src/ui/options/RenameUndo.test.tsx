@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 import { createFakeFs } from '../../../tests/helpers/fake-fs';
@@ -132,6 +132,71 @@ it('폴더 권한 요청이 실패하면 파일과 기록을 건드리지 않는
   expect(await screen.findByText('폴더 권한을 받지 못해 되돌리지 않았습니다.')).toBeTruthy();
   expect(fake.read('b.pdf')).toBe('원본');
   expect(journal.drop).not.toHaveBeenCalled();
+});
+
+it('폴더 권한 요청이 즉시 실패해도 파일을 보존하고 다시 시도할 수 있다', async () => {
+  const fake = createFakeFs();
+  fake.put('b.pdf', '원본');
+  const request = vi.spyOn(fake.root, 'requestPermission').mockImplementationOnce(() => {
+    throw new Error('permission unavailable');
+  });
+  const entry = { runId: 'r1', pickedAt: 42, dir: [], from: 'a.pdf', to: 'b.pdf', state: 'done' as const, at: 1 };
+  const journal = {
+    records: vi.fn().mockResolvedValue([{ id: 1, entry }]),
+    drop: vi.fn().mockResolvedValue(undefined),
+  };
+  render(
+    <RenameUndo
+      folder={{ handle: fake.root, name: '논문', pickedAt: 42 }}
+      journal={journal}
+      limits={async () => ({ maxChars: 180, maxBytes: 235 })}
+      disabled={false}
+      version={0}
+      onBusy={vi.fn()}
+      onUndone={vi.fn()}
+    />,
+  );
+  await userEvent.click(await screen.findByRole('button', { name: '이 실행 되돌리기' }));
+  expect(await screen.findByText('폴더 권한을 받지 못해 되돌리지 않았습니다.')).toBeTruthy();
+  expect(fake.read('b.pdf')).toBe('원본');
+  expect(journal.drop).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole('button', { name: '이 실행 되돌리기' }));
+  expect(await screen.findByText(/1건을 돌렸습니다/)).toBeTruthy();
+  expect(request).toHaveBeenCalledTimes(2);
+  expect(fake.read('a.pdf')).toBe('원본');
+});
+
+it('화면이 갱신되기 전 되돌리기를 연속 클릭해도 권한과 기록을 한 번만 처리한다', async () => {
+  const fake = createFakeFs();
+  fake.put('b.pdf', '원본');
+  const permission = Promise.withResolvers<PermissionState>();
+  const request = vi.spyOn(fake.root, 'requestPermission').mockReturnValue(permission.promise);
+  const entry = { runId: 'r1', pickedAt: 42, dir: [], from: 'a.pdf', to: 'b.pdf', state: 'done' as const, at: 1 };
+  const journal = {
+    records: vi.fn().mockResolvedValue([{ id: 1, entry }]),
+    drop: vi.fn().mockResolvedValue(undefined),
+  };
+  render(
+    <RenameUndo
+      folder={{ handle: fake.root, name: '논문', pickedAt: 42 }}
+      journal={journal}
+      limits={async () => ({ maxChars: 180, maxBytes: 235 })}
+      disabled={false}
+      version={0}
+      onBusy={vi.fn()}
+      onUndone={vi.fn()}
+    />,
+  );
+  const button = await screen.findByRole('button', { name: '이 실행 되돌리기' });
+  act(() => {
+    fireEvent.click(button);
+    fireEvent.click(button);
+  });
+  expect(request).toHaveBeenCalledOnce();
+  await act(async () => permission.resolve('granted'));
+  expect(await screen.findByText(/1건을 돌렸습니다/)).toBeTruthy();
+  expect(journal.drop).toHaveBeenCalledTimes(1);
+  expect(fake.read('a.pdf')).toBe('원본');
 });
 
 it('되돌리기 권한을 기다리는 동안 다른 작업과 중복 요청을 막고 거절 후 다시 허용한다', async () => {

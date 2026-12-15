@@ -54,10 +54,7 @@ it('다운로드 요소를 읽는 도중 보고서 주소로 바뀌면 보고서
   sendMessage.mockClear();
   click();
   expect(extract).not.toHaveBeenCalled();
-  expect(sendMessage.mock.calls.map(([message]) => message)).toContainEqual(
-    expect.objectContaining({
-      type: PAPER_MESSAGES.DOWNLOAD_CONTEXT,
-      context: expect.objectContaining({ pageUrl: reportUrl, metadata: expect.objectContaining({ titleMain: '확인된 논문 제목' }) }),
-    }),
+  expect(sendMessage.mock.calls.map(([message]) => message)).not.toContainEqual(
+    expect.objectContaining({ type: PAPER_MESSAGES.DOWNLOAD_CONTEXT }),
   );
 });

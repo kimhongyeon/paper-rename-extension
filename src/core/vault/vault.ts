@@ -147,6 +147,13 @@ export function createVault(deps: VaultDeps) {
   // 세션 저장소 삭제와 덮어쓰기가 모두 실패해도 현재 워커에서는 복호화 키를 다시 읽지 않는다.
   let lockRequested = false;
   let lockGeneration = 0;
+  // 보관소 전체를 읽고 쓰는 변경을 직렬화해 서로의 키나 초기화를 덮어쓰지 않는다.
+  let mutations: Promise<unknown> = Promise.resolve();
+  function mutate<T>(operation: () => Promise<T>): Promise<T> {
+    const result = mutations.then(operation);
+    mutations = result.catch(() => undefined);
+    return result;
+  }
 
   async function readVault(): Promise<StoredVault | null> {
     return parseVault((await deps.local.get(VAULT_STORAGE_KEY))[VAULT_STORAGE_KEY]);
@@ -375,7 +382,27 @@ export function createVault(deps: VaultDeps) {
     return Math.max(0, minutes - (now() - session.lastUsed) / 60_000);
   }
 
-  return { remainingLockMinutes, status, setup, unlock, lock, setKey, removeKey, changePassword, reset, getKey };
+  return {
+    remainingLockMinutes,
+    status,
+    setup: (password: string) => mutate(() => setup(password)),
+    unlock: (password: string) => mutate(() => unlock(password)),
+    lock,
+    setKey: (provider: VaultProvider, apiKey: string, baseUrl?: string) =>
+      mutate(() => setKey(provider, apiKey, baseUrl)),
+    removeKey: (provider: VaultProvider) => mutate(() => removeKey(provider)),
+    changePassword: (oldPassword: string, newPassword: string) =>
+      mutate(() => changePassword(oldPassword, newPassword)),
+    reset: () => {
+      // 앞선 쓰기를 기다리는 동안에도 복호화 키는 즉시 잠근다.
+      const locking = lock().catch(() => undefined);
+      return mutate(async () => {
+        await locking;
+        return reset();
+      });
+    },
+    getKey: (provider: VaultProvider, targetUrl: string) => mutate(() => getKey(provider, targetUrl)),
+  };
 }
 
 export type Vault = ReturnType<typeof createVault>;

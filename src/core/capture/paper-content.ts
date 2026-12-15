@@ -524,6 +524,8 @@ export function startPaperContent() {
     }
     const container = nearbyContainer(control);
     const metadata = metadataFromControl(control, container);
+    // 요소를 읽는 동안 보고서 페이지로 이동했다면 이전 논문의 정보도 보내지 않는다.
+    if (isBlacklistedSite(pageUrl())) return;
     if (!hasUsefulMetadata(metadata)) {
       // 목록 화면처럼 버튼 주변에 서지가 없어도 dCollection 항목이면 상세 페이지에서 가져온다.
       enrichDcollectionContextFromDetail(

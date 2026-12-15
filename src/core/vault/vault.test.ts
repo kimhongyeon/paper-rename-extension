@@ -47,6 +47,103 @@ function setup(options: { ready?: boolean | (() => boolean); minutes?: number } 
 }
 
 describe('키 보관소', () => {
+  it('키 저장이 진행 중일 때 초기화해도 삭제한 보관소가 다시 생기지 않는다', async () => {
+    const { vault, local, session } = setup();
+    await vault.setup(PASSWORD);
+    const pending = Promise.withResolvers<void>();
+    const started = Promise.withResolvers<void>();
+    const write = local.set.bind(local);
+    vi.spyOn(local, 'set').mockImplementationOnce(async (items) => {
+      started.resolve();
+      await pending.promise;
+      await write(items);
+    });
+    const saving = vault.setKey('openai', KEY);
+    await started.promise;
+    const resetting = vault.reset();
+    expect((await vault.status()).unlocked).toBe(false);
+    pending.resolve();
+    await Promise.all([saving, resetting]);
+    expect(local.data[VAULT_STORAGE_KEY]).toBeUndefined();
+    expect(session.data[VAULT_SESSION_KEY]).toBeUndefined();
+    expect((await vault.status()).exists).toBe(false);
+  });
+
+  it('서로 다른 제공자의 키를 동시에 저장해도 두 키가 모두 보존된다', async () => {
+    const { vault, local } = setup();
+    await vault.setup(PASSWORD);
+    const pending = Promise.withResolvers<void>();
+    const started = Promise.withResolvers<void>();
+    const write = local.set.bind(local);
+    vi.spyOn(local, 'set').mockImplementationOnce(async (items) => {
+      started.resolve();
+      await pending.promise;
+      await write(items);
+    });
+    const first = vault.setKey('openai', KEY);
+    await started.promise;
+    const second = vault.setKey('anthropic', 'sk-ant-OTHER-123456789');
+    pending.resolve();
+    expect(await Promise.all([first, second])).toEqual([{ ok: true }, { ok: true }]);
+    expect(await vault.getKey('openai', 'https://api.openai.com/')).toEqual({ ok: true, key: KEY });
+    expect(await vault.getKey('anthropic', 'https://api.anthropic.com/')).toEqual({
+      ok: true,
+      key: 'sk-ant-OTHER-123456789',
+    });
+  });
+
+  it('잠금 해제와 암호 변경이 겹쳐도 새 암호화 키로 다음 키를 저장한다', async () => {
+    const { vault, session } = setup();
+    await vault.setup(PASSWORD);
+    await vault.setKey('openai', KEY);
+    await vault.lock();
+    const pending = Promise.withResolvers<void>();
+    const started = Promise.withResolvers<void>();
+    const write = session.set.bind(session);
+    vi.spyOn(session, 'set').mockImplementationOnce(async (items) => {
+      started.resolve();
+      await pending.promise;
+      await write(items);
+    });
+    const unlocking = vault.unlock(PASSWORD);
+    await started.promise;
+    const changing = vault.changePassword(PASSWORD, 'New-Password-123');
+    pending.resolve();
+    expect(await Promise.all([unlocking, changing])).toEqual([{ ok: true }, { ok: true }]);
+    expect(await vault.setKey('anthropic', 'sk-ant-OTHER-123456789')).toEqual({ ok: true });
+    await vault.lock();
+    expect(await vault.unlock('New-Password-123')).toEqual({ ok: true });
+    expect(await vault.getKey('openai', 'https://api.openai.com/')).toEqual({ ok: true, key: KEY });
+    expect(await vault.getKey('anthropic', 'https://api.anthropic.com/')).toEqual({
+      ok: true,
+      key: 'sk-ant-OTHER-123456789',
+    });
+  });
+
+  it('보관소 변경이 실패해도 뒤이어 온 변경은 실행한다', async () => {
+    const { vault, local } = setup();
+    await vault.setup(PASSWORD);
+    vi.spyOn(local, 'set').mockRejectedValueOnce(new Error('storage unavailable'));
+    const failed = vault.setKey('openai', KEY);
+    const next = vault.setKey('anthropic', 'sk-ant-OTHER-123456789');
+    await expect(failed).rejects.toThrow('storage unavailable');
+    expect(await next).toEqual({ ok: true });
+    expect(await vault.getKey('anthropic', 'https://api.anthropic.com/')).toEqual({
+      ok: true,
+      key: 'sk-ant-OTHER-123456789',
+    });
+  });
+
+  it('초기화 시작 시 세션 잠금이 실패해도 삭제 후 잠금을 다시 시도한다', async () => {
+    const { vault, local, session } = setup();
+    await vault.setup(PASSWORD);
+    await vault.setKey('openai', KEY);
+    vi.spyOn(session, 'remove').mockRejectedValueOnce(new Error('remove unavailable'));
+    vi.spyOn(session, 'set').mockRejectedValueOnce(new Error('write unavailable'));
+    expect(await vault.reset()).toEqual({ ok: true });
+    expect(local.data[VAULT_STORAGE_KEY]).toBeUndefined();
+    expect(session.data[VAULT_SESSION_KEY]).toBeUndefined();
+  });
   it('보관소 생성 중 잠그면 생성은 완료하되 잠금 상태를 유지한다', async () => {
     const { vault, session } = setup();
     const pending = Promise.withResolvers<void>();
@@ -179,11 +276,16 @@ describe('키 보관소', () => {
     const key = vault.getKey('openai', 'https://api.openai.com/');
     await started.promise;
     await vault.lock();
-    if (reopen) expect(await vault.unlock(PASSWORD)).toEqual({ ok: true });
+    const reopening = reopen ? vault.unlock(PASSWORD) : null;
     pending.resolve();
     expect(await key).toEqual({ ok: false, reason: 'locked' });
-    expect(session.data[VAULT_SESSION_KEY]).toBeUndefined();
-    expect((await vault.status()).unlocked).toBe(false);
+    if (reopening) {
+      expect(await reopening).toEqual({ ok: true });
+      expect((await vault.status()).unlocked).toBe(true);
+    } else {
+      expect(session.data[VAULT_SESSION_KEY]).toBeUndefined();
+      expect((await vault.status()).unlocked).toBe(false);
+    }
   });
 
   it('자동 잠금 설정을 읽는 사이 잠기면 이전에 읽은 키를 반환하지 않는다', async () => {

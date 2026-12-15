@@ -272,3 +272,29 @@ describe('잠금 암호 기준(12자 이상, 소문자·대문자·숫자·특�
     expect(isStrongPassword(password)).toBe(strong);
   });
 });
+
+it('문자열이 아닌 키와 기존 암호는 거부하고 보관소를 유지한다', async () => {
+  const { vault, local } = setup();
+  await vault.setup(PASSWORD);
+  await vault.setKey('openai', KEY);
+  const before = structuredClone(local.data[VAULT_STORAGE_KEY]);
+  expect(await vault.setKey('openai', null as unknown as string)).toEqual({ ok: false, reason: 'bad-key' });
+  expect(await vault.changePassword(null as unknown as string, 'New-Password-123')).toEqual({
+    ok: false,
+    reason: 'wrong-password',
+  });
+  expect(local.data[VAULT_STORAGE_KEY]).toEqual(before);
+});
+
+it('저장된 항목 목록이 사라져도 비어 있는 보관소로 읽는다', async () => {
+  const { vault, local } = setup();
+  await vault.setup(PASSWORD);
+  const stored = local.data[VAULT_STORAGE_KEY] as { items: unknown };
+  stored.items = null;
+  expect(await vault.status()).toMatchObject({ exists: true, items: {} });
+});
+
+it('호환 서버 주소가 빠졌거나 파싱할 수 없으면 출처로 쓰지 않는다', () => {
+  expect(originFor('openai_compatible')).toBe('');
+  expect(originFor('openai_compatible', 'not a URL')).toBe('');
+});

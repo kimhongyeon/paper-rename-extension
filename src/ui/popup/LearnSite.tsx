@@ -3,7 +3,7 @@ import { ResumeAction, useResumedResult } from './ResumeAction';
 // 팝업의 "이 사이트 학습"(PLAN.md 11.6의 2, 5.5). 등록 사이트·사용자가 허용한 사이트에서만 한다(허용하지 않은 사이트는
 // 사이트 탭에서 먼저 허용하도록 안내한다). 모델이 고른 요소로 확장이 규칙을 만들고, 이 페이지에서 읽은 값을 보인 뒤
 // 사용자가 저장해야 쓴다. 저장한 규칙은 그 뒤 모델 없이 돈다. 고치기·지우기는 옵션의 "학습한 사이트"에서도 한다.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { LearnableField, LearnedAdapter } from '../../core/sites/user-adapter';
 import { Button } from '../components/Button';
 import { t } from '../i18n';
@@ -43,6 +43,9 @@ export interface LearnSiteProps {
 
 export function LearnSite({ api, tab, missing, onChanged, showStatus }: LearnSiteProps) {
   const [state, setState] = useState<LearnState | null>(null);
+  const [loadedPage, setLoadedPage] = useState('');
+  const pageKey = `${tab.id ?? ''}:${tab.url ?? ''}`;
+  const generation = useRef(0);
   const [llm, setLlm] = useState<LlmAvailability | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState(false);
@@ -55,15 +58,24 @@ export function LearnSite({ api, tab, missing, onChanged, showStatus }: LearnSit
 
   useEffect(() => {
     let active = true;
+    const current = generation;
+    current.current++;
     void api.learnState(tab).then((loaded) => {
       if (!active) return;
+      setDraft(null);
+      setLearning(false);
+      setSaving(false);
+      setSaveError(false);
+      setLlm(null);
+      setLoadedPage(pageKey);
       setState(loaded);
       if (loaded.access === 'learnable') void api.llmStatus().then((status) => active && setLlm(status));
     });
     return () => {
       active = false;
+      current.current++;
     };
-  }, [api, tab]);
+  }, [api, tab, pageKey]);
 
   function applyDraft(result: LearnResult) {
     if (!result.ok) {
@@ -75,24 +87,31 @@ export function LearnSite({ api, tab, missing, onChanged, showStatus }: LearnSit
     setDraft({ automatic: !!result.automatic, adapter: result.adapter, preview: result.preview });
   }
 
-  useResumedResult('learn', tab, state?.access === 'learnable', (result) => {
-    void api.llmStatus().then(setLlm);
+  useResumedResult('learn', tab, loadedPage === pageKey && state?.access === 'learnable', (result) => {
+    const current = generation.current;
+    void api.llmStatus().then((status) => {
+      if (current === generation.current) setLlm(status);
+    });
     applyDraft(result);
   });
-  if (!state || state.access === 'unsupported') return null;
+  if (loadedPage !== pageKey || !state || state.access === 'unsupported') return null;
   if (state.access === 'not-allowed')
     return missing ? <p className="text-xs text-text-muted">{t('popup.learn.allowFirst')}</p> : null;
 
   const learn = async () => {
+    const current = generation.current;
     setLearning(true);
     const result = await api.learnSite(tab);
+    if (current !== generation.current) return;
     setLearning(false);
     applyDraft(result);
   };
   const save = async () => {
     if (!draft || saving) return;
+    const current = generation.current;
     setSaving(true);
     const ok = await api.saveLearned(tab, draft.adapter).catch(() => false);
+    if (current !== generation.current) return;
     setSaving(false);
     if (!ok && draft.automatic) {
       setSaveError(true);
@@ -106,7 +125,9 @@ export function LearnSite({ api, tab, missing, onChanged, showStatus }: LearnSit
   };
 
   const forget = async () => {
+    const current = generation.current;
     const ok = await api.saveLearned(tab, null);
+    if (current !== generation.current) return;
     showStatus(ok ? t('popup.learn.forgotten') : t('popup.learn.saveFailed'));
     if (!ok) return;
     setState({ ...state, learned: false });

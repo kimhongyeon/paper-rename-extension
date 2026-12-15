@@ -54,6 +54,39 @@ const renderPaper = (api: PopupApi) =>
   render(<PaperPanel api={api} tab={TAB} settings={DEFAULT_SETTINGS} onSettingsChange={vi.fn()} userPresets={[]} />);
 
 describe('AI로 추출 규칙 만들기(5.5)', () => {
+  it('사이트 전환 뒤 이전 페이지의 늦은 추출 규칙을 표시하거나 저장하지 않는다', async () => {
+    const nextTab: ActiveTab = { id: 23, url: 'https://other.example.org/article' };
+    const pending = Promise.withResolvers<Awaited<ReturnType<PopupApi['learnSite']>>>();
+    const api = fakeApi({ learnSite: vi.fn(() => pending.promise) });
+    const props = { api, missing: true, onChanged: vi.fn(), showStatus: vi.fn() };
+    const view = render(<LearnSite {...props} tab={TAB} />);
+    await userEvent.click(await screen.findByRole('button', { name: 'AI로 추출 규칙 만들기' }));
+    view.rerender(<LearnSite {...props} tab={nextTab} />);
+    await waitFor(() => expect(api.learnState).toHaveBeenCalledWith(nextTab));
+    await act(async () => pending.resolve({ ok: true, adapter: ADAPTER, preview: { title: '이전 페이지 제목' } }));
+    expect(screen.queryByText('이전 페이지 제목')).toBeNull();
+    expect(screen.queryByRole('button', { name: '추출 규칙 저장' })).toBeNull();
+    expect(api.saveLearned).not.toHaveBeenCalled();
+  });
+
+  it('규칙 저장 중 사이트를 전환하면 이전 결과가 새 사이트 상태를 바꾸지 않는다', async () => {
+    const nextTab: ActiveTab = { id: 23, url: 'https://other.example.org/article' };
+    const pending = Promise.withResolvers<boolean>();
+    const api = fakeApi({ saveLearned: vi.fn(() => pending.promise) });
+    const onChanged = vi.fn();
+    const showStatus = vi.fn();
+    const props = { api, missing: true, onChanged, showStatus };
+    const view = render(<LearnSite {...props} tab={TAB} />);
+    await userEvent.click(await screen.findByRole('button', { name: 'AI로 추출 규칙 만들기' }));
+    await userEvent.click(await screen.findByRole('button', { name: '추출 규칙 저장' }));
+    expect(api.saveLearned).toHaveBeenCalledWith(TAB, ADAPTER);
+    view.rerender(<LearnSite {...props} tab={nextTab} />);
+    await screen.findByRole('button', { name: 'AI로 추출 규칙 만들기' });
+    await act(async () => pending.resolve(true));
+    expect(onChanged).not.toHaveBeenCalled();
+    expect(showStatus).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: '추출 규칙 삭제' })).toBeNull();
+  });
   it('학습하면 이 페이지에서 읽은 값을 보이고, 저장하면 규칙을 저장하고 페이지 정보를 다시 읽는다', async () => {
     const api = fakeApi();
     renderPaper(api);

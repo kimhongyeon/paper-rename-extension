@@ -280,10 +280,7 @@ export function startPaperContent() {
     return lastMetadata || blankMetadata(detectSource(location.href), location.href);
   }
 
-  function hasUsefulMetadata(metadata: PaperMetadata | null | undefined): boolean {
-    if (!metadata) {
-      return false;
-    }
+  function hasUsefulMetadata(metadata: PaperMetadata): boolean {
     const authors = Array.isArray(metadata.authors) ? metadata.authors : [];
     return Boolean(
       metadata.titleMain ||
@@ -297,29 +294,21 @@ export function startPaperContent() {
 
   // RISS 검색 결과 "목록"인가. 상세 화면(/search/detail/DetailView.do)도 경로에 /search/가 들어가므로
   // 예전처럼 /search/만 보면 상세 화면에서 버튼 주변 글자를 제목으로 잘못 썼다.
-  function isRissSearchPage(metadata: PaperMetadata | null | undefined): boolean {
-    return Boolean(
-      metadata &&
+  function isRissSearchPage(metadata: PaperMetadata): boolean {
+    return (
       metadata.source === PAPER_SOURCES.RISS &&
       isAcademicListPage(pageUrl(), metadata.source) &&
-      !/\/search\/detail\//i.test(location.pathname),
+      !/\/search\/detail\//i.test(location.pathname)
     );
   }
 
-  function isGenericPageMetadata(metadata: PaperMetadata | null | undefined): boolean {
-    const title = normalizeSpaces(metadata && metadata.titleMain);
-    const authors = (
-      Array.isArray(metadata && metadata.authors) ? (metadata as PaperMetadata).authors : []
-    ) as unknown[];
+  function isGenericPageMetadata(metadata: PaperMetadata): boolean {
+    const title = normalizeSpaces(metadata.titleMain);
+    const authors = Array.isArray(metadata.authors) ? metadata.authors : [];
     const hasPaperIdentity = Boolean(
-      title ||
-      authors.length ||
-      (metadata && metadata.journalName) ||
-      (metadata && metadata.publisher) ||
-      (metadata && metadata.pageFirst),
+      title || authors.length || metadata.journalName || metadata.publisher || metadata.pageFirst,
     );
     return Boolean(
-      metadata &&
       metadata.source === PAPER_SOURCES.DCOLLECTION &&
       (!hasPaperIdentity ||
         /(?:dCollection\s*디지털\s*학술정보\s*유통시스템|디지털\s*학술정보\s*유통시스템)/i.test(title)),
@@ -414,12 +403,9 @@ export function startPaperContent() {
     return current;
   }
 
-  function mergeMetadata(
-    base: PaperMetadata | null | undefined,
-    extra: PaperMetadata | null | undefined,
-  ): PaperMetadata {
-    const next: PaperMetadata = Object.assign({}, base || {});
-    Object.entries(extra || {}).forEach(([key, value]) => {
+  function mergeMetadata(base: PaperMetadata, extra: PaperMetadata): PaperMetadata {
+    const next: PaperMetadata = { ...base };
+    Object.entries(extra).forEach(([key, value]) => {
       if (key === 'authors') {
         if (Array.isArray(value) && value.length) {
           next.authors = value;

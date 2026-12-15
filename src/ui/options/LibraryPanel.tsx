@@ -93,10 +93,15 @@ export function LibraryPanel({
 
   const clear = async () => {
     setBusy(true);
-    await lib.clear().catch(() => undefined);
-    setBusy(false);
-    setMessage({ tone: 'ok', text: t('options.library.cleared') });
-    await reload();
+    try {
+      await lib.clear();
+      setMessage({ tone: 'ok', text: t('options.library.cleared') });
+    } catch {
+      setMessage({ tone: 'error', text: t('options.library.clearFailed') });
+    } finally {
+      setBusy(false);
+      await reload();
+    }
   };
 
   if (!state) return <p className="text-sm text-text-muted">{t('common.loading')}</p>;

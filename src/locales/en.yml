@@ -218,6 +218,7 @@ options:
     picked: "Connected the folder '{name}'."
     granted: Access allowed.
     notGranted: Access wasn't allowed.
+    clearFailed: Couldn't disconnect the folder. Try again.
     cleared: Disconnected. Chrome's saved folder access can be removed in Chrome's site settings.
     unsupported: This browser can't pick folders.
     pickFailed: Couldn't connect the folder.

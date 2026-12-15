@@ -72,6 +72,16 @@ describe('표기 정리(5.7)', () => {
     expect((screen.getByLabelText('발행기관') as HTMLInputElement).value).toBe('한국성곽학회 (KFS)');
   });
 
+  it('정리 제안을 취소하면 원래 값을 유지한다', async () => {
+    const api = fakeApi();
+    renderPaper(api);
+    await userEvent.click(await screen.findByRole('button', { name: '표기 정리' }));
+    await userEvent.click(screen.getByRole('button', { name: '취소' }));
+    expect(screen.queryByRole('button', { name: '적용' })).toBeNull();
+    expect((screen.getByLabelText('발행기관') as HTMLInputElement).value).toBe('한국성곽학회 (KFS)');
+    expect(api.saveEdits).not.toHaveBeenCalled();
+  });
+
   it('정리할 것이 없으면 알리고 아무것도 바꾸지 않는다', async () => {
     const api = fakeApi({ ...INFO, original: { ...INFO.original, publisher: '한국성곽학회' } });
     renderPaper(api);
@@ -89,6 +99,17 @@ describe('영어 인용문(5.7)', () => {
     expect(value).toContain('A Study on Construction Techniques of Ancient Korean Fortresses');
     expect(value).toContain('Journal of Korean Fortress Studies');
     expect(value).not.toMatch(/[가-힣]/);
+  });
+
+  it('영어 인용문을 복사한다', async () => {
+    const api = fakeApi();
+    renderPaper(api);
+    await userEvent.click(await screen.findByRole('button', { name: '영어 인용문' }));
+    const output = await screen.findByLabelText('영어 인용문');
+    const parent = output.closest('.output-field') as HTMLElement;
+    const button = parent.querySelector('button') as HTMLButtonElement;
+    await userEvent.click(button);
+    await waitFor(() => expect(api.copyText).toHaveBeenCalledWith((output as HTMLTextAreaElement).value));
   });
 
   it('로마자 이름을 모르는 저자가 있으면 만들지 않고, 영어 제목이 없으면 단추가 없다', async () => {

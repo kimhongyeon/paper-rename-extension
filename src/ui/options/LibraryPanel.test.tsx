@@ -141,6 +141,22 @@ describe('폴더 정리 탭(6.2)', () => {
     expect(screen.getByText(/크롬 설정의 사이트 설정에서 지울 수 있습니다/)).toBeTruthy();
   });
 
+  it('연결 해제에 실패하면 성공했다고 안내하지 않고 다시 시도할 수 있다', async () => {
+    const api = fakeApi(
+      { folder: FOLDER, access: 'error' },
+      {
+        clear: vi.fn().mockRejectedValueOnce(new Error('database error')).mockResolvedValueOnce(undefined),
+      },
+    );
+    render(<LibraryPanel api={api} />);
+    await userEvent.click(await screen.findByRole('button', { name: '연결 끊기' }));
+    expect(await screen.findByText('폴더 연결을 끊지 못했습니다. 다시 시도해 주세요.')).toBeTruthy();
+    expect(screen.queryByText(/연결을 끊었습니다/)).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: '연결 끊기' }));
+    expect(await screen.findByText(/연결을 끊었습니다/)).toBeTruthy();
+    expect(api.clear).toHaveBeenCalledTimes(2);
+  });
+
   it('영어 화면에 한글이 없다(폴더 이름 제외)', async () => {
     useUiLanguage('en');
     const api = fakeApi({ folder: { ...FOLDER, name: 'Papers' }, access: 'prompt' });

@@ -226,6 +226,7 @@ options:
     picked: "'{name}' 폴더를 연결했습니다."
     granted: 권한을 받았습니다.
     notGranted: 권한을 받지 못했습니다.
+    clearFailed: 폴더 연결을 끊지 못했습니다. 다시 시도해 주세요.
     cleared: 연결을 끊었습니다. 크롬이 기억하는 폴더 권한은 크롬 설정의 사이트 설정에서 지울 수 있습니다.
     unsupported: 이 브라우저는 폴더 고르기를 지원하지 않습니다.
     pickFailed: 폴더를 연결하지 못했습니다.

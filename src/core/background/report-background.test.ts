@@ -117,6 +117,43 @@ describe('보고서 다운로드 이름 결정', () => {
   });
 });
 
+it('탭 이동과 종료 시 오래된 보고서 정보만 정리한다', () => {
+  let removed: (tabId: number) => void = () => {};
+  let updated: (tabId: number, change: { status?: string; url?: string }, tab: { url?: string }) => void = () => {};
+  const event = { addListener: vi.fn() };
+  const remove = vi.fn((_keys: unknown, callback: () => void) => callback());
+  const session = {
+    get: vi.fn((_keys: unknown, callback: (value: unknown) => void) => callback({})),
+    set: vi.fn((_items: unknown, callback: () => void) => callback()),
+    remove,
+  };
+  vi.stubGlobal('chrome', {
+    runtime: { onInstalled: event, onStartup: event },
+    storage: { sync: { get: session.get }, session, onChanged: event },
+    downloads: { onCreated: event, onChanged: event },
+    tabs: {
+      onRemoved: { addListener: (fn: typeof removed) => (removed = fn) },
+      onUpdated: { addListener: (fn: typeof updated) => (updated = fn) },
+    },
+  });
+  const background = createReportBackground();
+  background.registerListeners();
+  background.rememberTabSource(3, 'heritage', 'https://www.khs.go.kr/report/1', 0);
+  updated(3, { status: 'loading' }, {});
+  expect(background._state.tabSources['3']).toBeTruthy();
+  expect(remove).not.toHaveBeenCalled();
+  updated(3, { status: 'complete' }, {});
+  expect(background._state.tabSources['3']).toBeUndefined();
+  expect(remove).toHaveBeenLastCalledWith(['reportMetadata_3'], expect.any(Function));
+  background.rememberTabSource(4, 'heritage', 'https://www.khs.go.kr/report/2', 0);
+  updated(4, { url: 'https://example.org/' }, { url: 'https://example.org/' });
+  expect(background._state.tabSources['4']).toBeUndefined();
+  background.rememberTabSource(5, 'heritage', 'https://www.khs.go.kr/report/3', 0);
+  removed(5);
+  expect(background._state.tabSources['5']).toBeUndefined();
+  expect(remove).toHaveBeenLastCalledWith(['reportMetadata_5'], expect.any(Function));
+});
+
 describe('보고서 다운로드의 출처 확인', () => {
   it('다른 확장에서 시작한 다운로드와 우리 확장 다운로드를 구분한다', () => {
     vi.stubGlobal('chrome', { runtime: { id: 'our-extension' } });

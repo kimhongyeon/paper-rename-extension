@@ -86,6 +86,21 @@ describe('문장으로 만들기(5.6, D16: 문장 읽기가 먼저)', () => {
     expect(await listUserPresets()).toEqual([]);
   });
 
+  it('알 수 없는 자료 유형이 선택되면 논문 양식으로 처리한다', async () => {
+    const api = fakeApi();
+    const onDraft = vi.fn();
+    render(<NlPresetBox api={api} onDraft={onDraft} />);
+    const select = screen.getByLabelText(t('options.nlPreset.side')) as HTMLSelectElement;
+    const option = document.createElement('option');
+    option.value = 'unknown';
+    option.textContent = '알 수 없는 유형';
+    select.add(option);
+    await userEvent.selectOptions(select, 'unknown');
+    await make('저자 연도 제목');
+    expect(onDraft).toHaveBeenCalledWith(expect.any(Object), 'paper', '저자 연도 제목');
+    expect(api.run).not.toHaveBeenCalled();
+  });
+
   it('모델 사용 불가 사유가 없으면 설정 안내를 보여 준다', async () => {
     const api = fakeApi({ status: vi.fn(async () => ({ available: false })) });
     const onDraft = vi.fn();

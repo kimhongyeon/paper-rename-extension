@@ -117,4 +117,8 @@ describe('groundedPreset', () => {
     expect(groundedPreset('식별자만 남겨 줘', 'report', model)).toBeNull();
     expect(groundedPreset('식별자만 남겨 줘', 'paper', null)).toBeNull();
   });
+
+  it('문장에서 읽은 저자 수가 저장 상한을 넘고 다른 필드도 없으면 초안을 만들지 않는다', () => {
+    expect(groundedPreset('저자는 99명만', 'paper', null)).toBeNull();
+  });
 });

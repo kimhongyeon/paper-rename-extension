@@ -115,3 +115,12 @@ describe('AI 메시지 오류 응답', () => {
     expect(status).not.toHaveBeenCalled();
   });
 });
+
+it.each([false, true])('자동 추출 규칙 제안이 완료되거나 실패해도 응답을 마친다 (실패=%s)', async (fail) => {
+  const suggestRule = vi.fn(async () => {
+    if (fail) throw new Error('model failed');
+  });
+  const background = createLlmBackground({ client: createLlmClient({ providers: {} }), tasks: [], suggestRule });
+  expect(await ask(background, { type: 'llm-auto-rule', pageUrl: 'https://example.org/a', tabId: 12 })).toBeNull();
+  expect(suggestRule).toHaveBeenCalledWith('https://example.org/a', 12);
+});

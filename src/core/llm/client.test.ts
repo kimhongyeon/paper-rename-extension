@@ -438,3 +438,27 @@ it('사용할 내장 모델이 없고 외부 보관소가 잠겼으면 상태에
     preferExternal: true,
   });
 });
+
+it('토큰 계산에서 제공자 오류가 발생하면 그 이유를 보존하고 모델을 호출하지 않는다', async () => {
+  const builtin = fakeProvider();
+  builtin.countTokens = async () => {
+    throw new LlmProviderError('too-long');
+  };
+  expect(await createLlmClient({ providers: { builtin } }).generateObject(request())).toEqual({
+    ok: false,
+    reason: 'too-long',
+  });
+  expect(builtin.calls).toHaveLength(0);
+});
+
+it('토큰 계산에서 알 수 없는 오류가 발생하면 상세 내용을 숨기고 호출하지 않는다', async () => {
+  const builtin = fakeProvider();
+  builtin.countTokens = async () => {
+    throw new Error('private content');
+  };
+  expect(await createLlmClient({ providers: { builtin } }).generateObject(request())).toEqual({
+    ok: false,
+    reason: 'error',
+  });
+  expect(builtin.calls).toHaveLength(0);
+});

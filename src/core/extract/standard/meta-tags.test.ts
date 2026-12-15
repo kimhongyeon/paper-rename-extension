@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseDublinCoreMetaTags, parseOpenGraphMetaTags } from './meta-tags';
+import { fillEmptyFields, parseDublinCoreMetaTags, parseHighwireMetaTags, parseOpenGraphMetaTags } from './meta-tags';
 
 const doc = (html: string) => new DOMParser().parseFromString(html, 'text/html');
 
@@ -25,5 +25,18 @@ describe('페이지 메타태그 서지', () => {
     );
     expect(parseDublinCoreMetaTags(page)).toEqual({ journalName: 'Journal of Archaeology' });
     expect(parseDublinCoreMetaTags(doc('<meta name="dc.relation" content="https://example.org/article">'))).toEqual({});
+  });
+});
+
+it('Highwire 발행일에 연도가 없으면 연도 칸을 만들지 않는다', () => {
+  const page = doc('<meta name="citation_title" content="토기 연구"><meta name="citation_date" content="unknown">');
+  expect(parseHighwireMetaTags(page)).toMatchObject({ titleMain: '토기 연구' });
+  expect(parseHighwireMetaTags(page)).not.toHaveProperty('year');
+});
+
+it('추가 제목에 부제가 없으면 기존 부제를 유지하고 제목만 채운다', () => {
+  expect(fillEmptyFields({ titleSub: '기존 부제' }, { titleMain: '토기 연구' })).toEqual({
+    titleMain: '토기 연구',
+    titleSub: '기존 부제',
   });
 });

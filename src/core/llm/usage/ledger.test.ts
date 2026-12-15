@@ -22,6 +22,21 @@ const tight = (calls: number): UsageSettings => ({
 });
 
 describe('사용 한도 관문', () => {
+  it('사용량 DB 열기에 실패하면 오류를 알리고 다음 시도에 다시 연다', async () => {
+    const factory = new IDBFactory();
+    const open = factory.open.bind(factory);
+    vi.spyOn(factory, 'open')
+      .mockImplementationOnce(() => {
+        const request = { error: new Error('database unavailable'), onerror: null } as unknown as IDBOpenDBRequest;
+        queueMicrotask(() => request.onerror?.(new Event('error')));
+        return request;
+      })
+      .mockImplementation(open);
+    const ledger = createUsageLedger(factory, IDBKeyRange);
+    await expect(ledger.since(0)).rejects.toThrow('database unavailable');
+    await expect(ledger.since(0)).resolves.toEqual([]);
+  });
+
   it('한 번 설정 읽기에 실패해도 다음 예약은 진행한다', async () => {
     const ledger = createUsageLedger(new IDBFactory(), IDBKeyRange);
     const settings = vi.fn().mockRejectedValueOnce(new Error('read')).mockResolvedValue(DEFAULT_USAGE_SETTINGS);

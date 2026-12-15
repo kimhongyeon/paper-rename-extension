@@ -234,6 +234,8 @@ it('편집값과 추정값을 따로 저장하며 워커 실패를 성공으로 
 it('등록 사이트와 사용자가 허용한 사이트에서만 학습 규칙을 읽는다', async () => {
   m.sync.mockRejectedValueOnce(failure);
   expect(await api.learnState({})).toEqual({ access: 'unsupported', learned: false, siteReadError: true });
+  expect(await api.learnState({})).toEqual({ access: 'unsupported', learned: false });
+  expect(m.send).not.toHaveBeenCalled();
   expect((await api.learnState(tab)).access).toBe('not-allowed');
   m.send.mockRejectedValueOnce(failure);
   expect(await api.learnState({ url: 'https://www.riss.kr/' })).toEqual({

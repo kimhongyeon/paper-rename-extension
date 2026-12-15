@@ -45,6 +45,12 @@ it('필드 라벨은 메타 안내와 짧은 영문 부분 일치를 제외한�
   assert.equal(valueByLabels({ '': '값' }, ['']), '');
 });
 
+it('예상치 못한 빈 표 정보가 들어와도 기존 서지를 유지한다', () => {
+  const missingFacts = null as unknown as Record<string, string>;
+  assert.equal(valueByLabels(missingFacts, ['저자']), '');
+  assert.deepEqual(applyFactsToMetadata({ titleMain: '기존 제목' }, missingFacts), { titleMain: '기존 제목' });
+});
+
 it('학위사항에서 기관, 학과와 학위를 구분한다', () => {
   assert.deepEqual(parseThesisDetails(''), { institution: '', department: '', degree: '' });
   assert.deepEqual(parseThesisDetails('서울대학교 일반대학원, 고고학과, 박사, 2023'), {
@@ -139,6 +145,22 @@ it('표 라벨의 빈 값은 다음 요소가 없어도 서지로 만들지 않�
     'text/html',
   );
   assert.deepEqual(collectFactsFromDocument(doc), { 저자: '홍길동' });
+});
+
+it('목록 값 사이의 주석과 빈 인라인 요소는 무시한다', () => {
+  const doc = new DOMParser().parseFromString(
+    '<ul><li><strong>저자</strong><!-- 설명 --><span></span>홍길동</li></ul>',
+    'text/html',
+  );
+  assert.deepEqual(collectFactsFromDocument(doc), { 저자: '홍길동' });
+});
+
+it('학위 종류가 없는 학위사항에서 종류를 만들어내지 않는다', () => {
+  assert.deepEqual(parseThesisDetails('서울대학교, 고고학과'), {
+    institution: '서울대학교',
+    department: '고고학과',
+    degree: '',
+  });
 });
 
 it('총서와 학술지 이름에 권 숫자만 있으면 호를 만들어내지 않는다', () => {

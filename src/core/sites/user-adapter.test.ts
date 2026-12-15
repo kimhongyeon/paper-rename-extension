@@ -11,6 +11,11 @@ import {
 } from './user-adapter';
 import { compileAdapter } from './adapter-validate';
 
+it('페이지 주소가 없으면 추출 규칙의 호스트를 만들지 않는다', () => {
+  expect(userAdapterHostOf(null)).toBe('');
+  expect(userAdapterHostOf(undefined)).toBe('');
+});
+
 describe('isStableSelector', () => {
   it.each(['h1.article-title', 'div.meta span.author', 'meta[name="dc.title"]', '#paper-title', 'td.value > a'])(
     '받는다: %s',

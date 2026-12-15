@@ -991,6 +991,20 @@ describe('폴더 정리: 주제 폴더 분류(6.7)', () => {
     expect(document.querySelector('[data-notice="topic"]')?.textContent).toContain('이 기기의 내장 AI 모델이');
   });
 
+  it('적합한 주제 폴더가 없으면 안내하고 파일을 옮기지 않는다', async () => {
+    const runTask = vi.fn(async () => reply([{ file: 'f1', folder: 'none' }]));
+    const { fake } = setup({
+      files: ['unmatched.pdf', '토기/existing.pdf'],
+      decide: (path) => resolved(`제목 ${path}`),
+      runTask,
+    });
+    await analyzeAll(2);
+    await userEvent.click(screen.getByRole('button', { name: '주제 폴더로 분류(AI)' }));
+    expect(await screen.findByText('맞는 주제 폴더를 찾지 못했습니다.')).toBeTruthy();
+    expect(select('unmatched.pdf').value).toBe('');
+    expect(fake.list()).toContain('unmatched.pdf');
+  });
+
   it('AI가 분류 이유를 주지 않아도 제안한 목적지 폴더를 표시한다', async () => {
     const runTask = vi.fn(async () => reply([{ file: 'f1', folder: 'd1' }]));
     setup({

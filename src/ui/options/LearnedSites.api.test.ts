@@ -6,15 +6,17 @@ const send = vi.hoisted(() => vi.fn());
 vi.mock('wxt/browser', () => ({ browser: { runtime: { sendMessage: send } } }));
 beforeEach(() => send.mockReset());
 
-it('목록 응답이 없거나 통신에 실패하면 빈 목록을 반환한다', async () => {
+it('목록 응답이 없거나 통신에 실패하면 오류를 알린다', async () => {
   const entry = { host: 'journal.example.org', at: 1, labels: { 저자: 'author' } };
   send
     .mockResolvedValueOnce({ adapters: [entry] })
+    .mockResolvedValueOnce({ success: false })
     .mockResolvedValueOnce(null)
     .mockRejectedValueOnce(new Error('offline'));
   expect(await browserLearnedSitesApi.list()).toEqual([entry]);
-  expect(await browserLearnedSitesApi.list()).toEqual([]);
-  expect(await browserLearnedSitesApi.list()).toEqual([]);
+  await expect(browserLearnedSitesApi.list()).rejects.toThrow();
+  await expect(browserLearnedSitesApi.list()).rejects.toThrow();
+  await expect(browserLearnedSitesApi.list()).rejects.toThrow();
   expect(send).toHaveBeenCalledWith({ type: PAPER_MESSAGES.LIST_USER_ADAPTERS });
 });
 

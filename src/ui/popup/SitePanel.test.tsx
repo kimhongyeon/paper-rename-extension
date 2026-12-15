@@ -113,9 +113,9 @@ describe('옵션 사이트 탭: 학교 프록시 주소를 적을 때', () => {
     const address = await screen.findByLabelText('주소');
     await userEvent.type(address, 'https://example.org:8443');
     await userEvent.click(screen.getByRole('button', { name: '이 사이트 허용' }));
-    expect(screen.getByRole('alert').textContent).toContain('포트가 붙은 주소는 허용할 수 없습니다');
+    expect(screen.getByText(/포트가 붙은 주소는 허용할 수 없습니다/)).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: '학교 프록시로 허용(하위 주소 전체)' }));
-    expect(screen.getByRole('alert').textContent).toContain('너무 넓은 도메인은 허용할 수 없습니다');
+    expect(screen.getByText(/너무 넓은 도메인은 허용할 수 없습니다/)).toBeTruthy();
     expect(fakePermissions().request).not.toHaveBeenCalled();
   });
 

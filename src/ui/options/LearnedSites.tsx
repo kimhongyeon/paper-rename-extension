@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { hostMatchesDomain, SITES, siteForHost, type SiteEntry } from '../../core/sites/registry';
 import { parseAllowedOrigin, type AllowedSite } from '../../core/sites/site-policy';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { browser } from 'wxt/browser';
 import { PAPER_MESSAGES } from '../../core/messaging/messages';
 import { checkLearnedAdapter, type LearnedAdapter } from '../../core/sites/user-adapter';
@@ -22,14 +22,13 @@ export interface LearnedSitesApi {
 
 export const browserLearnedSitesApi: LearnedSitesApi = {
   async list() {
-    try {
-      const response = (await browser.runtime.sendMessage({ type: PAPER_MESSAGES.LIST_USER_ADAPTERS })) as {
-        adapters?: LearnedEntry[];
-      } | null;
-      return Array.isArray(response?.adapters) ? response.adapters : [];
-    } catch {
-      return [];
-    }
+    const response = (await browser.runtime.sendMessage({ type: PAPER_MESSAGES.LIST_USER_ADAPTERS })) as {
+      success?: boolean;
+      adapters?: LearnedEntry[];
+    } | null;
+    if (!response || response.success === false || !Array.isArray(response.adapters))
+      throw new Error('rules unavailable');
+    return response.adapters;
   },
   async save(host, adapter) {
     try {
@@ -124,10 +123,30 @@ export function SiteList({ api = browserLearnedSitesApi, sites, renderAllowed, r
   const [entries, setEntries] = useState<LearnedEntry[] | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const [status, showStatus] = useStatus();
+  const [readError, setReadError] = useState(false);
+  const generation = useRef(0);
 
-  const reload = () => api.list().then(setEntries);
+  const reload = async () => {
+    const current = ++generation.current;
+    try {
+      const next = await api.list();
+      if (current !== generation.current) return;
+      setEntries(next);
+      setReadError(false);
+    } catch {
+      if (current === generation.current) setReadError(true);
+    }
+  };
   useEffect(() => {
-    void reload();
+    const current = generation;
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (active) void reload();
+    });
+    return () => {
+      active = false;
+      current.current++;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [api]);
 
@@ -146,7 +165,7 @@ export function SiteList({ api = browserLearnedSitesApi, sites, renderAllowed, r
   for (const site of sites) rows.set(site.origin, []);
   const defaults = SITES.filter((site) => site.pages !== false);
   for (const site of defaults) rows.set(site.id, []);
-  for (const entry of entries ?? []) {
+  for (const entry of readError ? [] : (entries ?? [])) {
     const match =
       origins.find(({ parsed }) => parsed && !parsed.wildcard && parsed.host === entry.host) ??
       origins.find(({ parsed }) => parsed?.wildcard && hostMatchesDomain(entry.host, parsed.host));
@@ -160,6 +179,14 @@ export function SiteList({ api = browserLearnedSitesApi, sites, renderAllowed, r
       <h2 className="text-sm font-semibold text-text">{t('options.learned.title')}</h2>
       <p className="text-xs text-text-muted">{t('options.learned.hint')}</p>
       {status}
+      {readError && (
+        <div role="alert" className="flex flex-wrap items-center gap-2 text-xs text-danger">
+          {t('popup.learn.readFailed')}
+          <Button size="sm" onClick={() => void reload()}>
+            {t('popup.paper.retryRead')}
+          </Button>
+        </div>
+      )}
       <ul className="divide-y divide-border">
         {Array.from(rows, ([key, rules]) => {
           const allowed = sites.find((site) => site.origin === key);
@@ -173,7 +200,7 @@ export function SiteList({ api = browserLearnedSitesApi, sites, renderAllowed, r
               ) : (
                 <span className="text-xs text-text-muted">{t('options.learned.inactive')}</span>
               )}
-              {entries && !rules.length && (
+              {!readError && entries && !rules.length && (
                 <span className="text-xs text-text-muted">
                   {t(builtin ? 'options.learned.builtin' : 'options.learned.none')}
                 </span>

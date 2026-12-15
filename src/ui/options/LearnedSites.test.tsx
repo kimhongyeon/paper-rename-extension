@@ -25,6 +25,29 @@ function fakeApi(entries: LearnedEntry[] = [ENTRY]) {
 }
 
 describe('사이트별 추출 규칙(5.5)', () => {
+  it('규칙 목록을 읽지 못하면 빈 목록으로 보이지 않고 다시 읽을 수 있다', async () => {
+    const api = fakeApi();
+    api.list.mockRejectedValueOnce(new Error('storage unavailable'));
+    render(<SiteList api={api} sites={[]} renderAllowed={() => null} renderBuiltin={() => null} />);
+    expect(await screen.findByText('저장된 추출 규칙을 읽지 못했습니다.')).toBeTruthy();
+    expect(screen.queryByText('추출 규칙 없음')).toBeNull();
+    expect(api.save).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: '다시 불러오기' }));
+    expect(await screen.findByText(ENTRY.host)).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('목록을 다시 읽지 못하면 이전 규칙을 확정된 최신 정보처럼 보여 주지 않는다', async () => {
+    const api = fakeApi();
+    api.list.mockResolvedValueOnce([ENTRY]).mockRejectedValueOnce(new Error('storage unavailable'));
+    render(<SiteList api={api} sites={[]} renderAllowed={() => null} renderBuiltin={() => null} />);
+    await userEvent.click(await screen.findByRole('button', { name: '규칙 삭제' }));
+    expect(await screen.findByText('저장된 추출 규칙을 읽지 못했습니다.')).toBeTruthy();
+    expect(screen.queryByText(ENTRY.host)).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: '다시 불러오기' }));
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+    expect(screen.queryByText(ENTRY.host)).toBeNull();
+  });
   it('목록을 보이고, 지우면 목록에서 빠진다', async () => {
     const api = fakeApi();
     render(<SiteList api={api} sites={[]} renderAllowed={() => null} renderBuiltin={() => null} />);

@@ -967,6 +967,19 @@ describe('폴더 정리: 주제 폴더 분류(6.7)', () => {
     expect(document.querySelector('[data-notice="topic"]')?.textContent).toContain('이 기기의 내장 AI 모델이');
   });
 
+  it('AI가 분류 이유를 주지 않아도 제안한 목적지 폴더를 표시한다', async () => {
+    const runTask = vi.fn(async () => reply([{ file: 'f1', folder: 'd1' }]));
+    setup({
+      files: ['no-reason.pdf', '토기/existing.pdf'],
+      decide: (path) => resolved(`제목 ${path}`),
+      runTask,
+    });
+    await analyzeAll(2);
+    await userEvent.click(screen.getByRole('button', { name: '주제 폴더로 분류(AI)' }));
+    expect(await within(row('no-reason.pdf')).findByText('주제 폴더 제안(AI): 토기/')).toBeTruthy();
+    expect(select('no-reason.pdf').value).toBe('f:토기');
+  });
+
   it('AI 분류를 누르면 연도 아래의 주제 폴더를 미리 고른다', async () => {
     const runTask = vi.fn(async () => reply([{ file: 'f1', folder: 'd1', reason: '주제' }]));
     setup({

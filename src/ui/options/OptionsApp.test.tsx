@@ -1,8 +1,9 @@
 // 3.11(PLAN.md 9.5): React 옵션 페이지. 저장소는 WXT fakeBrowser, 설정 변경은 콜백으로 본다.
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { DEFAULT_SETTINGS, readSettings, type Settings } from '../../core/config/settings';
+import { storage } from 'wxt/utils/storage';
+import { DEFAULT_SETTINGS, readSettings, settingsItem, type Settings } from '../../core/config/settings';
 import type { Template } from '../../core/format/template';
 import { exportPresetsJson, listUserPresets, saveUserPreset, USER_PRESETS_MAX } from '../../core/storage/user-presets';
 import { GeneralPanel } from './GeneralPanel';
@@ -433,4 +434,16 @@ it.each([
   } finally {
     location.hash = '';
   }
+});
+
+it('초기 설정 확인 중 화면을 닫으면 늦은 응답으로 설정 탭을 열지 않는다', async () => {
+  const pending = Promise.withResolvers<Settings>();
+  vi.spyOn(storage, 'getItem').mockReturnValueOnce(pending.promise);
+  const getValue = vi.spyOn(settingsItem, 'getValue');
+  const view = render(<OptionsApp />);
+  expect(screen.getByText('불러오는 중…')).toBeTruthy();
+  const callsBeforeClosing = getValue.mock.calls.length;
+  view.unmount();
+  await act(async () => pending.resolve(DEFAULT_SETTINGS));
+  expect(getValue).toHaveBeenCalledTimes(callsBeforeClosing);
 });

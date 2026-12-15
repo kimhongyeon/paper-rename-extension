@@ -83,7 +83,7 @@ const KIND_KEYS = {
 
 const folderLabel = (key: string) => (key ? `${key}/` : t('options.library.rename.folderRoot'));
 
-type Phase = 'idle' | 'analyzing' | 'classifying' | 'ready' | 'renaming' | 'done';
+type Phase = 'idle' | 'analyzing' | 'classifying' | 'ready' | 'permission' | 'renaming' | 'done';
 
 /** 화면이 열려 있는 동안 같은 파일을 다시 분석하지 않는다(12.4 3번) */
 const CACHE = new Map<string, ResolveOutcome>();
@@ -592,13 +592,15 @@ export function FolderRename({ folder, api }: { folder: StoredFolder; api?: Rena
   });
 
   const execute = () => {
+    if (!naming) return;
     // 권한 요청을 맨 먼저(사용자 동작을 잃지 않게). 이미 허용이면 창 없이 granted
     const asking = folder.handle.requestPermission({ mode: 'readwrite' }).catch(() => 'denied' as const);
-    if (!naming) return;
     const list = jobs;
+    setPhase('permission');
     void asking.then(async (access) => {
       if (access !== 'granted') {
         setMessage({ tone: 'error', text: t('options.library.rename.noPermission') });
+        setPhase('ready');
         return;
       }
       const controller = new AbortController();
@@ -642,7 +644,7 @@ export function FolderRename({ folder, api }: { folder: StoredFolder; api?: Rena
     setRows((prev) => prev.map((row) => (row.file.id === id ? { ...row, ...patch } : row)));
 
   const working = phase === 'analyzing' || phase === 'classifying' || phase === 'renaming';
-  const busy = working || undoing;
+  const busy = working || phase === 'permission' || undoing;
 
   /** 되돌린 뒤: 표의 이름·자리가 낡았으므로 비운다(다시 찾게) */
   const resetTable = () => {
@@ -922,7 +924,7 @@ export function FolderRename({ folder, api }: { folder: StoredFolder; api?: Rena
         </div>
       ) : null}
 
-      {phase === 'ready' || phase === 'renaming' ? (
+      {phase === 'ready' || phase === 'permission' || phase === 'renaming' ? (
         <div>
           <Button variant="primary" disabled={busy || !jobs.length} onClick={execute}>
             {t('options.library.rename.execute', { count: jobs.length })}

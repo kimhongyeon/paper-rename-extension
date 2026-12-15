@@ -248,6 +248,26 @@ describe('폴더 정리: 이름 바꾸기(6.5)', () => {
     expect(fake.list()).toEqual(['a.pdf']);
   });
 
+  it('권한 응답을 기다리는 동안 중복 실행을 막고 거절하면 다시 시도할 수 있다', async () => {
+    const { fake, folder, journal } = setup({ files: ['a.pdf'], decide: () => resolved('New') });
+    const permission = Promise.withResolvers<PermissionState>();
+    const request = vi.spyOn(folder.handle, 'requestPermission').mockReturnValueOnce(permission.promise);
+    await userEvent.click(await screen.findByRole('button', { name: 'PDF 찾고 분석하기' }));
+    const button = await screen.findByRole('button', { name: '고른 1개 바꾸기' });
+    await userEvent.click(button);
+    expect(button).toHaveProperty('disabled', true);
+    await userEvent.click(button);
+    expect(request).toHaveBeenCalledOnce();
+    expect(journal.begin).not.toHaveBeenCalled();
+    permission.resolve('denied');
+    expect(await screen.findByText('폴더 권한을 받지 못해 바꾸지 않았습니다.')).toBeTruthy();
+    expect(button).toHaveProperty('disabled', false);
+    expect(fake.list()).toEqual(['a.pdf']);
+    await userEvent.click(button);
+    await screen.findByText('바꿈 → New.pdf');
+    expect(fake.list()).toEqual(['New.pdf']);
+  });
+
   it('권한 요청이 예외로 끝나도 파일은 그대로 두고 안내한다', async () => {
     const { fake } = setup({ files: ['permission-reject.pdf'], decide: () => resolved('New') });
     fake.root.requestPermission = async () => {
@@ -748,6 +768,25 @@ describe('폴더 정리: 옮기기(6.6)', () => {
     await userEvent.click(screen.getByRole('button', { name: '고른 1개 바꾸기' }));
     await screen.findByText('옮김 → archive/Same.pdf');
     expect(fake.list('archive')).toEqual(['Same.pdf', 'old.pdf']);
+  });
+
+  it('연도와 유형에 맞는 폴더가 여럿이면 자동으로 고르지 않고 사용자가 선택한 곳으로 옮긴다', async () => {
+    const { fake } = setup({
+      files: ['a.pdf', '2023/old.pdf', '보고서/old.pdf'],
+      decide: (path) =>
+        path === 'a.pdf'
+          ? resolved('a', { fields: { titleMain: 'a', year: '2023' }, kind: 'report' })
+          : resolved('old'),
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'PDF 찾고 분석하기' }));
+    await screen.findByRole('button', { name: '고른 0개 바꾸기' });
+    expect(select('a.pdf').value).toBe('');
+    expect(within(row('a.pdf')).getByText('맞는 폴더가 여럿입니다: 2023/, 보고서/')).toBeTruthy();
+    expect(fake.list()).toContain('a.pdf');
+    await userEvent.selectOptions(select('a.pdf'), 'f:보고서');
+    await userEvent.click(screen.getByRole('button', { name: '고른 1개 바꾸기' }));
+    await screen.findByText('옮김 → 보고서/a.pdf');
+    expect(fake.list('보고서')).toEqual(['a.pdf', 'old.pdf']);
   });
 });
 

@@ -92,7 +92,6 @@ export function createReportBackground(options: CreateReportBackgroundOptions = 
     zipState,
     sendQueueMessage,
     requestEminwonQueue,
-    scheduleZipRemoval,
     maybeCancelEminwonZip,
     notifyEminwonQueueDownloadStarted,
   } = createEminwonZip(reportState, {
@@ -733,11 +732,8 @@ export function createReportBackground(options: CreateReportBackgroundOptions = 
         if (chrome.runtime.lastError || !items || !items[0]) {
           return;
         }
-        ensureReady(() => {
-          if (maybeCancelEminwonZip(withResolvedTab(items[0])) && delta.state) {
-            scheduleZipRemoval(delta.id);
-          }
-        });
+        // ZIP 정리는 순차 다운로드 시작이 확인된 뒤 취소 처리에서만 예약한다.
+        ensureReady(() => maybeCancelEminwonZip(withResolvedTab(items[0])));
       });
     });
 

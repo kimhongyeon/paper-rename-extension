@@ -1070,3 +1070,42 @@ it('확장 설치 시 로컬 저장소를 읽을 수 없어도 기본 설정으�
   background.decideReportFilename({ url: 'https://www.khs.go.kr/report.pdf', tabId: 1 }, decide);
   expect(decide).toHaveBeenCalledExactlyOnceWith(undefined);
 });
+
+it.each([false, true])('ZIP 상태 변경 시 순차 다운로드 시작 여부(%s)에 따라 원본을 처리한다', async (started) => {
+  vi.useFakeTimers();
+  let changed!: (delta: unknown) => void;
+  const event = { addListener: vi.fn() };
+  const cancel = vi.fn((_id: number, callback: () => void) => callback());
+  const removeFile = vi.fn((_id: number, callback: () => void) => callback());
+  const erase = vi.fn((_query: unknown, callback: () => void) => callback());
+  const sendMessage = vi.fn((_tab: number, _message: unknown, _options: unknown, callback: (value: unknown) => void) =>
+    callback({ started, reason: started ? undefined : 'no-files' }),
+  );
+  const item = { id: 17, tabId: 4, url: 'https://e-minwon.go.kr/report.zip', filename: 'report.zip' };
+  vi.stubGlobal('chrome', {
+    runtime: { onInstalled: event, onStartup: event },
+    storage: { onChanged: event },
+    downloads: {
+      onCreated: event,
+      onChanged: { addListener: (fn: typeof changed) => (changed = fn) },
+      search: vi.fn((_query: unknown, callback: (items: unknown[]) => void) => callback([item])),
+      cancel,
+      removeFile,
+      erase,
+    },
+    tabs: { onRemoved: event, onUpdated: event, sendMessage },
+  });
+  createReportBackground().registerListeners();
+  changed({ id: 17, state: { current: 'complete' } });
+  await vi.runAllTimersAsync();
+  expect(sendMessage).toHaveBeenCalledOnce();
+  if (started) {
+    expect(cancel).toHaveBeenCalledExactlyOnceWith(17, expect.any(Function));
+    expect(removeFile).toHaveBeenCalledWith(17, expect.any(Function));
+    expect(erase).toHaveBeenCalledWith({ id: 17 }, expect.any(Function));
+  } else {
+    expect(cancel).not.toHaveBeenCalled();
+    expect(removeFile).not.toHaveBeenCalled();
+    expect(erase).not.toHaveBeenCalled();
+  }
+});

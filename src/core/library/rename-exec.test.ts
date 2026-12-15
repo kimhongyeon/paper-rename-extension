@@ -111,6 +111,22 @@ describe('renameEntry', () => {
   });
 
   describe('move()가 없거나 실패하면 복사 → 확인 → 원본 제거', () => {
+    it('복사 직전 원본이 목록에서 사라지면 사본을 만들지 않는다', async () => {
+      const { fake, root } = fs({ noMove: true });
+      fake.put('a.pdf', 'CONTENT');
+      let reads = 0;
+      const changed: DirLike = {
+        ...root,
+        async *entries() {
+          reads++;
+          if (reads === 1) yield* root.entries();
+        },
+      };
+      expect(await renameEntry(changed, 'a.pdf', 'b.pdf', LIMITS)).toEqual({ ok: false, reason: 'not-found' });
+      expect(fake.list()).toEqual(['a.pdf']);
+      expect(fake.read('a.pdf')).toBe('CONTENT');
+    });
+
     it('move 없음: 복사본을 만들고 원본을 지운다', async () => {
       const { fake, root } = fs({ noMove: true });
       fake.put('a.pdf', 'CONTENT');

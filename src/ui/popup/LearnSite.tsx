@@ -49,6 +49,7 @@ export function LearnSite({ api, tab, missing, onChanged, showStatus }: LearnSit
   const generation = useRef(0);
   const [llm, setLlm] = useState<LlmAvailability | null>(null);
   const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
   const [saveError, setSaveError] = useState(false);
   const [learning, setLearning] = useState(false);
   const [draft, setDraft] = useState<{
@@ -61,6 +62,7 @@ export function LearnSite({ api, tab, missing, onChanged, showStatus }: LearnSit
     let active = true;
     const current = generation;
     current.current++;
+    savingRef.current = false;
     void api.learnState(tab).then((loaded) => {
       if (!active) return;
       setDraft(null);
@@ -132,11 +134,13 @@ export function LearnSite({ api, tab, missing, onChanged, showStatus }: LearnSit
     applyDraft(result);
   };
   const save = async () => {
-    if (!draft || saving) return;
+    if (!draft || savingRef.current) return;
     const current = generation.current;
+    savingRef.current = true;
     setSaving(true);
     const ok = await api.saveLearned(tab, draft.adapter).catch(() => false);
     if (current !== generation.current) return;
+    savingRef.current = false;
     setSaving(false);
     if (!ok && draft.automatic) {
       setSaveError(true);

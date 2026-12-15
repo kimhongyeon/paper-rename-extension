@@ -139,6 +139,31 @@ describe('AI로 추출 규칙 만들기(5.5)', () => {
     expect(screen.queryByRole('button', { name: '추출 규칙 삭제' })).toBeNull();
   });
 
+  it('이전 사이트의 저장이 늦게 끝나도 새 사이트의 저장 중복 방어를 유지한다', async () => {
+    const first = Promise.withResolvers<boolean>();
+    const second = Promise.withResolvers<boolean>();
+    const nextTab: ActiveTab = { id: 23, url: 'https://other.example.org/article' };
+    const saveLearned = vi.fn().mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
+    const api = fakeApi({ saveLearned });
+    const onChanged = vi.fn();
+    const props = { api, missing: true, onChanged, showStatus: vi.fn() };
+    const view = render(<LearnSite {...props} tab={TAB} />);
+    await userEvent.click(await screen.findByRole('button', { name: 'AI로 추출 규칙 만들기' }));
+    await userEvent.click(await screen.findByRole('button', { name: '추출 규칙 저장' }));
+    view.rerender(<LearnSite {...props} tab={nextTab} />);
+    await userEvent.click(await screen.findByRole('button', { name: 'AI로 추출 규칙 만들기' }));
+    const save = await screen.findByRole('button', { name: '추출 규칙 저장' });
+    await userEvent.click(save);
+    expect(saveLearned).toHaveBeenCalledTimes(2);
+    await act(async () => first.resolve(true));
+    expect(save).toHaveProperty('disabled', true);
+    fireEvent.click(save);
+    expect(saveLearned).toHaveBeenCalledTimes(2);
+    expect(onChanged).not.toHaveBeenCalled();
+    await act(async () => second.resolve(true));
+    expect(onChanged).toHaveBeenCalledOnce();
+  });
+
   it('추출 규칙 저장 중에는 중복 저장이나 취소를 할 수 없다', async () => {
     const pending = Promise.withResolvers<boolean>();
     const api = fakeApi({ saveLearned: vi.fn(() => pending.promise) });
@@ -150,6 +175,22 @@ describe('AI로 추출 규칙 만들기(5.5)', () => {
     expect(save).toHaveProperty('disabled', true);
     expect(screen.getByRole('button', { name: '취소' })).toHaveProperty('disabled', true);
     await userEvent.click(save);
+    expect(api.saveLearned).toHaveBeenCalledOnce();
+    await act(async () => pending.resolve(true));
+    expect(onChanged).toHaveBeenCalledOnce();
+  });
+
+  it('동시에 이어진 저장 클릭은 한 번만 처리한다', async () => {
+    const pending = Promise.withResolvers<boolean>();
+    const api = fakeApi({ saveLearned: vi.fn(() => pending.promise) });
+    const onChanged = vi.fn();
+    render(<LearnSite api={api} tab={TAB} missing onChanged={onChanged} showStatus={vi.fn()} />);
+    await userEvent.click(await screen.findByRole('button', { name: 'AI로 추출 규칙 만들기' }));
+    const save = await screen.findByRole('button', { name: '추출 규칙 저장' });
+    act(() => {
+      fireEvent.click(save);
+      fireEvent.click(save);
+    });
     expect(api.saveLearned).toHaveBeenCalledOnce();
     await act(async () => pending.resolve(true));
     expect(onChanged).toHaveBeenCalledOnce();

@@ -21,6 +21,8 @@ it('새로고침 없이 상세 주소가 바뀌면 새 논문의 서지를 다�
   document.head.replaceChildren(title, author);
   document.body.replaceChildren();
   const sendMessage = vi.fn((_message: unknown, callback?: () => void) => callback?.());
+  const navigation = new EventTarget();
+  vi.stubGlobal('navigation', navigation);
   vi.stubGlobal('chrome', { runtime: { id: 'extension', sendMessage, onMessage: { addListener() {} } } });
   startPaperContent();
   vi.advanceTimersByTime(500);
@@ -50,4 +52,40 @@ it('새로고침 없이 상세 주소가 바뀌면 새 논문의 서지를 다�
       }),
     }),
   ]);
+
+  // 주소와 제목이 그대로면 같은 내용을 다시 보내지 않는다.
+  sendMessage.mockClear();
+  window.dispatchEvent(new Event('popstate'));
+  vi.advanceTimersByTime(1600);
+  expect(contexts()).toEqual([]);
+
+  // 주소가 그대로여도 화면 제목이 바뀌면 주기 확인으로 새 서지를 읽는다.
+  title.content = '세 번째 논문';
+  author.content = '박지훈';
+  document.title = '세 번째 논문 상세';
+  sendMessage.mockClear();
+  vi.advanceTimersByTime(2300);
+  expect(contexts()).toContainEqual(
+    expect.objectContaining({
+      context: expect.objectContaining({
+        pageUrl: base + 'second',
+        metadata: expect.objectContaining({ titleMain: '세 번째 논문', authors: ['박지훈'] }),
+      }),
+    }),
+  );
+
+  title.content = '네 번째 논문';
+  author.content = '최연구';
+  browser.setURL(base + 'fourth');
+  sendMessage.mockClear();
+  navigation.dispatchEvent(new Event('navigatesuccess'));
+  vi.advanceTimersByTime(300);
+  expect(contexts()).toContainEqual(
+    expect.objectContaining({
+      context: expect.objectContaining({
+        pageUrl: base + 'fourth',
+        metadata: expect.objectContaining({ titleMain: '네 번째 논문', authors: ['최연구'] }),
+      }),
+    }),
+  );
 });

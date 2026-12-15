@@ -5,6 +5,7 @@ import { startReportContent } from './report-content';
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 it('보고서 정보와 다운로드를 전달하고 기능을 끄면 수집을 멈춘 뒤 다시 켤 수 있다', () => {
@@ -89,4 +90,34 @@ it('보고서 정보와 다운로드를 전달하고 기능을 끄면 수집을 
   changed!({ settings: { newValue: { enabled: { report: true } } } }, 'sync');
   vi.advanceTimersByTime(0);
   expect(messages()).toContainEqual(expect.objectContaining({ type: REPORT_MESSAGES.REPORT_METADATA_EXTRACTED }));
+});
+
+it('e-minwon 보고서 iframe을 담은 바깥 페이지는 팝업 제목 요청에 대신 응답하지 않는다', () => {
+  vi.useFakeTimers();
+  (window as unknown as { happyDOM: { setURL(url: string): void } }).happyDOM.setURL('https://www.khs.go.kr/report');
+  const heading = document.createElement('h1');
+  heading.textContent = '국가유산청 보고서 안내';
+  const iframe = document.createElement('iframe');
+  iframe.setAttribute('src', 'https://www.e-minwon.go.kr/ge/ee/getListEcexmRptp.do');
+  document.head.replaceChildren();
+  document.body.replaceChildren(heading);
+  const query = document.querySelector.bind(document);
+  vi.spyOn(document, 'querySelector').mockImplementation(((selector: string) =>
+    selector === 'iframe[src*=\"e-minwon.go.kr/ge/ee/getListEcexmRptp.do\"]'
+      ? iframe
+      : query(selector)) as typeof document.querySelector);
+  type Listener = (message: unknown, sender: unknown, respond: (value: unknown) => void) => void;
+  let listener!: Listener;
+  const sendMessage = vi.fn((_message: unknown, callback?: () => void) => callback?.());
+  vi.stubGlobal('chrome', {
+    runtime: { id: 'test', sendMessage, onMessage: { addListener: (fn: Listener) => (listener = fn) } },
+  });
+  startReportContent();
+  vi.advanceTimersByTime(5000);
+  const reply = vi.fn();
+  listener({ type: REPORT_MESSAGES.GET_REPORT_TITLE }, {}, reply);
+  expect(reply).not.toHaveBeenCalled();
+  expect(sendMessage.mock.calls.map(([message]) => message)).not.toContainEqual(
+    expect.objectContaining({ type: REPORT_MESSAGES.REPORT_METADATA_EXTRACTED }),
+  );
 });

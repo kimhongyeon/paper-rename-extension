@@ -1,5 +1,5 @@
 // 3.10(PLAN.md 9.5): React 팝업. 브라우저 기능은 가짜 PopupApi로, 설정은 WXT fakeBrowser 저장소로 본다.
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { storage } from 'wxt/utils/storage';
@@ -315,6 +315,42 @@ describe('보고서 화면', () => {
     const { onSettingsChange } = renderReport(fakeApi());
     await userEvent.click(screen.getByRole('switch', { name: '보고서 파일명 자동 변경' }));
     expect(onSettingsChange).toHaveBeenLastCalledWith({ ...DEFAULT_SETTINGS, enabled: { paper: true, report: false } });
+  });
+
+  it('보고서 양식 변경은 논문 양식을 유지하고 파일명 복사는 미리보기와 같다', async () => {
+    const api = fakeApi({ reportInfo: vi.fn(async () => REPORT) });
+    const { onSettingsChange } = renderReport(api);
+    await screen.findByText('경주 월성 발굴조사 보고서');
+    const select = screen.getByLabelText('양식') as HTMLSelectElement;
+    const alternative = Array.from(select.options).find((option) => option.value !== select.value);
+    if (!alternative) throw new Error('보고서 양식이 하나뿐입니다');
+    await userEvent.selectOptions(select, alternative.value);
+    expect(onSettingsChange).toHaveBeenCalledWith({
+      ...DEFAULT_SETTINGS,
+      activePreset: { ...DEFAULT_SETTINGS.activePreset, report: alternative.value },
+    });
+    const preview = screen.getByLabelText('다운로드 이름') as HTMLTextAreaElement;
+    await userEvent.click(within(preview.parentElement as HTMLElement).getByRole('button'));
+    expect(api.copyText).toHaveBeenCalledWith(preview.value);
+    expect(await screen.findByText('이름 복사함')).toBeTruthy();
+  });
+
+  it('탭이 바뀐 후 늦게 도착한 이전 보고서 정보를 표시하지 않는다', async () => {
+    let resolveOld!: (value: ReportMeta) => void;
+    const oldResult = new Promise<ReportMeta>((resolve) => (resolveOld = resolve));
+    const api = fakeApi({
+      reportInfo: vi
+        .fn()
+        .mockReturnValueOnce(oldResult)
+        .mockResolvedValueOnce({ ...REPORT, reportTitle: '새 보고서' }),
+    });
+    const props = { api, settings: DEFAULT_SETTINGS, onSettingsChange: vi.fn(), userPresets: [] };
+    const view = render(<ReportPanel {...props} tab={TAB} />);
+    view.rerender(<ReportPanel {...props} tab={{ id: 23, url: 'https://example.org/report' }} />);
+    expect(await screen.findByText('새 보고서')).toBeTruthy();
+    await act(async () => resolveOld(REPORT));
+    expect(screen.queryByText('경주 월성 발굴조사 보고서')).toBeNull();
+    expect(screen.getByText('새 보고서')).toBeTruthy();
   });
 
   it('보고서 인용문 복사 결과를 알리고 실패도 표시한다', async () => {

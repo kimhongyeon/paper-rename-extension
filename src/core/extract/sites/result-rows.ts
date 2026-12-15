@@ -11,6 +11,7 @@ import { readScholarRow, scholarRowLanguage, type ListRowRule } from './scholar-
 // 4.8: 행 읽기는 사이트 어댑터의 코드 모듈(core/extract/sites/scholar-row)로 옮겼다. 여기서는 언어를 정하고 제목을 나누고 정리만 한다.
 // rule이 없으면 구글 스칼라 어댑터의 listRow를 쓴다.
 const SCHOLAR_LIST_ROW = builtinAdapters().find((adapter) => adapter.id === 'google-scholar')?.spec.listRow;
+const KCI_INSTITUTION = /(?:학회|학보|기관|협회|연구소|연구원|대학교|학술지|재단|저널|진흥원|journal)/i;
 export function parseScholarResultRow(
   container: Element | null | undefined,
   pageUrl?: string,
@@ -75,10 +76,8 @@ export function parseResultText(text: unknown, source?: string, pageUrl?: string
       if (source === PAPER_SOURCES.KCI) {
         // KCI 검색 행: 저자1 | 저자2 | 발행기관 | 학술지명 | 권호 | 페이지 | 날짜 | 분야
         // 기관명이 나오기 전까지의 항목을 저자로 본다.
-        const fieldIndex = parts.findIndex((part) =>
-          /(?:학회|학보|기관|협회|연구소|연구원|대학교|학술지|재단|저널|진흥원|journal)/i.test(part),
-        );
-        const authorParts = fieldIndex > 0 ? parts.slice(0, fieldIndex) : [parts[0]];
+        const fieldIndex = parts.findIndex((part) => KCI_INSTITUTION.test(part));
+        const authorParts = fieldIndex > 0 ? parts.slice(0, fieldIndex) : fieldIndex === 0 ? [] : [parts[0]];
         out.authors = splitAuthors(authorParts.join(';'));
         // 발행기관/학술지명은 위치로 구분한다 (기관명 다음이 학술지명).
         if (fieldIndex >= 0) {
@@ -97,11 +96,13 @@ export function parseResultText(text: unknown, source?: string, pageUrl?: string
       }
     }
   } else if (joined.length <= 50) {
-    // RISS 단일 행은 제목 앞의 자료 유형과 제목을 저자·발행기관으로 오인하지 않는다.
+    // RISS·KCI 단일 행은 제목 앞의 자료 유형과 제목을 저자·발행기관으로 오인하지 않는다.
     const shortText =
-      source === PAPER_SOURCES.RISS && title ? lines.slice(lines.indexOf(title) + 1).join(' | ') : joined;
+      (source === PAPER_SOURCES.RISS || source === PAPER_SOURCES.KCI) && title
+        ? lines.slice(lines.indexOf(title) + 1).join(' | ')
+        : joined;
     parts = shortText.split('|').map(cleanValue).filter(Boolean);
-    if (parts.length) {
+    if (parts.length && !(source === PAPER_SOURCES.KCI && KCI_INSTITUTION.test(parts[0] ?? ''))) {
       out.authors = splitAuthors(parts[0]);
     }
   }

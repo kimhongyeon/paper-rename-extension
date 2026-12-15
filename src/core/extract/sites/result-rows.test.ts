@@ -26,6 +26,32 @@ it('빈 결과와 구글 스칼라 행이 없을 때 임의의 제목을 만들�
   assert.equal(parseScholarResultRow(htmlDoc('<main></main>').body).titleMain, '');
 });
 
+it('구글 학술검색 결과에서 없는 저자와 발행연도를 만들어 내지 않는다', () => {
+  const doc = htmlDoc('<div class="gs_r"><h3 class="gs_rt">유적 조사 연구</h3></div>');
+  const result = parseScholarResultRow(doc.querySelector('.gs_r'));
+  assert.equal(result.titleMain, '유적 조사 연구');
+  assert.deepEqual(result.authors, []);
+  assert.equal(result.year, '');
+});
+
+it('KCI 결과에서 학술지 다음 분야를 추가 학술지로 오인하지 않는다', () => {
+  const result = parseResultText('유적의 공간 분포 연구\n홍길동\n한국고고학회\n고고학보\n지역학', 'KCI');
+  assert.equal(result.publisher, '한국고고학회');
+  assert.equal(result.journalName, '고고학보');
+  assert.deepEqual(result.authors, ['홍길동']);
+});
+
+it('KCI 검색 결과에 저자가 없으면 발행기관을 저자로 쓰지 않는다', () => {
+  for (const row of [
+    '유적의 공간 분포 연구\n한국고고학회\n고고학보',
+    '유적의 공간 분포 연구\n한국고고학회 | 고고학보 | 2024',
+  ]) {
+    const result = parseResultText(row, 'KCI');
+    assert.deepEqual(result.authors, []);
+    assert.equal(result.publisher, '한국고고학회');
+  }
+});
+
 it('RISS 결과에서 출판기관과 연도를 모르면 다른 정보를 만들어내지 않는다', () => {
   const result = parseResultText('학위논문 1\n백제 유적의 조사와 연구\n원문보기', 'RISS');
   assert.equal(result.titleMain, '백제 유적의 조사와 연구');

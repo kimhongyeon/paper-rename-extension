@@ -129,6 +129,10 @@ export function parseResultText(text: unknown, source?: string, pageUrl?: string
     const shouldReplaceAuthors =
       !out.authors.length ||
       /(?:RISS|\uac80\uc0c9|\ud559\uc704\ub17c\ubb38|\uad6d\ub0b4\ud559\uc220\ub17c\ubb38)/i.test(suspiciousAuthors);
+    // 학교로 시작하는 연도 행만 저자 후보로 읽은 경우에는 발행기관을 저자로 중복하지 않는다.
+    if (institutionIndex === 0 && out.authors.join(';') === splitAuthors(metadataLine).join(';')) {
+      out.authors = [];
+    }
     if (shouldReplaceAuthors && institutionIndex > 0) {
       out.authors = splitAuthors(tokens.slice(0, institutionIndex).join(';'));
     }

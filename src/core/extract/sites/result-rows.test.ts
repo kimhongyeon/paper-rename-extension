@@ -60,6 +60,25 @@ it('KCI 목록에 기관을 식별할 수 없으면 첫 항목만 저자로 쓰�
   assert.equal(result.publisher, '');
 });
 
+it('KCI 목록에 학술지명이 없으면 권호와 날짜를 학술지명으로 쓰지 않는다', () => {
+  const result = parseResultText('백제 유적의 공간 연구\n홍길동 | 한국고고학회 | (12) | pp.10-20 | 2024', 'KCI');
+  assert.deepEqual(result.authors, ['홍길동']);
+  assert.equal(result.publisher, '한국고고학회');
+  assert.equal(result.journalName, '');
+  assert.equal(result.year, '2024');
+  assert.equal(result.pageFirst, '10');
+});
+
+it('RISS 줄바꿈 목록에 저자가 없으면 학교 이름을 저자로 쓰지 않는다', () => {
+  const result = parseResultText('학위논문\n백제 유적의 공간 연구\n서울대학교 2024', 'RISS');
+  assert.deepEqual(result.authors, []);
+  assert.equal(result.publisher, '서울대학교');
+  assert.equal(result.year, '2024');
+  const withAuthor = parseResultText('학위논문\n백제 유적의 공간 연구\n홍길동\n서울대학교 2024', 'RISS');
+  assert.deepEqual(withAuthor.authors, ['홍길동']);
+  assert.equal(withAuthor.publisher, '서울대학교');
+});
+
 it('KCI 줄바꿈 목록에서 숫자 권호와 쪽, 연도를 각각 읽는다', () => {
   const result = parseResultText(
     '백제 유적의 공간 연구\n홍길동\n한국고고학회\n한국고고학보\n12(3)\npp.10-20\n2024',

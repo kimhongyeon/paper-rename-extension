@@ -685,6 +685,19 @@ describe('AI로 서지 추정(5.4)', () => {
     expect(api.estimateBib).toHaveBeenCalledWith(TAB, 'builtin');
   });
 
+  it('잠금 해제 양식의 암호 입력을 찾지 못하면 빈 암호를 보내지 않는다', async () => {
+    const api = fakeApi({ llmStatus: async () => ({ available: true, externalLocked: true, preferExternal: true }) });
+    renderPaper(api);
+    await userEvent.click(await screen.findByRole('button', { name: 'AI로 서지 추정' }));
+    const input = (await screen.findByLabelText('잠금 암호')) as HTMLInputElement;
+    const form = input.form!;
+    input.removeAttribute('name');
+    fireEvent.submit(form);
+    expect(api.unlockVault).not.toHaveBeenCalled();
+    expect(api.estimateBib).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: '잠금 풀고 외부 AI 사용' })).not.toHaveProperty('disabled', true);
+  });
+
   it('암호 확인 중 Enter를 다시 보내도 잠금 해제 요청은 한 번만 한다', async () => {
     const pending = Promise.withResolvers<boolean>();
     const api = fakeApi({

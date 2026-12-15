@@ -103,15 +103,18 @@ export function createVaultBackground(api: VaultBackgroundApi, options: { iterat
   });
 
   async function scheduleAutoLock(): Promise<void> {
-    if (!api.alarms) return;
     const delayInMinutes = await vault.remainingLockMinutes(await autoLockMinutes());
-    if (delayInMinutes !== null) api.alarms.create(AUTO_LOCK_ALARM, { delayInMinutes });
+    if (!api.alarms) {
+      if (delayInMinutes !== null) throw new Error('Auto-lock alarm unavailable');
+      return;
+    }
+    if (delayInMinutes !== null) await Promise.resolve(api.alarms.create(AUTO_LOCK_ALARM, { delayInMinutes }));
     else await Promise.resolve(api.alarms.clear(AUTO_LOCK_ALARM)).catch(() => undefined);
   }
 
   // 알람이 울리면: 정한 시간 동안 쓰지 않았으면 status가 잠근다. 그새 썼으면(5.9 제공자) 남은 시간으로 다시 건다.
   api.alarms?.onAlarm.addListener((alarm) => {
-    if (alarm.name === AUTO_LOCK_ALARM) void scheduleAutoLock().catch(() => undefined);
+    if (alarm.name === AUTO_LOCK_ALARM) void scheduleAutoLock().catch(() => vault.lock().catch(() => undefined));
   });
 
   async function handle(message: Record<string, unknown>): Promise<unknown> {
@@ -184,7 +187,14 @@ export function createVaultBackground(api: VaultBackgroundApi, options: { iterat
       if (!type.startsWith('llm-vault-')) return null;
       handle(message)
         .then(async (response) => {
-          await scheduleAutoLock().catch(() => undefined);
+          try {
+            await scheduleAutoLock();
+          } catch {
+            // 자동 잠금을 보장할 수 없다면 복호화된 키를 세션에 남기지 않는다.
+            await vault.lock().catch(() => undefined);
+            sendResponse({ ok: false, reason: 'error' });
+            return;
+          }
           // 이유 코드·상태만 보낸다. 예외 문구는 화면으로 가지 않는다(11.7)
           sendResponse(response ?? { ok: false, reason: 'unknown' });
         })

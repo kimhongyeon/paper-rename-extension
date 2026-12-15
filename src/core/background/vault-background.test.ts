@@ -113,10 +113,50 @@ it('잠금 알람을 지우지 못해도 보관소는 잠기고 오류 상세는
   expect(alarms.clear).toHaveBeenCalledWith(AUTO_LOCK_ALARM);
 });
 
+it.each(['throw', 'reject'])(
+  '자동 잠금 알람이 %s로 실패하면 보관소를 잠그고 다시 열 때 알람을 건다',
+  async (failure) => {
+    const { send, alarms, background } = setup();
+    expect(await send({ type: LLM_MESSAGES.VAULT_SETUP, password: 'Correct-Horse-9-Battery' })).toEqual({ ok: true });
+    alarms.create.mockImplementationOnce(() => {
+      if (failure === 'throw') throw new Error('private alarm error');
+      return Promise.reject(new Error('private alarm error'));
+    });
+    expect(await send({ type: LLM_MESSAGES.VAULT_STATUS })).toEqual({ ok: false, reason: 'error' });
+    expect((await background.vault.status()).unlocked).toBe(false);
+    alarms.create.mockClear();
+    expect(await send({ type: LLM_MESSAGES.VAULT_UNLOCK, password: 'Correct-Horse-9-Battery' })).toEqual({ ok: true });
+    expect(alarms.create).toHaveBeenCalledWith(
+      AUTO_LOCK_ALARM,
+      expect.objectContaining({ delayInMinutes: expect.any(Number) }),
+    );
+  },
+);
+
+it('잠금 알람의 상태 조회가 실패하면 잠그고 다시 열 때 알람을 건다', async () => {
+  const { send, local, alarms, fire, background } = setup();
+  expect(await send({ type: LLM_MESSAGES.VAULT_SETUP, password: 'Correct-Horse-9-Battery' })).toEqual({ ok: true });
+  local.get.mockRejectedValueOnce(new Error('private storage error'));
+  alarms.create.mockClear();
+  fire(AUTO_LOCK_ALARM);
+  await vi.waitFor(async () => expect((await background.vault.status()).unlocked).toBe(false));
+  expect(await send({ type: LLM_MESSAGES.VAULT_UNLOCK, password: 'Correct-Horse-9-Battery' })).toEqual({ ok: true });
+  await vi.waitFor(() => expect(alarms.create).toHaveBeenCalledOnce());
+});
+
 it('알람을 지원하지 않는 환경에서도 보관소 설정 응답은 정상 반환한다', async () => {
   const background = createVaultBackground({ storage: { local: memory(), session: memory() } }, { iterations: 1000 });
   const result = await new Promise<unknown>((resolve) => {
     expect(background.onMessage({ type: LLM_MESSAGES.VAULT_SET_AUTO_LOCK, minutes: 10 }, resolve)).toBe(true);
   });
   expect(result).toEqual({ ok: true });
+});
+
+it('자동 잠금을 켠 보관소는 알람을 지원하지 않으면 열린 채로 두지 않는다', async () => {
+  const background = createVaultBackground({ storage: { local: memory(), session: memory() } }, { iterations: 1000 });
+  const response = await new Promise<unknown>((resolve) => {
+    background.onMessage({ type: LLM_MESSAGES.VAULT_SETUP, password: 'Correct-Horse-9-Battery' }, resolve);
+  });
+  expect(response).toEqual({ ok: false, reason: 'error' });
+  expect(await background.vault.status()).toMatchObject({ exists: true, unlocked: false });
 });

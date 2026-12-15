@@ -328,6 +328,27 @@ describe('논문 백그라운드 메시지', () => {
     expect(decide).toHaveBeenNthCalledWith(2, undefined);
   });
 
+  it('사이트별로 자동 변경을 끄면 해당 사이트만 원래 파일명을 유지한다', () => {
+    vi.stubGlobal('chrome', {});
+    const siteDisabled = vi.fn((url: unknown) => String(url).includes('www.riss.kr'));
+    const background = createPaperBackground({ siteDisabled });
+    const remember = (pageUrl: string, tabId: number, title: string) =>
+      background.rememberContext(
+        { pageUrl, capturedAt: Date.now(), metadata: { titleMain: title, authors: ['저자'] } },
+        { tab: { id: tabId } },
+      );
+    remember('https://www.riss.kr/detail/1', 7, '꺼진 사이트 논문');
+    remember('https://www.kci.go.kr/detail/2', 8, '켜진 사이트 논문');
+    const decide = vi.fn();
+    background.decidePaperFilename({ url: 'https://www.riss.kr/paper.pdf', tabId: 7 }, decide);
+    expect(decide).toHaveBeenLastCalledWith(undefined);
+    background.decidePaperFilename({ url: 'https://www.kci.go.kr/paper.pdf', tabId: 8 }, decide);
+    expect(decide).toHaveBeenLastCalledWith(
+      expect.objectContaining({ filename: expect.stringContaining('켜진 사이트 논문') }),
+    );
+    expect(siteDisabled).toHaveBeenCalledTimes(2);
+  });
+
   it('설정 저장소가 응답하지 않아도 다운로드는 시간 제한 후 진행한다', () => {
     vi.useFakeTimers();
     let finish: ((items: Record<string, unknown>) => void) | undefined;
@@ -516,4 +537,26 @@ it('진단 기록은 저장소에 유지되고 지우기 요청으로 삭제된�
   expect(reply).toHaveBeenLastCalledWith({ success: true, enabled: true });
   restarted.onMessage({ type: PAPER_MESSAGES.GET_DOWNLOAD_DIAGNOSTICS }, null, reply);
   expect(reply).toHaveBeenLastCalledWith({ success: true, enabled: true, diagnostics: [] });
+});
+
+it('진단 설정이 다른 화면에서 꺼지면 메모리 기록을 지우고 관련 없는 설정 변경은 무시한다', () => {
+  let changed!: (changes: Record<string, { newValue?: unknown }>, area: string) => void;
+  const get = vi.fn((_keys: unknown, callback: (items: Record<string, unknown>) => void) => callback({}));
+  const event = { addListener: vi.fn() };
+  vi.stubGlobal('chrome', {
+    runtime: { onInstalled: event, onStartup: event },
+    storage: { sync: { get }, onChanged: { addListener: (fn: typeof changed) => (changed = fn) } },
+  });
+  const background = createPaperBackground();
+  background.registerListeners();
+  const initialReads = get.mock.calls.length;
+  background._state.setDiagnosticsEnabled(true);
+  background.recordDownloadDiagnostic({ status: 'skipped', downloadItem: { filename: 'paper.pdf' } });
+  expect(background._state.recentDiagnostics).toHaveLength(1);
+  changed({ paperRenameDiagnosticsEnabled: { newValue: false } }, 'local');
+  expect(background._state.recentDiagnostics).toEqual([]);
+  changed({ unrelated: { newValue: 1 } }, 'sync');
+  expect(get).toHaveBeenCalledTimes(initialReads);
+  changed({ settings: { newValue: {} } }, 'sync');
+  expect(get.mock.calls.length).toBeGreaterThan(initialReads);
 });

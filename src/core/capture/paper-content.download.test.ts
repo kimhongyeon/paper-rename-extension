@@ -50,4 +50,14 @@ it('다운로드 조작은 논문 맥락을 보내고 중복 이벤트는 합치
   vi.advanceTimersByTime(301);
   link.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
   expect(contexts()).toHaveLength(3);
+  const ordinaryLink = document.createElement('a');
+  ordinaryLink.href = 'https://www.kci.go.kr/article/2';
+  ordinaryLink.textContent = '다른 논문 보기';
+  document.body.append(ordinaryLink);
+  ordinaryLink.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+  expect(contexts()).toHaveLength(3);
+  vi.advanceTimersByTime(301);
+  link.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true }));
+  expect(contexts()).toHaveLength(4);
+  expect(contexts()[3]?.context?.downloadUrl).toBe('https://www.kci.go.kr/b.pdf');
 });

@@ -54,4 +54,17 @@ it('꺼진 논문 수집을 켜면 학습 규칙을 다시 읽고 현재 서지�
   changed!({ settings: { newValue: {} } }, 'sync');
   expect(messages.some((message) => message.type === 'paper-rename-get-user-adapter')).toBe(true);
   expect(messages.some((message) => message.context?.metadata?.titleMain === '백제 고고학 연구')).toBe(true);
+  const link = document.createElement('a');
+  link.href = 'https://www.kci.go.kr/paper.pdf';
+  link.textContent = 'PDF 다운로드';
+  document.body.append(link);
+  messages.length = 0;
+  link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+  expect(messages.some((message) => message.type === 'paper-rename-download-context')).toBe(true);
+  enabled = false;
+  changed!({ settings: { newValue: {} } }, 'sync');
+  messages.length = 0;
+  vi.advanceTimersByTime(301);
+  link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+  expect(messages.some((message) => message.type === 'paper-rename-download-context')).toBe(false);
 });

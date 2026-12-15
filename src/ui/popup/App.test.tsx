@@ -316,6 +316,21 @@ describe('보고서 화면', () => {
     await userEvent.click(screen.getByRole('switch', { name: '보고서 파일명 자동 변경' }));
     expect(onSettingsChange).toHaveBeenLastCalledWith({ ...DEFAULT_SETTINGS, enabled: { paper: true, report: false } });
   });
+
+  it('보고서 인용문 복사 결과를 알리고 실패도 표시한다', async () => {
+    const api = fakeApi({
+      reportInfo: vi.fn(async () => REPORT),
+      copyText: vi.fn().mockResolvedValueOnce(true).mockResolvedValueOnce(false),
+    });
+    renderReport(api);
+    await screen.findByText('경주 월성 발굴조사 보고서');
+    const button = within(screen.getByLabelText('인용문').parentElement as HTMLElement).getByRole('button');
+    await userEvent.click(button);
+    expect(api.copyText).toHaveBeenCalledWith('국립문화유산연구원, 2024, 『경주 월성 발굴조사 보고서』');
+    expect(await screen.findByText('인용문 복사함')).toBeTruthy();
+    await userEvent.click(button);
+    expect(await screen.findByText('복사하지 못했습니다')).toBeTruthy();
+  });
 });
 
 describe('팝업 전체', () => {

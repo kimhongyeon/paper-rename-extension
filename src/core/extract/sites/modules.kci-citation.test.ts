@@ -45,6 +45,11 @@ it('KCI 저자의 슬래시 뒤가 비어 있어도 저자를 읽는다', () => 
   expect(parseKciDom(document).authors).toEqual(['홍길동']);
 });
 
+it('KCI 저자 영역이 비어 있으면 저자를 만들어내지 않는다', () => {
+  const document = new DOMParser().parseFromString('<div class="author"><a></a></div>', 'text/html');
+  expect(parseKciDom(document)).not.toHaveProperty('authors');
+});
+
 it('dCollection 권호에 학술지나 연도가 없으면 해당 값을 만들지 않는다', () => {
   const parsed = parseDcollectionVolumeLine('Vol. 12, No. 3, 12-18');
   expect(parsed).toMatchObject({ volume: '12', issue: '3', pageFirst: '12', pageLast: '18' });

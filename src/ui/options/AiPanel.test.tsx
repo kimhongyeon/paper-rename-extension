@@ -614,7 +614,11 @@ describe('사용 한도(6.6b)', () => {
         hour: { calls: 3, input: 1200, output: 300, cache: 0 },
         day: { calls: 7, input: 5000, output: 900, cache: 40 },
       },
-      byProvider: { openai: { hour: { ...ZERO }, day: { calls: 7, input: 5000, output: 900, cache: 40 } } },
+      byProvider: {
+        openai: { hour: { ...ZERO }, day: { calls: 7, input: 5000, output: 900, cache: 40 } },
+        'old-provider': { hour: { ...ZERO }, day: { calls: 1, input: 20, output: 10, cache: 0 } },
+        toString: { hour: { ...ZERO }, day: { calls: 1, input: 30, output: 10, cache: 0 } },
+      },
     };
     const { api } = fakeApi({}, { usageStatus: vi.fn(async () => usage) });
     render(<AiPanel api={api} />);
@@ -625,6 +629,8 @@ describe('사용 한도(6.6b)', () => {
     expect(calls.textContent).toContain('3 사용');
     expect(calls.textContent).toContain('7 사용');
     expect(box.textContent).toContain('OpenAI: 호출 7, 입력 5,000, 출력 900, 캐시 40');
+    expect(box.textContent).toContain('old-provider: 호출 1, 입력 20, 출력 10, 캐시 0');
+    expect(box.textContent).toContain('toString: 호출 1, 입력 30, 출력 10, 캐시 0');
     expect(box.querySelector('[data-notice="usage-tokens"]')?.textContent).toContain('각 제공자의 사용량 화면');
     expect(box.querySelector('[data-notice="usage-local"]')?.textContent).toContain('이 기기에만');
     expect(box.querySelector('[data-usage-block]')).toBeNull();

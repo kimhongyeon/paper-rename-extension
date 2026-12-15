@@ -66,7 +66,7 @@ export function aiReasonMessage(reason: string): string {
 
 /** 사용 기록의 제공자 이름(모르는 값은 그대로) */
 const providerLabel = (provider: string): string =>
-  provider in PROVIDER_KEYS ? t(PROVIDER_KEYS[provider as VaultProvider]) : provider;
+  Object.hasOwn(PROVIDER_KEYS, provider) ? t(PROVIDER_KEYS[provider as VaultProvider]) : provider;
 
 const AUTO_LOCK_CHOICES = [0, 5, 15, 30, 60, 240];
 const inputClass =

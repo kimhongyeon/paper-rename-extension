@@ -247,6 +247,30 @@ describe('autoFixDownload', () => {
     expect(resolve).not.toHaveBeenCalled();
   });
 
+  it('폴더 조회나 권한 확인이 실패하면 분석을 시작하지 않는다', async () => {
+    const failedLoad = setup();
+    failedLoad.deps.loadFolder = async () => {
+      throw new Error('storage');
+    };
+    expect(await autoFixDownload(download(), failedLoad.deps)).toMatchObject({ reason: 'off' });
+    expect(failedLoad.resolve).not.toHaveBeenCalled();
+    const failedPermission = setup();
+    failedPermission.fake.root.queryPermission = async () => {
+      throw new Error('permission');
+    };
+    expect(await autoFixDownload(download(), failedPermission.deps)).toMatchObject({ reason: 'permission' });
+    expect(failedPermission.resolve).not.toHaveBeenCalled();
+  });
+
+  it('오래된 작업 기록 정리에 실패해도 완료한 파일 이름 변경은 유지한다', async () => {
+    const { fake, deps, journal } = setup();
+    fake.put('download.pdf', 'PDFBYTES');
+    vi.spyOn(journal, 'trimRuns').mockRejectedValueOnce(new Error('storage'));
+    expect(await autoFixDownload(download(), deps)).toMatchObject({ status: 'renamed', to: 'A Study of Shells.pdf' });
+    expect(fake.read('A Study of Shells.pdf')).toBe('PDFBYTES');
+    expect((await journal.records())[0]?.entry).toMatchObject({ state: 'done', to: 'A Study of Shells.pdf' });
+  });
+
   it('맡은 뒤 꺼졌으면(또는 저장 폴더가 바뀌었으면) 하지 않는다', async () => {
     const { fake, deps } = setup({ readiness: 'disabled' });
     fake.put('download.pdf', 'PDFBYTES');

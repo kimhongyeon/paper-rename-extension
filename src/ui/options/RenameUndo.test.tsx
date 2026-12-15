@@ -55,3 +55,91 @@ it('다른 폴더 기록을 지우지 못하면 오류를 알리고 다시 시�
   expect(await screen.findByText('되돌리기를 마치지 못했습니다.')).toBeTruthy();
   expect(screen.getByRole('button', { name: '그 기록 지우기' })).toBeTruthy();
 });
+
+it('원래 이름이 이미 있으면 번호를 붙여 복원하고 화면에 알린다', async () => {
+  const fake = createFakeFs();
+  fake.put('a.pdf', '기존');
+  fake.put('b.pdf', '복원');
+  const folder = { handle: fake.root, name: '논문', pickedAt: 42 };
+  const entry = { runId: 'r1', pickedAt: 42, dir: [], from: 'a.pdf', to: 'b.pdf', state: 'done' as const, at: 1 };
+  const journal = {
+    records: vi.fn().mockResolvedValue([{ id: 1, entry }]),
+    drop: vi.fn().mockResolvedValue(undefined),
+  };
+  render(
+    <RenameUndo
+      folder={folder}
+      journal={journal}
+      limits={async () => ({ maxChars: 180, maxBytes: 235 })}
+      disabled={false}
+      version={0}
+      onBusy={vi.fn()}
+      onUndone={vi.fn()}
+    />,
+  );
+  await userEvent.click(await screen.findByRole('button', { name: '이 실행 되돌리기' }));
+  expect(await screen.findByText(/원래 이름에 다른 파일이 있어 번호를 붙임/)).toBeTruthy();
+  expect(fake.read('a.pdf')).toBe('기존');
+  expect(fake.read('a (2).pdf')).toBe('복원');
+});
+
+it('되돌릴 파일이 사용 중이면 실패 사유를 표시하고 기록을 유지한다', async () => {
+  const fake = createFakeFs({
+    moveError: () => Object.assign(new Error('busy'), { name: 'NoModificationAllowedError' }),
+  });
+  fake.put('b.pdf', '원본');
+  const folder = { handle: fake.root, name: '논문', pickedAt: 42 };
+  const entry = { runId: 'r1', pickedAt: 42, dir: [], from: 'a.pdf', to: 'b.pdf', state: 'done' as const, at: 1 };
+  const journal = { records: vi.fn().mockResolvedValue([{ id: 1, entry }]), drop: vi.fn() };
+  render(
+    <RenameUndo
+      folder={folder}
+      journal={journal}
+      limits={async () => ({ maxChars: 180, maxBytes: 235 })}
+      disabled={false}
+      version={0}
+      onBusy={vi.fn()}
+      onUndone={vi.fn()}
+    />,
+  );
+  await userEvent.click(await screen.findByRole('button', { name: '이 실행 되돌리기' }));
+  expect(await screen.findByText(/돌리지 못함:.*기록은 남김/)).toBeTruthy();
+  expect(journal.drop).not.toHaveBeenCalled();
+  expect(fake.read('b.pdf')).toBe('원본');
+});
+
+it('빈 폴더 생성 기록을 되돌리면 폴더 경로를 표시한다', async () => {
+  const fake = createFakeFs();
+  fake.put('2024/temp.pdf');
+  await fake.root.getDirectoryHandle('2024').then((dir) => dir.removeEntry('temp.pdf'));
+  const folder = { handle: fake.root, name: '논문', pickedAt: 42 };
+  const entry = {
+    runId: 'r1',
+    pickedAt: 42,
+    dir: [],
+    from: '2024',
+    to: '2024',
+    op: 'mkdir' as const,
+    state: 'done' as const,
+    at: 1,
+  };
+  const journal = {
+    records: vi.fn().mockResolvedValue([{ id: 1, entry }]),
+    drop: vi.fn().mockResolvedValue(undefined),
+  };
+  render(
+    <RenameUndo
+      folder={folder}
+      journal={journal}
+      limits={async () => ({ maxChars: 180, maxBytes: 235 })}
+      disabled={false}
+      version={0}
+      onBusy={vi.fn()}
+      onUndone={vi.fn()}
+    />,
+  );
+  await userEvent.click(await screen.findByRole('button', { name: '이 실행 되돌리기' }));
+  await screen.findByText(/빈 폴더를 지움/);
+  expect(document.querySelector('[data-undo-line="folder-removed"]')?.textContent).toContain('2024/');
+  expect(fake.list()).not.toContain('2024');
+});

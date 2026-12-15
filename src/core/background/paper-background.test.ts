@@ -3,6 +3,7 @@ import { createPaperBackground } from './paper-background';
 import { PAPER_MESSAGES } from '../messaging/messages';
 import { DEFAULT_SETTINGS } from '../config/settings';
 import * as crossref from '../extract/standard/crossref';
+import * as filename from '../format/filename';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -935,6 +936,36 @@ describe('논문 백그라운드 메시지', () => {
     );
     expect(siteDisabled).toHaveBeenCalledTimes(2);
   });
+
+  it.each(['empty', 'error'] as const)(
+    '논문 파일명 생성 결과가 %s일 때 원래 다운로드 이름을 유지한다',
+    (failure) => {
+      vi.stubGlobal('chrome', { runtime: {} });
+      const render = vi.spyOn(filename, 'renderPaperFilename');
+      if (failure === 'empty') render.mockReturnValue('');
+      else
+        render.mockImplementation(() => {
+          throw new Error('invalid template');
+        });
+      try {
+        const background = createPaperBackground();
+        background.rememberContext(
+          {
+            pageUrl: 'https://www.riss.kr/search/detail/DetailView.do?control_no=A1',
+            capturedAt: Date.now(),
+            metadata: { titleMain: '논문 제목', authors: ['저자'] },
+          },
+          { tab: { id: 7 } },
+        );
+        const decide = vi.fn();
+        background.decidePaperFilename({ url: 'https://www.riss.kr/paper.pdf', tabId: 7 }, decide);
+        expect(render).toHaveBeenCalledOnce();
+        expect(decide).toHaveBeenCalledExactlyOnceWith(undefined);
+      } finally {
+        render.mockRestore();
+      }
+    },
+  );
 
   it('사이트 설정 확인이 실패하면 다운로드를 막거나 임의의 이름을 제안하지 않는다', () => {
     vi.stubGlobal('chrome', {});

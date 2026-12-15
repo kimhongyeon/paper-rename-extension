@@ -143,6 +143,29 @@ describe('보고서 다운로드 이름 결정', () => {
     expect(decide).toHaveBeenLastCalledWith(undefined);
   });
 
+  it('다운로드 주소가 없어도 같은 원본 파일의 최신 정보를 반영하고 다른 첨부는 보존한다', () => {
+    vi.stubGlobal('chrome', { runtime: { id: 'our-extension' } });
+    const background = createReportBackground();
+    background._state.reset();
+    const sender = { tab: { id: 3 }, frameId: 0 };
+    const context = {
+      source: 'heritage',
+      pageUrl: 'https://www.khs.go.kr/report/1',
+      originalFilename: 'one.pdf',
+      reportTitle: '이전 보고서',
+    };
+    const send = (value: typeof context) =>
+      background.onMessage({ type: REPORT_MESSAGES.DOWNLOAD_CONTEXT, context: value }, sender, vi.fn());
+    send(context);
+    send({ ...context, reportTitle: '최신 보고서' });
+    send({ ...context, originalFilename: 'two.pdf', reportTitle: '다른 첨부' });
+    expect(background._state.pendingContexts).toHaveLength(2);
+    expect(background._state.pendingContexts.map((entry) => entry.context.reportTitle)).toEqual([
+      '최신 보고서',
+      '다른 첨부',
+    ]);
+  });
+
   it('사이트 설정 조회가 예외를 던져도 원래 다운로드 이름을 유지하고 한 번만 응답한다', () => {
     vi.stubGlobal('chrome', { runtime: { id: 'our-extension' } });
     const warning = vi.spyOn(console, 'warn').mockImplementation(() => {});

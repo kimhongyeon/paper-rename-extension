@@ -267,6 +267,19 @@ describe('폴더 정리: 이름 바꾸기(6.5)', () => {
     expect(fake.list()).toEqual(['a.pdf']);
   });
 
+  it('사용 중인 파일은 실패 사유를 표시하고 원본을 보존한다', async () => {
+    const { fake } = setup({
+      files: ['busy.pdf'],
+      decide: () => resolved('새 이름'),
+      hooks: { moveError: () => Object.assign(new Error('busy'), { name: 'NoModificationAllowedError' }) },
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'PDF 찾고 분석하기' }));
+    await userEvent.click(await screen.findByRole('button', { name: '고른 1개 바꾸기' }));
+    expect(await within(row('busy.pdf')).findByText('다른 프로그램이 쓰는 중(원본 그대로)')).toBeTruthy();
+    expect(fake.read('busy.pdf')).toBe('busy.pdf');
+    expect(fake.read('새 이름.pdf')).toBeNull();
+  });
+
   it('실행 기록을 쓰는 동안 진행 상황을 보이고 중복 실행을 막는다', async () => {
     const { fake, journal } = setup({ files: ['a.pdf'], decide: () => resolved('New') });
     const gate = Promise.withResolvers<void>();

@@ -68,6 +68,20 @@ describe('논문 내보내기', () => {
     expect(saveEdits).toHaveBeenNthCalledWith(2, expect.anything(), { titleMain: '마지막 제목' });
     expect((title as HTMLInputElement).value).toBe('마지막 제목');
   });
+
+  it('앞선 저장이 실패해도 마지막 수정은 계속 저장한다', async () => {
+    const pending = Promise.withResolvers<boolean>();
+    const saveEdits = vi.fn().mockReturnValueOnce(pending.promise).mockResolvedValue(true);
+    renderPaper(fakeApi({ saveEdits }));
+    const title = await screen.findByLabelText('제목');
+    fireEvent.change(title, { target: { value: '첫 제목' } });
+    fireEvent.change(title, { target: { value: '최종 제목' } });
+    await act(async () => pending.resolve(false));
+    expect(await screen.findByText('고친 값을 저장하지 못했습니다')).toBeTruthy();
+    await waitFor(() => expect(saveEdits).toHaveBeenCalledTimes(2));
+    expect(saveEdits).toHaveBeenLastCalledWith(expect.anything(), { titleMain: '최종 제목' });
+    expect((title as HTMLInputElement).value).toBe('최종 제목');
+  });
   it('RIS와 BibTeX를 복사하고 파일 저장 실패를 알린다', async () => {
     const api = fakeApi({ copyText: vi.fn(async () => false), saveTextFile: vi.fn(async () => false) });
     renderPaper(api);

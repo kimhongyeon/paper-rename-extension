@@ -25,6 +25,15 @@ function fakeApi(entries: LearnedEntry[] = [ENTRY]) {
 }
 
 describe('사이트별 추출 규칙(5.5)', () => {
+  it('첫 조회 전에 화면을 닫으면 저장된 규칙을 읽지 않는다', async () => {
+    const api = fakeApi();
+    const view = render(<SiteList api={api} sites={[]} renderAllowed={() => null} renderBuiltin={() => null} />);
+    view.unmount();
+    await act(async () => {});
+    expect(api.list).not.toHaveBeenCalled();
+    expect(api.save).not.toHaveBeenCalled();
+  });
+
   it('규칙 목록을 읽지 못하면 빈 목록으로 보이지 않고 다시 읽을 수 있다', async () => {
     const api = fakeApi();
     api.list.mockRejectedValueOnce(new Error('storage unavailable'));

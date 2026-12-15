@@ -8,7 +8,7 @@ import { DEFAULT_LLM_CONFIG } from '../../core/llm/llm-config';
 import type { UsageStatus } from '../../core/llm/usage/ledger';
 import { DEFAULT_USAGE_SETTINGS } from '../../core/llm/usage/limits';
 import { COMPATIBLE_PLACEHOLDER, type VaultStatus } from '../../core/vault/vault';
-import type { AiApi, AiState } from './ai-api';
+import type { AiApi, AiResult, AiState } from './ai-api';
 import { AiPanel } from './AiPanel';
 import { UsageLimitsSection } from './UsageLimitsSection';
 import { formatTime } from '../llm/usage';
@@ -92,6 +92,20 @@ async function chooseOpenai() {
 }
 
 describe('AI 탭(5.10)', () => {
+  it('잠금 응답에 실패 사유가 없어도 일반 오류를 알리고 키를 보존한다', async () => {
+    const origin = 'https://api.openai.com';
+    const { api } = fakeApi(
+      { exists: true, unlocked: true, items: { openai: { origin, last4: '1234' } } },
+      { lock: vi.fn(async () => ({ ok: false }) as AiResult) },
+    );
+    render(<AiPanel api={api} />);
+    await userEvent.click(await screen.findByRole('button', { name: '지금 잠그기' }));
+    expect(await screen.findByText(t('llm.reason.error'))).toBeTruthy();
+    expect(api.lock).toHaveBeenCalledOnce();
+    expect(api.removeKey).not.toHaveBeenCalled();
+    expect(api.reset).not.toHaveBeenCalled();
+  });
+
   it('설정을 읽는 동안 화면을 닫으면 늦은 결과로 키나 권한을 변경하지 않는다', async () => {
     const pending = Promise.withResolvers<AiState | null>();
     const { api } = fakeApi({}, { state: vi.fn(() => pending.promise) });

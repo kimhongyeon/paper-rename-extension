@@ -96,6 +96,17 @@ describe('createChromeBuiltinProvider: status', () => {
     const seeing = fakeLanguageModel({ imageAvailability: 'available' });
     expect((await createChromeBuiltinProvider(() => seeing.api).status()).capabilities.vision).toBe(true);
   });
+
+  it('모델이 유효하지 않은 창 크기를 보고하면 기본 한도를 쓰고 다음 확인에서 다시 읽는다', async () => {
+    const options: FakeOptions = { contextWindow: 0 };
+    const { api, log } = fakeLanguageModel(options);
+    const provider = createChromeBuiltinProvider(() => api);
+    expect((await provider.status()).capabilities.maxInputTokens).toBe(DEFAULT_CONTEXT_WINDOW);
+    options.contextWindow = 8192;
+    expect((await provider.status()).capabilities.maxInputTokens).toBe(8192);
+    expect(log.created).toHaveLength(2);
+    expect(log.destroyed).toBe(2);
+  });
 });
 
 describe('createChromeBuiltinProvider: generate', () => {

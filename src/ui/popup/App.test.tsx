@@ -281,16 +281,10 @@ describe('보고서 화면', () => {
     url: 'https://portal.nrich.go.kr/kor/originalUsrView.do?id=1',
   };
 
-  function renderReport(api: PopupApi) {
+  function renderReport(api: PopupApi, settings: Settings = DEFAULT_SETTINGS) {
     const onSettingsChange = vi.fn();
     render(
-      <ReportPanel
-        api={api}
-        tab={TAB}
-        settings={DEFAULT_SETTINGS}
-        onSettingsChange={onSettingsChange}
-        userPresets={[]}
-      />,
+      <ReportPanel api={api} tab={TAB} settings={settings} onSettingsChange={onSettingsChange} userPresets={[]} />,
     );
     return { onSettingsChange };
   }
@@ -315,6 +309,14 @@ describe('보고서 화면', () => {
     const { onSettingsChange } = renderReport(fakeApi());
     await userEvent.click(screen.getByRole('switch', { name: '보고서 파일명 자동 변경' }));
     expect(onSettingsChange).toHaveBeenLastCalledWith({ ...DEFAULT_SETTINGS, enabled: { paper: true, report: false } });
+  });
+
+  it('보고서 자동 변경이 꺼져 있으면 상태를 알리고 다시 켤 수 있다', async () => {
+    const settings = { ...DEFAULT_SETTINGS, enabled: { ...DEFAULT_SETTINGS.enabled, report: false } };
+    const { onSettingsChange } = renderReport(fakeApi(), settings);
+    expect(screen.getByText('꺼져 있습니다. 페이지와 다운로드를 건드리지 않습니다.')).toBeTruthy();
+    await userEvent.click(screen.getByRole('switch', { name: '보고서 파일명 자동 변경' }));
+    expect(onSettingsChange).toHaveBeenCalledWith({ ...settings, enabled: { ...settings.enabled, report: true } });
   });
 
   it('보고서 양식 변경은 논문 양식을 유지하고 파일명 복사는 미리보기와 같다', async () => {

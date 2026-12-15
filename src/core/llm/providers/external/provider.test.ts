@@ -231,7 +231,9 @@ describe('외부 제공자(AI SDK, 5.9)', () => {
   it('OpenAI 스키마의 필수 목록이 없으면 모든 칸을 null 허용으로 보낸다', async () => {
     const { external, calls } = await setup('openai');
     const schema = { type: 'object', properties: { title: { type: 'string' } } };
-    await expect(external.generate({ ...REQUEST, jsonSchema: schema })).rejects.toMatchObject({ reason: 'auth-failed' });
+    await expect(external.generate({ ...REQUEST, jsonSchema: schema })).rejects.toMatchObject({
+      reason: 'auth-failed',
+    });
     expect(JSON.parse(calls[0]!.body).text.format.schema).toMatchObject({
       required: ['title'],
       properties: { title: { anyOf: [{ type: 'string' }, { type: 'null' }] } },
@@ -241,7 +243,9 @@ describe('외부 제공자(AI SDK, 5.9)', () => {
   it('속성 목록이 없는 OpenAI 스키마는 변경하지 않고 전달한다', async () => {
     const { external, calls } = await setup('openai');
     const schema = { type: 'object', additionalProperties: true };
-    await expect(external.generate({ ...REQUEST, jsonSchema: schema })).rejects.toMatchObject({ reason: 'auth-failed' });
+    await expect(external.generate({ ...REQUEST, jsonSchema: schema })).rejects.toMatchObject({
+      reason: 'auth-failed',
+    });
     expect(JSON.parse(calls[0]!.body).text.format.schema).toEqual(schema);
   });
 
@@ -374,6 +378,20 @@ describe('외부 제공자(AI SDK, 5.9)', () => {
     expect(settle).toHaveBeenCalledExactlyOnceWith(expect.any(Object), null, false);
   });
 
+  it('시간 초과가 원인으로 감싸진 오류도 timeout으로 보고 실패 사용량을 정산한다', async () => {
+    const timeout = new Error('transport timed out');
+    timeout.name = 'TimeoutError';
+    const wrapped = new Error('request failed', { cause: timeout });
+    const settle = vi.fn(UNLIMITED.settle);
+    const { external, calls } = await setup('openai_compatible', {
+      replies: [wrapped],
+      usage: { reserve: UNLIMITED.reserve, settle },
+    });
+    await expect(external.generate(REQUEST)).rejects.toMatchObject({ reason: 'timeout' });
+    expect(calls).toHaveLength(1);
+    expect(settle).toHaveBeenCalledExactlyOnceWith(expect.any(Object), null, false);
+  });
+
   it('연결 시험에서 JSON이 아닌 응답은 성공으로 표시하지 않는다', async () => {
     const settle = vi.fn(UNLIMITED.settle);
     const { external, calls } = await setup('openai_compatible', {
@@ -383,6 +401,25 @@ describe('외부 제공자(AI SDK, 5.9)', () => {
     expect(await external.ping()).toEqual({ ok: false, reason: 'invalid-output' });
     expect(calls).toHaveLength(1);
     expect(settle).toHaveBeenCalledExactlyOnceWith(expect.any(Object), expect.any(Object), true);
+  });
+
+  it.each(['{"ok":false}', '{"other":true}'])(
+    '연결 시험의 성공 표시가 아닌 JSON %s는 실패로 처리한다',
+    async (content) => {
+      const { external, calls } = await setup('openai_compatible', {
+        replies: [{ status: 200, json: chatCompletion(content) }],
+      });
+      expect(await external.ping()).toEqual({ ok: false, reason: 'invalid-output' });
+      expect(calls).toHaveLength(1);
+    },
+  );
+
+  it('연결 시험에서 null 응답은 성공으로 취급하지 않고 한 번만 호출한다', async () => {
+    const { external, calls } = await setup('openai_compatible', {
+      replies: [{ status: 200, json: chatCompletion('null') }],
+    });
+    expect(await external.ping()).toEqual({ ok: false, reason: 'error' });
+    expect(calls).toHaveLength(1);
   });
 
   it('SDK에 넣는 fetch는 다른 출처로 보내지 않는다', async () => {

@@ -65,4 +65,27 @@ describe('기존 양식 설정 변환', () => {
     expect(result.template.byType.default).toEqual([{ kind: 'field', field: 'publisher' }]);
     expect(result.dropped).toEqual(['invalid']);
   });
+
+  it('이전 양식에 값이 빠진 항목은 건너뛰고 대체 글자와 알 수 없는 구분자는 보존한다', () => {
+    const result = fromLegacyReportSettings({
+      template: [
+        { kind: 'field' },
+        { kind: 'separator', value: 'custom' },
+        { kind: 'separator', value: 'custom', text: '·' },
+        { kind: 'separator', value: 'unknown' },
+        { kind: 'text', text: '문화재' },
+        { kind: 'text' },
+        { kind: 'text', value: '', text: '무시할 대체값' },
+        { kind: 'field', value: 'reportTitle' },
+      ],
+    });
+    expect(result.template.byType.default).toEqual([
+      { kind: 'text', text: '' },
+      { kind: 'text', text: '·' },
+      { kind: 'text', text: 'unknown' },
+      { kind: 'literal', text: '문화재' },
+      { kind: 'field', field: 'title' },
+    ]);
+    expect(result.dropped).toEqual([]);
+  });
 });

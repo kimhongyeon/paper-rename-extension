@@ -130,6 +130,21 @@ it('parseBibtex handles nested braces, quotes and thesis entries', () => {
   assert.equal(thesisMeta.publisher, '서울시립대학교');
 });
 
+it('학위논문의 학교가 institution에 있으면 학위와 발행기관으로 읽고 없으면 지어내지 않는다', () => {
+  const withInstitution = parseBibtex('@phdthesis{x,title={고고학 연구},institution={가상대학교}}');
+  assert.equal(withInstitution.thesisDegree, '박사');
+  assert.equal(withInstitution.thesisInstitution, '가상대학교');
+  assert.equal(withInstitution.publisher, '가상대학교');
+  const withoutInstitution = parseBibtex('@mastersthesis{x,title={유적 연구}}');
+  assert.equal(withoutInstitution.thesisDegree, '석사');
+  assert.equal(withoutInstitution.thesisInstitution, '');
+  assert.equal(withoutInstitution.publisher, undefined);
+});
+
+it('LaTeX 명령을 정리하면서 문자 그대로 이스케이프된 특수문자를 보존한다', () => {
+  assert.equal(stripLatex(String.raw`\emph{A} \{B\} \_ \% \textasciitilde{} \textasciicircum{}`), 'A {B} _ % ~ ^');
+});
+
 it('parseBibtex flips western name order but leaves Korean names alone', () => {
   const western = parseBibtex('@article{x, author = {Smith, Jane and Doe, John}}');
   assert.deepEqual(western.authors, ['Jane Smith', 'John Doe']);

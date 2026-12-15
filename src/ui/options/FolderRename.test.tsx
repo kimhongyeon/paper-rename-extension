@@ -1075,6 +1075,23 @@ describe('폴더 정리: 주제 폴더 분류(6.7)', () => {
     await screen.findByRole('button', { name: `고른 ${count}개 바꾸기` });
   };
 
+  it('분류를 누르기 전 대상 제목이 사라지면 AI 요청과 파일 변경을 하지 않는다', async () => {
+    const outcome = resolved('백제 토기');
+    if (outcome.status !== 'resolved') throw new Error('expected resolved outcome');
+    const runTask = vi.fn(async (): Promise<TaskResponse> => reply([]));
+    const { fake } = setup({
+      files: ['topic-changing.pdf', '역사/existing.pdf'],
+      decide: (path) => path === 'topic-changing.pdf' ? outcome : resolved('기존 자료'),
+      runTask,
+    });
+    await analyzeAll(2);
+    const button = screen.getByRole('button', { name: '주제 폴더로 분류(AI)' });
+    outcome.fields.titleMain = '';
+    await userEvent.click(button);
+    expect(runTask).not.toHaveBeenCalled();
+    expect(fake.list()).toContain('topic-changing.pdf');
+  });
+
   it('단추 앞에 전송 알림, 주제 폴더 밖 파일만 묻고, 제안은 근거와 함께 미리 고른다', async () => {
     const runTask = vi.fn(async (_task: string, input: unknown) => {
       const files = (input as { files: { id: string; title: string }[] }).files;

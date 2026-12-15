@@ -33,8 +33,10 @@ it('e-minwon 첨부 프레임의 키보드 다운로드도 선택한 파일 정�
   vi.spyOn(document, 'querySelectorAll').mockImplementation(((selector: string) =>
     selector === 'iframe, frame' ? [frame] : query(selector)) as typeof document.querySelectorAll);
   const sendMessage = vi.fn((_message: unknown, callback?: () => void) => callback?.());
+  type Listener = (message: unknown, sender: unknown, respond: (value: unknown) => void) => void;
+  let listener!: Listener;
   vi.stubGlobal('chrome', {
-    runtime: { sendMessage, onMessage: { addListener() {} } },
+    runtime: { sendMessage, onMessage: { addListener: (fn: Listener) => (listener = fn) } },
     storage: {
       sync: { get: (_keys: unknown, callback: (value: unknown) => void) => callback({}) },
       onChanged: { addListener() {} },
@@ -55,4 +57,38 @@ it('e-minwon 첨부 프레임의 키보드 다운로드도 선택한 파일 정�
     }),
     expect.any(Function),
   );
+
+  const checkboxes = Array.from(child.querySelectorAll<HTMLInputElement>('input[type=checkbox]'));
+  checkboxes[1]!.checked = true;
+  sendMessage.mockClear();
+  const click = new MouseEvent('click', { bubbles: true, cancelable: true });
+  button.dispatchEvent(click);
+  expect(click.defaultPrevented).toBe(true);
+  const first = sendMessage.mock.calls
+    .map(([message]) => message as { context?: { queueBatchId?: string; queueOrder?: string; fileTitle?: string } })
+    .find((message) => message.context?.queueOrder === '1')?.context;
+  expect(first?.fileTitle).toBe('왕궁리 조사 보고서 1권.pdf');
+  expect(checkboxes.map((box) => box.checked)).toEqual([true, false]);
+  const duplicate = new MouseEvent('click', { bubbles: true, cancelable: true });
+  button.dispatchEvent(duplicate);
+  expect(duplicate.defaultPrevented).toBe(true);
+  listener(
+    { type: REPORT_MESSAGES.EMINWON_QUEUE_DOWNLOAD_STARTED, queueBatchId: first?.queueBatchId, queueOrder: '1' },
+    {},
+    vi.fn(),
+  );
+  vi.advanceTimersByTime(350);
+  expect(sendMessage).toHaveBeenCalledWith(
+    expect.objectContaining({
+      context: expect.objectContaining({ queueOrder: '2', fileTitle: '왕궁리 조사 보고서 2권.pdf' }),
+    }),
+    expect.any(Function),
+  );
+  listener(
+    { type: REPORT_MESSAGES.EMINWON_QUEUE_DOWNLOAD_STARTED, queueBatchId: first?.queueBatchId, queueOrder: '2' },
+    {},
+    vi.fn(),
+  );
+  vi.advanceTimersByTime(350);
+  expect(checkboxes.map((box) => box.checked)).toEqual([true, true]);
 });

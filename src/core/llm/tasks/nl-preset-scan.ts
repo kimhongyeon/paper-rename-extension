@@ -194,7 +194,8 @@ function wrapsOf(text: string, mentions: Mention[]): Map<FieldKey, Wrap> {
       if (!target) {
         let best = Infinity;
         for (const mention of mentions) {
-          const distance = mention.end <= start ? start - mention.end : mention.start >= end ? mention.start - end : 0;
+          // 위에서 괄호 표현과 필드가 겹치는 경우를 제외했다.
+          const distance = mention.end <= start ? start - mention.end : mention.start - end;
           if (distance < best) {
             best = distance;
             target = mention;

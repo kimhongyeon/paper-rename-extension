@@ -54,6 +54,7 @@ describe('scanSentence', () => {
     expect(scan('저자 괄호 안에 연도')).toEqual(['authors', '", "', 'year:parens']);
     // 같은 필드를 다시 부른 뒤의 괄호 말("연도는 괄호")은 그 필드에
     expect(scan('저자 연도 제목, 연도는 괄호')).toEqual(['authors', '", "', 'year:parens', '", "', 'title']);
+    expect(scan('겹낫표 안에 제목, 연도는 괄호')).toEqual(['title:double-corner', '", "', 'year:parens']);
   });
 
   it('"없이·빼고·without"은 괄호 없음', () => {

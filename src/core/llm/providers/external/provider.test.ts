@@ -380,6 +380,17 @@ describe('외부 제공자(AI SDK, 5.9)', () => {
     expect(calls).toHaveLength(1);
   });
 
+  it('외부 서버가 본문 없이 인증을 거절해도 재시도하지 않고 실패로 정산한다', async () => {
+    const settle = vi.fn(UNLIMITED.settle);
+    const { external, calls } = await setup('openai_compatible', {
+      replies: [{ status: 401, text: '' }],
+      usage: { reserve: UNLIMITED.reserve, settle },
+    });
+    await expect(external.generate(REQUEST)).rejects.toMatchObject({ reason: 'auth-failed' });
+    expect(calls).toHaveLength(1);
+    expect(settle).toHaveBeenCalledExactlyOnceWith(expect.any(Object), null, false);
+  });
+
   it('시간 초과는 timeout', async () => {
     const { external } = await setup('openai_compatible', { hang: true, timeoutMs: 30 });
     await expect(external.generate(REQUEST)).rejects.toMatchObject({ reason: 'timeout' });

@@ -63,4 +63,8 @@ describe('자동 실행 글 넘기기', () => {
       ),
     ).toHaveLength(0);
   });
+
+  it('상세 주소라도 본문이 비어 있으면 빈 글을 자동 분석에 보내지 않는다', () => {
+    expect(run('<html><head><title>KCI</title></head><body>  \n  </body></html>', KCI)).toHaveLength(0);
+  });
 });

@@ -88,4 +88,47 @@ it('새로고침 없이 상세 주소가 바뀌면 새 논문의 서지를 다�
       }),
     }),
   );
+
+  // 다음 화면의 서지가 아직 도착하지 않은 동안 이전 논문의 값을 새 주소로 보내지 않는다.
+  browser.setURL(base + 'fifth');
+  title.remove();
+  author.remove();
+  document.title = '';
+  sendMessage.mockClear();
+  window.dispatchEvent(new Event('popstate'));
+  vi.advanceTimersByTime(300);
+  expect(contexts()).toEqual([]);
+  title.content = '다섯 번째 논문';
+  author.content = '이연구';
+  document.head.append(title, author);
+  vi.advanceTimersByTime(1200);
+  expect(contexts()).toContainEqual(
+    expect.objectContaining({
+      context: expect.objectContaining({
+        pageUrl: base + 'fifth',
+        metadata: expect.objectContaining({ titleMain: '다섯 번째 논문', authors: ['이연구'] }),
+      }),
+    }),
+  );
+
+  // 잘못된 원문 URL 때문에 정상 서지 수집까지 실패하지 않는다.
+  browser.setURL(base + 'sixth');
+  title.content = '여섯 번째 논문';
+  author.content = '박연구';
+  const pdf = document.createElement('meta');
+  pdf.name = 'citation_pdf_url';
+  pdf.content = 'http://[';
+  document.head.append(pdf);
+  sendMessage.mockClear();
+  window.dispatchEvent(new Event('popstate'));
+  vi.advanceTimersByTime(300);
+  expect(contexts()).toContainEqual(
+    expect.objectContaining({
+      context: expect.objectContaining({
+        pageUrl: base + 'sixth',
+        downloadUrl: '',
+        metadata: expect.objectContaining({ titleMain: '여섯 번째 논문', authors: ['박연구'] }),
+      }),
+    }),
+  );
 });

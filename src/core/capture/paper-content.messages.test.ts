@@ -50,6 +50,11 @@ it('팝업에 페이지 글 상한을 지키고 오래된 학습 개요는 거�
     academic: true,
     metadata: { titleMain: '백제 고고학 연구' },
   });
+  expect(ask({ type: 'paper-rename-get-page-outline', autoUrl: 'https://www.riss.kr/previous-article' }).value).toEqual(
+    { success: false },
+  );
+  // 자동 규칙 생성 대상이 아닌 등록 사이트의 상세 페이지도 자동 요청은 거부한다.
+  expect(ask({ type: 'paper-rename-get-page-outline', autoUrl: location.href }).value).toEqual({ success: false });
   expect(ask({ type: 'paper-rename-build-learned-adapter', outlineId: 0, picks: {} }).value).toEqual({
     success: false,
     reason: 'stale',

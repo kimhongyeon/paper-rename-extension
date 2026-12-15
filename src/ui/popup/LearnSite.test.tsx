@@ -2,9 +2,12 @@
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { browser } from 'wxt/browser';
 import { DEFAULT_SETTINGS } from '../../core/config/settings';
 import type { ActiveTab, PaperInfo, PopupApi } from './api';
 import { PaperPanel } from './PaperPanel';
+import { LearnSite } from './LearnSite';
+import { t } from '../i18n';
 
 afterEach(cleanup);
 
@@ -129,6 +132,48 @@ describe('이 사이트 학습(5.5)', () => {
     await userEvent.click(await screen.findByRole('button', { name: '이 사이트 학습' }));
     expect(await screen.findByText(message)).toBeTruthy();
     expect(api.saveLearned).not.toHaveBeenCalled();
+  });
+
+  it('모델 실행 실패는 공통 안내로 표시한다', async () => {
+    const api = fakeApi({ learnSite: vi.fn(async () => ({ ok: false as const, reason: 'error' as const })) });
+    renderPaper(api);
+    await userEvent.click(await screen.findByRole('button', { name: '이 사이트 학습' }));
+    expect(await screen.findByText(t('llm.reason.error'))).toBeTruthy();
+  });
+
+  it('정보가 채워진 비허용 사이트에는 허용 안내를 보이지 않는다', async () => {
+    const api = fakeApi({ learnState: vi.fn(async () => ({ access: 'not-allowed' as const, learned: false })) });
+    const view = render(<LearnSite api={api} tab={TAB} missing={false} onChanged={vi.fn()} showStatus={vi.fn()} />);
+    await waitFor(() => expect(api.learnState).toHaveBeenCalled());
+    expect(view.container.textContent).toBe('');
+    expect(api.llmStatus).not.toHaveBeenCalled();
+  });
+
+  it('모델 사용 불가 이유가 없으면 설정 안내를 표시한다', async () => {
+    const api = fakeApi({ llmStatus: vi.fn(async () => ({ available: false })) });
+    render(<LearnSite api={api} tab={TAB} missing={false} onChanged={vi.fn()} showStatus={vi.fn()} />);
+    expect(await screen.findByText(t('llm.reason.notConfigured'))).toBeTruthy();
+  });
+
+  it('다운로드 후 돌아온 학습 결과도 확인 후에만 저장한다', async () => {
+    const key = `builtinResult:learn:${TAB.id}`;
+    const api = fakeApi();
+    const onChanged = vi.fn();
+    render(<LearnSite api={api} tab={TAB} missing onChanged={onChanged} showStatus={vi.fn()} />);
+    await screen.findByRole('button', { name: '이 사이트 학습' });
+    await browser.storage.session.set({
+      [key]: {
+        url: TAB.url,
+        at: Date.now(),
+        result: { ok: true, adapter: ADAPTER, preview: { title: '돌아온 제목' } },
+      },
+    });
+    expect(await screen.findByText('돌아온 제목')).toBeTruthy();
+    expect(api.saveLearned).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: '규칙 저장' }));
+    expect(api.saveLearned).toHaveBeenCalledWith(TAB, ADAPTER);
+    expect(onChanged).toHaveBeenCalledOnce();
+    await waitFor(async () => expect((await browser.storage.session.get(key))[key]).toBeUndefined());
   });
 
   it('찾지 못하면 이유를 보이고, 모델을 쓸 수 없으면 단추는 비활성이고 이유를 보인다', async () => {

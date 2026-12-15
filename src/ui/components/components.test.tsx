@@ -47,6 +47,15 @@ describe('Field', () => {
     expect(described.map((id) => document.getElementById(id)?.textContent)).toEqual(['{year}는 연도', '너무 깁니다']);
     expect(screen.getByRole('alert').textContent).toBe('너무 깁니다');
   });
+
+  it('도움말과 오류가 없으면 오류 속성 없이 사용자 클래스를 적용한다', () => {
+    const { container } = render(<Field label="제목" className="custom-field" />);
+    const input = screen.getByLabelText('제목');
+    expect(input.hasAttribute('aria-invalid')).toBe(false);
+    expect(input.hasAttribute('aria-describedby')).toBe(false);
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(container.firstElementChild?.classList.contains('custom-field')).toBe(true);
+  });
 });
 
 describe('Chip', () => {

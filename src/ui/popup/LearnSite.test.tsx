@@ -93,6 +93,44 @@ describe('이 사이트 학습(5.5)', () => {
     expect(await screen.findByText('학습한 규칙을 지웠습니다.')).toBeTruthy();
   });
 
+  it('규칙 저장에 실패하면 미리보기를 보존하고 다시 저장할 수 있다', async () => {
+    const saveLearned = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    const api = fakeApi({ saveLearned });
+    renderPaper(api);
+    await userEvent.click(await screen.findByRole('button', { name: '이 사이트 학습' }));
+    await userEvent.click(await screen.findByRole('button', { name: '규칙 저장' }));
+    expect(await screen.findByText('규칙을 저장하지 못했습니다.')).toBeTruthy();
+    expect(screen.getByText('고려 시대 사찰 기와의 편년 연구')).toBeTruthy();
+    expect(api.paperInfo).toHaveBeenCalledTimes(1);
+    await userEvent.click(screen.getByRole('button', { name: '규칙 저장' }));
+    expect(await screen.findByText('이 사이트의 규칙을 저장했습니다.')).toBeTruthy();
+    expect(saveLearned).toHaveBeenCalledTimes(2);
+  });
+
+  it('규칙 삭제에 실패하면 기존 규칙을 유지한다', async () => {
+    const api = fakeApi({
+      learnState: vi.fn(async () => ({ access: 'learnable' as const, learned: true })),
+      saveLearned: vi.fn(async () => false),
+    });
+    renderPaper(api);
+    await userEvent.click(await screen.findByRole('button', { name: '학습한 규칙 지우기' }));
+    expect(await screen.findByText('규칙을 저장하지 못했습니다.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: '학습한 규칙 지우기' })).toBeTruthy();
+    expect(api.paperInfo).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['no-outline', '이 페이지를 읽을 수 없습니다. 페이지를 새로 고친 뒤 다시 해 보세요.'],
+    ['stale', '페이지가 바뀌었습니다. 다시 해 보세요.'],
+    ['invalid', '제목이나 저자가 놓인 자리를 찾지 못했습니다. 논문 상세 페이지에서 해 보세요.'],
+  ] as const)('학습 실패 이유가 %s이면 해당 안내를 표시한다', async (reason, message) => {
+    const api = fakeApi({ learnSite: vi.fn(async () => ({ ok: false as const, reason })) });
+    renderPaper(api);
+    await userEvent.click(await screen.findByRole('button', { name: '이 사이트 학습' }));
+    expect(await screen.findByText(message)).toBeTruthy();
+    expect(api.saveLearned).not.toHaveBeenCalled();
+  });
+
   it('찾지 못하면 이유를 보이고, 모델을 쓸 수 없으면 단추는 비활성이고 이유를 보인다', async () => {
     const api = fakeApi({ learnSite: vi.fn(async () => ({ ok: false as const, reason: 'nothing-found' as const })) });
     renderPaper(api);

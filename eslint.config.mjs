@@ -23,7 +23,7 @@ const unsafeHtml = [
 ];
 
 export default tseslint.config(
-  { ignores: ['.output/', '.output-e2e/', '.wxt/', 'node_modules/'] },
+  { ignores: ['.output/', '.output-e2e/', '.wxt/', 'coverage/', 'node_modules/'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   // 3.8(PLAN.md 9.5): 팝업·옵션 화면(React). 훅 규칙을 지킨다. dangerouslySetInnerHTML은 아래에서 막는다.

@@ -185,6 +185,7 @@ pnpm check:warnings && pnpm check:install
 ```bash
 pnpm check        # 타입 검사 + 린트 + 형식 검사 + 단위·통합 테스트
 pnpm test         # 테스트만 (Vitest)
+pnpm test:coverage # src 파일별 구문·분기·함수·라인 100% 검사 (V8, coverage/index.html)
 pnpm check:build  # pnpm build 뒤에 실행. 권한·콘텐츠 스크립트 범위가 기대값과 같은지 검사
 pnpm test:e2e     # 실제 크로미움에서 다운로드 파일명 확인(e2e/README.md)
 ```

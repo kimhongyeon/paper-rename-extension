@@ -514,6 +514,50 @@ describe('AI로 서지 추정(5.4)', () => {
     expect(api.saveEstimate).not.toHaveBeenCalled();
   });
 
+  it.each(['permission', 'unlock-success', 'unlock-failure'] as const)(
+    '%s 후 AI 상태 확인 중 논문이 바뀌면 이전 흐름을 이어가지 않는다',
+    async (stage) => {
+      const nextTab: ActiveTab = { id: 23, url: 'https://www.kci.go.kr/detail/second' };
+      const pending = Promise.withResolvers<Awaited<ReturnType<PopupApi['llmStatus']>>>();
+      const locked = stage !== 'permission';
+      const initial = {
+        available: false,
+        externalLocked: locked,
+        ...(locked ? {} : { missingOrigin: 'https://api.openai.com' }),
+      };
+      const llmStatus = vi
+        .fn()
+        .mockResolvedValueOnce(initial)
+        .mockResolvedValueOnce(initial)
+        .mockReturnValue(pending.promise);
+      const api = fakeApi({
+        llmStatus,
+        unlockVault: vi.fn(async () => stage !== 'unlock-failure'),
+        paperInfo: vi.fn(async (tab) =>
+          tab.id === TAB.id
+            ? structuredClone(NO_TITLE)
+            : {
+                ...structuredClone(NO_TITLE),
+                pageUrl: nextTab.url!,
+                original: { authors: ['저자'], titleMain: '두 번째 논문' },
+              },
+        ),
+      });
+      const props = { api, settings: DEFAULT_SETTINGS, onSettingsChange: vi.fn(), userPresets: [] };
+      const view = render(<PaperPanel {...props} tab={TAB} />);
+      await userEvent.click(await screen.findByRole('button', { name: 'AI로 서지 추정' }));
+      if (locked) await userEvent.type(await screen.findByLabelText('잠금 암호'), 'password{Enter}');
+      else await userEvent.click(await screen.findByRole('button', { name: '접근 허용하고 계속' }));
+      await waitFor(() => expect(llmStatus).toHaveBeenCalledTimes(3));
+      view.rerender(<PaperPanel {...props} tab={nextTab} />);
+      await waitFor(() => expect((screen.getByLabelText('제목') as HTMLInputElement).value).toBe('두 번째 논문'));
+      await act(async () => pending.resolve({ available: true }));
+      expect(api.estimateBib).not.toHaveBeenCalled();
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(screen.queryByLabelText('잠금 암호')).toBeNull();
+    },
+  );
+
   it('외부 우선이면 잠금 해제 전에는 보내지 않고 내장 모델로 계속할 수 있다', async () => {
     const api = fakeApi({ llmStatus: async () => ({ available: true, externalLocked: true, preferExternal: true }) });
     renderPaper(api);

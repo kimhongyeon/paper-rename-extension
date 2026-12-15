@@ -248,6 +248,29 @@ describe('폴더 정리: 이름 바꾸기(6.5)', () => {
     expect(fake.list()).toEqual(['a.pdf']);
   });
 
+  it('실행 기록을 쓰는 동안 진행 상황을 보이고 중복 실행을 막는다', async () => {
+    const { fake, journal } = setup({ files: ['a.pdf'], decide: () => resolved('New') });
+    const gate = Promise.withResolvers<void>();
+    const begin = vi.mocked(journal.begin);
+    const original = begin.getMockImplementation()!;
+    begin.mockImplementationOnce(async (entry) => {
+      await gate.promise;
+      return original(entry);
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'PDF 찾고 분석하기' }));
+    await userEvent.click(await screen.findByRole('button', { name: '고른 1개 바꾸기' }));
+    expect(await screen.findByText('이름 바꾸는 중… 0 / 1')).toBeTruthy();
+    const execute = screen.getByRole('button', { name: '고른 1개 바꾸기' });
+    expect(execute).toHaveProperty('disabled', true);
+    await userEvent.click(execute);
+    expect(fake.list()).toEqual(['a.pdf']);
+    expect(begin).toHaveBeenCalledOnce();
+    gate.resolve();
+    expect(await screen.findByText('바꿈 → New.pdf')).toBeTruthy();
+    expect(fake.list()).toEqual(['New.pdf']);
+    expect(begin).toHaveBeenCalledOnce();
+  });
+
   it('권한 응답을 기다리는 동안 중복 실행을 막고 거절하면 다시 시도할 수 있다', async () => {
     const { fake, folder, journal } = setup({ files: ['a.pdf'], decide: () => resolved('New') });
     const permission = Promise.withResolvers<PermissionState>();

@@ -286,6 +286,19 @@ describe('논문 백그라운드의 서지와 다운로드 검증', () => {
     expect(decide).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ filename: expect.stringContaining('백제 토기 연구') }));
   });
 
+  it('RISS 문맥에 페이지 주소가 빠져도 같은 탭의 유효한 논문 정보를 처리한다', () => {
+    vi.useFakeTimers();
+    const background = createPaperBackground();
+    background.rememberContext(
+      { capturedAt: Date.now(), scholarly: true, source: 'RISS', metadata: { titleMain: '주소 없는 논문' } },
+      { tab: { id: 7 } },
+    );
+    const decide = vi.fn();
+    background.decidePaperFilename({ url: 'https://www.riss.kr/paper.pdf', tabId: 7 }, decide);
+    vi.advanceTimersByTime(3300);
+    expect(decide).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ filename: expect.stringContaining('주소 없는 논문') }));
+  });
+
   it.each([undefined, {}, { paperRenameDownloadDiagnostics: 'corrupted' }])(
     '저장된 진단 기록이 불완전해도 현재 메모리 기록을 유지한다: %j',
     (stored) => {

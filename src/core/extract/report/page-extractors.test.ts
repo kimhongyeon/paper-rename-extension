@@ -2,6 +2,7 @@ import { expect, it, vi } from 'vitest';
 import {
   chooseEminwonDownloadTargetIndexes,
   deriveReportTitleFromUploadedFiles,
+  extractAgencyFromText,
   extractEminwonContextFromDocument,
   extractEminwonContextsFromDocument,
   extractFilenameFromUrl,
@@ -13,6 +14,12 @@ import {
 } from './page-extractors';
 
 const documentOf = (html: string) => new DOMParser().parseFromString(html, 'text/html');
+
+it('기관명 뒤 설명은 제외하고 안내 문구나 지나치게 긴 값은 기관으로 쓰지 않는다', () => {
+  expect(extractAgencyFromText('발행기관: 국립경주문화유산연구소 발행연도: 2024')).toBe('국립경주문화유산연구소');
+  expect(extractAgencyFromText('발행기관: 국가유산 협업포털 직접 입력')).toBe('');
+  expect(extractAgencyFromText(`발행기관: ${'가'.repeat(81)}`)).toBe('');
+});
 
 it('주소가 없는 문서의 다운로드 판정은 현재 호스트를 쓰고, 그것도 없으면 안전하게 건너뛴다', () => {
   const doc = documentOf('<a href="#">선택된 자료 다운로드</a>');

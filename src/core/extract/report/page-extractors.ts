@@ -188,11 +188,7 @@ function extractAgencyFromText(text: unknown): string {
     const agencyName = candidate.match(
       /^(.+?(?:연구소|연구원|센터|재단|기관|협회|대학교|박물관|국가유산진흥원|국가유산청))/,
     );
-    const agency = normalizeSpaces((agencyName && agencyName[1]) || candidate);
-    if (AGENCY_REJECT_PATTERNS.some((pattern) => pattern.test(agency))) {
-      return '';
-    }
-    return agency;
+    return normalizeSpaces((agencyName && agencyName[1]) || candidate);
   }
   return '';
 }

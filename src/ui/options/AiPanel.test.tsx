@@ -117,6 +117,20 @@ describe('AI 탭(5.10)', () => {
     expect(api.setKey).toHaveBeenCalledOnce();
     expect(api.saveConfig).not.toHaveBeenCalled();
   });
+
+  it('모델 ID가 없거나 보관소가 잠겨 있으면 권한을 요청하지 않는다', async () => {
+    const { api } = fakeApi({ exists: true, unlocked: false });
+    render(<AiPanel api={api} />);
+    await userEvent.selectOptions(await screen.findByLabelText('제공자'), 'openai');
+    await userEvent.type(screen.getByLabelText(/^API 키/), KEY);
+    await userEvent.click(screen.getByRole('button', { name: '저장하고 연결' }));
+    expect(await screen.findByText(t('options.ai.reasonBadModel'))).toBeTruthy();
+    await userEvent.type(screen.getByLabelText('모델 ID'), 'test-model');
+    await userEvent.click(screen.getByRole('button', { name: '저장하고 연결' }));
+    expect(await screen.findByText(t('options.ai.reasonLocked'))).toBeTruthy();
+    expect(api.requestPermission).not.toHaveBeenCalled();
+    expect(api.setKey).not.toHaveBeenCalled();
+  });
   it('잠금 암호를 바꾸고 입력값을 지운 뒤 보관소를 잠근다', async () => {
     const { api } = fakeApi({ exists: true, unlocked: true });
     render(<AiPanel api={api} />);

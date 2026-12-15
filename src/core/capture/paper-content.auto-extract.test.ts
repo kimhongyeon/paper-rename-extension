@@ -53,6 +53,7 @@ describe('자동 실행 글 넘기기', () => {
     vi.spyOn(paperDocument, 'extractPaperMetadata').mockReturnValue({
       ...blankMetadata('KCI', KCI),
       doi: 123 as unknown as string,
+      year: '2024',
     });
     const sent = run('<html><body><p>백제 고고학 연구 본문</p></body></html>', KCI);
     expect(sent).toHaveLength(1);
@@ -67,6 +68,17 @@ describe('자동 실행 글 넘기기', () => {
     const sent = run('<html><body><p>백제 고고학 연구 본문</p></body></html>', KCI);
     expect(sent).toHaveLength(1);
     expect(sent[0]).toMatchObject({ doi: '10.1234/example', text: '백제 고고학 연구 본문' });
+  });
+
+  it('제목 값이 빠진 부분 서지도 자동 분석 요청에 빈 제목으로 전달한다', () => {
+    vi.spyOn(paperDocument, 'extractPaperMetadata').mockReturnValue({
+      ...blankMetadata('KCI', KCI),
+      titleMain: undefined as unknown as string,
+      year: '2024',
+    });
+    const sent = run('<html><body><p>백제 고고학 연구 본문</p></body></html>', KCI);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({ title: '', text: '백제 고고학 연구 본문' });
   });
 
   it('자동 추정 요청 전송이 실패해도 같은 페이지에서 반복하지 않는다', () => {

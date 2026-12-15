@@ -86,6 +86,11 @@ describe('콘텐츠 스크립트의 학습한 어댑터(5.5)', () => {
     expect(messages.filter((m) => m.type === 'paper-rename-download-context')).toEqual([]);
   });
 
+  it('제목 규칙 없이 저자 규칙만 있는 사이트는 논문으로 판정하지 않는다', () => {
+    const messages = run({ fields: { author: [{ selector: 'ul.writer-list span.writer-name', all: true }] } });
+    expect(messages.filter((message) => message.type === 'paper-rename-download-context')).toEqual([]);
+  });
+
   it('팝업이 개요를 받고 고른 번호로 어댑터를 만든다(옛 개요 번호는 받지 않는다)', () => {
     run(null);
     const ask = (message: Loose) => {

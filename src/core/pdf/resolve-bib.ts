@@ -101,8 +101,8 @@ export function fieldsFromTask(value: unknown): PaperFields {
   return fields;
 }
 
-function kindOf(value: unknown): { kind?: DocKind } {
-  const type = value && typeof value === 'object' ? (value as { type?: unknown }).type : undefined;
+function kindOf(value: object): { kind?: DocKind } {
+  const type = (value as { type?: unknown }).type;
   return isDocKind(type) ? { kind: type } : {};
 }
 
@@ -171,6 +171,7 @@ export async function resolveBib(
     // 작업이 프롬프트에 넣는 만큼만 보낸다(글이 아주 많은 쪽이면 메시지 관문의 입력 상한을 넘어 답이 오지 않는다)
     const response = await deps.runTask('pdf-bib', { text: text.slice(0, LLM_PAGE_TEXT_MAX_CHARS) }, signal);
     if (!response.ok) return failure(response.reason);
+    if (!response.value || typeof response.value !== 'object') return { status: 'unresolved', reason: 'no-result' };
     const fields = fieldsFromTask(response.value);
     if (!fields.titleMain && !fields.authors) return { status: 'unresolved', reason: 'no-result' };
     return {
@@ -189,6 +190,7 @@ export async function resolveBib(
   if (!image) return { status: 'unresolved', reason: 'render-failed' };
   const response = await deps.runTask('ocr-bib', { image }, signal);
   if (!response.ok) return failure(response.reason);
+  if (!response.value || typeof response.value !== 'object') return { status: 'unresolved', reason: 'no-result' };
   const fields = fieldsFromTask(response.value);
   if (!fields.titleMain && !fields.authors) return { status: 'unresolved', reason: 'no-result' };
   return {

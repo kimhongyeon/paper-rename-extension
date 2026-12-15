@@ -126,9 +126,8 @@ export function presetFromOutput(value: NlPresetOutput, side: 'paper' | 'report'
     if (item.separator && !CONTROL.test(item.separator) && tokenSchema.safeParse(separator).success)
       tokens.push(separator);
   }
-  // 버린 필드 때문에 이어진 구분자는 마지막 것만(엔진도 그렇게 그린다), 앞뒤의 구분자는 뺀다(그려지지 않는다).
+  // 버린 필드 때문에 이어진 구분자는 마지막 것만 남기고, 마지막 구분자는 뺀다.
   const merged = tokens.filter((token, index) => !(token.kind === 'text' && tokens[index + 1]?.kind === 'text'));
-  while (merged[0]?.kind === 'text') merged.shift();
   while (merged[merged.length - 1]?.kind === 'text') merged.pop();
   const kept = merged.slice(0, MAX_TOKENS);
   if (!kept.some((token) => token.kind === 'field')) return null;

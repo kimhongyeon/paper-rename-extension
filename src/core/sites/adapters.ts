@@ -346,7 +346,7 @@ export const UNKNOWN_DETAIL_IDS = DETAILS.map(([id]) => id).filter((id) => !SITE
 
 let compiled: CompiledAdapter[] | null = null;
 
-/** 컴파일한 내장 어댑터. 검사는 테스트(tests/unit/sites/adapter-match)가 한다: 콘텐츠 스크립트에 검사 문구를 싣지 않는다. */
+/** 컴파일한 내장 어댑터. 검사는 테스트(src/core/sites/adapter-match)가 한다: 콘텐츠 스크립트에 검사 문구를 싣지 않는다. */
 export function builtinAdapters(): readonly CompiledAdapter[] {
   if (!compiled) compiled = BUILTIN_ADAPTERS.map(buildAdapter);
   return compiled;

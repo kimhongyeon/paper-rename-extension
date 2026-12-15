@@ -2,7 +2,7 @@
    색은 의미 토큰으로만 쓴다(bg-surface, text-text-muted …). 값은 :root(밝은 테마)와 [data-theme=dark](어두운 테마)
    변수에 두고 @theme inline으로 잇는다. 컴포넌트마다 dark:를 붙이지 않는다(빠뜨리기 쉽다). 예외에만 dark: 변형을 쓴다.
    테마는 <html data-theme="light|dark">로 정한다(src/ui/theme.ts, 깜빡임 방지는 src/entrypoints/theme-init.ts).
-   두 테마 모두 본문 글자 대비 WCAG AA(4.5:1) 이상이다(tests/unit/ui/theme.test.ts가 확인). */
+   두 테마 모두 본문 글자 대비 WCAG AA(4.5:1) 이상이다(src/ui/theme.test.ts가 확인). */
 @import 'tailwindcss';
 
 @custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));

@@ -1,6 +1,6 @@
 // 내장 프리셋 (PLAN.md 9.3, 3.5). legacy 논문 6개와 보고서 4개를 새 템플릿 형식으로 옮겼다. ID는 builtin:<이름>.
 // 논문 프리셋의 학위논문용 템플릿은 발행기관 자리를 "기관 학위"로 바꾼 것이다(legacy 엔진이 publisher 한 칸에 합쳐 냈다).
-// 출력은 옮기기 전 엔진과 같다(tests/unit/format/presets.test.ts가 legacy 정의와 비교하고 스냅숏으로 고정한다).
+// 출력은 옮기기 전 엔진과 같다(src/core/format/presets.test.ts가 legacy 정의와 비교하고 스냅숏으로 고정한다).
 // legacy 팝업·옵션은 3.10·3.11까지 legacy 형식의 프리셋을 쓴다. 두 정의가 어긋나지 않게 테스트가 같은 결과를 확인한다.
 import { thesisPublisherGroup } from './legacy-template';
 import type { FieldKey, FieldOptions, Template, Token } from './template';

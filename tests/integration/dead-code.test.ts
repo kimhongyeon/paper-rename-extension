@@ -28,7 +28,7 @@ it('removed paper metadata helpers stay removed', () => {
   // 내보내지 않던 내부 함수라 모듈 객체로는 볼 수 없어 소스에서 확인한다.
   // 4.14: legacy metadata를 core로 나눠 옮겼다. src 전체에서 확인한다.
   const source = (fs.readdirSync('src', { recursive: true }) as string[])
-    .filter((file) => /\.tsx?$/.test(file))
+    .filter((file) => /\.tsx?$/.test(file) && !/\.test\.tsx?$/.test(file))
     .map((file) => fs.readFileSync(`src/${file}`, 'utf8'))
     .join('\n');
   expect(source).not.toMatch(/function\s+formatThesisPublisher\b/);

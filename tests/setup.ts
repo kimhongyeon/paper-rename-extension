@@ -1,7 +1,7 @@
 import { beforeEach } from 'vitest';
 import { fakeBrowser } from 'wxt/testing/fake-browser';
 import { setAllowedSites } from '../src/core/sites/site-policy';
-import { installFakeExtras } from './helpers/fake-extras';
+import { installFakeExtras } from '../src/testing/fake-extras';
 import { installFakeI18n } from './helpers/fake-i18n';
 
 beforeEach(() => {

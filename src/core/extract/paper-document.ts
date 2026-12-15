@@ -31,7 +31,7 @@ export function extractPaperMetadata(doc: Document | null | undefined, url?: str
     parsedUrl = new URL('about:blank');
   }
   // 4.5: 사이트 어댑터를 넘긴다. 출처를 알면 그 이름의 어댑터, 모르면 주소·등록 도메인으로 찾는다.
-  // 문서 흔적은 위 detectSourceFromDocument가 이미 봤으므로 다시 보지 않는다(같은 판정이다, tests/unit/sites/adapter-match).
+  // 문서 흔적은 위 detectSourceFromDocument가 이미 봤으므로 다시 보지 않는다(같은 판정이다, src/core/sites/adapter-match).
   const adapter =
     source !== PAPER_SOURCES.UNKNOWN
       ? builtinAdapters().find((candidate) => candidate.spec.legacySource === source)

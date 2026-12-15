@@ -202,7 +202,7 @@ describe('연결 설정 저장(5.10)', () => {
 describe('저장소를 통째로 읽지 않는다(11.7)', () => {
   it('src에 storage.session.get(null)·인수 없는 session.get()이 없다', () => {
     const files = (fs.readdirSync('src', { recursive: true }) as string[])
-      .filter((name) => /\.(ts|tsx)$/.test(name))
+      .filter((name) => /\.(ts|tsx)$/.test(name) && !/\.test\.tsx?$/.test(name))
       .map((name) => path.join('src', name));
     for (const file of files) {
       const text = fs.readFileSync(file, 'utf8');

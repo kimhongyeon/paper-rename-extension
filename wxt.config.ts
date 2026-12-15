@@ -44,6 +44,11 @@ export default defineConfig({
   // Tailwind CSS v4: tailwindcss를 import하는 CSS(src/ui/styles/app.css)만 처리한다. 콘텐츠 스크립트에는 CSS를 넣지 않는다.
   vite: () => ({ plugins: [tailwindcss()] }),
   hooks: {
+    // 진입점 옆의 단위 테스트는 WXT가 독립 실행 스크립트로 읽기 전에 제외한다.
+    'entrypoints:found': (_wxt, entries) => {
+      for (let i = entries.length - 1; i >= 0; i--)
+        if (/\.test\.tsx?$/.test(entries[i]!.inputPath)) entries.splice(i, 1);
+    },
     'entrypoints:resolved': (_wxt, entrypoints) => {
       if (E2E) return;
       for (let i = entrypoints.length - 1; i >= 0; i--)

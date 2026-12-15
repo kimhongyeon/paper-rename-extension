@@ -1,5 +1,5 @@
 // 확장 이름. manifest의 name·description과 action 제목은 src/locales/<언어>.yml(extName·extDescription)이고 브라우저 언어를 따른다(4.12).
-// 여기의 값은 그 파일과 같아야 한다(tests/unit/ui/i18n). 쓰는 곳: 화면 문자열을 못 읽을 때의 대신 값, "다른 확장이 시작한 다운로드"
+// 여기의 값은 그 파일과 같아야 한다(src/ui/i18n). 쓰는 곳: 화면 문자열을 못 읽을 때의 대신 값, "다른 확장이 시작한 다운로드"
 // 판정(크롬은 byExtensionName을 브라우저 언어로 준다). 임시 이름이다. 원작자와 확정한다(PLAN.md 15절 D2).
 export const APP_NAMES = {
   ko: '논문·보고서 PDF 인용식 파일명',

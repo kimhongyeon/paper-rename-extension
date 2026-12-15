@@ -44,6 +44,31 @@ it('RIS를 직접 감지하고 영문 저자와 쪽 정보를 읽는다', () => 
   assert.deepEqual(parseRis('invalid'), {});
 });
 
+it('중복 필드는 첫 값을 유지하고 잘못된 쪽 값은 빈 값으로 둔다', () => {
+  const bib = '@article{x,title={첫 제목},title={둘째 제목},author={홍길동},author={김철수}}';
+  assert.equal(parseBibtex(bib).titleMain, '첫 제목');
+  assert.deepEqual(parseBibtex(bib).authors, ['홍길동']);
+  const ris = 'TY  - JOUR\nTI  - 첫 제목\nTI  - 둘째 제목\nA1  - Smith, Jane\nSP  - 미상\nEP  - 미상\nY1  - 2024';
+  assert.deepEqual(parseRis(ris), {
+    titleMain: '첫 제목',
+    titleSub: '',
+    authors: ['Jane Smith'],
+    pageFirst: '',
+    pageLast: '',
+    year: '2024',
+  });
+});
+
+it('선택자 하나가 실패해도 다른 내보내기 텍스트를 찾는다', () => {
+  const doc = new DOMParser().parseFromString('<pre>TY  - JOUR\nTI  - Survey</pre>', 'text/html');
+  const original = doc.querySelectorAll.bind(doc);
+  doc.querySelectorAll = ((selector: string) => {
+    if (selector === '#BibTex') throw new Error('unsupported selector');
+    return original(selector);
+  }) as typeof doc.querySelectorAll;
+  assert.equal(findCitationExportText(doc), 'TY  - JOUR\nTI  - Survey');
+});
+
 it('페이지에서 내보내기 텍스트를 찾아 크기와 개수 상한을 적용한다', () => {
   const doc = new DOMParser().parseFromString('<textarea></textarea><pre>TY  - JOUR\nTI  - Survey</pre>', 'text/html');
   assert.equal(findCitationExportText(doc), 'TY  - JOUR\nTI  - Survey');

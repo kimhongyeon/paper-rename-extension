@@ -120,3 +120,38 @@ it('자동 분석에서 모델을 받을 수 있을 때만 해당 탭의 안내�
   expect(offerDownload).toHaveBeenCalledTimes(2);
   expect(offerDownload).toHaveBeenCalledWith(PAGE(1), 13, PAGE(1));
 });
+
+it('이미 저장된 논문은 자동 분석하지 않고 완료를 알린다', async () => {
+  const builtin = fakeProvider({ replies: [REPLY] });
+  const save = vi.fn();
+  const done = vi.fn();
+  const background = createLlmBackground({
+    client: createLlmClient({ providers: { builtin } }),
+    tasks: LLM_TASKS,
+    estimates: { keyFor: (url) => url, has: (_key, callback) => callback(true), save },
+    onAutoExtractDone: done,
+  });
+  background.onMessage({ type: 'llm-auto-extract', pageUrl: PAGE(1), text: '논문 정보' }, {}, vi.fn());
+  expect(done).toHaveBeenCalledExactlyOnceWith(PAGE(1), false);
+  expect(builtin.calls).toHaveLength(0);
+  expect(save).not.toHaveBeenCalled();
+});
+
+it('자동 실행 횟수 저장소를 읽지 못하면 모델을 호출하지 않는다', async () => {
+  const builtin = fakeProvider({ replies: [REPLY] });
+  const session = memoryArea();
+  session.get = async () => {
+    throw new Error('storage unavailable');
+  };
+  const done = vi.fn();
+  const background = createLlmBackground({
+    client: createLlmClient({ providers: { builtin } }),
+    tasks: LLM_TASKS,
+    estimates: { keyFor: (url) => url, has: (_key, callback) => callback(false), save: vi.fn() },
+    autoRuns: { session, autoExternal: async () => false },
+    onAutoExtractDone: done,
+  });
+  background.onMessage({ type: 'llm-auto-extract', pageUrl: PAGE(2), text: '논문 정보' }, {}, vi.fn());
+  await vi.waitFor(() => expect(done).toHaveBeenCalledExactlyOnceWith(PAGE(2), false));
+  expect(builtin.calls).toHaveLength(0);
+});

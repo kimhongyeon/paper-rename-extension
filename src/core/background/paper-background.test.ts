@@ -1294,6 +1294,19 @@ describe('논문 백그라운드 메시지', () => {
     expect(session.set).not.toHaveBeenCalled();
   });
 
+  it('논문 기능 상태 표시가 예외를 내도 다운로드를 원래 이름으로 진행한다', () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('chrome', { runtime: {} });
+    const background = createPaperBackground({
+      onEnabledChange: () => { throw new Error('toolbar unavailable'); },
+    });
+    const decide = vi.fn();
+    expect(() => background.decidePaperFilename({ url: 'https://www.riss.kr/paper.pdf', tabId: 7 }, decide)).not.toThrow();
+    expect(decide).toHaveBeenCalledExactlyOnceWith(undefined);
+    vi.runAllTimers();
+    expect(decide).toHaveBeenCalledOnce();
+  });
+
   it('논문 출처 저장소의 동기 오류가 복구되면 다음 다운로드에서 서지를 다시 읽는다', () => {
     vi.useFakeTimers();
     let fail = true;

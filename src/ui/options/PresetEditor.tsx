@@ -135,6 +135,8 @@ export function PresetEditor({
       setDraft(null);
       setSelectedId(result.preset.id);
       setMessage({ tone: 'ok', text: t('options.presets.saved') });
+    } catch {
+      setMessage({ tone: 'error', text: t('options.presets.storageFailed') });
     } finally {
       savingRef.current = false;
       setSaving(false);

@@ -90,6 +90,24 @@ describe('양식 편집기', () => {
     expect(save).toHaveBeenCalledTimes(2);
   });
 
+  it('양식 저장이 예외로 실패해도 초안을 유지하고 다시 저장할 수 있다', async () => {
+    const originalSave = presetStorage.saveUserPreset;
+    const save = vi.spyOn(presetStorage, 'saveUserPreset').mockRejectedValueOnce(new Error('storage unavailable'));
+    save.mockImplementationOnce(originalSave);
+    renderEditor();
+    await userEvent.click(await screen.findByRole('button', { name: '새 양식' }));
+    const name = screen.getByLabelText('이름') as HTMLInputElement;
+    await userEvent.clear(name);
+    await userEvent.type(name, '보존할 양식');
+    await userEvent.click(screen.getByRole('button', { name: '저장' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('저장하지 못했습니다');
+    expect(name.value).toBe('보존할 양식');
+    expect(name.closest('fieldset')).toHaveProperty('disabled', false);
+    await userEvent.click(screen.getByRole('button', { name: '저장' }));
+    expect(await screen.findByText('저장했습니다.')).toBeTruthy();
+    expect((await listUserPresets()).map((preset) => preset.name)).toContain('보존할 양식');
+  });
+
   it('기본 양식의 학위논문 배열은 미리 볼 수 있지만 직접 고칠 수 없다', async () => {
     renderEditor();
     await screen.findByText('읽기 전용');

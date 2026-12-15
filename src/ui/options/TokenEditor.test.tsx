@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, createEvent, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Token } from '../../core/format/template';
@@ -58,6 +58,16 @@ describe('인용 양식 항목 편집', () => {
     expect(changed).toHaveBeenLastCalledWith([{ kind: 'field', field: 'year' }]);
   });
 
+  it('목록이 가득 차면 추가하지 않고, 키보드 이동도 양 끝을 넘지 않는다', async () => {
+    const initial: Token[] = Array.from({ length: 40 }, () => ({ kind: 'field', field: 'title' }));
+    const changed = setup(initial);
+    await userEvent.click(screen.getByRole('button', { name: '연도 넣기' }));
+    expect(changed).not.toHaveBeenCalled();
+    fireEvent.keyDown(screen.getByRole('button', { name: '제목 (1번째)' }), { key: 'ArrowLeft', altKey: true });
+    fireEvent.keyDown(screen.getByRole('button', { name: '제목 (40번째)' }), { key: 'ArrowRight', altKey: true });
+    expect(changed).not.toHaveBeenCalled();
+  });
+
   it('저자 표시 옵션은 범위를 지키고 기본값으로 되돌릴 수 있다', async () => {
     const changed = setup([{ kind: 'field', field: 'authors' }]);
     await userEvent.click(screen.getByRole('button', { name: '저자 (1번째)' }));
@@ -97,6 +107,13 @@ describe('인용 양식 항목 편집', () => {
     const count = changed.mock.calls.length;
     await userEvent.click(screen.getByRole('button', { name: '앞으로 옮기기' }));
     expect(changed).toHaveBeenCalledTimes(count);
+  });
+
+  it('괄호를 기본값으로 돌리면 별도 괄호 옵션을 제거한다', async () => {
+    const changed = setup([{ kind: 'field', field: 'title', options: { wrap: 'parens' } }]);
+    await userEvent.click(screen.getByRole('button', { name: '(제목) (1번째)' }));
+    fireEvent.change(screen.getByLabelText('괄호'), { target: { value: 'default' } });
+    expect(changed).toHaveBeenLastCalledWith([{ kind: 'field', field: 'title' }]);
   });
 
   it('구분자와 직접 쓴 글자의 값을 각각 편집한다', async () => {
@@ -161,6 +178,23 @@ describe('인용 양식 항목 편집', () => {
     expect(changed).toHaveBeenLastCalledWith([
       { kind: 'field', field: 'year' },
       { kind: 'field', field: 'title' },
+    ]);
+  });
+
+  it('팔레트 항목을 칩의 오른쪽에 놓으면 뒤에 삽입한다', () => {
+    const changed = setup([{ kind: 'field', field: 'title' }]);
+    const palette = screen.getByRole('button', { name: '연도 넣기' });
+    const title = screen.getByRole('button', { name: '제목 (1번째)' }).parentElement!;
+    vi.spyOn(title, 'getBoundingClientRect').mockReturnValue({ left: 0, width: 100 } as DOMRect);
+    const dataTransfer = { effectAllowed: '', setData: vi.fn() };
+    fireEvent.dragStart(palette, { dataTransfer });
+    const dragOver = createEvent.dragOver(title, { dataTransfer });
+    Object.defineProperty(dragOver, 'clientX', { value: 90 });
+    fireEvent(title, dragOver);
+    fireEvent.drop(title, { dataTransfer });
+    expect(changed).toHaveBeenLastCalledWith([
+      { kind: 'field', field: 'title' },
+      { kind: 'field', field: 'year' },
     ]);
   });
 

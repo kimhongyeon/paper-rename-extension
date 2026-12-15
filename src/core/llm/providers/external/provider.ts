@@ -11,7 +11,15 @@ import { createAnthropic } from '@ai-sdk/anthropic';
 import { createGoogleGenerativeAI } from '@ai-sdk/google';
 import { createOpenAI } from '@ai-sdk/openai';
 import { createOpenAICompatible } from '@ai-sdk/openai-compatible';
-import { APICallError, generateText, jsonSchema, NoObjectGeneratedError, Output, type LanguageModel } from 'ai';
+import {
+  APICallError,
+  generateText,
+  jsonSchema,
+  NoObjectGeneratedError,
+  NoOutputGeneratedError,
+  Output,
+  type LanguageModel,
+} from 'ai';
 import { originFor, type Vault, type VaultProvider } from '../../../vault/vault';
 import type { UsageGate } from '../../usage/ledger';
 import { estimateCall, splitUsage, type SdkUsage } from '../../usage/limits';
@@ -213,8 +221,17 @@ export function createExternalProvider(
         maxRetries: 0,
         ...(signal ? { abortSignal: signal } : {}),
       });
+      let text: string;
+      try {
+        text = JSON.stringify(dropNulls(result.output));
+      } catch (error) {
+        // SDK는 JSON null을 출력 없음으로 보고 getter에서 예외를 던진다.
+        // 원문을 넘겨 상위 형식 검사에서 처리하고 실제 사용량은 한 번만 정산한다.
+        if (!NoOutputGeneratedError.isInstance(error)) throw error;
+        text = result.text;
+      }
       await deps.usage.settle(reservation, splitUsage(result.usage as SdkUsage), true);
-      return JSON.stringify(dropNulls(result.output));
+      return text;
     } catch (error) {
       // 모델이 글은 냈지만 스키마에 맞지 않으면 그 글을 넘긴다(래퍼가 형식 실패로 보고 다시 부른다)
       if (NoObjectGeneratedError.isInstance(error)) {

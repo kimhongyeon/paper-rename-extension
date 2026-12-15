@@ -414,12 +414,15 @@ describe('외부 제공자(AI SDK, 5.9)', () => {
     },
   );
 
-  it('연결 시험에서 null 응답은 성공으로 취급하지 않고 한 번만 호출한다', async () => {
+  it('연결 시험에서 null 응답은 형식 오류로 처리하고 사용량을 한 번만 정산한다', async () => {
+    const settle = vi.fn(UNLIMITED.settle);
     const { external, calls } = await setup('openai_compatible', {
       replies: [{ status: 200, json: chatCompletion('null') }],
+      usage: { reserve: UNLIMITED.reserve, settle },
     });
-    expect(await external.ping()).toEqual({ ok: false, reason: 'error' });
+    expect(await external.ping()).toEqual({ ok: false, reason: 'invalid-output' });
     expect(calls).toHaveLength(1);
+    expect(settle).toHaveBeenCalledExactlyOnceWith(expect.any(Object), expect.any(Object), true);
   });
 
   it('SDK에 넣는 fetch는 다른 출처로 보내지 않는다', async () => {

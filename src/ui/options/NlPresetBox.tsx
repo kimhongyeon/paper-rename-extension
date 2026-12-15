@@ -76,9 +76,7 @@ export function NlPresetBox({
     };
   }, [api]);
 
-  const make = async () => {
-    const sentence = text.trim();
-    if (!sentence) return;
+  const make = async (sentence: string) => {
     setMessage('');
     // D16(사용자 결정): 문장 읽기를 먼저 한다. 문장에서 필드를 찾으면 모델을 부르지 않는다(모델이 없어도 쓴다).
     // 못 찾을 때만, 모델을 쓸 수 있으면 모델에 묻고 그 답도 문장에 대조한다(core/llm/tasks/nl-preset).
@@ -135,7 +133,7 @@ export function NlPresetBox({
           <option value="paper">{t('options.nlPreset.sidePaper')}</option>
           <option value="report">{t('options.nlPreset.sideReport')}</option>
         </select>
-        <Button size="sm" onClick={() => void make()} disabled={running || !text.trim()}>
+        <Button size="sm" onClick={() => void make(text.trim())} disabled={running || !text.trim()}>
           {running ? t('options.nlPreset.making') : t('options.nlPreset.make')}
         </Button>
       </div>

@@ -49,6 +49,18 @@ async function make(sentence: string) {
 }
 
 describe('문장으로 만들기(5.6, D16: 문장 읽기가 먼저)', () => {
+  it('공백만 입력하면 만들 수 없고 모델 호출이나 초안 생성도 하지 않는다', async () => {
+    const api = fakeApi();
+    const onDraft = vi.fn();
+    render(<NlPresetBox api={api} onDraft={onDraft} />);
+    await userEvent.type(screen.getByLabelText(t('options.nlPreset.label')), '   ');
+    const button = screen.getByRole('button', { name: t('options.nlPreset.make') }) as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+    await userEvent.click(button);
+    expect(api.run).not.toHaveBeenCalled();
+    expect(onDraft).not.toHaveBeenCalled();
+  });
+
   it('문장에서 읽히면 모델을 부르지 않고 초안으로 열어 미리보기를 보이며, 저장해야 내 양식이 된다', async () => {
     const api = fakeApi();
     renderEditor(api);

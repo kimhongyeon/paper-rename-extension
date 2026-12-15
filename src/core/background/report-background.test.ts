@@ -112,6 +112,35 @@ describe('보고서 다운로드 이름 결정', () => {
     expect(saved.reportMetadata_8).toEqual(newerTable);
   });
 
+  it('같은 탭의 표와 일반 정보가 동시에 도착해도 표 정보를 우선한다', () => {
+    const saved: Record<string, unknown> = {};
+    const reads: Array<() => void> = [];
+    const session = {
+      get: vi.fn((key: string | string[], callback: (value: unknown) => void) => {
+        if (typeof key === 'string' && key.startsWith('reportMetadata_'))
+          reads.push(() => callback({ [key]: saved[key] }));
+        else callback({});
+      }),
+      set: vi.fn((items: Record<string, unknown>, callback: () => void) => {
+        Object.assign(saved, items);
+        callback();
+      }),
+    };
+    vi.stubGlobal('chrome', { runtime: {}, storage: { session } });
+    const background = createReportBackground();
+    const sender = { tab: { id: 8 }, frameId: 0 };
+    const table = { url: 'https://www.khs.go.kr/report/1', reportTitle: '표 제목', isTableExtract: true };
+    const send = (metadata: object) =>
+      background.onMessage({ type: REPORT_MESSAGES.REPORT_METADATA_EXTRACTED, metadata }, sender, vi.fn());
+    send(table);
+    send({ ...table, reportTitle: '일반 제목', isTableExtract: false });
+    expect(reads).toHaveLength(1);
+    reads[0]!();
+    expect(reads).toHaveLength(2);
+    reads[1]!();
+    expect(saved.reportMetadata_8).toEqual(table);
+  });
+
   it.each(['lastError', 'exception'])('보고서 표 정보 조회가 %s로 실패하면 기존 정보를 덮어쓰지 않는다', (failure) => {
     const runtime: { lastError?: Error } = {};
     const table = { url: 'https://www.khs.go.kr/report/1', reportTitle: '표 제목', isTableExtract: true };
@@ -236,6 +265,108 @@ it('탭 이동과 종료 시 오래된 보고서 정보만 정리한다', () => 
   removed(5);
   expect(background._state.tabSources['5']).toBeUndefined();
   expect(remove).toHaveBeenLastCalledWith(['reportMetadata_5'], expect.any(Function));
+});
+
+it('보고서 정보 조회 중 탭이 이동하면 이전 응답을 버리고 새 페이지 정보만 저장한다', () => {
+  let updated!: (tabId: number, change: { url?: string }, tab: { url?: string }) => void;
+  const event = { addListener: vi.fn() };
+  const saved: Record<string, unknown> = {};
+  const reads: Array<() => void> = [];
+  const session = {
+    get: vi.fn((key: string | string[], callback: (value: unknown) => void) => {
+      if (typeof key === 'string' && key.startsWith('reportMetadata_'))
+        reads.push(() => callback({ [key]: saved[key] }));
+      else callback({});
+    }),
+    set: vi.fn((items: Record<string, unknown>, callback?: () => void) => {
+      Object.assign(saved, items);
+      callback?.();
+    }),
+    remove: vi.fn((keys: string[], callback: () => void) => {
+      keys.forEach((key) => delete saved[key]);
+      callback();
+    }),
+  };
+  vi.stubGlobal('chrome', {
+    runtime: { onInstalled: event, onStartup: event },
+    storage: { sync: { get: session.get }, session, onChanged: event },
+    downloads: { onCreated: event, onChanged: event },
+    tabs: {
+      onRemoved: event,
+      onUpdated: {
+        addListener: (fn: typeof updated) => {
+          updated = fn;
+        },
+      },
+    },
+  });
+  const background = createReportBackground();
+  background.registerListeners();
+  const sender = { tab: { id: 8 }, frameId: 0 };
+  const old = { url: 'https://www.khs.go.kr/report/1', reportTitle: '이전 제목', isTableExtract: true };
+  const current = { url: 'https://www.khs.go.kr/report/2', reportTitle: '새 제목', isTableExtract: true };
+  background.onMessage({ type: REPORT_MESSAGES.REPORT_METADATA_EXTRACTED, metadata: old }, sender, vi.fn());
+  updated(8, { url: current.url }, { url: current.url });
+  background.onMessage({ type: REPORT_MESSAGES.REPORT_METADATA_EXTRACTED, metadata: current }, sender, vi.fn());
+  expect(reads).toHaveLength(1);
+  reads[0]!();
+  expect(reads).toHaveLength(2);
+  expect(saved.reportMetadata_8).toBeUndefined();
+  reads[1]!();
+  expect(saved.reportMetadata_8).toEqual(current);
+});
+
+it('보고서 저장 중 탭이 이동하면 이전 저장을 정리한 뒤 새 페이지 정보를 저장한다', () => {
+  let updated!: (tabId: number, change: { url?: string }, tab: { url?: string }) => void;
+  const event = { addListener: vi.fn() };
+  const saved: Record<string, unknown> = {};
+  let finishOld!: () => void;
+  let firstWrite = true;
+  const session = {
+    get: vi.fn((key: string | string[], callback: (value: unknown) => void) =>
+      callback(typeof key === 'string' ? { [key]: saved[key] } : {}),
+    ),
+    set: vi.fn((items: Record<string, unknown>, callback?: () => void) => {
+      if ('reportMetadata_8' in items && firstWrite) {
+        firstWrite = false;
+        finishOld = () => {
+          Object.assign(saved, items);
+          callback?.();
+        };
+      } else {
+        Object.assign(saved, items);
+        callback?.();
+      }
+    }),
+    remove: vi.fn((keys: string[], callback: () => void) => {
+      keys.forEach((key) => delete saved[key]);
+      callback();
+    }),
+  };
+  vi.stubGlobal('chrome', {
+    runtime: { onInstalled: event, onStartup: event },
+    storage: { sync: { get: session.get }, session, onChanged: event },
+    downloads: { onCreated: event, onChanged: event },
+    tabs: {
+      onRemoved: event,
+      onUpdated: {
+        addListener: (fn: typeof updated) => {
+          updated = fn;
+        },
+      },
+    },
+  });
+  const background = createReportBackground();
+  background.registerListeners();
+  const sender = { tab: { id: 8 }, frameId: 0 };
+  const old = { url: 'https://www.khs.go.kr/report/1', reportTitle: '이전 제목', isTableExtract: true };
+  const current = { url: 'https://www.khs.go.kr/report/2', reportTitle: '새 제목', isTableExtract: true };
+  background.onMessage({ type: REPORT_MESSAGES.REPORT_METADATA_EXTRACTED, metadata: old }, sender, vi.fn());
+  updated(8, { url: current.url }, { url: current.url });
+  background.onMessage({ type: REPORT_MESSAGES.REPORT_METADATA_EXTRACTED, metadata: current }, sender, vi.fn());
+  expect(saved.reportMetadata_8).toBeUndefined();
+  finishOld();
+  expect(saved.reportMetadata_8).toEqual(current);
 });
 
 it.each(['lastError', 'exception'])('보고서 저장소 읽기 %s 실패 시 기존 상태를 보존하고 다시 읽는다', (mode) => {

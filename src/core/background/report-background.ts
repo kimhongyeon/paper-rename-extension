@@ -637,9 +637,45 @@ export function createReportBackground(options: CreateReportBackgroundOptions = 
     return hasChromeApi(['storage', 'session', 'get']) ? chrome.storage.session : null;
   }
 
+  const metadataQueues = new Map<number, Array<(done: () => void) => void>>();
+  const metadataRevisions = new Map<number, number>();
+
+  function queueMetadata(tabId: number, action: (done: () => void) => void) {
+    const queue = metadataQueues.get(tabId) ?? [];
+    queue.push(action);
+    metadataQueues.set(tabId, queue);
+    if (queue.length !== 1) return;
+    const next = () => {
+      const current = queue[0];
+      if (!current) {
+        metadataQueues.delete(tabId);
+        return;
+      }
+      let finished = false;
+      current(() => {
+        if (finished) return;
+        finished = true;
+        queue.shift();
+        next();
+      });
+    };
+    next();
+  }
+
   function forgetReportMetadata(tabId: number) {
+    metadataRevisions.set(tabId, (metadataRevisions.get(tabId) ?? 0) + 1);
     const area = reportMetadataArea();
-    if (area) area.remove([`${REPORT_METADATA_KEY_PREFIX}${tabId}`], () => consumeLastError());
+    if (!area) return;
+    queueMetadata(tabId, (done) => {
+      try {
+        area.remove([`${REPORT_METADATA_KEY_PREFIX}${tabId}`], () => {
+          consumeLastError();
+          done();
+        });
+      } catch {
+        done();
+      }
+    });
   }
 
   // 예전 버전이 local에 남긴 사본을 지운다.
@@ -757,7 +793,7 @@ export function createReportBackground(options: CreateReportBackgroundOptions = 
     if (message.type === REPORT_METADATA_EXTRACTED_TYPE && sender && sender.tab) {
       const tabId = sender.tab.id;
       const metadata = message.metadata as { url?: string; isTableExtract?: boolean } | undefined;
-      if (!metadata) {
+      if (!metadata || typeof tabId !== 'number' || !Number.isInteger(tabId) || tabId < 0) {
         return;
       }
       const source = metadata.url && metadata.url.includes(EMINWON_HOST) ? EMINWON_SOURCE : REPORT_SOURCES.UNKNOWN;
@@ -765,23 +801,29 @@ export function createReportBackground(options: CreateReportBackgroundOptions = 
       const area = reportMetadataArea();
       if (!area) return;
       const key = `${REPORT_METADATA_KEY_PREFIX}${tabId}`;
-      try {
-        area.get(key, (result) => {
-          // 이전 표 정보의 우선순위를 확인하지 못한 채 덮어쓰지 않는다.
-          if (consumeLastError()) return;
-          const existing = (result && result[key]) as { url?: string; isTableExtract?: boolean } | undefined;
-          const samePage = existing && sameUrl(existing.url, metadata.url);
-          if (!existing || !samePage || metadata.isTableExtract || !existing.isTableExtract) {
+      const revision = metadataRevisions.get(tabId) ?? 0;
+      queueMetadata(tabId, (done) => {
+        if ((metadataRevisions.get(tabId) ?? 0) !== revision) return done();
+        try {
+          area.get(key, (result) => {
+            // 이전 표 정보의 우선순위를 확인하지 못했거나 탭이 이동했다면 덮어쓰지 않는다.
+            if (consumeLastError() || (metadataRevisions.get(tabId) ?? 0) !== revision) return done();
+            const existing = (result && result[key]) as { url?: string; isTableExtract?: boolean } | undefined;
+            const samePage = existing && sameUrl(existing.url, metadata.url);
+            if (existing && samePage && !metadata.isTableExtract && existing.isTableExtract) return done();
             try {
-              area.set({ [key]: metadata }, () => consumeLastError());
+              area.set({ [key]: metadata }, () => {
+                consumeLastError();
+                done();
+              });
             } catch {
-              // 저장소가 닫혔다면 현재 문서의 값은 다음 수집 때 다시 받을 수 있다.
+              done();
             }
-          }
-        });
-      } catch {
-        // 읽지 못한 기존 정보를 보존한다.
-      }
+          });
+        } catch {
+          done();
+        }
+      });
       return;
     }
 

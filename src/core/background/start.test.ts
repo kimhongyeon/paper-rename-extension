@@ -297,4 +297,18 @@ describe('startBackground', () => {
     expect(paper.onMessage).not.toHaveBeenCalled();
     expect(report.onMessage).not.toHaveBeenCalled();
   });
+
+  it('발신자 정보가 빠진 메시지는 예외 없이 거절하고 어느 처리기로도 넘기지 않는다', () => {
+    const { api, listeners } = fakeApi();
+    const paper = side();
+    const report = side();
+    const llm = { onMessage: vi.fn() };
+    startBackground(api, { paper, report, llm });
+    const respond = vi.fn();
+    expect(listeners.message!({ type: 'llm-status' }, null, respond)).toBe(false);
+    expect(respond).not.toHaveBeenCalled();
+    expect(llm.onMessage).not.toHaveBeenCalled();
+    expect(paper.onMessage).not.toHaveBeenCalled();
+    expect(report.onMessage).not.toHaveBeenCalled();
+  });
 });

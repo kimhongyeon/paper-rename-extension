@@ -306,6 +306,10 @@ describe('보고서 머리말과 표제를 구분한다', () => {
     expect(groundExtraction(value, text)?.title).toBe(title);
     expect(groundExtraction(value, text + '\n보고서명: 다른 조사 보고서')?.title).toBe(value.title);
   });
+  it('보고서명 라벨의 값이 제목으로 쓸 수 없는 안내 문구면 기존 제목을 유지한다', () => {
+    const value = { title: '조사 보고서 제출', authors: [] };
+    expect(groundExtraction(value, `${value.title}\n보고서명: 목록`)?.title).toBe(value.title);
+  });
   it('본제를 놓쳤을 때 줄표로 둘러싼 부제와 발행기관 사이의 구조를 확인한다', () => {
     const value = { title: '해당없음', authors: [] };
     const text = '성벽 유적 Ⅱ\n- 2021년 발굴조사 보고서 -';
@@ -324,6 +328,11 @@ describe('보고서 머리말과 표제를 구분한다', () => {
       title: '왕궁리 연구',
       containerTitle: '유적 연구총서',
     });
+  });
+  it('독립된 자료집 제목이 있더라도 다른 명확한 표제를 바꾸지 않는다', () => {
+    const title = '백제 성곽 조사 보고서';
+    const text = `${title}\n자료 상세\n조선왕실 학술자료집\n생산기관 문화재단`;
+    expect(groundExtraction({ title, authors: [] }, text)?.title).toBe(title);
   });
   it('소장자료 머리말과 발행처 편자 표기를 구분한다', () => {
     const publisher = '문화유산연구소';
@@ -383,6 +392,9 @@ describe('총서와 저자 보수적 판별', () => {
     expect(refineExtraction(value)).toMatchObject({ title: value.title, publisher: '기존 출판사' });
     expect(refineExtraction(value)?.containerTitle).toBeUndefined();
     expect(refineExtraction({ ...value, publisher: undefined })?.publisher).toBe('서울대학교 대학원');
+    const withoutSchool = refineExtraction({ ...value, containerTitle: '박사학위논문', publisher: undefined });
+    expect(withoutSchool?.publisher).toBeUndefined();
+    expect(withoutSchool).not.toHaveProperty('containerTitle');
   });
 
   it('저장 필드는 값이 있는 서지 칸만 포함한다', () => {
@@ -417,5 +429,11 @@ it('화면 안내를 제목으로 쓰지 않고 확인된 저자는 보존한다
 it('총서처럼 시작하지만 총서로 끝나지 않는 일반 행은 총서 후보에서 제외한다', () => {
   const result = { title: '유적 조사 보고서', authors: [], ungrounded: [] };
   refineSeries(result, ['연구총서 보조자료 제3책'], true);
+  expect(result).not.toHaveProperty('containerTitle');
+});
+
+it('마지막 줄의 빈 총서 표시는 총서명을 만들어 내지 않는다', () => {
+  const result = { title: '유적 조사 보고서', authors: [], ungrounded: [] };
+  refineSeries(result, ['총서명'], true);
   expect(result).not.toHaveProperty('containerTitle');
 });

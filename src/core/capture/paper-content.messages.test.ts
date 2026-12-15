@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { LLM_PAGE_TEXT_MAX_CHARS } from '../messaging/messages';
+import * as paperDocument from '../extract/paper-document';
 import { startPaperContent } from './paper-content';
 
 afterEach(() => {
@@ -69,4 +70,46 @@ it('팝업에 페이지 글 상한을 지키고 오래된 학습 개요는 거�
   expect(ask({ type: 'paper-rename-get-page-text' }).value).toMatchObject({ success: false });
   document.body.remove();
   expect(ask({ type: 'paper-rename-get-page-text' }).value).toEqual({ success: false, text: '' });
+  document.documentElement.append(document.createElement('body'));
+});
+
+it('서지 추출 중 오류가 나면 마지막 정상 결과를 유지한다', () => {
+  vi.useFakeTimers();
+  (window as unknown as { happyDOM: { setURL(url: string): void } }).happyDOM.setURL('https://www.riss.kr/article');
+  const title = document.createElement('meta');
+  title.name = 'citation_title';
+  title.content = '백제 고고학 연구';
+  document.head.replaceChildren(title);
+  document.body.replaceChildren();
+  type Listener = (message: unknown, sender: unknown, callback: (value: unknown) => void) => boolean;
+  let listener: Listener | undefined;
+  vi.stubGlobal('chrome', {
+    runtime: {
+      id: 'extension',
+      onMessage: {
+        addListener(fn: Listener) {
+          listener = fn;
+        },
+      },
+      sendMessage(_message: unknown, callback?: (value?: unknown) => void) {
+        callback?.();
+      },
+    },
+  });
+  startPaperContent();
+  const failure = vi.spyOn(paperDocument, 'extractPaperMetadata').mockImplementation(() => {
+    throw new Error('invalid page');
+  });
+  const warning = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  const callback = vi.fn();
+  listener!({ type: 'paper-rename-get-page-info' }, {}, callback);
+  expect(callback).toHaveBeenCalledWith(
+    expect.objectContaining({
+      success: true,
+      metadata: expect.objectContaining({ titleMain: '백제 고고학 연구' }),
+    }),
+  );
+  expect(warning).toHaveBeenCalledWith('[paper-rename] metadata extraction failed', expect.any(Error));
+  failure.mockRestore();
+  warning.mockRestore();
 });

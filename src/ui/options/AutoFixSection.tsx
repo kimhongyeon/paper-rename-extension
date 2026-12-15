@@ -97,7 +97,7 @@ export function AutoFixSection({
     const request = ++requestSequence.current;
     setError(null);
     void lib.save(enabled).then(
-      () => request === requestSequence.current && setState((prev) => (prev ? { ...prev, enabled } : prev)),
+      () => request === requestSequence.current && setState((prev) => ({ ...state, ...prev, enabled })),
       () => request === requestSequence.current && setError('save'),
     );
   };

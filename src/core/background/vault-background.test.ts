@@ -1,0 +1,92 @@
+import { expect, it, vi } from 'vitest';
+import { LLM_MESSAGES } from '../messaging/messages';
+import { AUTO_LOCK_ALARM, createVaultBackground, LLM_CONFIG_STORAGE_KEY } from './vault-background';
+
+function memory() {
+  const values: Record<string, unknown> = {};
+  return {
+    values,
+    get: vi.fn(async (key: string) => ({ [key]: values[key] })),
+    set: vi.fn(async (items: Record<string, unknown>) => Object.assign(values, structuredClone(items))),
+    remove: vi.fn(async (key: string) => void delete values[key]),
+    setAccessLevel: vi.fn(async () => undefined),
+  };
+}
+
+function setup() {
+  const local = memory();
+  const session = memory();
+  let onAlarm: (alarm: { name: string }) => void = () => {};
+  const alarms = {
+    create: vi.fn(),
+    clear: vi.fn(async () => true),
+    onAlarm: { addListener: (listener: typeof onAlarm) => (onAlarm = listener) },
+  };
+  const background = createVaultBackground({ storage: { local, session }, alarms }, { iterations: 1000 });
+  const send = (message: Record<string, unknown>) =>
+    new Promise<unknown>((resolve) => {
+      expect(background.onMessage(message, resolve)).toBe(true);
+    });
+  return { background, local, session, alarms, send, fire: (name: string) => onAlarm({ name }) };
+}
+
+it('외부 모델 설정을 검증해 저장하고 잘못된 모델이나 주소는 거부한다', async () => {
+  const { background, local, send } = setup();
+  expect(background.onMessage({ type: 'other' }, vi.fn())).toBeNull();
+  expect(await send({ type: LLM_MESSAGES.SAVE_CONFIG, model: { provider: 'unknown', id: 'model' } })).toEqual({
+    ok: false,
+    reason: 'bad-model',
+  });
+  expect(await send({ type: LLM_MESSAGES.SAVE_CONFIG, compatibleBaseUrl: 'http://remote.example/v1' })).toEqual({
+    ok: false,
+    reason: 'bad-origin',
+  });
+  expect(
+    await send({
+      type: LLM_MESSAGES.SAVE_CONFIG,
+      activeExternal: 'openai_compatible',
+      model: { provider: 'openai_compatible', id: 'my-model' },
+      compatibleBaseUrl: 'https://example.org/v1',
+      compatibleDisableReasoning: false,
+      preferExternal: true,
+      autoEnrichExternal: false,
+    }),
+  ).toEqual({ ok: true });
+  expect(local.values[LLM_CONFIG_STORAGE_KEY]).toMatchObject({
+    activeExternal: 'openai_compatible',
+    models: { openai_compatible: 'my-model' },
+    compatibleBaseUrl: 'https://example.org/v1',
+    compatibleDisableReasoning: false,
+    preferExternal: true,
+    autoEnrichExternal: false,
+  });
+});
+
+it('자동 잠금 시간은 범위를 검증하고 잠금 상태에 맞게 알람을 관리한다', async () => {
+  const { send, alarms, fire } = setup();
+  expect(await send({ type: LLM_MESSAGES.VAULT_SET_AUTO_LOCK, minutes: -1 })).toEqual({
+    ok: false,
+    reason: 'bad-minutes',
+  });
+  expect(await send({ type: LLM_MESSAGES.VAULT_SETUP, password: 'Correct-Horse-9-Battery' })).toEqual({ ok: true });
+  expect(await send({ type: LLM_MESSAGES.VAULT_SET_AUTO_LOCK, minutes: 5 })).toEqual({ ok: true });
+  expect(alarms.create).toHaveBeenLastCalledWith(AUTO_LOCK_ALARM, { delayInMinutes: expect.any(Number) });
+  alarms.create.mockClear();
+  fire('other');
+  expect(alarms.create).not.toHaveBeenCalled();
+  fire(AUTO_LOCK_ALARM);
+  await vi.waitFor(() => expect(alarms.create).toHaveBeenCalledOnce());
+  expect(await send({ type: LLM_MESSAGES.VAULT_LOCK })).toEqual({ ok: true });
+  expect(alarms.clear).toHaveBeenCalledWith(AUTO_LOCK_ALARM);
+});
+
+it('저장소 오류 메시지를 숨기고 잘못된 키 제거 요청을 거부한다', async () => {
+  const { local, send } = setup();
+  expect(await send({ type: LLM_MESSAGES.VAULT_REMOVE_KEY, provider: 'invalid' })).toEqual({
+    ok: false,
+    reason: 'no-key',
+  });
+  local.get.mockRejectedValueOnce(new Error('secret storage error'));
+  expect(await send({ type: LLM_MESSAGES.VAULT_STATUS })).toEqual({ ok: false, reason: 'error' });
+  expect(await send({ type: 'llm-vault-unknown' })).toEqual({ ok: false, reason: 'unknown' });
+});

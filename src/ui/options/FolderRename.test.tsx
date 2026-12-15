@@ -1269,6 +1269,20 @@ describe('폴더 정리 방식 선택', () => {
         },
       };
     });
+  it('정리 방식을 바꾸더라도 사용자가 제외한 파일은 제외 상태로 유지한다', async () => {
+    const { fake } = setup({ files: ['selected.pdf'], decide: () => resolved('새 이름') });
+    await analyze();
+    const box = within(row('selected.pdf')).getByRole('checkbox') as HTMLInputElement;
+    expect(box.checked).toBe(true);
+    await userEvent.click(box);
+    await choose('fresh');
+    expect(box.checked).toBe(false);
+    await choose('rename');
+    expect(box.checked).toBe(false);
+    expect(screen.getByRole('button', { name: '고른 0개 바꾸기' })).toHaveProperty('disabled', true);
+    expect(fake.list()).toEqual(['selected.pdf']);
+  });
+
   it('주제 분류에 서지 부제와 학술지, 연도를 정리해 전달한다', async () => {
     const runTask = run();
     setup({

@@ -648,10 +648,7 @@ export function startReportContent() {
   }
 
   function handleEminwonDownloadIntercept(event: Event): boolean {
-    if (!extensionEnabled) {
-      return false;
-    }
-
+    // 호출자인 handleDownloadIntercept가 기능이 켜진 경우에만 이 함수로 넘긴다.
     const control =
       (event.target as Element | null) && (event.target as Element).closest
         ? (event.target as Element).closest(EMINWON_CONTROL_SELECTOR)
@@ -694,13 +691,7 @@ export function startReportContent() {
   }
 
   function startEminwonQueueFromCurrentPage() {
-    if (!extensionEnabled) {
-      return {
-        started: false,
-        reason: 'extension-disabled',
-      };
-    }
-
+    // 메시지 수신 시 기능 비활성 상태를 먼저 거른다.
     if (eminwonDownloadQueueRunning) {
       return {
         started: false,

@@ -101,7 +101,7 @@ export function LearnSite({ api, tab, missing, onChanged, showStatus }: LearnSit
   const learn = async () => {
     const current = generation.current;
     setLearning(true);
-    const result = await api.learnSite(tab);
+    const result = await api.learnSite(tab).catch(() => ({ ok: false as const, reason: 'error' as const }));
     if (current !== generation.current) return;
     setLearning(false);
     applyDraft(result);

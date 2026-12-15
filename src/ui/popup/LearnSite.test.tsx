@@ -69,6 +69,18 @@ describe('AI로 추출 규칙 만들기(5.5)', () => {
     expect(api.saveLearned).not.toHaveBeenCalled();
   });
 
+  it('추출 규칙 요청이 예외로 실패해도 다시 시도할 수 있다', async () => {
+    const api = fakeApi();
+    vi.mocked(api.learnSite).mockRejectedValueOnce(new Error('worker unavailable'));
+    const showStatus = vi.fn();
+    render(<LearnSite api={api} tab={TAB} missing onChanged={vi.fn()} showStatus={showStatus} />);
+    await userEvent.click(await screen.findByRole('button', { name: 'AI로 추출 규칙 만들기' }));
+    expect(showStatus).toHaveBeenCalledWith(t('llm.reason.error'));
+    await userEvent.click(screen.getByRole('button', { name: 'AI로 추출 규칙 만들기' }));
+    expect(await screen.findByText('고려 시대 사찰 기와의 편년 연구')).toBeTruthy();
+    expect(api.saveLearned).not.toHaveBeenCalled();
+  });
+
   it('규칙 저장 중 사이트를 전환하면 이전 결과가 새 사이트 상태를 바꾸지 않는다', async () => {
     const nextTab: ActiveTab = { id: 23, url: 'https://other.example.org/article' };
     const pending = Promise.withResolvers<boolean>();

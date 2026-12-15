@@ -32,7 +32,7 @@ import {
   type ProviderRequest,
   type ProviderStatus,
 } from '../../provider';
-import { dropNulls, OriginMismatchError, reasonForStatus, secureFetch, type FetchLike } from './http';
+import { dropNulls, reasonForStatus, secureFetch, type FetchLike } from './http';
 
 const MAX_OUTPUT_TOKENS = 4096;
 /** 입력 상한(토큰). 요즘 모델은 이보다 크다. 글자 수로 어림한다(한국어는 대략 한 글자 한 토큰) */
@@ -129,7 +129,6 @@ function reasonOf(error: unknown, signal?: AbortSignal): LlmProviderError {
   if (name === 'TimeoutError') return new LlmProviderError('timeout');
   if (error instanceof Error && error.cause instanceof Error && error.cause.name === 'TimeoutError')
     return new LlmProviderError('timeout');
-  if (error instanceof OriginMismatchError) return new LlmProviderError('error');
   return new LlmProviderError('error');
 }
 

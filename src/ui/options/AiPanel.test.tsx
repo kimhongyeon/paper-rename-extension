@@ -571,4 +571,36 @@ describe('사용 한도(6.6b)', () => {
     expect(await screen.findByText('사용 기록을 읽지 못했습니다.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: '한도 저장' })).toBeNull();
   });
+
+  it('저장된 제한 없음은 빈 칸으로 보이고 빈 보관 기간은 저장하지 않는다', async () => {
+    const usage = idleUsage();
+    usage.settings = structuredClone(usage.settings);
+    usage.settings.limits.cache.hour = null;
+    const { api } = fakeApi({}, { usageStatus: vi.fn(async () => usage) });
+    render(<AiPanel api={api} />);
+    await waitFor(() => expect(limit('최근 1시간 캐시 토큰 한도').value).toBe(''));
+    fireEvent.change(screen.getByLabelText('사용 기록 보관(일)'), { target: { value: '' } });
+    await userEvent.click(screen.getByRole('button', { name: '한도 저장' }));
+    expect(await screen.findByText('보관 기간은 1~90일 사이의 정수로 넣으세요.')).toBeTruthy();
+    expect(api.saveUsage).not.toHaveBeenCalled();
+  });
+
+  it('한도 저장이나 사용 기록 삭제가 실패하면 오류를 알리고 다시 시도할 수 있다', async () => {
+    const { api } = fakeApi(
+      {},
+      {
+        saveUsage: vi.fn(async () => ({ ok: false as const, reason: 'error' })),
+        clearUsage: vi.fn(async () => ({ ok: false as const, reason: 'error' })),
+      },
+    );
+    render(<AiPanel api={api} />);
+    await waitFor(() => expect(limit('최근 1시간 호출 수 한도').value).toBe('60'));
+    await userEvent.click(screen.getByRole('button', { name: '한도 저장' }));
+    expect(await screen.findByText('사용 기록을 읽지 못했습니다.')).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: '사용 기록 지우기' }));
+    await userEvent.click(screen.getByRole('button', { name: '지우기' }));
+    expect(await screen.findByText('사용 기록을 읽지 못했습니다.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: '사용 기록 지우기' })).toBeTruthy();
+    expect(api.clearUsage).toHaveBeenCalledOnce();
+  });
 });

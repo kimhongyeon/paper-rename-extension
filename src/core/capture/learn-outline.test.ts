@@ -43,6 +43,13 @@ describe('축약 개요', () => {
     expect(labelFor(paper.querySelectorAll('td')[1] as Element)).toBe('첫 칸');
   });
 
+  it('설명 목록에서 중간 요소를 건너뛰고 라벨을 찾으며 body가 없으면 빈 개요를 만든다', () => {
+    const paper = doc('<dl><dt>발행기관</dt><dd>첫 값</dd><dd>둘째 값</dd></dl>');
+    expect(labelFor(paper.querySelectorAll('dd')[1] as Element)).toBe('발행기관');
+    paper.body.remove();
+    expect(buildOutline(paper)).toEqual({ text: '', elements: [] });
+  });
+
   it('번호·태그·클래스·글자, 표 값의 라벨을 적고 nav·footer·script는 뺀다', () => {
     const outline = buildOutline(page('journal-a'));
     expect(outline.text).toContain('h2.paper-heading "조선 후기 읍성 축조와 지방 재정"');
@@ -69,6 +76,18 @@ describe('고른 번호 → 어댑터', () => {
     expect(selectorFor(paper, [])).toBe('');
     expect(selectorFor(paper, [paper.querySelector('[itemprop]') as Element])).toBe('[itemprop="headline"]');
     expect(selectorFor(paper, [paper.querySelector('#author') as Element])).toBe('#author');
+  });
+
+  it('공통 클래스로 구분할 수 없으면 두 클래스를 결합한 선택자를 만든다', () => {
+    const paper = doc(
+      '<section><div><p class="title">다른 제목</p><p class="title selected">선택 제목</p></div></section>',
+    );
+    const target = paper.querySelector('.selected') as Element;
+    expect(selectorFor(paper, [target])).toBe('p.selected');
+    const shared = doc(
+      '<section><div><p class="title">첫 제목</p><p class="selected">둘째 제목</p><p class="title selected">선택 제목</p></div></section>',
+    );
+    expect(selectorFor(shared, [shared.querySelector('p.title.selected') as Element])).toBe('p.title.selected');
   });
 
   it('A에서 배운 어댑터가 B에서 읽힌다(선택자·표 라벨)', () => {
@@ -214,6 +233,16 @@ it.each(['volume', 'issue', 'both'])('권호 한 칸을 %s로 지정해도 한 �
     adapter: { labels: { 권호: 'volume' } },
     preview: { volume: '12', issue: '3' },
   });
+});
+
+it('권만 있는 값을 명시적으로 선택하면 호를 지어내지 않는다', () => {
+  const paper = doc('<h2>고려 시대 연구</h2><table><tr><th>권</th><td>제12권</td></tr></table>');
+  const outline = buildOutline(paper);
+  const result = buildLearnedAdapter(paper, outline, {
+    title: [indexOf(outline, '고려 시대 연구')],
+    volume: [indexOf(outline, '제12권')],
+  });
+  expect(result.ok && result.preview).toEqual({ title: '고려 시대 연구', volume: '제12권' });
 });
 
 it.each([

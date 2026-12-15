@@ -1,0 +1,111 @@
+import { useState } from 'react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { Token } from '../../core/format/template';
+import { TokenEditor } from './TokenEditor';
+
+afterEach(cleanup);
+
+function setup(initial: Token[] = []) {
+  const changed = vi.fn();
+  function Harness() {
+    const [tokens, setTokens] = useState(initial);
+    return (
+      <TokenEditor
+        tokens={tokens}
+        side="paper"
+        onChange={(next) => {
+          changed(next);
+          setTokens(next);
+        }}
+      />
+    );
+  }
+  render(<Harness />);
+  return changed;
+}
+
+describe('인용 양식 항목 편집', () => {
+  it('필드와 직접 쓴 글자를 추가하고 지운다', async () => {
+    const changed = setup();
+    await userEvent.click(screen.getByRole('button', { name: '제목 넣기' }));
+    expect(changed).toHaveBeenLastCalledWith([{ kind: 'field', field: 'title' }]);
+    await userEvent.type(screen.getByLabelText('직접 쓴 글자'), ' 학술총서 ');
+    await userEvent.click(screen.getByRole('button', { name: '넣기' }));
+    expect(changed).toHaveBeenLastCalledWith([
+      { kind: 'field', field: 'title' },
+      { kind: 'literal', text: '학술총서' },
+    ]);
+    await userEvent.click(
+      within(screen.getByRole('region', { name: '고른 칩' })).getByRole('button', { name: '지우기' }),
+    );
+    expect(changed).toHaveBeenLastCalledWith([{ kind: 'field', field: 'title' }]);
+  });
+
+  it('키보드로 순서를 바꾸고 항목을 삭제한다', () => {
+    const changed = setup([
+      { kind: 'field', field: 'title' },
+      { kind: 'field', field: 'year' },
+    ]);
+    const title = screen.getByRole('button', { name: '제목 (1번째)' });
+    fireEvent.keyDown(title, { key: 'ArrowRight', altKey: true });
+    expect(changed).toHaveBeenLastCalledWith([
+      { kind: 'field', field: 'year' },
+      { kind: 'field', field: 'title' },
+    ]);
+    fireEvent.keyDown(screen.getByRole('button', { name: '제목 (2번째)' }), { key: 'Delete' });
+    expect(changed).toHaveBeenLastCalledWith([{ kind: 'field', field: 'year' }]);
+  });
+
+  it('저자 표시 옵션은 범위를 지키고 기본값으로 되돌릴 수 있다', async () => {
+    const changed = setup([{ kind: 'field', field: 'authors' }]);
+    await userEvent.click(screen.getByRole('button', { name: '저자 (1번째)' }));
+    fireEvent.change(screen.getByLabelText('저자 수 상한'), { target: { value: '100' } });
+    expect(changed).toHaveBeenLastCalledWith([{ kind: 'field', field: 'authors', options: { maxAuthors: 50 } }]);
+    fireEvent.change(screen.getByLabelText('이름'), { target: { value: 'family' } });
+    expect(changed).toHaveBeenLastCalledWith([
+      { kind: 'field', field: 'authors', options: { maxAuthors: 50, authorForm: 'family' } },
+    ]);
+    fireEvent.change(screen.getByLabelText('저자 사이'), { target: { value: ' & ' } });
+    expect(changed).toHaveBeenLastCalledWith([
+      { kind: 'field', field: 'authors', options: { maxAuthors: 50, authorForm: 'family', joiner: ' & ' } },
+    ]);
+    fireEvent.change(screen.getByLabelText('저자 수 상한'), { target: { value: '' } });
+    fireEvent.change(screen.getByLabelText('이름'), { target: { value: 'full' } });
+    fireEvent.change(screen.getByLabelText('저자 사이'), { target: { value: '' } });
+    expect(changed).toHaveBeenLastCalledWith([{ kind: 'field', field: 'authors' }]);
+  });
+
+  it('선택한 묶음에 필드를 추가하고 앞뒤 글자를 수정한다', async () => {
+    const changed = setup([{ kind: 'group', prefix: '(', suffix: ')', tokens: [] }]);
+    await userEvent.click(screen.getByRole('button', { name: '(…) (1번째)' }));
+    fireEvent.change(screen.getByLabelText('앞'), { target: { value: '[' } });
+    fireEvent.change(screen.getByLabelText('뒤'), { target: { value: ']' } });
+    await userEvent.click(screen.getByRole('button', { name: '연도 넣기' }));
+    expect(changed).toHaveBeenLastCalledWith([
+      { kind: 'group', prefix: '[', suffix: ']', tokens: [{ kind: 'field', field: 'year' }] },
+    ]);
+  });
+
+  it('내부에서 끈 필드는 위치를 바꾸고 외부에서 끈 내용은 무시한다', () => {
+    const changed = setup([
+      { kind: 'field', field: 'title' },
+      { kind: 'field', field: 'year' },
+    ]);
+    const title = screen.getByRole('button', { name: '제목 (1번째)' }).parentElement!;
+    const year = screen.getByRole('button', { name: '연도 (2번째)' }).parentElement!;
+    const dataTransfer = { effectAllowed: '', setData: vi.fn() };
+    fireEvent.dragOver(year, { dataTransfer, clientX: 10 });
+    fireEvent.drop(year, { dataTransfer });
+    expect(changed).not.toHaveBeenCalled();
+    fireEvent.dragStart(title, { dataTransfer });
+    const list = year.parentElement!.parentElement!;
+    fireEvent.dragOver(list, { dataTransfer });
+    fireEvent.drop(list, { dataTransfer });
+    expect(changed).toHaveBeenLastCalledWith([
+      { kind: 'field', field: 'year' },
+      { kind: 'field', field: 'title' },
+    ]);
+  });
+});

@@ -4,6 +4,7 @@ import {
   deriveReportTitleFromUploadedFiles,
   extractEminwonContextFromDocument,
   extractEminwonContextsFromDocument,
+  extractFilenameFromUrl,
   extractReportTitleFromDocument,
   extractTableFactsFromDocument,
   inferSequenceNumberForDownload,
@@ -23,6 +24,27 @@ it('보고서 표와 정의 목록에서 정보를 읽고 날짜의 연도를 �
   });
   expect(extractTableFactsFromDocument(null)).toEqual({});
   expect(extractReportTitleFromDocument(doc)).toBe('왕궁리 발굴조사 보고서');
+});
+
+it('목록형 상세 정보는 값이 있는 첫 항목을 쓰고 잘못된 항목은 건너뛴다', () => {
+  const doc = documentOf(
+    `<div class="infos"><ul>
+      <li><strong>보고서명</strong></li><li><p>라벨 없음</p></li>
+      <li><strong>보고서명</strong><p>정확한 보고서 제목</p></li>
+      <li><strong>보고서명</strong><p>중복 제목</p></li>
+      <li><strong>발행일</strong><p>날짜 미상</p></li>
+    </ul></div>`,
+  );
+  expect(extractTableFactsFromDocument(doc)).toMatchObject({
+    reportTitle: '정확한 보고서 제목',
+    submittedDate: '날짜 미상',
+    year: '',
+  });
+});
+
+it('첨부 주소가 없으면 빈 이름을 쓰고 인코딩된 이름은 읽는다', () => {
+  expect(extractFilenameFromUrl(null)).toBe('');
+  expect(extractFilenameFromUrl('https://example.org/%ED%95%9C%EA%B8%80.pdf')).toBe('한글.pdf');
 });
 
 it('보고서 제목에서 AI 버튼을 제외하고 페이지 제목에서 사이트명을 제거한다', () => {

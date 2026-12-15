@@ -100,7 +100,17 @@ export function LearnSite({ api, tab, missing, onChanged, showStatus }: LearnSit
       applyDraft(result);
     },
   );
-  if (loadedPage !== pageKey || !state || state.access === 'unsupported') return null;
+  if (loadedPage !== pageKey || !state) return null;
+  if (state.siteReadError)
+    return (
+      <div role="alert" className="flex flex-wrap items-center gap-2 text-xs text-danger">
+        {t('popup.site.readFailed')}
+        <Button size="sm" onClick={() => setReloadVersion((version) => version + 1)}>
+          {t('popup.paper.retryRead')}
+        </Button>
+      </div>
+    );
+  if (state.access === 'unsupported') return null;
   if (state.access === 'not-allowed')
     return missing ? <p className="text-xs text-text-muted">{t('popup.learn.allowFirst')}</p> : null;
   if (state.readError)

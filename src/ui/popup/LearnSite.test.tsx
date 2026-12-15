@@ -54,6 +54,21 @@ const renderPaper = (api: PopupApi) =>
   render(<PaperPanel api={api} tab={TAB} settings={DEFAULT_SETTINGS} onSettingsChange={vi.fn()} userPresets={[]} />);
 
 describe('AI로 추출 규칙 만들기(5.5)', () => {
+  it('사이트 설정을 읽지 못하면 허용 안내 대신 오류를 보이고 복구 뒤 기존 규칙을 표시한다', async () => {
+    const learnState = vi
+      .fn()
+      .mockResolvedValueOnce({ access: 'unsupported', learned: false, siteReadError: true })
+      .mockResolvedValue({ access: 'learnable', learned: true });
+    const api = fakeApi({ learnState });
+    render(<LearnSite api={api} tab={TAB} missing onChanged={vi.fn()} showStatus={vi.fn()} />);
+    expect(await screen.findByText('사이트 설정을 읽지 못했습니다.')).toBeTruthy();
+    expect(screen.queryByText('먼저 사이트 탭에서 이 사이트를 허용하세요.')).toBeNull();
+    expect(api.saveLearned).not.toHaveBeenCalled();
+    expect(api.learnSite).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: '다시 불러오기' }));
+    expect(await screen.findByRole('button', { name: '추출 규칙 삭제' })).toBeTruthy();
+  });
+
   it('탭 주소와 번호가 없는 경우 규칙 생성이나 모델 호출을 제공하지 않는다', async () => {
     const api = fakeApi({ learnState: vi.fn(async () => ({ access: 'unsupported' as const, learned: false })) });
     render(<LearnSite api={api} tab={{}} missing onChanged={vi.fn()} showStatus={vi.fn()} />);

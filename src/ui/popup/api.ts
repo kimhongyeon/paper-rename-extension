@@ -85,6 +85,7 @@ export interface LearnState {
   access: 'learnable' | 'not-allowed' | 'unsupported';
   learned: boolean;
   readError?: boolean;
+  siteReadError?: boolean;
 }
 
 export interface PopupApi {
@@ -337,7 +338,12 @@ async function saveEstimate(target: EditTarget, fields: LlmEstimates, provider?:
 }
 
 async function learnState(tab: ActiveTab): Promise<LearnState> {
-  const items = await browser.storage.sync.get(ALLOWED_SITES_KEY).catch(() => ({}) as Record<string, unknown>);
+  let items: Record<string, unknown>;
+  try {
+    items = await browser.storage.sync.get(ALLOWED_SITES_KEY);
+  } catch {
+    return { access: 'unsupported', learned: false, siteReadError: true };
+  }
   const sites = normalizeAllowedSites((items as Record<string, unknown>)[ALLOWED_SITES_KEY]);
   const granted = new Map<string, boolean>();
   for (const site of sites)

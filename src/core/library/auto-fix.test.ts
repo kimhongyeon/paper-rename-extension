@@ -180,6 +180,40 @@ describe('autoFixDownload', () => {
     expect(fake.read('download.pdf')).toBe('REPLACED');
   });
 
+  it('분석 중 선택 폴더가 바뀌거나 다시 읽지 못하면 이름을 바꾸지 않는다', async () => {
+    for (const change of ['different', 'error'] as const) {
+      const { fake, deps } = setup();
+      fake.put('download.pdf', 'PDFBYTES');
+      const original = await deps.loadFolder();
+      deps.loadFolder = vi.fn().mockResolvedValueOnce(original);
+      if (change === 'different') vi.mocked(deps.loadFolder).mockResolvedValueOnce({ ...original!, pickedAt: 10 });
+      else vi.mocked(deps.loadFolder).mockRejectedValueOnce(new Error('storage'));
+      expect(await autoFixDownload(download(), deps)).toMatchObject({ status: 'skipped', reason: 'off' });
+      expect(fake.read('download.pdf')).toBe('PDFBYTES');
+      expect(fake.list()).toEqual(['download.pdf']);
+    }
+  });
+
+  it('분석 중 폴더 쓰기 권한을 잃으면 원본을 유지한다', async () => {
+    const { fake, deps } = setup();
+    fake.put('download.pdf', 'PDFBYTES');
+    const folder = (await deps.loadFolder())!;
+    folder.handle.queryPermission = vi.fn().mockResolvedValueOnce('granted').mockRejectedValueOnce(new Error('denied'));
+    expect(await autoFixDownload(download(), deps)).toMatchObject({ status: 'skipped', reason: 'permission' });
+    expect(fake.read('download.pdf')).toBe('PDFBYTES');
+  });
+
+  it('분석 뒤 파일에 다시 접근할 수 없으면 다른 파일을 만들지 않는다', async () => {
+    const { fake, deps, resolve } = setup();
+    fake.put('download.pdf', 'PDFBYTES');
+    resolve.mockImplementationOnce(async () => {
+      await fake.root.removeEntry('download.pdf');
+      return resolved('제목');
+    });
+    expect(await autoFixDownload(download(), deps)).toMatchObject({ status: 'skipped', reason: 'not-in-folder' });
+    expect(fake.list()).toEqual([]);
+  });
+
   it('같은 이름이 있으면 덮어쓰지 않고 (2)', async () => {
     const { fake, deps } = setup();
     fake.put('download.pdf', 'PDFBYTES');

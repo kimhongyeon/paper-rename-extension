@@ -25,7 +25,11 @@ const LEARNED = {
 
 let listener: ((message: Loose, sender: Loose, sendResponse: (value: Loose) => void) => unknown) | null = null;
 
-function run(adapter: unknown, html = fs.readFileSync('tests/fixtures/learn/journal-b.html', 'utf8')): Loose[] {
+function run(
+  adapter: unknown,
+  html = fs.readFileSync('tests/fixtures/learn/journal-b.html', 'utf8'),
+  failAutoRule = false,
+): Loose[] {
   setAllowedSites([{ origin: `https://${HOST}`, kind: 'site' }]);
   (window as unknown as { happyDOM: { setURL(url: string): void } }).happyDOM.setURL(URL_B);
   const parsed = new DOMParser().parseFromString(html, 'text/html');
@@ -37,6 +41,7 @@ function run(adapter: unknown, html = fs.readFileSync('tests/fixtures/learn/jour
       id: 'ext',
       sendMessage(message: Loose, cb?: (response?: unknown) => void) {
         messages.push(message);
+        if (message.type === 'llm-auto-rule' && failAutoRule) throw new Error('temporary messaging failure');
         if (message.type === 'paper-rename-get-user-adapter')
           setTimeout(() => cb?.({ success: true, host: HOST, adapter }), 10);
         else cb?.();
@@ -176,7 +181,14 @@ it('허용 사이트에서 표준 서지가 없으면 한 번 제안하고 제�
   });
   expect(messages.some((m) => m.type === 'paper-rename-set-user-adapter')).toBe(false);
 });
+it('자동 규칙 요청을 전달하지 못해도 페이지 수집을 중단하거나 요청을 반복하지 않는다', () => {
+  const messages = run(null, undefined, true);
+  expect(messages.filter((message) => message.type === 'llm-auto-rule')).toHaveLength(1);
+  expect(messages.some((message) => message.type === 'paper-rename-set-user-adapter')).toBe(false);
+});
+
 it.each([
+  '<p>논문 초록과 저자, 학술지 정보를 소개하는 글입니다.</p>',
   '<h1>공지사항</h1>',
   '<input type="password"><h1>논문 초록</h1>',
   '<meta name="citation_title" content="한빛고고학 연구"><meta name="citation_author" content="김지훈"><meta name="citation_journal_title" content="한빛사학"><h1>논문 초록</h1>',

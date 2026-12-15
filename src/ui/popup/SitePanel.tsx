@@ -118,10 +118,16 @@ export function SitePanel({
   };
 
   const removeSite = async (site: AllowedSite) => {
-    const { sites } = await readSiteState(tab);
-    await browser.storage.sync.set({ [ALLOWED_SITES_KEY]: sites.filter((other) => other.origin !== site.origin) });
-    await browser.permissions.remove({ origins: allowedSitePatterns(site.origin) }).catch(() => false);
-    refresh();
+    setSiteError(false);
+    try {
+      const items = await browser.storage.sync.get(ALLOWED_SITES_KEY);
+      const sites = normalizeAllowedSites((items as Record<string, unknown>)[ALLOWED_SITES_KEY]);
+      await browser.storage.sync.set({ [ALLOWED_SITES_KEY]: sites.filter((other) => other.origin !== site.origin) });
+      await browser.permissions.remove({ origins: allowedSitePatterns(site.origin) }).catch(() => false);
+      refresh();
+    } catch {
+      setSiteError(true);
+    }
   };
 
   if (!state) return <p className="text-sm text-text-muted">{t('popup.site.checking')}</p>;

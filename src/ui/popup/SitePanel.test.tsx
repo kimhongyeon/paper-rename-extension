@@ -248,6 +248,29 @@ it('현재 사이트 허용을 해제하면 목록과 권한을 함께 갱신한
   expect(fakePermissions().remove).toHaveBeenCalledWith({ origins: allowedSitePatterns(origin) });
 });
 
+it.each(['read', 'write'])('허용 해제 중 저장소 %s 실패 시 목록과 권한을 보존하고 다시 시도한다', async (failure) => {
+  const origin = 'https://journal.example.org';
+  const entries = [
+    { origin, kind: 'site' },
+    { origin: 'https://other.example.org', kind: 'site' },
+  ];
+  await browser.storage.sync.set({ [ALLOWED_SITES_KEY]: entries });
+  fakePermissions().grant(allowedSitePatterns(origin));
+  render(<SitePanel tab={{ id: 2, url: origin + '/article' }} />);
+  const button = await screen.findByRole('button', { name: '허용 해제' });
+  const spy = vi
+    .spyOn(browser.storage.sync, failure === 'read' ? 'get' : 'set')
+    .mockRejectedValueOnce(new Error('storage'));
+  await userEvent.click(button);
+  expect(await screen.findByText('저장하지 못했습니다')).toBeTruthy();
+  expect(fakePermissions().remove).not.toHaveBeenCalled();
+  spy.mockRestore();
+  expect(await stored()).toEqual(entries);
+  await userEvent.click(button);
+  await waitFor(async () => expect(await stored()).toEqual([entries[1]]));
+  expect(fakePermissions().remove).toHaveBeenCalledOnce();
+});
+
 it('새 사이트의 권한 요청을 거절하면 허용 목록에 추가하지 않는다', async () => {
   const origin = 'https://denied.example.org';
   fakePermissions().request.mockResolvedValueOnce(false);

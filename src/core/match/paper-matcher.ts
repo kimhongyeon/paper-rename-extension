@@ -313,8 +313,8 @@ export function createPaperMatcher(store: ContextStore, deps: PaperMatchDeps) {
     return paperMatch.extractPaperId(urlText, deps.extractDcollectionId);
   }
 
-  function basename(value: unknown): string {
-    return deps.filenameFromUrl(value || '');
+  function basename(value: string): string {
+    return deps.filenameFromUrl(value);
   }
 
   function contextScore(
@@ -533,7 +533,7 @@ export function createPaperMatcher(store: ContextStore, deps: PaperMatchDeps) {
         best = { entry, score, reason: 'best-score' };
       }
     }
-    if ((!best || best.score < 4) && candidates.length === 1) {
+    if (best && best.score < 4 && candidates.length === 1) {
       const only = candidates[0] as ContextEntry;
       if (
         !only.consumedAt &&
@@ -542,7 +542,7 @@ export function createPaperMatcher(store: ContextStore, deps: PaperMatchDeps) {
         only.context.metadata.titleMain &&
         isActiveTabEntry(only, focusInfo)
       ) {
-        best = { entry: only, score: best ? best.score : 0, reason: 'single-fresh-context' };
+        best = { entry: only, score: best.score, reason: 'single-fresh-context' };
       }
     }
     // 활성 탭의 미사용 최신 정보는 contextScore에서 이미 3점을 받는다.

@@ -46,6 +46,14 @@ const mine: Template = {
 };
 
 describe('양식 편집기', () => {
+  it('기본 항목이 빠진 양식이 전달돼도 미리보기는 제목으로 표시하고 화면이 멈추지 않는다', () => {
+    const invalid = { ...mine, id: 'user:damaged', name: '손상된 양식', byType: {} } as unknown as Template;
+    vi.spyOn(presetsHook, 'useUserPresets').mockReturnValue({ userPresets: [invalid], reload: vi.fn(async () => {}) });
+    renderEditor({ ...DEFAULT_SETTINGS, activePreset: { ...DEFAULT_SETTINGS.activePreset, paper: invalid.id } });
+    expect(screen.getByLabelText('이름')).toHaveProperty('value', '손상된 양식');
+    expect(screen.queryByLabelText('배열')).toBeNull();
+    expect(screen.getByRole('region', { name: '미리보기' }).textContent).toContain('.pdf');
+  });
   it('기본 양식은 고칠 수 없고, 복제해서 고친 뒤 저장하면 내 양식이 된다', async () => {
     renderEditor();
     expect(await screen.findByText('읽기 전용')).toBeTruthy();

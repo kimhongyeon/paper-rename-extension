@@ -152,6 +152,9 @@ it('e-minwon 대기열은 파일 정보와 다운로드 버튼이 갖춰질 때�
   singleAll.dispatchEvent(singleClick);
   expect(singleClick.defaultPrevented).toBe(false);
   expect(sent.mock.calls.some(([message]) => message.context?.fileTitle === '왕궁리 조사 보고서 1권.pdf')).toBe(true);
+  sent.mockClear();
+  singleDownload.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, cancelable: true }));
+  expect(sent.mock.calls.some(([message]) => message.context?.fileTitle === '왕궁리 조사 보고서 1권.pdf')).toBe(true);
   singleDownload.remove();
   singleAll.remove();
   const secondRow = document.createElement('tr');
@@ -190,6 +193,8 @@ it('e-minwon 대기열은 파일 정보와 다운로드 버튼이 갖춰질 때�
   expect(sent.mock.calls.some(([message]) => message.context?.fileTitle === '왕궁리 조사 보고서 1권.pdf')).toBe(true);
   firstBox.checked = false;
   sent.mockClear();
+  // 같은 컨트롤의 중복 입력 억제 시간이 지난 뒤에도 선택이 없으면 첨부 정보를 보내지 않는다.
+  vi.advanceTimersByTime(251);
   button.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, cancelable: true }));
   expect(sent.mock.calls.some(([message]) => message.context?.fileTitle)).toBe(false);
   expect(ask()).toMatchObject({ started: true, targetCount: 2 });
@@ -215,6 +220,13 @@ it('e-minwon 대기열은 파일 정보와 다운로드 버튼이 갖춰질 때�
     wrongBatchReply,
   );
   expect(wrongBatchReply).toHaveBeenCalledExactlyOnceWith({ received: false });
+  const missingOrderReply = vi.fn();
+  listener!(
+    { type: 'arch-report-eminwon-queue-download-started', queueBatchId: context.queueBatchId },
+    {},
+    missingOrderReply,
+  );
+  expect(missingOrderReply).toHaveBeenCalledExactlyOnceWith({ received: false });
   const unrelated = document.createElement('button');
   unrelated.textContent = '도움말';
   document.body.append(unrelated);

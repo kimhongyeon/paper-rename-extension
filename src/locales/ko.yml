@@ -619,6 +619,7 @@ options:
     arrangement: 배열
     preview: 미리보기
     save: 저장
+    saving: 저장 중
     revert: 되돌리기
     copyName: '{name} 사본'
     duplicate: '복사해서 편집'

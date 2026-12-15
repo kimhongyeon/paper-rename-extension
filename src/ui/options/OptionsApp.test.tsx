@@ -73,8 +73,18 @@ describe('양식 편집기', () => {
     });
     expect(save).toHaveBeenCalledOnce();
     expect(button).toHaveProperty('disabled', true);
+    const name = screen.getByLabelText('이름') as HTMLInputElement;
+    const originalName = name.value;
+    expect(name.closest('fieldset')).toHaveProperty('disabled', true);
+    expect(screen.getByRole('button', { name: '저장 중' })).toHaveProperty('disabled', true);
+    await userEvent.type(name, '저장 중 수정');
+    expect(name.value).toBe(originalName);
+    const list = screen.getByRole('navigation', { name: '양식 목록' });
+    await userEvent.click(within(list).getByText('기본 확장 양식'));
+    expect((screen.getByLabelText('이름') as HTMLInputElement).value).toBe(originalName);
     await act(async () => pending.resolve({ ok: false, reason: 'storage' }));
     expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(name.closest('fieldset')).toHaveProperty('disabled', false);
     expect(button).toHaveProperty('disabled', false);
     await userEvent.click(button);
     expect(save).toHaveBeenCalledTimes(2);

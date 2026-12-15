@@ -611,6 +611,7 @@ options:
     arrangement: Arrangement
     preview: Preview
     save: Save
+    saving: Saving…
     revert: Revert
     copyName: '{name} copy'
     duplicate: 'Edit a copy'

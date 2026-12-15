@@ -274,7 +274,11 @@ export function PresetEditor({
   };
 
   return (
-    <div className="preset-layout grid items-start gap-8 md:grid-cols-[minmax(14rem,25%)_minmax(0,1fr)]">
+    <fieldset
+      disabled={saving}
+      aria-busy={saving}
+      className="preset-layout m-0 grid min-w-0 items-start gap-8 border-0 p-0 md:grid-cols-[minmax(14rem,25%)_minmax(0,1fr)]"
+    >
       <nav aria-label={t('options.presets.list')} className="surface-panel preset-list flex min-w-0 flex-col gap-4">
         <section>
           <h2 className="mb-1 text-xs font-semibold text-text-muted">{t('options.presets.paperBuiltin')}</h2>
@@ -510,7 +514,7 @@ export function PresetEditor({
                 {draft ? (
                   <>
                     <Button variant="primary" disabled={!dirty || saving} onClick={() => void save(draft)}>
-                      {t('options.presets.save')}
+                      {t(saving ? 'options.presets.saving' : 'options.presets.save')}
                     </Button>
                     {saved ? (
                       <Button disabled={!dirty} onClick={() => setDraft(null)}>
@@ -564,6 +568,6 @@ export function PresetEditor({
           }}
         />
       </div>
-    </div>
+    </fieldset>
   );
 }

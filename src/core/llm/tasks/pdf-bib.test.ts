@@ -337,6 +337,31 @@ it('보고서 PDF에서 발행기관을 저자와 구분하되 논문에는 적�
   expect(pdfBib.postProcess?.({ ...value, type: 'article' }, input)).toMatchObject({ authors: ['백제연구원'] });
 });
 
+it('학위논문 발행기관이 학교명이 아니면 그대로 두고 별개의 총서명도 보존한다', () => {
+  const title = '고대 토기의 편년 연구';
+  const publisher = '한국학술연구재단';
+  const containerTitle = '고고학 연구총서';
+  const result = pdfBib.postProcess?.(
+    { title, authors: ['김연구'], type: 'thesis', publisher, containerTitle },
+    { text: [title, '김연구', publisher, containerTitle].join('\n') },
+  );
+  expect(result).toMatchObject({ title, authors: ['김연구'], type: 'thesis', publisher, containerTitle });
+});
+
+it('학위 수여 학교가 총서명에도 중복되면 정리하고 별도 학교는 보존한다', () => {
+  const title = '고대 토기의 편년 연구';
+  const publisher = '가상대학교 대학원 고고학과';
+  const text = [title, '김연구', publisher, '다른대학교 대학원'].join('\n');
+  const value = { title, authors: ['김연구'], type: 'thesis' as const, publisher };
+  expect(pdfBib.postProcess?.({ ...value, containerTitle: '가상대학교 대학원' }, { text })).not.toHaveProperty(
+    'containerTitle',
+  );
+  expect(pdfBib.postProcess?.({ ...value, containerTitle: '다른대학교 대학원' }, { text })).toMatchObject({
+    publisher: '가상대학교 대학원',
+    containerTitle: '다른대학교 대학원',
+  });
+});
+
 it('PDF에서 보고서 총서 번호만 떼고 논문의 같은 문자열은 유지한다', () => {
   const title = '신라 성곽의 조사';
   const containerTitle = '영남 조사총서 제7집';
@@ -344,6 +369,30 @@ it('PDF에서 보고서 총서 번호만 떼고 논문의 같은 문자열은 �
   const input = { text: title + '\n' + containerTitle };
   expect(pdfBib.postProcess?.({ ...value, type: 'report' }, input)).toMatchObject({ containerTitle: '영남 조사총서' });
   expect(pdfBib.postProcess?.({ ...value, type: 'article' }, input)).toMatchObject({ containerTitle });
+});
+
+it('논문 제목과 부제 전체가 학술지명으로 중복된 경우만 제거한다', () => {
+  const title = '백제 토기 연구';
+  const subtitle = '제작 기법을 중심으로';
+  const fullTitle = `${title} ${subtitle}`;
+  const input = { text: `${fullTitle}\n한국고고학보` };
+  const value = { title, subtitle, authors: [], type: 'article' as const };
+  expect(pdfBib.postProcess?.({ ...value, containerTitle: fullTitle }, input)).not.toHaveProperty('containerTitle');
+  expect(pdfBib.postProcess?.({ ...value, containerTitle: '한국고고학보' }, input)).toMatchObject({
+    title,
+    subtitle,
+    containerTitle: '한국고고학보',
+  });
+});
+
+it('서명과 다른 실제 부제는 저자가 있어도 보존한다', () => {
+  const title = '백제 토기 연구';
+  const subtitle = '제작 기법을 중심으로';
+  const result = pdfBib.postProcess?.(
+    { title, subtitle, authors: ['김연구'], type: 'article' },
+    { text: `${title}\n${subtitle}\n김연구` },
+  );
+  expect(result).toMatchObject({ title, subtitle, authors: ['김연구'] });
 });
 
 it('OCR이 읽은 부제와 발행기관은 공백을 정리해 보존한다', () => {

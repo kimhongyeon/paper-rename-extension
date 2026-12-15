@@ -44,7 +44,7 @@ export interface EminwonZipDeps {
   isEnabled(): boolean;
   /** 오래된 컨텍스트·탭 출처·ZIP 상태를 정리한다 */
   cleanupContexts(now: number): void;
-  debugWarn(message: string, detail?: unknown): void;
+  debugWarn(message: string, detail: object): void;
 }
 
 type QueueResponse = {

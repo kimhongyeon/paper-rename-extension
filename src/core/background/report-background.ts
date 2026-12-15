@@ -142,11 +142,11 @@ export function createReportBackground(options: CreateReportBackgroundOptions = 
     return Boolean(current);
   }
 
-  function debugWarn(message: string, detail?: unknown) {
+  function debugWarn(message: string, detail: object) {
     if (typeof console === 'undefined' || !console.warn) {
       return;
     }
-    console.warn(`${DOWNLOAD_DEBUG_PREFIX} ${message}`, detail || '');
+    console.warn(`${DOWNLOAD_DEBUG_PREFIX} ${message}`, detail);
   }
 
   function consumeLastError() {

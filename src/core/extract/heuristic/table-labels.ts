@@ -78,7 +78,7 @@ function directTextAfter(element: Element): string {
       parts.push(next.nodeValue);
     } else if (next.nodeType === 1) {
       // ELEMENT_NODE
-      const tagName = (next.tagName || '').toLowerCase();
+      const tagName = (next as Element).tagName.toLowerCase();
       if (/^(a|span|i|b|strong|em|font)$/.test(tagName)) {
         parts.push(next.textContent || next.innerText || '');
       } else {

@@ -245,6 +245,19 @@ describe('양식 편집기', () => {
     expect(await listUserPresets()).toEqual([]);
   });
 
+  it('활성화하지 않은 양식을 삭제해도 현재 논문·보고서 양식은 바꾸지 않는다', async () => {
+    const saved = await saveUserPreset(mine);
+    if (!saved.ok) throw new Error('save failed');
+    const { onSettingsChange } = renderEditor();
+    const list = within(screen.getByRole('navigation', { name: '양식 목록' }));
+    await userEvent.click(await list.findByText('연도 먼저'));
+    await userEvent.click(screen.getByRole('button', { name: '지우기' }));
+    await userEvent.click(within(screen.getByText('정말 지울까요?')).getByRole('button', { name: '지우기' }));
+    await waitFor(async () => expect(await listUserPresets()).toEqual([]));
+    expect(onSettingsChange).not.toHaveBeenCalled();
+    expect(await screen.findByText('지웠습니다.')).toBeTruthy();
+  });
+
   it('보고서 전용 기본 양식에는 논문 종류 탭을 표시하지 않는다', async () => {
     renderEditor();
     const list = within(screen.getByRole('navigation', { name: '양식 목록' }));

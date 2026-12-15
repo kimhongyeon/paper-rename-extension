@@ -251,6 +251,23 @@ describe('논문 백그라운드의 서지와 다운로드 검증', () => {
 });
 
 describe('논문 백그라운드 메시지', () => {
+  it.each([null, undefined, {}, { type: 'unrelated-message' }])(
+    '논문과 무관한 메시지 %j는 응답하거나 저장 상태를 바꾸지 않는다',
+    (message) => {
+      vi.stubGlobal('chrome', { runtime: {} });
+      const background = createPaperBackground();
+      background.rememberContext(
+        { pageUrl: 'https://www.riss.kr/detail/1', capturedAt: Date.now(), metadata: { titleMain: '기존 논문' } },
+        { tab: { id: 7 } },
+      );
+      const before = structuredClone(background._state.pendingContexts);
+      const reply = vi.fn();
+      expect(background.onMessage(message, null, reply)).toBe(false);
+      expect(reply).not.toHaveBeenCalled();
+      expect(background._state.pendingContexts).toEqual(before);
+    },
+  );
+
   it('AI 추정을 논문별로 보관하고 제공자와 함께 다시 읽는다', () => {
     vi.stubGlobal('chrome', {});
     const background = createPaperBackground();

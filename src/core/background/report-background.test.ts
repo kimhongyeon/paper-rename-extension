@@ -124,6 +124,29 @@ describe('보고서 다운로드 이름 결정', () => {
     }
   });
 
+  it('경고 출력 기능이 없어도 보고서 파일명 생성 실패 시 다운로드를 계속한다', () => {
+    vi.stubGlobal('chrome', { runtime: {} });
+    const render = vi.spyOn(filename, 'renderReportFilename').mockReturnValue('');
+    const originalConsole = globalThis.console;
+    vi.stubGlobal('console', { ...originalConsole, warn: undefined });
+    try {
+      const background = createReportBackground();
+      const url = 'https://www.khs.go.kr/files/report.pdf';
+      background.onMessage(
+        { type: REPORT_MESSAGES.DOWNLOAD_CONTEXT, context: { pageUrl: url, downloadUrl: url, reportTitle: '보고서' } },
+        { tab: { id: 3 }, frameId: 0 },
+        vi.fn(),
+      );
+      const decide = vi.fn();
+      expect(() => background.decideReportFilename({ url, filename: 'report.pdf', tabId: 3 }, decide)).not.toThrow();
+      expect(render).toHaveBeenCalledOnce();
+      expect(decide).toHaveBeenCalledExactlyOnceWith(undefined);
+    } finally {
+      render.mockRestore();
+      vi.stubGlobal('console', originalConsole);
+    }
+  });
+
   it.each([null, {}])('보고서 메시지 발신 탭이 %j여도 정확히 일치하는 첨부만 처리한다', (sender) => {
     vi.stubGlobal('chrome', { runtime: {} });
     const background = createReportBackground();

@@ -122,6 +122,18 @@ describe('AI 탭(5.10)', () => {
     expect(api.saveConfig).not.toHaveBeenCalled();
   });
 
+  it('AI 설정 상태를 읽지 못하면 외부 모델 우선 설정을 바꾸지 않는다', async () => {
+    const { api } = fakeApi({}, { state: vi.fn(async () => null) });
+    render(<AiPanel api={api} />);
+    await waitFor(() => expect(api.state).toHaveBeenCalled());
+    const summary = screen.getByText('외부 AI 설정 (선택 사항)');
+    if (!summary.closest('details')?.open) await userEvent.click(summary);
+    const preferExternal = screen.getByRole('checkbox', { name: /외부 모델 우선/ });
+    expect(preferExternal).toHaveProperty('disabled', true);
+    expect(api.saveConfig).not.toHaveBeenCalled();
+    expect(api.setKey).not.toHaveBeenCalled();
+  });
+
   it('보관소 생성에 실패하면 키나 연결 설정을 저장하지 않는다', async () => {
     const { api } = fakeApi({}, { setup: vi.fn(async () => ({ ok: false as const, reason: 'error' })) });
     render(<AiPanel api={api} />);

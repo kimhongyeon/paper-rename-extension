@@ -139,8 +139,7 @@ export function AiPanel({ api = browserAiApi }: { api?: AiApi }) {
   const vault = state?.vault;
   const stored = provider && vault ? vault.items[provider] : undefined;
 
-  const connect = () => {
-    if (!provider) return;
+  const connect = (provider: VaultProvider) => {
     // 맨 먼저 동기로 검사한다(권한 요청 전에 await가 있으면 안 된다)
     const origin = originFor(provider, baseUrl);
     if (!origin) return fail('bad-origin');
@@ -345,7 +344,7 @@ export function AiPanel({ api = browserAiApi }: { api?: AiApi }) {
               </fieldset>
             ) : null}
             <div className="flex flex-wrap gap-2">
-              <Button variant="primary" disabled={busy} onClick={connect}>
+              <Button variant="primary" disabled={busy} onClick={() => connect(provider)}>
                 {t('options.ai.connect')}
               </Button>
               <Button disabled={busy || !state?.config.activeExternal} onClick={() => void testConnection()}>
@@ -370,7 +369,7 @@ export function AiPanel({ api = browserAiApi }: { api?: AiApi }) {
         ) : null}
       </section>
 
-      {vault?.exists ? (
+      {state && vault?.exists ? (
         <section className="flex flex-col gap-2" aria-labelledby={`${ids.unlock}-title`}>
           <h2 id={`${ids.unlock}-title`} className="text-sm font-semibold text-text">
             {t('options.ai.vaultTitle')}
@@ -476,7 +475,7 @@ export function AiPanel({ api = browserAiApi }: { api?: AiApi }) {
           <label className="flex items-center gap-2 text-sm text-text">
             {t('options.ai.autoLock')}
             <select
-              value={state?.config.autoLockMinutes ?? DEFAULT_LLM_CONFIG.autoLockMinutes}
+              value={state.config.autoLockMinutes}
               onChange={(event) => void run(() => api.setAutoLock(Number(event.target.value)), t('options.ai.saved'))}
               className={inputClass}
             >

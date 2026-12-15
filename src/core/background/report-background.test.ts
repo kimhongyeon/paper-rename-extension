@@ -620,6 +620,37 @@ it.each(['lastError', 'exception'])('보고서 저장소 읽기 %s 실패 시 �
   expect(session.set).toHaveBeenCalledOnce();
 });
 
+it('보고서 다운로드 상태 저장이 실패해도 메모리 출처를 유지하고 다음 변경에서 다시 저장한다', () => {
+  const saved: Record<string, unknown> = {};
+  const session = {
+    get: vi.fn((_key: unknown, callback: (value: unknown) => void) => callback({})),
+    set: vi
+      .fn()
+      .mockImplementationOnce(() => {
+        throw new Error('storage unavailable');
+      })
+      .mockImplementation((items: Record<string, unknown>, callback: () => void) => {
+        Object.assign(saved, items);
+        callback();
+      }),
+  };
+  vi.stubGlobal('chrome', { runtime: {}, storage: { session } });
+  const background = createReportBackground();
+  const record = (id: number) =>
+    background.onMessage(
+      { type: REPORT_MESSAGES.PAGE_READY, source: 'heritage', pageUrl: `https://www.khs.go.kr/report/${id}` },
+      { tab: { id }, frameId: 0 },
+      vi.fn(),
+    );
+  expect(() => record(3)).not.toThrow();
+  expect(background._state.tabSources['3']?.pageUrl).toBe('https://www.khs.go.kr/report/3');
+  record(4);
+  expect(session.set).toHaveBeenCalledTimes(2);
+  expect(saved.archReportDownloadState).toMatchObject({
+    tabSources: { '3': { pageUrl: 'https://www.khs.go.kr/report/3' }, '4': { pageUrl: 'https://www.khs.go.kr/report/4' } },
+  });
+});
+
 it('보고서 복원 시간 초과 후 늦게 온 응답은 무시하고 다음 변경에서 다시 복원한다', () => {
   vi.useFakeTimers();
   let late!: (data: Record<string, unknown>) => void;

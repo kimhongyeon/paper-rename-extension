@@ -1608,6 +1608,34 @@ describe('논문 백그라운드 메시지', () => {
     expect(decide).toHaveBeenCalledOnce();
   });
 
+  it('다운로드 결정이 수정값을 기다리는 동안 서지가 사라져도 안전하게 끝낸다', () => {
+    let finishEdits!: (items: Record<string, unknown>) => void;
+    const session = {
+      get: vi.fn((keys: string[], callback: (items: Record<string, unknown>) => void) => {
+        if (keys.includes('paperRenameUserEdits')) finishEdits = callback;
+        else callback({});
+      }),
+      set: vi.fn((_items: unknown, callback?: () => void) => callback?.()),
+    };
+    vi.stubGlobal('chrome', { runtime: {}, storage: { session } });
+    const background = createPaperBackground();
+    background.rememberContext(
+      {
+        pageUrl: 'https://www.riss.kr/search/detail/DetailView.do?control_no=A1',
+        capturedAt: Date.now(),
+        metadata: { titleMain: '이전 논문', authors: ['김연구'] },
+      },
+      { tab: { id: 7 } },
+    );
+    const decide = vi.fn();
+    background.decidePaperFilename({ url: 'https://www.riss.kr/paper.pdf', tabId: 7 }, decide);
+    expect(finishEdits).toBeTypeOf('function');
+    delete background._state.pendingContexts[0]!.context.metadata;
+    expect(() => finishEdits({})).not.toThrow();
+    expect(decide).toHaveBeenCalledOnce();
+    expect(JSON.stringify(decide.mock.calls)).not.toContain('이전 논문');
+  });
+
   it('설정과 활성 탭 조회가 예외를 던져도 수집된 서지로 다운로드를 마친다', () => {
     const syncGet = vi.fn(() => {
       throw new Error('settings unavailable');

@@ -176,6 +176,16 @@ describe('buildMigration', () => {
     );
   });
 
+  it('사용자 논문과 보고서 양식의 지원하지 않는 필드를 중복 없이 보고한다', () => {
+    const plan = buildMigration({
+      customPresets: { 내양식: { template: [fld('title'), fld('pageUrl')] } },
+      report: { template: [fld('reportTitle'), fld('unknownReportField')] },
+    });
+    expect(plan.dropped).toContain('pageUrl');
+    expect(plan.dropped).toContain('unknownReportField');
+    expect(new Set(plan.dropped).size).toBe(plan.dropped.length);
+  });
+
   it('3.11: 허용 사이트는 통합 설정에 두지 않는다(sync:allowedSites가 원본)', () => {
     expect(buildMigration({}).settings).not.toHaveProperty('allowedSites');
   });
@@ -205,6 +215,20 @@ describe('migrateLegacySettings', () => {
     const second = await migrateLegacySettings();
     expect(second.migrated).toBe(false);
     expect((await listUserPresets()).map((preset) => preset.name)).toEqual([IMPORTED_PAPER_PRESET_NAME, '내것']);
+  });
+
+  it('프리셋 저장 한도에 닿으면 실패를 알리고 기본 양식을 활성 상태로 유지한다', async () => {
+    const ids = Array.from({ length: 50 }, (_, i) => `user:existing-${i}`);
+    await fakeBrowser.storage.sync.set({
+      paperRenameSettings: { template: [fld('title')] },
+      presetIndex: ids,
+    });
+    const result = await migrateLegacySettings();
+    expect(result.migrated).toBe(true);
+    expect(result.failures).toEqual([{ ok: false, reason: 'limit' }]);
+    expect(result.created).toEqual([]);
+    expect(result.settings.activePreset.paper).toBe(DEFAULT_SETTINGS.activePreset.paper);
+    expect((await fakeBrowser.storage.sync.get('presetIndex')).presetIndex).toEqual(ids);
   });
 
   it('설정을 쓰지 못하면 방금 만든 프리셋을 지운다', async () => {

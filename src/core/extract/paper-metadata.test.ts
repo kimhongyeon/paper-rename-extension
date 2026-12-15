@@ -23,3 +23,10 @@ it('문자열로 받은 저자를 나누고 학술지 이름을 정리한다', (
   assert.deepEqual(parsed.authors, ['홍길동', '김철수']);
   assert.equal(parsed.journalName, '한국고고학보');
 });
+
+it('권과 호에 화면 안내 문구가 들어오면 서지에서 제외한다', () => {
+  const parsed = normalizeMetadata({ titleMain: '토기 연구', volume: 'Loading', issue: '원문 찾아보기' });
+  assert.equal(parsed.titleMain, '토기 연구');
+  assert.equal(parsed.volume, '');
+  assert.equal(parsed.issue, '');
+});

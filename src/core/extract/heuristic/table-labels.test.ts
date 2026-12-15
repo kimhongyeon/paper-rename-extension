@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
 import { it } from 'vitest';
-import { applyFactsToMetadata, collectFactsFromDocument, parseThesisDetails, valueByLabels } from './table-labels';
+import {
+  applyFactsToMetadata,
+  collectFactsFromDocument,
+  parseThesisDetails,
+  splitJournalAndTrailingVolume,
+  valueByLabels,
+} from './table-labels';
 import { blankMetadata } from '../paper-metadata';
 
 it('applyFactsToMetadata falls back to publisher institution if thesisInfo lack university', () => {
@@ -97,4 +103,20 @@ it('시작 페이지 라벨에서 숫자만 추출한다', () => {
   assert.deepEqual(applyFactsToMetadata(null, { 끝페이지: 'p.19' }), { pageLast: '19' });
   assert.deepEqual(applyFactsToMetadata(null, { 'End Page': 'p.19' }), { pageLast: '19' });
   assert.deepEqual(applyFactsToMetadata(null, { 페이지: '12-19' }), { pageFirst: '12', pageLast: '19' });
+});
+
+it('표 라벨의 빈 값은 다음 요소가 없어도 서지로 만들지 않는다', () => {
+  const doc = new DOMParser().parseFromString(
+    '<ul><li><strong>발행기관</strong></li><li><strong>저자</strong>홍길동</li></ul>',
+    'text/html',
+  );
+  assert.deepEqual(collectFactsFromDocument(doc), { 저자: '홍길동' });
+});
+
+it('총서와 학술지 이름에 권 숫자만 있으면 호를 만들어내지 않는다', () => {
+  assert.deepEqual(splitJournalAndTrailingVolume('한국고고학보 12'), {
+    journalName: '한국고고학보',
+    volume: '12',
+    issue: '',
+  });
 });

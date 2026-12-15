@@ -53,6 +53,11 @@ describe('보고서 일괄 다운로드 대상', () => {
     bulk.append(image);
     expect(findBulkDownloadTargets(bulk, doc, deps)).toEqual(links);
     image.remove();
+    const titledImage = doc.createElement('img');
+    titledImage.title = '전체 다운로드';
+    bulk.append(titledImage);
+    expect(findBulkDownloadTargets(bulk, doc, deps)).toEqual(links);
+    titledImage.remove();
     bulk.setAttribute('onclick', 'fn_getZip()');
     expect(findBulkDownloadTargets(bulk, doc, deps)).toEqual(links);
   });
@@ -99,5 +104,18 @@ describe('보고서 일괄 다운로드 대상', () => {
     boxes[0]!.checked = true;
     links[0]!.remove();
     expect(findBulkDownloadTargets(bulk, doc, deps)).toEqual([]);
+  });
+
+  it('전체 다운로드에서 파일이 없는 행은 건너뛰고 다른 첨부는 받는다', () => {
+    const { doc, bulk, links } = page('전체 다운로드');
+    links[0]!.remove();
+    expect(findBulkDownloadTargets(bulk, doc, deps)).toEqual([links[1]]);
+  });
+
+  it('일괄 버튼이 행 안에 있더라도 개별 다운로드 대상으로 선택하지 않는다', () => {
+    const { doc, bulk, boxes, links } = page('전체 다운로드');
+    bulk.classList.add('download');
+    boxes[0]!.parentElement!.insertBefore(bulk, links[0]!);
+    expect(findBulkDownloadTargets(bulk, doc, deps)).toEqual(links);
   });
 });

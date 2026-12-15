@@ -82,3 +82,17 @@ describe('토큰 목록 편집', () => {
     expect(names(nudgeToken(BASE, [2, 2], -1))[2]).toBe("[year volumeIssue ' ']");
   });
 });
+
+it('잘못된 위치의 조회와 교체는 기존 토큰을 보존한다', () => {
+  expect(tokenAt(BASE, [])).toBeUndefined();
+  expect(replaceToken(BASE, [9], f('year'))).toEqual(BASE);
+  expect(replaceToken(BASE, [0, 0], f('year'))).toEqual(BASE);
+  expect(nudgeToken(BASE, [0, 1], 1)).toEqual(BASE);
+});
+
+it('원본이나 대상 위치가 없거나 다른 목록이 가득 차면 이동하지 않는다', () => {
+  expect(moveToken(BASE, [9], [], 0)).toEqual(BASE);
+  expect(moveToken(BASE, [0], [9], 0)).toEqual(BASE);
+  const full = [f('title'), g(Array.from({ length: MAX_TOKENS_PER_LIST }, () => f('year')))];
+  expect(moveToken(full, [0], [1], 0)).toEqual(full);
+});

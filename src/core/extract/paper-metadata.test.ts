@@ -9,3 +9,17 @@ it('normalizeMetadata cleans journal english full names and parenthesized englis
   const parsed = normalizeMetadata(meta);
   assert.equal(parsed.journalName, '한국측량학회지');
 });
+
+it('비어 있거나 비정상적인 입력은 빈 서지로 정리한다', () => {
+  for (const input of [null, undefined, 'invalid', 42]) {
+    const parsed = normalizeMetadata(input);
+    assert.equal(parsed.titleMain, '');
+    assert.deepEqual(parsed.authors, []);
+  }
+});
+
+it('문자열로 받은 저자를 나누고 학술지 이름을 정리한다', () => {
+  const parsed = normalizeMetadata({ authors: '홍길동; 김철수', journalName: '  한국고고학보  ' });
+  assert.deepEqual(parsed.authors, ['홍길동', '김철수']);
+  assert.equal(parsed.journalName, '한국고고학보');
+});

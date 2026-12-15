@@ -195,6 +195,29 @@ it('다른 탭의 권한을 읽는 동안 이전 사이트의 조작 버튼을 �
   expect(await screen.findByRole('button', { name: '이 사이트에서 자동으로 이름 바꾸기' })).toBeTruthy();
 });
 
+it('이전 탭의 느린 조회가 새 탭의 상태나 접근 알림을 덮지 않는다', async () => {
+  const pending = Promise.withResolvers<Record<string, unknown>>();
+  vi.spyOn(browser.storage.sync, 'get').mockImplementationOnce(
+    (() => pending.promise) as typeof browser.storage.sync.get,
+  );
+  const onAccess = vi.fn();
+  const view = render(<SitePanel tab={{ id: 1, url: 'https://first.example.org/article' }} onAccess={onAccess} />);
+  view.rerender(<SitePanel tab={{ id: 2, url: 'https://second.example.org/article' }} onAccess={onAccess} />);
+  expect(await screen.findByText('second.example.org')).toBeTruthy();
+  expect(onAccess).toHaveBeenCalledTimes(1);
+  await act(async () => pending.resolve({}));
+  expect(screen.getByText('second.example.org')).toBeTruthy();
+  expect(screen.queryByText('first.example.org')).toBeNull();
+  expect(onAccess).toHaveBeenCalledTimes(1);
+});
+
+it('주소가 손상된 탭은 사이트 이름이나 허용 버튼을 만들지 않는다', async () => {
+  render(<SitePanel tab={{ id: 2, url: 'https://[invalid' }} />);
+  expect(await screen.findByText('현재 탭')).toBeTruthy();
+  expect(screen.getByText('웹 페이지가 아니라 이 탭에서는 쓸 수 없습니다.')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: '이 사이트에서 자동으로 이름 바꾸기' })).toBeNull();
+});
+
 it('다른 기기에서 동기화된 사이트는 이 기기의 권한을 받은 뒤 활성화한다', async () => {
   const origin = 'https://journal.example.org';
   await browser.storage.sync.set({ [ALLOWED_SITES_KEY]: [{ origin, kind: 'site' }] });

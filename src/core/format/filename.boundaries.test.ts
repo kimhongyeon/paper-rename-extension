@@ -70,3 +70,8 @@ it('보고서 제목이 금지 문자뿐이면 안전한 기본 파일명을 사
     '보고서.pdf',
   );
 });
+
+it('논문 제목이 금지 문자뿐이면 안전한 기본 파일명을 사용한다', () => {
+  const literal: Template = { ...preset, byType: { default: [{ kind: 'literal', text: '///' }] } };
+  expect(renderPaperFilename({ titleMain: '실제 제목' }, { preset: literal })).toBe('paper.pdf');
+});

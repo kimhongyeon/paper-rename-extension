@@ -135,6 +135,14 @@ describe('AI 메시지 오류 응답', () => {
     expect(response).toHaveBeenCalledWith({ handled: true });
     expect(status).not.toHaveBeenCalled();
   });
+
+  it('보관소가 처리하지 않는 일반 AI 메시지는 실행기에 전달한다', async () => {
+    const client = createLlmClient({ providers: {} });
+    const vaultHandler = vi.fn(() => null);
+    const background = createLlmBackground({ client, tasks: [], vault: { onMessage: vaultHandler } as never });
+    expect(await ask(background, { type: 'llm-status' })).toMatchObject({ available: false });
+    expect(vaultHandler).toHaveBeenCalledWith({ type: 'llm-status' }, expect.any(Function));
+  });
 });
 
 it.each([false, true])('자동 추출 규칙 제안이 완료되거나 실패해도 응답을 마친다 (실패=%s)', async (fail) => {

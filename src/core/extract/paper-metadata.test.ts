@@ -30,3 +30,8 @@ it('권과 호에 화면 안내 문구가 들어오면 서지에서 제외한다
   assert.equal(parsed.volume, '');
   assert.equal(parsed.issue, '');
 });
+
+it('사이트 기본 발행기관은 빈 칸만 채우고 문서의 발행기관은 보존한다', () => {
+  assert.equal(normalizeMetadata({ source: '서울역사', publisher: '' }).publisher, '서울역사편찬원');
+  assert.equal(normalizeMetadata({ source: '서울역사', publisher: '문서 발행기관' }).publisher, '문서 발행기관');
+});

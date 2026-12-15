@@ -40,7 +40,7 @@ export function citationKey(item: BibItem): string {
   const year = yearText(item).replace(/\D/g, '');
   const firstWord = normalize(item.title).split(/\s+/)[0] || '';
   const titleWord = firstWord.replace(/[^A-Za-z0-9가-힣]/g, '').slice(0, 12);
-  return [keyAuthor || 'paper', year, titleWord].filter(Boolean).join('') || 'paper';
+  return [keyAuthor || 'paper', year, titleWord].filter(Boolean).join('');
 }
 
 // 2.14(PLAN.md S14): BibTeX 값의 특수 문자를 이스케이프한다. 그대로 두면 짝이 안 맞는 중괄호가 엔트리를 깨뜨리고

@@ -145,15 +145,15 @@ export function createChromeBuiltinProvider(
 
     async generate(request: ProviderRequest, signal?: AbortSignal) {
       refuseKoreanIfDisabled(request.prompt);
-      const images = Boolean(request.images?.length);
-      return withSession(request.system, images, (session) => {
-        const input: string | PromptMessage[] = images
+      const images = request.images ?? [];
+      return withSession(request.system, Boolean(images.length), (session) => {
+        const input: string | PromptMessage[] = images.length
           ? [
               {
                 role: 'user',
                 content: [
                   { type: 'text', value: request.prompt },
-                  ...(request.images ?? []).map((image) => ({ type: 'image' as const, value: imageBlob(image) })),
+                  ...images.map((image) => ({ type: 'image' as const, value: imageBlob(image) })),
                 ],
               },
             ]

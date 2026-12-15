@@ -34,6 +34,13 @@ it('Highwire 발행일에 연도가 없으면 연도 칸을 만들지 않는다'
   expect(parseHighwireMetaTags(page)).not.toHaveProperty('year');
 });
 
+it('이름이 비어 있는 메타 태그는 무시하고 유효한 제목을 읽는다', () => {
+  const page = doc(
+    '<meta name="" content="무시할 값"><meta property="" content="무시할 값"><meta name="citation_title" content="토기 연구">',
+  );
+  expect(parseHighwireMetaTags(page)).toMatchObject({ titleMain: '토기 연구' });
+});
+
 it('추가 제목에 부제가 없으면 기존 부제를 유지하고 제목만 채운다', () => {
   expect(fillEmptyFields({ titleSub: '기존 부제' }, { titleMain: '토기 연구' })).toEqual({
     titleMain: '토기 연구',

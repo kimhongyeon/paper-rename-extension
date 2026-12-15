@@ -100,7 +100,7 @@ export async function readPdf(bytes: Uint8Array, opts: PdfReadOptions, signal?: 
     void task.destroy().catch(() => undefined);
   };
 
-  let stop: (reason: PdfReadFailure) => void = () => undefined;
+  let stop!: (reason: PdfReadFailure) => void;
   const stopped = new Promise<PdfReadFailure>((resolve) => (stop = resolve));
   const timer = setTimeout(() => stop('timeout'), opts.timeoutMs ?? PDF_TIMEOUT_MS);
   const onAbort = () => stop('aborted');

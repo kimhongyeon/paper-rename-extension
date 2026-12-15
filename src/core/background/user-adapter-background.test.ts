@@ -67,3 +67,40 @@ it('저장된 규칙 목록은 최근 순으로 반환하고 저장소 오류를
   handleUserAdapterMessage({ type: PAPER_MESSAGES.SET_USER_ADAPTER, host: 'www.kci.go.kr', adapter: null }, reply);
   expect(reply).toHaveBeenLastCalledWith({ success: false, host: 'www.kci.go.kr' });
 });
+
+it('새 규칙을 검증해 등록 사이트에 저장하고 없는 호스트의 수정을 거부한다', () => {
+  const values: Record<string, unknown> = {};
+  const get = vi.fn((key: string, callback: (items: Record<string, unknown>) => void) =>
+    callback({ [key]: values[key] }),
+  );
+  const set = vi.fn((items: Record<string, unknown>, callback: () => void) => {
+    Object.assign(values, items);
+    callback();
+  });
+  vi.stubGlobal('chrome', { runtime: {}, storage: { local: { get, set } } });
+  const reply = vi.fn();
+  const url = 'https://www.kci.go.kr/article';
+  handleUserAdapterMessage(
+    { type: PAPER_MESSAGES.SET_USER_ADAPTER, pageUrl: url, adapter: { fields: { title: [{ selector: 'h1' }] } } },
+    reply,
+  );
+  expect(reply).toHaveBeenLastCalledWith({ success: true, host: 'www.kci.go.kr' });
+  handleUserAdapterMessage({ type: PAPER_MESSAGES.GET_USER_ADAPTER, pageUrl: url }, reply);
+  expect(reply).toHaveBeenLastCalledWith({
+    success: true,
+    host: 'www.kci.go.kr',
+    adapter: { fields: { title: [{ selector: 'h1' }] } },
+  });
+  handleUserAdapterMessage({ type: PAPER_MESSAGES.SET_USER_ADAPTER, host: 'www.riss.kr', adapter: null }, reply);
+  expect(reply).toHaveBeenLastCalledWith({ success: false, errors: ['unknown-host'] });
+  handleUserAdapterMessage(
+    {
+      type: PAPER_MESSAGES.SET_USER_ADAPTER,
+      host: 'www.kci.go.kr',
+      adapter: { fields: { title: [{ selector: 'h1', attr: 'onclick' }] } },
+    },
+    reply,
+  );
+  expect(reply).toHaveBeenLastCalledWith(expect.objectContaining({ success: false }));
+  expect(set).toHaveBeenCalledOnce();
+});

@@ -464,6 +464,22 @@ export function createPaperMatcher(store: ContextStore, deps: PaperMatchDeps) {
     return explicitPaperId(downloadItem) || extractPaperId(downloadItem?.tabUrl || '');
   }
 
+  // 일반 허용 사이트에서는 등록 학술 페이지가 직접 연 원문 뷰어에만 부모 서지를 물려준다.
+  // 다른 문서나 일반 첨부로 넘어간 뒤에는 탭 관계만으로 연결하지 않는다.
+  function openedInAllowedViewer(entry: ContextEntry, item: DownloadLike | null | undefined): boolean {
+    if (!item?.referrer || !validTabId(item.tabId) || !isDocumentDownload(item)) return false;
+    const link = graph.parents[String(item.tabId)];
+    const top = graph.tops[String(item.tabId)];
+    if (!link || link.parent !== entry.tabId || !top || entry.context.capturedAt > link.at) return false;
+    if (!sameUrl(top.firstUrl, item.referrer) || !sameUrl(top.url, item.referrer)) return false;
+    return (
+      isKnownAcademicSite(entry.context.pageUrl) &&
+      isTrustedPaperContext(entry.context) &&
+      sameUrl(graph.tops[String(link.parent)]?.url, entry.context.pageUrl) &&
+      /\/(?:view|viewer|pdfviewer|fulltext)(?:[./]|$)/i.test(new URL(top.url).pathname)
+    );
+  }
+
   function selectContextMatch(
     downloadItem: DownloadLike | null | undefined,
     nowValue?: unknown,
@@ -506,7 +522,8 @@ export function createPaperMatcher(store: ContextStore, deps: PaperMatchDeps) {
         (!fromOptionalSite ||
           sameUrl(entry.context.pageUrl, downloadItem?.referrer) ||
           sameUrl(entry.context.downloadUrl, downloadItem?.url) ||
-          sameUrl(entry.context.downloadUrl, downloadItem?.finalUrl)) &&
+          sameUrl(entry.context.downloadUrl, downloadItem?.finalUrl) ||
+          openedInAllowedViewer(entry, downloadItem)) &&
         (!fromOutsideDetail || strongMatch(entry)),
     );
     for (const entry of candidates) {

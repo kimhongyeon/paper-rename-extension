@@ -284,3 +284,31 @@ it('does not reuse saved metadata after a site permission is revoked', async () 
     null,
   );
 });
+
+const origin = 'https://viewer.publisher.example';
+const viewer = origin + '/view?doc=A2';
+it.each([
+  ['원문 뷰어', viewer, viewer, RISS_PAGE, true],
+  ['일반 글', origin + '/post', origin + '/post', RISS_PAGE, false],
+  ['다른 문서로 이동', viewer, origin + '/view?doc=A3', RISS_PAGE, false],
+  ['부모가 다른 논문으로 이동한 뒤 연 뷰어', viewer, viewer, RISS_PAGE.replace('A2', 'A3'), false],
+] as const)(
+  '허용한 사이트의 새 탭에서 다운로드할 때 부모 논문 연결 여부를 확인한다 (%s)',
+  async (_, first, referrer, parent, inherit) => {
+    const worker = start({ data: { allowedSites: [{ origin, kind: 'site' }] } });
+    seedPaper(worker, 40);
+    updated(worker, 40, { url: parent });
+    opened(worker, { id: 41, openerTabId: 40 });
+    updated(worker, 41, { url: first });
+    updated(worker, 41, { url: referrer });
+    const name = await suggestedName(worker, {
+      id: 1,
+      url: origin + '/files/doc.pdf',
+      referrer,
+      filename: 'doc.pdf',
+      mime: 'application/pdf',
+    });
+    if (inherit) assert.ok(name?.includes(meta.titleMain), String(name));
+    else assert.equal(name, null);
+  },
+);

@@ -111,6 +111,30 @@ describe('논문 내보내기', () => {
 });
 
 describe('AI로 서지 추정(5.4)', () => {
+  it('다른 논문으로 전환한 뒤 이전 논문의 늦은 AI 응답을 현재 화면에 적용하지 않는다', async () => {
+    const nextTab: ActiveTab = { id: 23, url: 'https://www.kci.go.kr/detail/second' };
+    const pending = Promise.withResolvers<Awaited<ReturnType<PopupApi['estimateBib']>>>();
+    const api = fakeApi({
+      estimateBib: vi.fn(() => pending.promise),
+      paperInfo: vi.fn(async (tab) =>
+        tab.id === TAB.id
+          ? structuredClone(NO_TITLE)
+          : {
+              ...structuredClone(NO_TITLE),
+              pageUrl: nextTab.url!,
+              original: { ...NO_TITLE.original, titleMain: '두 번째 논문' },
+            },
+      ),
+    });
+    const props = { api, settings: DEFAULT_SETTINGS, onSettingsChange: vi.fn(), userPresets: [] };
+    const view = render(<PaperPanel {...props} tab={TAB} />);
+    await userEvent.click(await screen.findByRole('button', { name: 'AI로 서지 추정' }));
+    view.rerender(<PaperPanel {...props} tab={nextTab} />);
+    await waitFor(() => expect((screen.getByLabelText('제목') as HTMLInputElement).value).toBe('두 번째 논문'));
+    await act(async () => pending.resolve({ ok: true, fields: { titleMain: '첫 번째 AI 제목' }, provider: 'builtin' }));
+    expect((screen.getByLabelText('제목') as HTMLInputElement).value).toBe('두 번째 논문');
+    expect(api.saveEstimate).not.toHaveBeenCalled();
+  });
   it('AI 응답을 기다리는 동안 사용자가 입력한 제목은 응답 후에도 유지한다', async () => {
     const pending = Promise.withResolvers<Awaited<ReturnType<PopupApi['estimateBib']>>>();
     const api = fakeApi({ estimateBib: vi.fn(() => pending.promise) });

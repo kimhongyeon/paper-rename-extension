@@ -91,6 +91,7 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
   const [info, setInfo] = useState<PaperInfo | null>(null);
   const [edits, setEdits] = useState<UserEdits>({});
   const latestEdits = useRef<UserEdits>({});
+  const infoGeneration = useRef(0);
   const [texts, setTexts] = useState<Record<EditablePaperField, string>>(() => textsFrom({}));
   const [status, showStatus] = useStatus();
   // 5.4: AI로 서지 추정(제목이나 저자가 빌 때). 모델을 쓸 수 없어도 단추를 숨기지 않고 이유를 보인다(11.6).
@@ -107,8 +108,14 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
 
   useEffect(() => {
     let active = true;
+    const generation = infoGeneration;
+    generation.current++;
     void api.paperInfo(tab).then((loaded) => {
       if (!active) return;
+      setEstimating(false);
+      setUnlockPrompt(null);
+      setAccessError('');
+      setProviderError(null);
       setInfo(loaded);
       latestEdits.current = loaded.edits;
       setEdits(loaded.edits);
@@ -116,6 +123,7 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
     });
     return () => {
       active = false;
+      generation.current++;
     };
   }, [api, tab, reload]);
 
@@ -183,7 +191,10 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
     if (!info) return;
     if (!result.ok) {
       if (result.reason === 'locked' || result.reason === 'no-permission') {
-        setLlm(await api.llmStatus());
+        const generation = infoGeneration.current;
+        const latest = await api.llmStatus();
+        if (generation !== infoGeneration.current) return;
+        setLlm(latest);
         setUnlockPrompt(prefer === 'external' ? 'retry' : 'estimate');
         return;
       }
@@ -227,8 +238,10 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
 
   const estimate = async (prefer?: 'external' | 'builtin') => {
     if (!info) return;
+    const generation = infoGeneration.current;
     setEstimating(true);
     const result = await api.estimateBib(tab, prefer);
+    if (generation !== infoGeneration.current) return;
     setEstimating(false);
     await applyEstimate(result, prefer);
   };
@@ -237,9 +250,11 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
     void applyEstimate(result, 'builtin', true);
   });
   const startEstimate = async (retry = false) => {
+    const generation = infoGeneration.current;
     setProviderError(null);
     setEstimating(true);
     const latest = await api.llmStatus();
+    if (generation !== infoGeneration.current) return;
     setLlm(latest);
     setEstimating(false);
     if ((latest.externalLocked || latest.missingOrigin) && (retry || latest.preferExternal || !latest.available)) {
@@ -251,15 +266,19 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
   };
 
   const grantAccess = async (origin: string) => {
+    const generation = infoGeneration.current;
     const granted = api.requestPermission(origin);
     setEstimating(true);
     setAccessError('');
-    if (!(await granted)) {
+    const permitted = await granted;
+    if (generation !== infoGeneration.current) return;
+    if (!permitted) {
       setAccessError(t('options.ai.reasonNoPermission'));
       setEstimating(false);
       return;
     }
     const latest = await api.llmStatus();
+    if (generation !== infoGeneration.current) return;
     setLlm(latest);
     setEstimating(false);
     if (latest.externalLocked || latest.missingOrigin) return;
@@ -268,6 +287,7 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
   };
 
   const unlockAndEstimate = async (form: HTMLFormElement) => {
+    const generation = infoGeneration.current;
     const input = form.elements.namedItem('password') as HTMLInputElement | null;
     setEstimating(true);
     setAccessError('');
@@ -277,14 +297,20 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
     }
     const unlocked = api.unlockVault(input.value);
     input.value = '';
-    if (!(await unlocked)) {
-      setLlm(await api.llmStatus());
+    const didUnlock = await unlocked;
+    if (generation !== infoGeneration.current) return;
+    if (!didUnlock) {
+      const latest = await api.llmStatus();
+      if (generation !== infoGeneration.current) return;
+      setLlm(latest);
       setAccessError(t('options.library.rename.unlockFailed'));
       setEstimating(false);
       return;
     }
     setUnlockPrompt(null);
-    setLlm(await api.llmStatus());
+    const latest = await api.llmStatus();
+    if (generation !== infoGeneration.current) return;
+    setLlm(latest);
     await estimate('external');
   };
 

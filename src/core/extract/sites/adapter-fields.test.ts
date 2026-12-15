@@ -123,3 +123,15 @@ describe('사이트별 필드와 표 라벨', () => {
     });
   });
 });
+
+it('숫자가 섞인 권호 문구도 파싱할 수 있는 정보만 보존한다', () => {
+  const fields: SiteAdapter['fields'] = {
+    volume: [{ selector: '.volume' }],
+    issue: [{ selector: '.issue' }],
+  };
+  const document = doc('<span class="volume">No. 5</span><span class="issue">미상 6</span>');
+  expect(readAdapterFields(document, { ...adapter, fields }, genericTextRules)).toEqual({});
+  const noIssue = { ...fields };
+  delete noIssue.issue;
+  expect(readAdapterFields(document, { ...adapter, fields: noIssue }, genericTextRules)).toEqual({ issue: '5' });
+});

@@ -1,5 +1,5 @@
 // 3.8(PLAN.md 9.5): 공용 컴포넌트와 저장소 훅.
-import { act, cleanup, render, renderHook, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -91,6 +91,29 @@ describe('Tabs', () => {
     await userEvent.keyboard('{End}');
     expect(screen.getByRole('tabpanel').textContent).toBe('일반 내용');
     expect(screen.getAllByRole('tab').map((tab) => tab.tabIndex)).toEqual([-1, -1, 0]);
+  });
+
+  it('왼쪽 방향키는 처음과 끝을 순환하고 Home은 첫 탭으로 돌아간다', async () => {
+    render(<Example />);
+    await userEvent.click(screen.getByRole('tab', { name: '프리셋' }));
+    await userEvent.keyboard('{ArrowLeft}');
+    expect(screen.getByRole('tabpanel').textContent).toBe('일반 내용');
+    await userEvent.keyboard('{ArrowLeft}');
+    expect(screen.getByRole('tabpanel').textContent).toBe('사이트 내용');
+    await userEvent.keyboard('{Home}');
+    expect(screen.getByRole('tabpanel').textContent).toBe('프리셋 내용');
+    await userEvent.keyboard('{Escape}');
+    expect(screen.getByRole('tabpanel').textContent).toBe('프리셋 내용');
+  });
+
+  it('탭이 없으면 키를 눌러도 선택 변경이나 패널을 만들지 않는다', () => {
+    const onChange = vi.fn();
+    render(<Tabs label="빈 설정" value="missing" items={[]} onChange={onChange} />);
+    fireEvent.keyDown(screen.getByRole('tablist'), { key: 'Home' });
+    fireEvent.keyDown(screen.getByRole('tablist'), { key: 'End' });
+    fireEvent.keyDown(screen.getByRole('tablist'), { key: 'ArrowRight' });
+    expect(onChange).not.toHaveBeenCalled();
+    expect(screen.queryByRole('tabpanel')).toBeNull();
   });
 });
 

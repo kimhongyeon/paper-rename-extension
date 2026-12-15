@@ -4,6 +4,7 @@ import { startReportContent } from './report-content';
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
   vi.useRealTimers();
 });
 
@@ -50,4 +51,43 @@ it.each([
   expect(result.contexts).toHaveLength(expected);
   if (expected)
     expect(result.contexts[0]).toMatchObject({ reportTitle: '왕궁리 보고서', pageUrl: page, source: 'e-minwon' });
+});
+
+it('수집을 끈 뒤 도착한 프레임 응답은 다시 켜도 사용하지 않는다', () => {
+  vi.useFakeTimers();
+  (window as unknown as { happyDOM: { setURL(url: string): void } }).happyDOM.setURL('https://upload.example.org/view');
+  vi.spyOn(document, 'readyState', 'get').mockReturnValue('complete');
+  document.head.replaceChildren();
+  document.body.replaceChildren();
+  vi.stubGlobal('parent', {});
+  type Listener = (message: unknown, sender: unknown, respond: (value: unknown) => void) => void;
+  let listener!: Listener;
+  let changed!: (changes: Record<string, unknown>, area: string) => void;
+  let enabled = true;
+  const replies: Array<(value?: unknown) => void> = [];
+  const sendMessage = vi.fn((message: { type: string }, callback?: (value?: unknown) => void) => {
+    if (message.type === REPORT_MESSAGES.EMINWON_CONTEXT_REQUEST && callback) replies.push(callback);
+    else callback?.();
+  });
+  vi.stubGlobal('chrome', {
+    runtime: { id: 'test', sendMessage, onMessage: { addListener: (fn: Listener) => (listener = fn) } },
+    storage: {
+      sync: {
+        get: (_keys: unknown, callback: (value: unknown) => void) =>
+          callback({ settings: { enabled: { report: enabled } } }),
+      },
+      onChanged: { addListener: (fn: typeof changed) => (changed = fn) },
+    },
+  });
+  startReportContent();
+  expect(replies).toHaveLength(1);
+  enabled = false;
+  changed({ settings: { newValue: {} } }, 'sync');
+  replies[0]!({ contexts: [{ reportTitle: '늦은 보고서', fileTitle: '보고서.pdf' }] });
+  enabled = true;
+  changed({ settings: { newValue: {} } }, 'sync');
+  vi.advanceTimersByTime(0);
+  const reply = vi.fn();
+  listener({ type: REPORT_MESSAGES.EMINWON_GET_CONTEXTS }, {}, reply);
+  expect(reply).toHaveBeenCalledWith({ contexts: [] });
 });

@@ -33,6 +33,31 @@ it('되돌리기 실패에 상세 사유가 없어도 일반 오류를 표시하
   expect(journal.drop).not.toHaveBeenCalled();
 });
 
+it('예상치 못한 빈 실행에서도 진행 표시의 최댓값을 유효하게 유지한다', async () => {
+  const fake = createFakeFs();
+  const pending = Promise.withResolvers<{ maxChars: number; maxBytes: number }>();
+  const journal = { records: vi.fn().mockResolvedValue([]), drop: vi.fn() };
+  vi.spyOn(undo, 'undoRuns').mockReturnValue({ runs: [{ runId: 'empty', records: [], at: 1 }], others: 0 });
+  render(
+    <RenameUndo
+      folder={{ handle: fake.root, name: '논문', pickedAt: 42 }}
+      journal={journal}
+      limits={() => pending.promise}
+      disabled={false}
+      version={0}
+      onBusy={vi.fn()}
+      onUndone={vi.fn()}
+    />,
+  );
+  await userEvent.click(await screen.findByRole('button', { name: '이 실행 되돌리기' }));
+  const progress = await screen.findByRole('progressbar');
+  expect(progress).toHaveProperty('max', 1);
+  expect(progress).toHaveProperty('value', 0);
+  await act(async () => pending.resolve({ maxChars: 180, maxBytes: 235 }));
+  expect(journal.drop).not.toHaveBeenCalled();
+  expect(fake.list()).toEqual([]);
+});
+
 it('되돌리기를 멈추면 파일과 실행 기록을 보존한다', async () => {
   const fake = createFakeFs();
   fake.put('b.pdf', '원본');

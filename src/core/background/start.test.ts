@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import * as messageGuard from '../messaging/guard';
 import {
   createActionState,
   decideFilename,
@@ -310,5 +311,27 @@ describe('startBackground', () => {
     expect(llm.onMessage).not.toHaveBeenCalled();
     expect(paper.onMessage).not.toHaveBeenCalled();
     expect(report.onMessage).not.toHaveBeenCalled();
+  });
+
+  it('관문이 처리 대상 접두사가 없는 메시지를 넘겨도 어느 처리기로도 전달하지 않는다', () => {
+    const { api, listeners } = fakeApi();
+    const paper = side();
+    const report = side();
+    const llm = { onMessage: vi.fn() };
+    const guard = vi.spyOn(messageGuard, 'guardMessage').mockReturnValueOnce({
+      ok: true,
+      message: { type: 'unrecognized-message' },
+    });
+    try {
+      startBackground(api, { paper, report, llm });
+      const respond = vi.fn();
+      expect(listeners.message!({ type: 'unrecognized-message' }, { id: 'self' }, respond)).toBe(false);
+      expect(paper.onMessage).not.toHaveBeenCalled();
+      expect(report.onMessage).not.toHaveBeenCalled();
+      expect(llm.onMessage).not.toHaveBeenCalled();
+      expect(respond).not.toHaveBeenCalled();
+    } finally {
+      guard.mockRestore();
+    }
   });
 });

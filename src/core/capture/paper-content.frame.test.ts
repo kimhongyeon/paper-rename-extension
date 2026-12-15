@@ -49,6 +49,15 @@ it('서지가 있는 프레임이 하나일 때만 읽고 여러 논문이면 �
     }),
     expect.any(Function),
   );
+  // 기준 주소가 비어 있는 프레임도 현재 페이지 주소를 기준으로 상대 PDF 주소를 해석한다.
+  Object.defineProperty(child, 'baseURI', { value: '', configurable: true });
+  child.querySelector('meta[name="citation_pdf_url"]')!.setAttribute('content', '/fallback.pdf');
+  sendMessage.mockClear();
+  listener({ type: PAPER_MESSAGES.GET_PAGE_INFO }, {}, reply);
+  expect(sendMessage).toHaveBeenCalledWith(
+    expect.objectContaining({ context: expect.objectContaining({ downloadUrl: 'https://example.org/fallback.pdf' }) }),
+    expect.any(Function),
+  );
   // 잘못된 PDF 주소는 수집에서 제외하지만 나머지 서지는 그대로 전달한다.
   child.querySelector('meta[name="citation_pdf_url"]')!.setAttribute('content', 'http://[');
   sendMessage.mockClear();

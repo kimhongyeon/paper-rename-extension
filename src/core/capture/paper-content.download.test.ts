@@ -71,4 +71,12 @@ it('다운로드 조작은 논문 맥락을 보내고 중복 이벤트는 합치
   expect(contexts()[4]?.context).toMatchObject({
     metadata: expect.objectContaining({ titleMain: '백제 문화 연구', authors: ['김연구'] }),
   });
+  // 글자 대신 아이콘만 있는 PDF 링크도 주변의 다른 저자를 끌어오지 않는다.
+  link.textContent = '';
+  link.setAttribute('aria-label', 'PDF 다운로드');
+  vi.advanceTimersByTime(301);
+  link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+  expect(contexts()[5]?.context).toMatchObject({
+    metadata: expect.objectContaining({ titleMain: '백제 문화 연구', authors: ['김연구'] }),
+  });
 });

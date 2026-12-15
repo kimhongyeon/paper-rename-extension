@@ -260,6 +260,13 @@ describe('autoFixDownload', () => {
     };
     expect(await autoFixDownload(download(), failedPermission.deps)).toMatchObject({ reason: 'permission' });
     expect(failedPermission.resolve).not.toHaveBeenCalled();
+    const failedList = setup();
+    failedList.fake.root.entries = async function* () {
+      yield* [];
+      throw new Error('directory unavailable');
+    };
+    expect(await autoFixDownload(download(), failedList.deps)).toMatchObject({ reason: 'permission' });
+    expect(failedList.resolve).not.toHaveBeenCalled();
   });
 
   it('오래된 작업 기록 정리에 실패해도 완료한 파일 이름 변경은 유지한다', async () => {

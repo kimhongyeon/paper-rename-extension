@@ -1,10 +1,12 @@
 // 2.8(PLAN.md S6, B8): 파일명 정리. 보이지 않는 문자는 실제 문자 대신 이스케이프로 적는다.
 import { describe, expect, it } from 'vitest';
 import {
+  byteLength,
   cleanFilenameText,
   fitFilenameBase,
   isWindowsReservedName,
   sanitizeFilenameBase,
+  truncateToByteLength,
   truncateToUnits,
 } from './sanitize';
 import * as paperFilename from '../../../tests/helpers/paper-filename-adapter';
@@ -39,6 +41,8 @@ describe('cleanFilenameText', () => {
   it('제어·금지 문자는 지정한 문자로 바꾼다', () => {
     expect(cleanFilenameText('a\tb:c', { replacement: ' ' })).toBe('a b c');
     expect(cleanFilenameText('a\tb:c', { replacement: '' })).toBe('abc');
+    expect(cleanFilenameText(undefined)).toBe('');
+    expect(cleanFilenameText('a:b', { afterReplace: (text) => `(${text})` })).toBe('(a b)');
   });
 });
 
@@ -62,6 +66,13 @@ describe('Windows 예약 이름', () => {
 });
 
 describe('자르기(B8)', () => {
+  it('비어 있거나 잘못된 입력과 길이 제한을 안전하게 처리한다', () => {
+    expect(byteLength(null)).toBe(0);
+    expect(truncateToByteLength(undefined, 10)).toBe('');
+    expect(truncateToByteLength('abc', Number.NaN)).toBe('');
+    expect(truncateToUnits(undefined, 10)).toBe('');
+    expect(truncateToUnits('abc', Number.NaN)).toBe('');
+  });
   it('UTF-16 단위로 자르되 서로게이트 페어를 쪼개지 않는다', () => {
     const text = `ab${EMOJI}cd`;
     expect(truncateToUnits(text, 3)).toBe('ab');

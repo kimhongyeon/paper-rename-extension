@@ -106,17 +106,15 @@ export function startReportContent() {
       classifyEminwonDownloadControl: (control) => extractors.classifyEminwonDownloadControl(control),
     });
 
-  function debugWarn(message: string, detail?: unknown) {
+  function debugWarn(message: string, detail: object) {
     if (typeof console === 'undefined' || !console.warn) {
       return;
     }
-    let suffix = '';
-    if (detail) {
-      try {
-        suffix = `: ${JSON.stringify(detail)}`;
-      } catch (_error) {
-        suffix = `: ${String(detail)}`;
-      }
+    let suffix: string;
+    try {
+      suffix = `: ${JSON.stringify(detail)}`;
+    } catch (_error) {
+      suffix = `: ${String(detail)}`;
     }
     console.warn(`${DEBUG_PREFIX} ${message}${suffix}`);
   }

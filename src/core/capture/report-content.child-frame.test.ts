@@ -45,8 +45,10 @@ it('e-minwon 첨부 프레임의 키보드 다운로드도 선택한 파일 정�
   Object.defineProperty(detachedDocument, 'defaultView', { value: null });
   const detachedListener = vi.spyOn(detachedDocument, 'addEventListener');
   const detached = document.createElement('iframe');
-  Object.defineProperty(detached, 'contentWindow', { value: window });
-  Object.defineProperty(detached, 'contentDocument', { value: detachedDocument });
+  // contentDocument가 비어 있더라도 접근 가능한 contentWindow.document를 확인한다.
+  const fallbackDocument = vi.fn(() => detachedDocument);
+  Object.defineProperty(detached, 'contentWindow', { value: { get document() { return fallbackDocument(); } } });
+  Object.defineProperty(detached, 'contentDocument', { value: null });
   const query = document.querySelectorAll.bind(document);
   vi.spyOn(document, 'querySelectorAll').mockImplementation(((selector: string) =>
     selector === 'iframe, frame'
@@ -65,6 +67,7 @@ it('e-minwon 첨부 프레임의 키보드 다운로드도 선택한 파일 정�
   startReportContent();
   document.dispatchEvent(new Event('DOMContentLoaded'));
   vi.advanceTimersByTime(0);
+  expect(fallbackDocument).toHaveBeenCalled();
   expect(detachedListener).not.toHaveBeenCalled();
   sendMessage.mockClear();
   const button = child.querySelector('button')!;

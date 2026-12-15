@@ -79,12 +79,11 @@ export function splitTitleText(rawValue: unknown): { titleMain: string; titleSub
     let index = raw.indexOf(delimiter);
     while (index >= 0) {
       const insideBrackets = ranges.some(([start, end]) => index > start && index < end);
-      const numberHyphen = delimiter === '-' && /\d/.test(raw.charAt(index - 1)) && /\d/.test(raw.charAt(index + 1));
       const wordHyphen =
         delimiter === '-' &&
         /[A-Za-z0-9가-힣]/.test(raw.charAt(index - 1)) &&
         /[A-Za-z0-9가-힣]/.test(raw.charAt(index + 1));
-      if (!insideBrackets && !numberHyphen && !wordHyphen) {
+      if (!insideBrackets && !wordHyphen) {
         const main = normalizeSpaces(raw.slice(0, index));
         const sub = normalizeSpaces(raw.slice(index + delimiter.length).replace(/^[\s\-–—]+|[\s\-–—]+$/g, ''));
         return { titleMain: main, titleSub: sub };
@@ -313,9 +312,6 @@ export function isUsableTitle(value: unknown): boolean {
     return false;
   }
   if (/(열기|닫기)\s*버튼/.test(text)) {
-    return false;
-  }
-  if (/^(구분|순서|번호|목록|선택|기능|열기|닫기|보기|상세|정보|검색)$/.test(text)) {
     return false;
   }
   // 사이트 안내 문구("KCI 국내학술지 인용색인 정보 포털입니다." 등)는 제목이 아니다.

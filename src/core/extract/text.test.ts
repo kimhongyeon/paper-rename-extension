@@ -26,6 +26,20 @@ it('열기 버튼 문구는 논문 제목으로 쓰지 않되 실제 제목의 �
   });
 });
 
+it('짧은 UI 문구를 제외하고 숫자와 낱말 사이의 붙임표를 제목에 보존한다', () => {
+  for (const label of ['구분', '순서', '번호', '목록', '선택', '기능', '열기', '닫기', '보기', '상세', '정보', '검색']) {
+    assert.equal(isUsableTitle(label), false, label);
+  }
+  assert.deepEqual(splitTitleText('기원전 1-2세기 토기 - 제작 기법'), {
+    titleMain: '기원전 1-2세기 토기',
+    titleSub: '제작 기법',
+  });
+  assert.deepEqual(splitTitleText('고대-중세 토기의 변화'), {
+    titleMain: '고대-중세 토기의 변화',
+    titleSub: '',
+  });
+});
+
 it('site names and button labels are never used as paper titles', () => {
   for (const value of [
     '한국학술지인용색인',

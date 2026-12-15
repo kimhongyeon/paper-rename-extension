@@ -190,6 +190,7 @@ export function createVault(deps: VaultDeps) {
   const weak = (password: unknown) => !isStrongPassword(password);
 
   async function setup(password: string): Promise<VaultResult> {
+    const generation = lockGeneration;
     if (!(await deps.storageReady())) return { ok: false, reason: 'storage-exposed' };
     if (await readVault()) return { ok: false, reason: 'exists' };
     if (weak(password)) return { ok: false, reason: 'weak-password' };
@@ -203,7 +204,8 @@ export function createVault(deps: VaultDeps) {
     };
     await deps.local.set({ [VAULT_STORAGE_KEY]: vault });
     await deps.session.set({ [VAULT_SESSION_KEY]: { key: await exportKey(key), items: {}, lastUsed: now() } });
-    lockRequested = false;
+    if (generation !== lockGeneration) await lock();
+    else lockRequested = false;
     return { ok: true };
   }
 
@@ -291,6 +293,7 @@ export function createVault(deps: VaultDeps) {
   }
 
   async function changePassword(oldPassword: string, newPassword: string): Promise<VaultResult> {
+    const generation = lockGeneration;
     if (!(await deps.storageReady())) return { ok: false, reason: 'storage-exposed' };
     const vault = await readVault();
     if (!vault) return { ok: false, reason: 'no-vault' };
@@ -321,7 +324,8 @@ export function createVault(deps: VaultDeps) {
     };
     await deps.local.set({ [VAULT_STORAGE_KEY]: next });
     await deps.session.set({ [VAULT_SESSION_KEY]: { key: await exportKey(key), items: plain, lastUsed: now() } });
-    lockRequested = false;
+    if (generation !== lockGeneration) await lock();
+    else lockRequested = false;
     return { ok: true };
   }
 

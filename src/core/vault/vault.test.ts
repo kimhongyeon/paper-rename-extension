@@ -47,6 +47,50 @@ function setup(options: { ready?: boolean | (() => boolean); minutes?: number } 
 }
 
 describe('키 보관소', () => {
+  it('보관소 생성 중 잠그면 생성은 완료하되 잠금 상태를 유지한다', async () => {
+    const { vault, session } = setup();
+    const pending = Promise.withResolvers<void>();
+    const started = Promise.withResolvers<void>();
+    const write = session.set.bind(session);
+    vi.spyOn(session, 'set').mockImplementationOnce(async (items) => {
+      started.resolve();
+      await pending.promise;
+      await write(items);
+    });
+    const creating = vault.setup(PASSWORD);
+    await started.promise;
+    await vault.lock();
+    pending.resolve();
+    expect(await creating).toEqual({ ok: true });
+    expect(session.data[VAULT_SESSION_KEY]).toBeUndefined();
+    expect(await vault.status()).toMatchObject({ exists: true, unlocked: false });
+    expect(await vault.unlock(PASSWORD)).toEqual({ ok: true });
+  });
+
+  it('암호 변경 중 잠그면 새 암호를 저장하고 보관소는 잠긴 상태로 둔다', async () => {
+    const { vault, session } = setup();
+    await vault.setup(PASSWORD);
+    await vault.setKey('openai', KEY);
+    const pending = Promise.withResolvers<void>();
+    const started = Promise.withResolvers<void>();
+    const write = session.set.bind(session);
+    vi.spyOn(session, 'set').mockImplementationOnce(async (items) => {
+      started.resolve();
+      await pending.promise;
+      await write(items);
+    });
+    const changing = vault.changePassword(PASSWORD, 'New-Password-123');
+    await started.promise;
+    await vault.lock();
+    pending.resolve();
+    expect(await changing).toEqual({ ok: true });
+    expect(session.data[VAULT_SESSION_KEY]).toBeUndefined();
+    expect(await vault.getKey('openai', 'https://api.openai.com/')).toEqual({ ok: false, reason: 'locked' });
+    expect(await vault.unlock(PASSWORD)).toEqual({ ok: false, reason: 'wrong-password' });
+    expect(await vault.unlock('New-Password-123')).toEqual({ ok: true });
+    expect(await vault.getKey('openai', 'https://api.openai.com/')).toEqual({ ok: true, key: KEY });
+  });
+
   it('키 삭제 중 잠기면 늦은 세션 갱신을 지우고 다른 키도 잠금 상태로 둔다', async () => {
     const { vault, session } = setup();
     await vault.setup(PASSWORD);

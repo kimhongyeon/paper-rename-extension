@@ -59,6 +59,27 @@ describe('보고서 다운로드 이름 결정', () => {
     expect(decide).toHaveBeenLastCalledWith(undefined);
   });
 
+  it('사이트 설정 조회가 예외를 던져도 원래 다운로드 이름을 유지하고 한 번만 응답한다', () => {
+    vi.stubGlobal('chrome', { runtime: { id: 'our-extension' } });
+    const warning = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const background = createReportBackground({
+      siteDisabled: () => {
+        throw new Error('site settings unavailable');
+      },
+    });
+    const url = 'https://www.khs.go.kr/report.pdf';
+    background.onMessage(
+      { type: REPORT_MESSAGES.DOWNLOAD_CONTEXT, context: { pageUrl: url, downloadUrl: url, reportTitle: '보고서' } },
+      { tab: { id: 5 } },
+      vi.fn(),
+    );
+    const decide = vi.fn();
+    background.decideReportFilename({ url, tabId: 5 }, decide);
+    expect(decide).toHaveBeenCalledExactlyOnceWith(undefined);
+    expect(warning).toHaveBeenCalled();
+    warning.mockRestore();
+  });
+
   it('같은 페이지에서는 표에서 추출한 정보를 일반 추출 결과보다 우선 보관한다', () => {
     const saved: Record<string, unknown> = {};
     const get = vi.fn((key: string, callback: (value: unknown) => void) => callback({ [key]: saved[key] }));
@@ -246,5 +267,44 @@ describe('보고서 다운로드의 출처 확인', () => {
     expect(reply).toHaveBeenCalledExactlyOnceWith({ contexts: [{ reportTitle: '발굴 보고서' }] });
     callbacks.get(3)!({ contexts: [{ reportTitle: '다른 보고서' }] });
     expect(reply).toHaveBeenCalledOnce();
+  });
+
+  it('중계는 신뢰할 수 있는 다른 프레임만 조회하고 응답을 최대 50건으로 제한한다', () => {
+    const contexts = Array.from({ length: 60 }, (_, i) => ({ reportTitle: `보고서 ${i}` }));
+    const sendMessage = vi.fn(
+      (_tab: number, _message: unknown, _options: unknown, callback: (value: unknown) => void) =>
+        callback({ contexts }),
+    );
+    vi.stubGlobal('chrome', { runtime: {}, tabs: { sendMessage } });
+    const background = createReportBackground();
+    background.rememberTabSource(4, 'e-minwon', 'https://www.e-minwon.go.kr/requester', 1);
+    background.rememberTabSource(4, 'e-minwon', 'https://www.e-minwon.go.kr/detail', 2);
+    background.rememberTabSource(4, 'e-minwon', 'http://www.e-minwon.go.kr/insecure', 3);
+    background.rememberTabSource(4, 'e-minwon', 'https://www.e-minwon.go.kr:8443/detail', 4);
+    const reply = vi.fn();
+    expect(background.relayEminwonContexts(4, 1, reply)).toBe(true);
+    expect(sendMessage).toHaveBeenCalledOnce();
+    expect(sendMessage.mock.calls[0]?.[2]).toEqual({ frameId: 2 });
+    expect(reply).toHaveBeenCalledExactlyOnceWith({ contexts: contexts.slice(0, 50) });
+  });
+
+  it('모든 프레임이 잘못된 응답을 보내면 빈 목록으로 한 번만 끝낸다', () => {
+    const responses = new Map<number, (value: unknown) => void>();
+    const sendMessage = vi.fn(
+      (_tab: number, _message: unknown, options: { frameId: number }, callback: (value: unknown) => void) => {
+        responses.set(options.frameId, callback);
+      },
+    );
+    vi.stubGlobal('chrome', { runtime: {}, tabs: { sendMessage } });
+    const background = createReportBackground();
+    for (const frame of [1, 2]) {
+      background.rememberTabSource(4, 'e-minwon', `https://www.e-minwon.go.kr/${frame}`, frame);
+    }
+    const reply = vi.fn();
+    background.relayEminwonContexts(4, 0, reply);
+    responses.get(1)!({ contexts: 'not an array' });
+    expect(reply).not.toHaveBeenCalled();
+    responses.get(2)!({ contexts: [null, { nested: { secret: true } }] });
+    expect(reply).toHaveBeenCalledExactlyOnceWith({ contexts: [] });
   });
 });

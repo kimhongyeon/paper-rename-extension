@@ -12,6 +12,7 @@ import type { AiApi, AiState } from './ai-api';
 import { AiPanel } from './AiPanel';
 import { formatTime } from '../llm/usage';
 import { useUiLanguage } from '../../../tests/helpers/fake-i18n';
+import { t } from '../i18n';
 
 afterEach(cleanup);
 
@@ -90,6 +91,32 @@ async function chooseOpenai() {
 }
 
 describe('AI 탭(5.10)', () => {
+  it('보관소 생성에 실패하면 키나 연결 설정을 저장하지 않는다', async () => {
+    const { api } = fakeApi({}, { setup: vi.fn(async () => ({ ok: false as const, reason: 'error' })) });
+    render(<AiPanel api={api} />);
+    await chooseOpenai();
+    await userEvent.type(screen.getByLabelText(/^API 키/), KEY);
+    await userEvent.type(screen.getByLabelText('잠금 암호'), 'Correct-Horse-9');
+    await userEvent.type(screen.getByLabelText('잠금 암호 확인'), 'Correct-Horse-9');
+    await userEvent.click(screen.getByRole('button', { name: '저장하고 연결' }));
+    expect(await screen.findByText(t('llm.reason.error'))).toBeTruthy();
+    expect(api.setKey).not.toHaveBeenCalled();
+    expect(api.saveConfig).not.toHaveBeenCalled();
+  });
+
+  it('키 저장이 실패하면 제공자 연결 설정을 바꾸지 않는다', async () => {
+    const { api } = fakeApi(
+      { exists: true, unlocked: true },
+      { setKey: vi.fn(async () => ({ ok: false as const, reason: 'error' })) },
+    );
+    render(<AiPanel api={api} />);
+    await chooseOpenai();
+    await userEvent.type(screen.getByLabelText(/^API 키/), KEY);
+    await userEvent.click(screen.getByRole('button', { name: '저장하고 연결' }));
+    expect(await screen.findByText(t('llm.reason.error'))).toBeTruthy();
+    expect(api.setKey).toHaveBeenCalledOnce();
+    expect(api.saveConfig).not.toHaveBeenCalled();
+  });
   it('잠금 암호를 바꾸고 입력값을 지운 뒤 보관소를 잠근다', async () => {
     const { api } = fakeApi({ exists: true, unlocked: true });
     render(<AiPanel api={api} />);

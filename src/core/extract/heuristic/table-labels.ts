@@ -31,7 +31,7 @@ export function splitJournalAndTrailingVolume(value: unknown): { journalName: st
   }
   return {
     journalName: cleanValue(match[1]),
-    volume: match[2] || '',
+    volume: match[2] as string,
     issue: match[3] || '',
   };
 }
@@ -58,13 +58,10 @@ function looksLikeFieldLabel(label: string, names: readonly string[]): boolean {
   });
 }
 
-function nextValueElement(element: Element | null): Element | null {
-  if (!element) {
-    return null;
-  }
+function nextValueElement(element: Element): Element | null {
   let sibling = element.nextElementSibling;
   while (sibling) {
-    if (!/^(script|style)$/i.test(sibling.tagName || '')) {
+    if (!/^(script|style)$/i.test(sibling.tagName)) {
       return sibling;
     }
     sibling = sibling.nextElementSibling;
@@ -72,10 +69,7 @@ function nextValueElement(element: Element | null): Element | null {
   return null;
 }
 
-function directTextAfter(element: Element | null): string {
-  if (!element) {
-    return '';
-  }
+function directTextAfter(element: Element): string {
   const parts = [];
   let next: any = element.nextSibling;
   while (next) {

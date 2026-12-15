@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_LLM_CONFIG } from '../../core/llm/llm-config';
 import type { UsageStatus } from '../../core/llm/usage/ledger';
 import { DEFAULT_USAGE_SETTINGS } from '../../core/llm/usage/limits';
-import type { VaultStatus } from '../../core/vault/vault';
+import { COMPATIBLE_PLACEHOLDER, type VaultStatus } from '../../core/vault/vault';
 import type { AiApi, AiState } from './ai-api';
 import { AiPanel } from './AiPanel';
 import { UsageLimitsSection } from './UsageLimitsSection';
@@ -345,6 +345,58 @@ describe('AI 탭(5.10)', () => {
     expect(api.saveConfig).not.toHaveBeenCalled();
     expect(api.unlock).not.toHaveBeenCalled();
     expect(api.testConnection).not.toHaveBeenCalled();
+  });
+
+  it('이미 허용된 주소의 저장된 키를 재사용해 권한 요청 없이 모델 설정만 바꾼다', async () => {
+    const origin = 'https://api.openai.com';
+    const { api } = fakeApi();
+    vi.mocked(api.state).mockResolvedValue({
+      vault: { exists: true, unlocked: true, items: { openai: { origin, last4: '1234' } } },
+      config: { ...DEFAULT_LLM_CONFIG, activeExternal: 'openai', models: { openai: 'existing-model' } },
+      permission: { origin, granted: true },
+    });
+    render(<AiPanel api={api} />);
+    const model = (await screen.findByDisplayValue('existing-model')) as HTMLInputElement;
+    await userEvent.clear(model);
+    await userEvent.type(model, 'new-model');
+    await userEvent.click(screen.getByRole('button', { name: '저장하고 연결' }));
+    expect(await screen.findByText(t('options.ai.connected'))).toBeTruthy();
+    expect(api.requestPermission).not.toHaveBeenCalled();
+    expect(api.setKey).not.toHaveBeenCalled();
+    expect(api.saveConfig).toHaveBeenCalledWith({
+      activeExternal: 'openai',
+      model: { provider: 'openai', id: 'new-model' },
+    });
+  });
+
+  it('키가 필요 없는 로컬 호환 서버는 자리 표시 키로 연결한다', async () => {
+    const { api } = fakeApi({ exists: true, unlocked: true });
+    render(<AiPanel api={api} />);
+    await userEvent.selectOptions(await screen.findByLabelText('제공자'), 'openai_compatible');
+    await userEvent.type(screen.getByLabelText('모델 ID'), 'local-model');
+    await userEvent.type(screen.getByLabelText(/^서버 주소/), 'http://localhost:11434/v1');
+    await userEvent.click(screen.getByRole('button', { name: '저장하고 연결' }));
+    expect(await screen.findByText(t('options.ai.connected'))).toBeTruthy();
+    expect(api.setKey).toHaveBeenCalledWith('openai_compatible', COMPATIBLE_PLACEHOLDER, 'http://localhost:11434/v1');
+  });
+
+  it('연결 시험에서 권한이 사라졌으면 상태를 다시 읽어 권한 복구를 안내한다', async () => {
+    const origin = 'https://api.openai.com';
+    const state: AiState = {
+      vault: { exists: true, unlocked: true, items: { openai: { origin, last4: '1234' } } },
+      config: { ...DEFAULT_LLM_CONFIG, activeExternal: 'openai', models: { openai: 'test' } },
+      permission: { origin, granted: true },
+    };
+    const { api } = fakeApi();
+    vi.mocked(api.state)
+      .mockResolvedValueOnce(state)
+      .mockResolvedValue({ ...state, permission: { origin, granted: false } });
+    vi.mocked(api.testConnection).mockResolvedValue({ ok: false, reason: 'no-permission' });
+    render(<AiPanel api={api} />);
+    await userEvent.click(await screen.findByRole('button', { name: '연결 시험' }));
+    expect(await screen.findByRole('button', { name: '접근 다시 허용' })).toBeTruthy();
+    expect(api.state).toHaveBeenCalledTimes(2);
+    expect(api.requestPermission).not.toHaveBeenCalled();
   });
 
   it('잠겨 있으면 잠금 풀기, 틀린 암호는 이유를 보인다', async () => {

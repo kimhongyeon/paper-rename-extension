@@ -47,6 +47,28 @@ function setup(options: { ready?: boolean | (() => boolean); minutes?: number } 
 }
 
 describe('키 보관소', () => {
+  it.each([false, true])('키 사용 기록 중 잠기면 늦게 기록된 세션을 지운다 (중간에 다시 해제: %s)', async (reopen) => {
+    const { vault, session } = setup();
+    await vault.setup(PASSWORD);
+    await vault.setKey('openai', KEY);
+    const pending = Promise.withResolvers<void>();
+    const started = Promise.withResolvers<void>();
+    const write = session.set.bind(session);
+    vi.spyOn(session, 'set').mockImplementationOnce(async (items) => {
+      started.resolve();
+      await pending.promise;
+      await write(items);
+    });
+    const key = vault.getKey('openai', 'https://api.openai.com/');
+    await started.promise;
+    await vault.lock();
+    if (reopen) expect(await vault.unlock(PASSWORD)).toEqual({ ok: true });
+    pending.resolve();
+    expect(await key).toEqual({ ok: false, reason: 'locked' });
+    expect(session.data[VAULT_SESSION_KEY]).toBeUndefined();
+    expect((await vault.status()).unlocked).toBe(false);
+  });
+
   it('자동 잠금 설정을 읽는 사이 잠기면 이전에 읽은 키를 반환하지 않는다', async () => {
     const local = memoryArea();
     const session = memoryArea();

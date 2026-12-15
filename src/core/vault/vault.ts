@@ -146,6 +146,7 @@ export function createVault(deps: VaultDeps) {
   const iterations = deps.iterations ?? PBKDF2_ITERATIONS;
   // 세션 저장소 삭제와 덮어쓰기가 모두 실패해도 현재 워커에서는 복호화 키를 다시 읽지 않는다.
   let lockRequested = false;
+  let lockGeneration = 0;
 
   async function readVault(): Promise<StoredVault | null> {
     return parseVault((await deps.local.get(VAULT_STORAGE_KEY))[VAULT_STORAGE_KEY]);
@@ -166,6 +167,7 @@ export function createVault(deps: VaultDeps) {
 
   async function lock(): Promise<void> {
     lockRequested = true;
+    lockGeneration++;
     try {
       await deps.session.remove(VAULT_SESSION_KEY);
     } catch {
@@ -325,6 +327,7 @@ export function createVault(deps: VaultDeps) {
     provider: VaultProvider,
     targetUrl: string,
   ): Promise<{ ok: true; key: string } | { ok: false; reason: VaultReason }> {
+    const generation = lockGeneration;
     const vault = await readVault();
     if (!vault) return { ok: false, reason: 'no-vault' };
     const item = vault.items[provider];
@@ -341,6 +344,11 @@ export function createVault(deps: VaultDeps) {
     const key = unlocked.items[provider];
     if (!key) return { ok: false, reason: 'no-key' };
     await deps.session.set({ [VAULT_SESSION_KEY]: { ...unlocked, lastUsed: now() } });
+    if (generation !== lockGeneration) {
+      // 늦은 사용 시각 기록이 잠근 세션을 되살렸을 수 있다.
+      await lock();
+      return { ok: false, reason: 'locked' };
+    }
     return { ok: true, key };
   }
 

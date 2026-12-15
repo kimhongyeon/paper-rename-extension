@@ -212,6 +212,7 @@ export function FolderRename({ folder, api }: { folder: StoredFolder; api?: Rena
   const [phase, setPhase] = useState<Phase>('idle');
   const [rows, setRows] = useState<Row[]>([]);
   const [scan, setScan] = useState<ScanResult | null>(null);
+  const scannedFolders = useMemo(() => scan?.folders ?? [], [scan]);
   const [naming, setNaming] = useState<NamingConfig | null>(null);
   const [progress, setProgress] = useState({ done: 0, total: 0 });
   const [externalName, setExternalName] = useState<VaultProvider | null>(null);
@@ -361,7 +362,7 @@ export function FolderRename({ folder, api }: { folder: StoredFolder; api?: Rena
     void analyze(
       rows.filter((row) => row.outcome && match(row.outcome)).map((row) => row.file),
       naming,
-      scan?.folders ?? [],
+      scannedFolders,
     );
   };
 
@@ -379,7 +380,7 @@ export function FolderRename({ folder, api }: { folder: StoredFolder; api?: Rena
 
   /** 주제 폴더로 분류(6.7). 기억한 결과는 다시 묻지 않고, 처음 실패에서 멈춘다 */
   async function classify() {
-    const allFolders = topicFolders(scan?.folders ?? []);
+    const allFolders = topicFolders(scannedFolders);
     const files = rows.map((row) => topicFileOf(row, mode)).filter((file): file is TopicFile => file !== null);
     if ((!allowNew && !allFolders.length) || !files.length || !scan) return;
     setMessage(null);
@@ -499,17 +500,17 @@ export function FolderRename({ folder, api }: { folder: StoredFolder; api?: Rena
     void classify();
   };
 
-  const folders = useMemo(() => new Map((scan?.folders ?? []).map((f) => [f.key, f])), [scan]);
+  const folders = useMemo(() => new Map(scannedFolders.map((f) => [f.key, f])), [scannedFolders]);
   const decisions = useMemo(
     () =>
       new Map(
         // 주제 제안은 서지를 얻은 줄에만 생기고, 서지를 얻은 줄은 같은 스캔에서 다시 분석하지 않는다
         rows.map((row): [string, FolderDecision | undefined] => [
           row.file.id,
-          destination(row, scan?.folders ?? [], mode, createFolders, topics.get(row.file.id)),
+          destination(row, scannedFolders, mode, createFolders, topics.get(row.file.id)),
         ]),
       ),
-    [rows, scan, createFolders, topics, mode],
+    [rows, scannedFolders, createFolders, topics, mode],
   );
   const targets = useMemo(
     () => new Map(rows.map((row) => [row.file.id, targetOf(row, decisions.get(row.file.id))])),
@@ -526,7 +527,7 @@ export function FolderRename({ folder, api }: { folder: StoredFolder; api?: Rena
       prev.map((row) => ({
         ...row,
         target: null,
-        include: row.touched ? row.include : autoInclude(row, destination(row, scan?.folders ?? [], next, false)),
+        include: row.touched ? row.include : autoInclude(row, destination(row, scannedFolders, next, false)),
       })),
     );
   };
@@ -541,7 +542,7 @@ export function FolderRename({ folder, api }: { folder: StoredFolder; api?: Rena
           ? row
           : {
               ...row,
-              include: autoInclude(row, destination(row, scan?.folders ?? [], mode, value, topics.get(row.file.id))),
+              include: autoInclude(row, destination(row, scannedFolders, mode, value, topics.get(row.file.id))),
             },
       ),
     );
@@ -658,7 +659,7 @@ export function FolderRename({ folder, api }: { folder: StoredFolder; api?: Rena
     setMessage(null);
     setPhase('idle');
   };
-  const topicFolderCount = topicFolders(scan?.folders ?? []).length;
+  const topicFolderCount = topicFolders(scannedFolders).length;
   const topicFileCount = rows.filter((row) => topicFileOf(row, mode)).length;
   const count = (status: ResolveOutcome['status']) => rows.filter((row) => row.outcome?.status === status).length;
   const consentCount = count('needs-crossref-consent');
@@ -913,7 +914,7 @@ export function FolderRename({ folder, api }: { folder: StoredFolder; api?: Rena
                   decision={decisions.get(row.file.id)}
                   topic={topics.get(row.file.id) ?? undefined}
                   target={targets.get(row.file.id) ?? STAY}
-                  folders={mode === 'rename' ? [] : (scan?.folders ?? [])}
+                  folders={mode === 'rename' ? [] : scannedFolders}
                   disabled={busy || phase === 'done'}
                   onToggle={(include) => setRow(row.file.id, { include, touched: true })}
                   onEdit={(edit) => setRow(row.file.id, { edit, include: true, touched: true })}

@@ -82,6 +82,8 @@ export function splitAuthors(value: unknown): string[] {
   if (robustPieces.length) {
     return uniqueValues(robustPieces);
   }
+  // 값이 구분자뿐이면 아래 호환 경로가 구분자 자체를 저자로 돌려줄 수 있다.
+  if (!robustText.replace(/[;,\s]/g, '')) return [];
   const text = stripAuthorAffiliations(fixTypography(value))
     .replace(/\s+외\s+\d+\s*명/g, '')
     .replace(/\s*\/\s*/g, ';')

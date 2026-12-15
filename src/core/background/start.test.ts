@@ -97,6 +97,21 @@ describe('decideFilename', () => {
     await vi.advanceTimersByTimeAsync(1000);
     await expect(pending).resolves.toMatchObject({ filename: '보고서.pdf' });
   });
+
+  it('상한 뒤 우선순위가 높은 제안이 와도 이미 반환한 이름을 바꾸지 않는다', async () => {
+    vi.useFakeTimers();
+    const received = vi.fn();
+    const pending = decideFilename(
+      { url: 'https://www.riss.kr/a.pdf' },
+      { paper: side(PAPER, 2000), report: side(REPORT) },
+      1000,
+    ).then(received);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(received).toHaveBeenCalledExactlyOnceWith({ filename: '보고서.pdf', conflictAction: 'uniquify' });
+    await vi.advanceTimersByTimeAsync(1000);
+    await pending;
+    expect(received).toHaveBeenCalledOnce();
+  });
 });
 
 function fakeApi() {
@@ -267,5 +282,19 @@ describe('startBackground', () => {
     expect(listeners.message!(message, { ...reportFrame, id: 'other' }, sendResponse)).toBe(false);
     expect(listeners.message!(message, { id: 'self', url: reportFrame.url }, sendResponse)).toBe(false);
     expect(report.onMessage).toHaveBeenCalledTimes(1);
+  });
+
+  it('LLM 배선이 없는 경우 확장 화면의 LLM 상태 요청을 조용히 거절한다', () => {
+    const { api, listeners } = fakeApi();
+    const paper = side();
+    const report = side();
+    startBackground(api, { paper, report });
+    const respond = vi.fn();
+    expect(
+      listeners.message!({ type: 'llm-status' }, { id: 'self', url: 'chrome-extension://self/options.html' }, respond),
+    ).toBe(false);
+    expect(respond).not.toHaveBeenCalled();
+    expect(paper.onMessage).not.toHaveBeenCalled();
+    expect(report.onMessage).not.toHaveBeenCalled();
   });
 });

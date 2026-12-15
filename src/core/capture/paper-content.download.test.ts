@@ -79,4 +79,12 @@ it('다운로드 조작은 논문 맥락을 보내고 중복 이벤트는 합치
   expect(contexts()[5]?.context).toMatchObject({
     metadata: expect.objectContaining({ titleMain: '백제 문화 연구', authors: ['김연구'] }),
   });
+  // 글자가 전혀 없는 아이콘 링크도 현재 논문 서지를 유지한다.
+  document.body.replaceChildren(link);
+  vi.advanceTimersByTime(301);
+  link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+  expect(contexts()[6]?.context).toMatchObject({
+    downloadUrl: 'https://www.kci.go.kr/b.pdf',
+    metadata: expect.objectContaining({ titleMain: '백제 문화 연구', authors: ['김연구'] }),
+  });
 });

@@ -223,6 +223,7 @@ it('표시 텍스트가 비어 있어도 본문의 학술 정보로 추출 규�
 it.each([
   '<p>논문 초록과 저자, 학술지 정보를 소개하는 글입니다.</p>',
   '<h1>공지사항</h1>',
+  '<h1></h1>',
   '<input type="password">',
   '<input type="password"><h1>논문 초록</h1>',
   '<meta name="citation_title" content="한빛고고학 연구"><meta name="citation_author" content="김지훈"><meta name="citation_journal_title" content="한빛사학"><h1>논문 초록</h1>',

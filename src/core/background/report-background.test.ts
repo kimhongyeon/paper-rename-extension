@@ -183,13 +183,14 @@ it('탭 이동과 종료 시 오래된 보고서 정보만 정리한다', () => 
   expect(remove).toHaveBeenLastCalledWith(['reportMetadata_5'], expect.any(Function));
 });
 
-it('보고서 저장소 읽기에 실패하면 기존 상태를 덮어쓰지 않고 다음 변경에서 다시 읽는다', () => {
+it.each(['lastError', 'exception'])('보고서 저장소 읽기 %s 실패 시 기존 상태를 보존하고 다시 읽는다', (mode) => {
   let fail = true;
   const runtime: { lastError?: Error } = {};
   const now = Date.now();
   const stored = { tabId: 1, frameId: 0, context: { capturedAt: now, reportTitle: '기존 보고서' } };
   const session = {
     get: vi.fn((_key, callback) => {
+      if (fail && mode === 'exception') throw new Error('storage unavailable');
       runtime.lastError = fail ? new Error('storage unavailable') : undefined;
       callback(fail ? {} : { archReportDownloadState: { pendingContexts: [stored] } });
       runtime.lastError = undefined;
@@ -242,6 +243,30 @@ it('보고서 복원 시간 초과 후 늦게 온 응답은 무시하고 다음 
   late({ archReportDownloadState: { pendingContexts: [] } });
   expect(background._state.pendingContexts).toEqual([stored]);
   expect(session.set).toHaveBeenCalledOnce();
+});
+
+it('보고서 복원이 진행 중일 때 여러 다운로드는 한 번의 조회 결과를 함께 기다린다', () => {
+  vi.useFakeTimers();
+  let finish!: (data: Record<string, unknown>) => void;
+  const session = {
+    get: vi.fn((_key, callback) => (finish = callback)),
+    set: vi.fn((_items, callback) => callback?.()),
+  };
+  vi.stubGlobal('chrome', { runtime: {}, storage: { session } });
+  const background = createReportBackground();
+  const first = vi.fn();
+  const second = vi.fn();
+  background.decideReportFilename({ url: 'https://www.khs.go.kr/a.pdf', tabId: 1 }, first);
+  background.decideReportFilename({ url: 'https://www.khs.go.kr/b.pdf', tabId: 2 }, second);
+  expect(session.get).toHaveBeenCalledOnce();
+  expect(first).not.toHaveBeenCalled();
+  expect(second).not.toHaveBeenCalled();
+  finish({});
+  expect(first).toHaveBeenCalledExactlyOnceWith(undefined);
+  expect(second).toHaveBeenCalledExactlyOnceWith(undefined);
+  vi.runAllTimers();
+  expect(first).toHaveBeenCalledOnce();
+  expect(second).toHaveBeenCalledOnce();
 });
 
 it('저장된 상태를 복원하는 중 닫힌 탭은 되살리지 않고 다른 탭은 유지한다', () => {

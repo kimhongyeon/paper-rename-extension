@@ -47,6 +47,61 @@ function setup(options: { ready?: boolean | (() => boolean); minutes?: number } 
 }
 
 describe('키 보관소', () => {
+  it('보관소가 없으면 키와 암호를 변경하거나 조회하지 않는다', async () => {
+    const { vault } = setup();
+    expect(await vault.unlock(PASSWORD)).toEqual({ ok: false, reason: 'no-vault' });
+    expect(await vault.setKey('openai', KEY)).toEqual({ ok: false, reason: 'no-vault' });
+    expect(await vault.removeKey('openai')).toEqual({ ok: false, reason: 'no-vault' });
+    expect(await vault.changePassword(PASSWORD, 'New-Password-123')).toEqual({ ok: false, reason: 'no-vault' });
+    expect(await vault.getKey('openai', 'https://api.openai.com/')).toEqual({ ok: false, reason: 'no-vault' });
+  });
+
+  it('잠긴 보관소에는 키를 쓸 수 없고 없는 키는 읽을 수 없다', async () => {
+    const { vault } = setup();
+    await vault.setup(PASSWORD);
+    expect(await vault.getKey('openai', 'https://api.openai.com/')).toEqual({ ok: false, reason: 'no-key' });
+    await vault.lock();
+    expect(await vault.setKey('openai', KEY)).toEqual({ ok: false, reason: 'locked' });
+    expect(await vault.unlock('x'.repeat(PASSWORD_MAX + 1))).toEqual({ ok: false, reason: 'wrong-password' });
+  });
+
+  it('암호화된 키가 손상되면 암호를 바꾸지 않고 원본을 유지한다', async () => {
+    const { vault, local } = setup();
+    await vault.setup(PASSWORD);
+    await vault.setKey('openai', KEY);
+    const stored = local.data[VAULT_STORAGE_KEY] as { items: { openai: { ct: string } } };
+    stored.items.openai.ct = 'AAAA';
+    const before = structuredClone(local.data[VAULT_STORAGE_KEY]);
+    expect(await vault.changePassword(PASSWORD, 'New-Password-123')).toEqual({ ok: false, reason: 'corrupt' });
+    expect(local.data[VAULT_STORAGE_KEY]).toEqual(before);
+  });
+
+  it('운영 보관소의 KDF 반복 횟수가 비정상적으로 낮으면 암호를 거부한다', async () => {
+    const { vault, local } = setup();
+    await vault.setup(PASSWORD);
+    const stored = local.data[VAULT_STORAGE_KEY] as { kdf: { iterations: number } };
+    stored.kdf.iterations = 10;
+    await vault.lock();
+    expect(await vault.unlock(PASSWORD)).toEqual({ ok: false, reason: 'wrong-password' });
+  });
+
+  it('세션의 복호화된 키가 사라지면 저장된 암호문을 평문으로 돌려주지 않는다', async () => {
+    const { vault, session } = setup();
+    await vault.setup(PASSWORD);
+    await vault.setKey('openai', KEY);
+    const unlocked = session.data[VAULT_SESSION_KEY] as { items: Record<string, string> };
+    delete unlocked.items.openai;
+    expect(await vault.getKey('openai', 'https://api.openai.com/')).toEqual({ ok: false, reason: 'no-key' });
+  });
+
+  it('저장된 보관소의 KDF 설정이 손상되면 유효한 보관소로 보지 않는다', async () => {
+    const { vault, local } = setup();
+    await vault.setup(PASSWORD);
+    const stored = local.data[VAULT_STORAGE_KEY] as { kdf: { iterations: number } };
+    stored.kdf.iterations = 1.5;
+    expect(await vault.unlock(PASSWORD)).toEqual({ ok: false, reason: 'no-vault' });
+    expect((await vault.status()).exists).toBe(false);
+  });
   it('설정 → 키 저장 → 잠금 → 풀기 → 같은 키(암호화 왕복), local에는 평문이 없다', async () => {
     const { vault, local } = setup();
     expect(await vault.setup(PASSWORD)).toEqual({ ok: true });

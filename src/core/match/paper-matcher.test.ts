@@ -1,0 +1,150 @@
+import { describe, expect, it } from 'vitest';
+import { createContextStore, type ContextEntry } from './context-store';
+import { createPaperMatcher, KNOWN_HOST_PATTERNS } from './paper-matcher';
+
+const paper: ContextEntry = {
+  tabId: 1,
+  frameId: 0,
+  context: {
+    capturedAt: 1000,
+    pageUrl: 'https://www.riss.kr/search/detail/DetailView.do?id=1',
+    downloadUrl: 'https://www.riss.kr/files/paper.pdf',
+    metadata: { titleMain: '한국 고고학 연구' },
+  },
+};
+
+function setup() {
+  const store = createContextStore(60_000);
+  store.pendingContexts = [paper];
+  const matcher = createPaperMatcher(store, {
+    hasContextMetadata: (context) => Boolean(context?.metadata?.titleMain),
+    knownHostPatterns: KNOWN_HOST_PATTERNS,
+    isUsableTitle: (title) => typeof title === 'string' && title.length > 3,
+    extractDcollectionId: () => '',
+    filenameFromUrl: (url) => String(url).split('/').pop() ?? '',
+  });
+  return { store, ...matcher };
+}
+
+describe('다운로드와 논문 탭 연결', () => {
+  it('명시된 출처와 활성 탭을 검사한다', () => {
+    const matcher = setup();
+    expect(matcher.hasExplicitContextMatch(null, null)).toBe(false);
+    expect(matcher.hasExplicitContextMatch(paper.context, { url: paper.context.downloadUrl })).toBe(true);
+    expect(matcher.isActiveTabEntry(paper, { activeTabIds: [2] })).toBe(false);
+    expect(matcher.isActiveTabEntry({ ...paper, tabId: -1 }, { activeTabIds: [] })).toBe(true);
+    expect(matcher.referrerFitsContext(paper, { referrer: paper.context.pageUrl })).toBe(true);
+    expect(matcher.referrerFitsContext(paper, { referrer: 'https://www.kci.go.kr/' })).toBe(true);
+    expect(matcher.referrerFitsContext(paper, { referrer: 'https://other.example/' })).toBe(false);
+  });
+
+  it('주소가 없는 다운로드 탭을 뷰어 주소로 찾아낸다', () => {
+    const { store, resolveDownloadTabId, withResolvedTab, withFocusedTab } = setup();
+    store.graph.tops['2'] = {
+      url: 'https://example.org/file.pdf',
+      at: 3000,
+      firstUrl: 'https://example.org/file.pdf',
+      firstSite: 'example.org',
+    };
+    expect(resolveDownloadTabId(null)).toBe(-1);
+    expect(resolveDownloadTabId({ tabId: 7 })).toBe(7);
+    expect(resolveDownloadTabId({ url: 'https://example.org/file.pdf' })).toBe(2);
+    expect(withResolvedTab({ url: 'https://example.org/file.pdf' })).toMatchObject({ tabId: 2, tabIdResolved: true });
+    expect(withFocusedTab({ referrer: 'https://example.org/' }, {})).toEqual({ referrer: 'https://example.org/' });
+  });
+
+  it('다른 곳으로 이동한 탭의 이전 서지를 새 다운로드에 사용하지 않는다', () => {
+    const { store, navigatedAwayFrom } = setup();
+    store.graph.tops['1'] = {
+      url: 'https://other.example/',
+      at: 2000,
+      firstSite: 'riss.kr',
+      firstUrl: paper.context.pageUrl!,
+    };
+    expect(navigatedAwayFrom(null, null)).toBe(false);
+    expect(navigatedAwayFrom(paper, { tabId: 1 })).toBe(true);
+    expect(navigatedAwayFrom(paper, { tabId: 1, referrer: paper.context.pageUrl })).toBe(false);
+    expect(navigatedAwayFrom(paper, { tabId: 1, referrer: 'https://other.example/' })).toBe(true);
+  });
+
+  it('시간이 지난 자식 탭이 다른 사이트로 이동했는지 판단한다', () => {
+    const { store, childStayedOnViewer, childLooksLikeViewer } = setup();
+    store.graph.tops['2'] = {
+      url: 'https://other.example/',
+      at: 20_000,
+      firstSite: 'riss.kr',
+      firstUrl: 'https://www.riss.kr/viewer',
+    };
+    expect(childStayedOnViewer({ tabId: 2 }, { at: 1000 })).toBe(false);
+    store.graph.tops['2']!.hidden = true;
+    expect(childStayedOnViewer({ tabId: 2, referrer: 'https://www.riss.kr/' }, { at: 1000 })).toBe(true);
+    expect(childStayedOnViewer({ tabId: 2, referrer: 'https://other.example/' }, { at: 1000 })).toBe(false);
+    store.graph.tops['2']!.firstUrl = 'https://www.riss.kr/search/';
+    expect(childLooksLikeViewer({ tabId: 2 }, paper)).toBe(true);
+    store.graph.tops['2']!.firstUrl = 'invalid';
+    expect(childLooksLikeViewer({ tabId: 2 }, paper)).toBe(false);
+  });
+
+  it('다운로드의 논문 번호가 다르면 같은 탭이어도 기존 서지를 거부한다', () => {
+    const { contextScore, selectContextMatch, store } = setup();
+    const entry = {
+      ...paper,
+      context: { ...paper.context, pageUrl: 'https://www.kci.go.kr/article?artiId=ART1234567' },
+    };
+    store.pendingContexts = [entry];
+    const download = { tabId: 1, url: 'https://www.kci.go.kr/download?artiId=ART9876543' };
+    expect(contextScore(entry, download, 2000)).toBe(-100);
+    expect(selectContextMatch(download, 2000)).toBeNull();
+    expect(contextScore(null, download, 2000)).toBe(0);
+    expect(contextScore(entry, null, 2000)).toBe(0);
+  });
+
+  it('자식 뷰어의 출처를 보며 탭이 숨겨진 경우와 같은 사이트 이동을 판별한다', () => {
+    const { store, childStayedOnViewer, childLooksLikeViewer } = setup();
+    store.graph.tops['3'] = {
+      url: 'https://example.org/page2',
+      firstUrl: 'https://example.org/viewer',
+      firstSite: 'example.org',
+      at: 20_000,
+    };
+    expect(childStayedOnViewer({ tabId: 3 }, { at: 1000 })).toBe(true);
+    expect(childLooksLikeViewer({ tabId: 3 }, paper)).toBe(true);
+    store.graph.tops['3'] = { url: '', firstUrl: '', firstSite: '', at: 20_000, hidden: true };
+    expect(childStayedOnViewer({ tabId: 3 }, { at: 1000 })).toBe(true);
+    expect(childLooksLikeViewer({ tabId: 3 }, paper)).toBe(true);
+  });
+
+  it('상세 화면 밖에서는 다운로드 주소가 명확히 일치하는 경우에만 서지를 연결한다', () => {
+    const { store, selectContextMatch } = setup();
+    const work = 'https://www.academia.edu/150000001/Archaeology';
+    const file = 'https://www.academia.edu/attachments/131000001/download_file';
+    const entry = { ...paper, context: { ...paper.context, pageUrl: work, downloadUrl: file } };
+    store.pendingContexts = [entry];
+    expect(selectContextMatch({ url: file, referrer: 'https://independent.academia.edu/Scholar' }, 2000)?.entry).toBe(
+      entry,
+    );
+    expect(
+      selectContextMatch(
+        {
+          url: 'https://www.academia.edu/attachments/other/download_file',
+          referrer: 'https://independent.academia.edu/Scholar',
+        },
+        2000,
+      ),
+    ).toBeNull();
+  });
+
+  it('논문 페이지에서 PDF 자체로 이동하면 기존 서지를 유지한다', () => {
+    const { store, navigatedAwayFrom, withResolvedTab, contextIdForEntry } = setup();
+    store.graph.tops['1'] = {
+      url: paper.context.downloadUrl!,
+      at: 2000,
+      firstSite: 'riss.kr',
+      firstUrl: paper.context.pageUrl!,
+    };
+    const download = { tabId: 1, url: paper.context.downloadUrl };
+    expect(navigatedAwayFrom(paper, download)).toBe(false);
+    expect(withResolvedTab(download)).toBe(download);
+    expect(contextIdForEntry(null)).toBe('');
+  });
+});

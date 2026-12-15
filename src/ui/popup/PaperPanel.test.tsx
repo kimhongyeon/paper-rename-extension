@@ -71,6 +71,27 @@ describe('논문 내보내기', () => {
     );
   });
 
+  it('탭을 바꾼 뒤 이전 논문의 늦은 서지 응답은 현재 화면을 덮어쓰지 않는다', async () => {
+    const pending = Promise.withResolvers<PaperInfo>();
+    const nextTab: ActiveTab = { id: 23, url: 'https://www.kci.go.kr/detail/second' };
+    const api = fakeApi({
+      paperInfo: vi.fn(async (tab) =>
+        tab.id === TAB.id
+          ? pending.promise
+          : { ...structuredClone(NO_TITLE), pageUrl: nextTab.url!, original: { titleMain: '현재 논문', authors: ['새 저자'] } },
+      ),
+    });
+    const props = { api, settings: DEFAULT_SETTINGS, onSettingsChange: vi.fn(), userPresets: [] };
+    const view = render(<PaperPanel {...props} tab={TAB} />);
+    await waitFor(() => expect(api.paperInfo).toHaveBeenCalledWith(TAB));
+    view.rerender(<PaperPanel {...props} tab={nextTab} />);
+    expect(await screen.findByDisplayValue('현재 논문')).toBeTruthy();
+    await act(async () => pending.resolve({ ...structuredClone(NO_TITLE), original: { titleMain: '이전 논문', authors: ['옛 저자'] } }));
+    expect((screen.getByLabelText('제목') as HTMLInputElement).value).toBe('현재 논문');
+    expect((screen.getByLabelText('저자') as HTMLInputElement).value).toBe('새 저자');
+    expect(api.saveEdits).not.toHaveBeenCalled();
+  });
+
   it('사용자가 수정한 제목을 되돌리면 원래 제목과 저장된 수정값을 복구한다', async () => {
     const api = fakeApi({
       paperInfo: async () => ({

@@ -213,6 +213,23 @@ describe('논문 백그라운드의 서지와 다운로드 검증', () => {
     expect(background._state.recentDiagnostics).toEqual([]);
   });
 
+  it.each([undefined, {}, { paperRenameDownloadDiagnostics: 'corrupted' }])(
+    '저장된 진단 기록이 불완전해도 현재 메모리 기록을 유지한다: %j',
+    (stored) => {
+      const local = {
+        get: vi.fn((_key: unknown, callback: (value: unknown) => void) => callback(stored)),
+        set: vi.fn((_items: unknown, callback?: () => void) => callback?.()),
+      };
+      vi.stubGlobal('chrome', { runtime: {}, storage: { local } });
+      const background = createPaperBackground();
+      background._state.setDiagnosticsEnabled(true);
+      background.recordDownloadDiagnostic({ status: 'skipped', reason: 'not-academic' });
+      const read = vi.fn();
+      background.loadDiagnostics(read);
+      expect(read).toHaveBeenCalledWith([expect.objectContaining({ status: 'skipped', reason: 'not-academic' })]);
+    },
+  );
+
   it('진단 저장소가 없어도 기록을 읽고 지우며, 끄면 메모리 기록을 비운다', () => {
     vi.stubGlobal('chrome', { runtime: {} });
     const background = createPaperBackground();

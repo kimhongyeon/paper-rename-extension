@@ -600,7 +600,7 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
           ? result[DOWNLOAD_DIAGNOSTICS_STORAGE_KEY]
           : [];
       if (stored.length) {
-        recentDiagnostics = stored.slice(0, MAX_DOWNLOAD_DIAGNOSTICS || 20);
+        recentDiagnostics = stored.slice(0, MAX_DOWNLOAD_DIAGNOSTICS);
       }
       done(recentDiagnostics.slice());
     });
@@ -706,7 +706,7 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
       contextCount: store.pendingContexts.length,
     };
     recentDiagnostics.unshift(diagnostic);
-    recentDiagnostics = recentDiagnostics.slice(0, MAX_DOWNLOAD_DIAGNOSTICS || 20);
+    recentDiagnostics = recentDiagnostics.slice(0, MAX_DOWNLOAD_DIAGNOSTICS);
     persistDiagnostics();
     return diagnostic;
   }

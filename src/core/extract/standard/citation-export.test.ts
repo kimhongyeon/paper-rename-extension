@@ -28,6 +28,7 @@ it('BibTeX 값을 중첩 중괄호, 따옴표, 숫자 형태로 읽는다', () =
   assert.equal(parseBibtex('@article{x,title="닫히지 않은 제목').titleMain, '닫히지 않은 제목');
   assert.equal(parseBibtex('@article{x,year=2020').year, '2020');
   assert.deepEqual(parseBibtex('wrong'), {});
+  assert.deepEqual(parseBibtex(null), {});
   assert.equal(stripLatex(String.raw`A \textbackslash{} B \& C`), 'A \\ B & C');
 });
 
@@ -89,6 +90,14 @@ it('선택자 하나가 실패해도 다른 내보내기 텍스트를 찾는다'
     if (selector === '#BibTex') throw new Error('unsupported selector');
     return original(selector);
   }) as typeof doc.querySelectorAll;
+  assert.equal(findCitationExportText(doc), 'TY  - JOUR\nTI  - Survey');
+});
+
+it('선택자 결과가 비어 있어도 다음 선택자에서 인용 텍스트를 찾는다', () => {
+  const doc = new DOMParser().parseFromString('<pre>TY  - JOUR\nTI  - Survey</pre>', 'text/html');
+  const original = doc.querySelectorAll.bind(doc);
+  doc.querySelectorAll = ((selector: string) =>
+    selector === '#BibTex' ? null : original(selector)) as typeof doc.querySelectorAll;
   assert.equal(findCitationExportText(doc), 'TY  - JOUR\nTI  - Survey');
 });
 

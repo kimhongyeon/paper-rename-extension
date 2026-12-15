@@ -62,10 +62,9 @@ function parseBibtexFields(text: string): Record<string, string> {
   const fields: any = {};
   let index = source.indexOf('{', start) + 1;
   // 엔트리 타입(@article, @phdthesis 등)도 학위논문 판별에 쓴다
-  const typeMatch: any = source.slice(start).match(/@([A-Za-z]+)/);
-  if (typeMatch) {
-    fields._type = typeMatch[1].toLowerCase();
-  }
+  // BIBTEX_ENTRY_PATTERN이 엔트리 종류를 확인했으므로 같은 위치에 영문 종류가 반드시 있다.
+  const typeMatch = source.slice(start).match(/@([A-Za-z]+)/) as RegExpMatchArray;
+  fields._type = (typeMatch[1] as string).toLowerCase();
   while (index < source.length) {
     const keyMatch: any = /([A-Za-z][A-Za-z0-9_-]*)\s*=\s*/.exec(source.slice(index));
     if (!keyMatch) {

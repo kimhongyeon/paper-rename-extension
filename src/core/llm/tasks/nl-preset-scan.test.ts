@@ -92,6 +92,17 @@ describe('scanSentence', () => {
     expect(scan('유적 이름과 학술지', 'paper')).toEqual(['journal']);
     expect(scanSentence('아무 말이나', 'paper')).toBeNull();
   });
+
+  it('보고서에서 언급한 필드와 구분자만 읽고 논문 전용 저자는 추가하지 않는다', () => {
+    expect(scan('유적명 / 허가번호 / 보고서 제목', 'report')).toEqual([
+      'siteName',
+      '" / "',
+      'permitNumber',
+      '" / "',
+      'title',
+    ]);
+    expect(scan('저자와 보고서 제목', 'report')).toEqual(['title']);
+  });
 });
 
 describe('groundedPreset', () => {

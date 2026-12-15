@@ -80,4 +80,18 @@ it('dCollection 목록의 원문 다운로드는 같은 출처 상세에서 서�
       .map(([message]) => message as { type: string })
       .filter((message) => message.type === PAPER_MESSAGES.DOWNLOAD_CONTEXT),
   ).toEqual([]);
+
+  // 항목 번호가 없는 주소에서는 상세 주소를 추측하거나 직전 논문 정보를 쓰지 않는다.
+  link.href = 'https://univ.dcollection.net/files/paper.pdf';
+  fetch.mockClear();
+  sendMessage.mockClear();
+  await vi.advanceTimersByTimeAsync(301);
+  link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+  await vi.advanceTimersByTimeAsync(20);
+  expect(fetch).not.toHaveBeenCalled();
+  expect(
+    sendMessage.mock.calls
+      .map(([message]) => message as { type: string })
+      .filter((message) => message.type === PAPER_MESSAGES.DOWNLOAD_CONTEXT),
+  ).toEqual([]);
 });

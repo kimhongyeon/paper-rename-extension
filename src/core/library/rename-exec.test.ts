@@ -217,6 +217,24 @@ function memoryJournal(failAt?: 'begin' | 'finish') {
 }
 
 describe('파일 시스템 오류 복구', () => {
+  it.each([false, true])(
+    '이동 후 대상이 목록에 보이지 않으면 성공으로 기록하지 않는다(move 없음: %s)',
+    async (noMove) => {
+      const { fake, root } = fs({ noMove });
+      fake.put('a.pdf', '원본');
+      const entries = root.entries.bind(root);
+      root.entries = async function* () {
+        for await (const entry of entries()) {
+          // 파일은 디스크에 있지만 운영체제 목록이 아직 새 이름을 돌려주지 않는 상황.
+          if (entry[0] !== 'b.pdf') yield entry;
+        }
+      };
+      expect(await renameEntry(root, 'a.pdf', 'b.pdf', LIMITS)).toEqual({ ok: false, reason: 'error' });
+      expect(fake.read('b.pdf')).toBe('원본');
+      expect(fake.list()).toEqual(['b.pdf']);
+    },
+  );
+
   it('move가 실제 이동 후 오류를 내도 디스크 결과를 확인해 중복 복사하지 않는다', async () => {
     const { fake, root } = fs();
     fake.put('a.pdf', '원본');

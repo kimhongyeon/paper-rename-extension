@@ -1,6 +1,6 @@
 // 5.4(PLAN.md 11.6): 팝업의 "AI로 서지 추정". 제목이나 저자가 빌 때만 보이고, 모델을 쓸 수 없으면 숨기지 않고 이유를 보인다.
 // 결과는 빈 칸만 채우고 "AI 추정"으로 보이며, 페이지 정보가 있는 논문은 백그라운드에 저장한다.
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_SETTINGS } from '../../core/config/settings';
@@ -52,6 +52,22 @@ const renderPaper = (api: PopupApi) =>
   render(<PaperPanel api={api} tab={TAB} settings={DEFAULT_SETTINGS} onSettingsChange={vi.fn()} userPresets={[]} />);
 
 describe('논문 내보내기', () => {
+  it('서지 저장 중 이어진 수정은 마지막 값만 순서대로 저장한다', async () => {
+    const pending = Promise.withResolvers<boolean>();
+    const saveEdits = vi.fn().mockReturnValueOnce(pending.promise).mockResolvedValue(true);
+    const api = fakeApi({ saveEdits });
+    renderPaper(api);
+    const title = await screen.findByLabelText('제목');
+    fireEvent.change(title, { target: { value: '첫 제목' } });
+    fireEvent.change(title, { target: { value: '중간 제목' } });
+    fireEvent.change(title, { target: { value: '마지막 제목' } });
+    expect(saveEdits).toHaveBeenCalledOnce();
+    expect(saveEdits).toHaveBeenNthCalledWith(1, expect.anything(), { titleMain: '첫 제목' });
+    await act(async () => pending.resolve(true));
+    await waitFor(() => expect(saveEdits).toHaveBeenCalledTimes(2));
+    expect(saveEdits).toHaveBeenNthCalledWith(2, expect.anything(), { titleMain: '마지막 제목' });
+    expect((title as HTMLInputElement).value).toBe('마지막 제목');
+  });
   it('RIS와 BibTeX를 복사하고 파일 저장 실패를 알린다', async () => {
     const api = fakeApi({ copyText: vi.fn(async () => false), saveTextFile: vi.fn(async () => false) });
     renderPaper(api);

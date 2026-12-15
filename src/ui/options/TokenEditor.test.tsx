@@ -77,6 +77,47 @@ describe('인용 양식 항목 편집', () => {
     expect(changed).toHaveBeenLastCalledWith([{ kind: 'field', field: 'authors' }]);
   });
 
+  it('선택한 제목의 글자 수와 괄호를 조정하고 버튼으로 이동한다', async () => {
+    const changed = setup([
+      { kind: 'field', field: 'year' },
+      { kind: 'field', field: 'title' },
+    ]);
+    await userEvent.click(screen.getByRole('button', { name: '제목 (2번째)' }));
+    fireEvent.change(screen.getByLabelText('글자 수 상한'), { target: { value: '800' } });
+    expect(changed).toHaveBeenLastCalledWith([
+      { kind: 'field', field: 'year' },
+      { kind: 'field', field: 'title', options: { truncate: 500 } },
+    ]);
+    fireEvent.change(screen.getByLabelText('괄호'), { target: { value: 'parens' } });
+    await userEvent.click(screen.getByRole('button', { name: '앞으로 옮기기' }));
+    expect(changed).toHaveBeenLastCalledWith([
+      { kind: 'field', field: 'title', options: { truncate: 500, wrap: 'parens' } },
+      { kind: 'field', field: 'year' },
+    ]);
+    const count = changed.mock.calls.length;
+    await userEvent.click(screen.getByRole('button', { name: '앞으로 옮기기' }));
+    expect(changed).toHaveBeenCalledTimes(count);
+  });
+
+  it('구분자와 직접 쓴 글자의 값을 각각 편집한다', async () => {
+    const changed = setup([
+      { kind: 'text', text: ', ' },
+      { kind: 'literal', text: '총서' },
+    ]);
+    await userEvent.click(screen.getByRole('button', { name: /1번째/ }));
+    fireEvent.change(screen.getByLabelText('글자'), { target: { value: ' / ' } });
+    expect(changed).toHaveBeenLastCalledWith([
+      { kind: 'text', text: ' / ' },
+      { kind: 'literal', text: '총서' },
+    ]);
+    await userEvent.click(screen.getByRole('button', { name: /총서.*2번째/ }));
+    fireEvent.change(screen.getByLabelText('글자'), { target: { value: '연구총서' } });
+    expect(changed).toHaveBeenLastCalledWith([
+      { kind: 'text', text: ' / ' },
+      { kind: 'literal', text: '연구총서' },
+    ]);
+  });
+
   it('선택한 묶음에 필드를 추가하고 앞뒤 글자를 수정한다', async () => {
     const changed = setup([{ kind: 'group', prefix: '(', suffix: ')', tokens: [] }]);
     await userEvent.click(screen.getByRole('button', { name: '(…) (1번째)' }));

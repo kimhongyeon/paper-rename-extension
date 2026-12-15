@@ -54,6 +54,7 @@ popup:
     aiDone: AI filled the empty fields. Please check that they are right.
     aiSaveFailed: The estimates are shown here but could not be saved. Check and enter them again.
     readEditsFailed: Saved edits could not be read. Please try again.
+    readInfoFailed: Paper details could not be read. Please try again.
     retryRead: Reload
     aiNothing: AI found nothing to fill in the empty fields.
     aiNoText: This page's text can't be read.

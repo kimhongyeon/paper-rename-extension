@@ -59,6 +59,7 @@ popup:
     aiDone: AI가 추정한 값을 빈 칸에 채웠습니다. 맞는지 확인해 주세요.
     aiSaveFailed: 추정값을 화면에 채웠지만 저장하지 못했습니다. 값을 확인하고 다시 입력해 주세요.
     readEditsFailed: 저장된 수정값을 읽지 못했습니다. 다시 불러와 주세요.
+    readInfoFailed: 논문 정보를 읽지 못했습니다. 다시 불러와 주세요.
     retryRead: 다시 불러오기
     aiNothing: AI가 채울 수 있는 빈 칸을 찾지 못했습니다.
     aiNoText: 이 페이지의 글을 읽을 수 없습니다.

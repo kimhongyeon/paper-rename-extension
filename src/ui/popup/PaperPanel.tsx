@@ -92,6 +92,7 @@ function editedMeta(info: PaperInfo, edits: UserEdits): PaperMeta {
 export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }: PaperPanelProps) {
   const [loadedInfo, setInfo] = useState<PaperInfo | null>(null);
   const [loadedFor, setLoadedFor] = useState<{ api: PopupApi; tab: ActiveTab; reload: number } | null>(null);
+  const [failedFor, setFailedFor] = useState<{ api: PopupApi; tab: ActiveTab; reload: number } | null>(null);
   const [edits, setEdits] = useState<UserEdits>({});
   const latestEdits = useRef<UserEdits>({});
   const infoGeneration = useRef(0);
@@ -109,29 +110,35 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
   const [estimating, setEstimating] = useState(false);
   // 5.5: 학습한 규칙을 저장·지우면 페이지 정보를 다시 읽는다
   const [reload, setReload] = useState(0);
-  const info = loadedFor?.api === api && loadedFor.tab === tab && loadedFor.reload === reload ? loadedInfo : null;
+  const requestKey = useMemo(() => ({ api, tab, reload }), [api, tab, reload]);
+  const info = loadedFor === requestKey ? loadedInfo : null;
 
   useEffect(() => {
     let active = true;
     const generation = infoGeneration;
     generation.current++;
-    void api.paperInfo(tab).then((loaded) => {
-      if (!active) return;
-      setEstimating(false);
-      setUnlockPrompt(null);
-      setAccessError('');
-      setProviderError(null);
-      setInfo(loaded);
-      setLoadedFor({ api, tab, reload });
-      latestEdits.current = loaded.edits;
-      setEdits(loaded.edits);
-      setTexts(textsFrom(applyUserEdits(loaded.original, loaded.edits)));
-    });
+    void api.paperInfo(tab).then(
+      (loaded) => {
+        if (!active) return;
+        setEstimating(false);
+        setUnlockPrompt(null);
+        setAccessError('');
+        setProviderError(null);
+        setInfo(loaded);
+        setLoadedFor(requestKey);
+        latestEdits.current = loaded.edits;
+        setEdits(loaded.edits);
+        setTexts(textsFrom(applyUserEdits(loaded.original, loaded.edits)));
+      },
+      () => {
+        if (active) setFailedFor(requestKey);
+      },
+    );
     return () => {
       active = false;
       generation.current++;
     };
-  }, [api, tab, reload]);
+  }, [api, tab, requestKey]);
 
   const current = info ? editedMeta(info, edits) : null;
   const missingIdentity =
@@ -386,11 +393,12 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
     );
   };
 
-  if (info?.readError) {
+  const loadFailed = failedFor === requestKey;
+  if (loadFailed || info?.readError) {
     return (
       <div className="flex flex-col items-start gap-2">
         <p role="alert" className="text-sm text-danger">
-          {t('popup.paper.readEditsFailed')}
+          {t(loadFailed ? 'popup.paper.readInfoFailed' : 'popup.paper.readEditsFailed')}
         </p>
         <Button onClick={() => setReload((value) => value + 1)}>{t('popup.paper.retryRead')}</Button>
       </div>

@@ -56,8 +56,15 @@ describe('논문 내보내기', () => {
   it('논문 정보를 읽는 동안 편집을 막고 탭이 바뀌면 새 정보가 올 때까지 이전 논문을 숨긴다', async () => {
     const first = Promise.withResolvers<PaperInfo>();
     const second = Promise.withResolvers<PaperInfo>();
+    const third = Promise.withResolvers<PaperInfo>();
     const nextTab: ActiveTab = { id: 23, url: 'https://www.kci.go.kr/detail/second' };
-    const api = fakeApi({ paperInfo: vi.fn((tab) => (tab.id === TAB.id ? first.promise : second.promise)) });
+    const api = fakeApi({
+      paperInfo: vi
+        .fn()
+        .mockReturnValueOnce(first.promise)
+        .mockReturnValueOnce(second.promise)
+        .mockReturnValueOnce(third.promise),
+    });
     const props = { api, settings: DEFAULT_SETTINGS, onSettingsChange: vi.fn(), userPresets: [] };
     const view = render(<PaperPanel {...props} tab={TAB} />);
     expect(screen.queryByLabelText('제목')).toBeNull();
@@ -70,6 +77,10 @@ describe('논문 내보내기', () => {
       second.resolve({ ...structuredClone(NO_TITLE), pageUrl: nextTab.url!, original: { titleMain: '새 논문' } }),
     );
     expect(await screen.findByDisplayValue('새 논문')).toBeTruthy();
+    view.rerender(<PaperPanel {...props} tab={TAB} />);
+    expect(screen.queryByLabelText('제목')).toBeNull();
+    await act(async () => third.resolve(structuredClone(NO_TITLE)));
+    expect(await screen.findByLabelText('제목')).toBeTruthy();
   });
   it('이전 논문의 잠금 상태 확인이 늦게 끝나도 현재 논문에 잠금 창을 열지 않는다', async () => {
     const pending = Promise.withResolvers<{ available: boolean; externalLocked: boolean }>();
@@ -236,6 +247,45 @@ describe('논문 내보내기', () => {
     await userEvent.click(screen.getByRole('button', { name: '다시 불러오기' }));
     expect(await screen.findByDisplayValue('보존된 수정 제목')).toBeTruthy();
     expect(api.saveEdits).not.toHaveBeenCalled();
+  });
+  it('논문 정보 요청이 실패해도 재시도할 수 있고 저장된 수정값을 덮지 않는다', async () => {
+    const api = fakeApi({
+      paperInfo: vi
+        .fn()
+        .mockRejectedValueOnce(new Error('connection lost'))
+        .mockResolvedValueOnce({
+          ...structuredClone(NO_TITLE),
+          edits: { titleMain: '보존된 수정 제목' },
+        }),
+    });
+    renderPaper(api);
+    expect((await screen.findByRole('alert')).textContent).toContain('논문 정보를 읽지 못했습니다');
+    expect(screen.queryByLabelText('제목')).toBeNull();
+    expect(api.saveEdits).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: '다시 불러오기' }));
+    expect(await screen.findByDisplayValue('보존된 수정 제목')).toBeTruthy();
+    expect(api.saveEdits).not.toHaveBeenCalled();
+  });
+  it('이전 탭의 조회가 늦게 실패해도 현재 논문의 화면을 가리지 않는다', async () => {
+    const pending = Promise.withResolvers<PaperInfo>();
+    const nextTab: ActiveTab = { id: 23, url: 'https://www.kci.go.kr/detail/second' };
+    const api = fakeApi({
+      paperInfo: vi
+        .fn()
+        .mockReturnValueOnce(pending.promise)
+        .mockResolvedValueOnce({
+          ...structuredClone(NO_TITLE),
+          pageUrl: nextTab.url,
+          original: { titleMain: '현재 논문' },
+        }),
+    });
+    const props = { api, settings: DEFAULT_SETTINGS, onSettingsChange: vi.fn(), userPresets: [] };
+    const view = render(<PaperPanel {...props} tab={TAB} />);
+    view.rerender(<PaperPanel {...props} tab={nextTab} />);
+    expect(await screen.findByDisplayValue('현재 논문')).toBeTruthy();
+    await act(async () => pending.reject(new Error('old request failed')));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByDisplayValue('현재 논문')).toBeTruthy();
   });
   it('서지 저장 중 이어진 수정은 마지막 값만 순서대로 저장한다', async () => {
     const pending = Promise.withResolvers<boolean>();

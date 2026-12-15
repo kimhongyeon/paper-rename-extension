@@ -1,5 +1,5 @@
 // 5.5: 옵션의 "사이트별 추출 규칙". 규칙을 보이고, 고친 규칙은 저장 전에 검사하며(정규식·다른 칸은 받지 않는다), 지울 수 있다.
-import { cleanup, fireEvent, render, screen, within, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SiteList, type LearnedEntry, type LearnedSitesApi } from './LearnedSites';
@@ -47,6 +47,45 @@ describe('사이트별 추출 규칙(5.5)', () => {
     await userEvent.click(screen.getByRole('button', { name: '다시 불러오기' }));
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
     expect(screen.queryByText(ENTRY.host)).toBeNull();
+  });
+
+  it.each(['success', 'failure'])('이전 규칙 조회의 늦은 %s 응답은 새 목록을 덮지 않는다', async (outcome) => {
+    const old = Promise.withResolvers<LearnedEntry[]>();
+    const previousApi = fakeApi();
+    previousApi.list.mockReturnValueOnce(old.promise);
+    const nextApi = fakeApi([{ ...ENTRY, host: 'new.example.org' }]);
+    const props = { sites: [], renderAllowed: () => null, renderBuiltin: () => null };
+    const view = render(<SiteList {...props} api={previousApi} />);
+    await waitFor(() => expect(previousApi.list).toHaveBeenCalledOnce());
+    view.rerender(<SiteList {...props} api={nextApi} />);
+    expect(await screen.findByText('new.example.org')).toBeTruthy();
+    await act(async () => {
+      if (outcome === 'success') old.resolve([ENTRY]);
+      else old.reject(new Error('late read failure'));
+    });
+    expect(screen.getByText('new.example.org')).toBeTruthy();
+    expect(screen.queryByText(ENTRY.host)).toBeNull();
+    expect(screen.queryByText('저장된 추출 규칙을 읽지 못했습니다.')).toBeNull();
+    expect(previousApi.save).not.toHaveBeenCalled();
+    expect(nextApi.save).not.toHaveBeenCalled();
+  });
+
+  it('이전 목록의 늦은 성공은 새 조회의 오류를 지우지 않는다', async () => {
+    const old = Promise.withResolvers<LearnedEntry[]>();
+    const previousApi = fakeApi();
+    previousApi.list.mockReturnValueOnce(old.promise);
+    const nextApi = fakeApi();
+    nextApi.list.mockRejectedValueOnce(new Error('latest read failure'));
+    const props = { sites: [], renderAllowed: () => null, renderBuiltin: () => null };
+    const view = render(<SiteList {...props} api={previousApi} />);
+    await waitFor(() => expect(previousApi.list).toHaveBeenCalledOnce());
+    view.rerender(<SiteList {...props} api={nextApi} />);
+    expect(await screen.findByText('저장된 추출 규칙을 읽지 못했습니다.')).toBeTruthy();
+    await act(async () => old.resolve([ENTRY]));
+    expect(screen.getByText('저장된 추출 규칙을 읽지 못했습니다.')).toBeTruthy();
+    expect(screen.queryByText(ENTRY.host)).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: '다시 불러오기' }));
+    expect(await screen.findByText(ENTRY.host)).toBeTruthy();
   });
   it('목록을 보이고, 지우면 목록에서 빠진다', async () => {
     const api = fakeApi();

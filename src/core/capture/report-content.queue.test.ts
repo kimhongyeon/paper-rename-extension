@@ -203,7 +203,11 @@ it('e-minwon 대기열은 파일 정보와 다운로드 버튼이 갖춰질 때�
   vi.advanceTimersByTime(251);
   button.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, cancelable: true }));
   expect(sent.mock.calls.some(([message]) => message.context?.fileTitle)).toBe(false);
+  const timers = vi.spyOn(window, 'setTimeout');
   expect(ask()).toMatchObject({ started: true, targetCount: 2 });
+  const expiredCallback = timers.mock.calls.find(([, delay]) => delay === 10_000)?.[0];
+  expect(expiredCallback).toBeTypeOf('function');
+  timers.mockRestore();
   vi.advanceTimersByTime(350);
   expect(visibleClick).toHaveBeenCalledOnce();
   expect(hiddenClick).not.toHaveBeenCalled();
@@ -242,6 +246,9 @@ it('e-minwon 대기열은 파일 정보와 다운로드 버튼이 갖춰질 때�
   expect(ack('wrong')).toEqual({ received: false });
   // 다운로드 시작 알림의 순번이 숫자로 와도 같은 첨부로 인식한다.
   expect(ack(1)).toEqual({ received: true });
+  // 취소된 시간 제한 콜백이 늦게 호출돼도 다음 첨부를 앞당기지 않는다.
+  (expiredCallback as () => void)();
+  expect(sent.mock.calls.some(([message]) => message.context?.queueOrder === '2')).toBe(false);
   vi.advanceTimersByTime(1000);
   expect(sent.mock.calls.some(([message]) => message.context?.queueOrder === '2')).toBe(true);
   expect(ack('2')).toEqual({ received: true });

@@ -191,17 +191,21 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
     send(next);
   };
 
-  const revertField = (field: EditablePaperField) => {
+  const revertField = (field: EditablePaperField, original: PaperMeta) => {
     const next = { ...edits };
     delete next[field];
     latestEdits.current = next;
     setEdits(next);
-    setTexts((previous) => ({ ...previous, [field]: fieldText(info?.original ?? {}, field) }));
+    setTexts((previous) => ({ ...previous, [field]: fieldText(original, field) }));
     send(next);
   };
 
-  async function applyEstimate(result: EstimateResult, prefer?: 'builtin' | 'external', resumed = false) {
-    if (!info) return;
+  async function applyEstimate(
+    paper: PaperInfo,
+    result: EstimateResult,
+    prefer?: 'builtin' | 'external',
+    resumed = false,
+  ) {
     if (!result.ok) {
       if (result.reason === 'locked' || result.reason === 'no-permission') {
         const generation = infoGeneration.current;
@@ -224,20 +228,20 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
     }
     // 빈 칸만 채운다(페이지 값을 덮지 않는다). 고친 칸은 고친 값이 그대로 보인다.
     // 5.11: 외부 모델로 다시 할 때는 앞선 AI 추정 칸만 비우고 다시 채운다(페이지 값·고친 값은 그대로).
-    const base: PaperMeta = { ...info.original };
+    const base: PaperMeta = { ...paper.original };
     if (prefer === 'external')
-      for (const [field, source] of Object.entries(info.sources))
+      for (const [field, source] of Object.entries(paper.sources))
         if (source === 'llm') (base as Record<string, unknown>)[field] = field === 'authors' ? [] : '';
     const layered = applyLlmEstimates(base, result.fields);
     if (!layered.filled.length) {
       showStatus(t('popup.paper.aiNothing'));
       return;
     }
-    const sources = { ...info.sources };
+    const sources = { ...paper.sources };
     if (prefer === 'external')
       for (const [field, source] of Object.entries(sources)) if (source === 'llm') delete sources[field as never];
     for (const field of layered.filled) sources[field] = 'llm';
-    setInfo({ ...info, original: layered.metadata, sources, estimateProvider: result.provider });
+    setInfo({ ...paper, original: layered.metadata, sources, estimateProvider: result.provider });
     setTexts((previous) => {
       const next = { ...previous };
       for (const field of layered.filled)
@@ -257,20 +261,20 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
     showStatus(t('popup.paper.aiDone'));
   }
 
-  const estimate = async (prefer?: 'external' | 'builtin') => {
-    if (!info) return;
+  const estimate = async (paper: PaperInfo, prefer?: 'external' | 'builtin') => {
     const generation = infoGeneration.current;
     setEstimating(true);
     const result = await api.estimateBib(tab, prefer).catch(() => ({ ok: false as const, reason: 'error' as const }));
     if (generation !== infoGeneration.current) return;
     setEstimating(false);
-    await applyEstimate(result, prefer);
+    await applyEstimate(paper, result, prefer);
   };
   useResumedResult('estimate', tab, !!info && !info.readError, (result) => {
+    if (!info) return;
     setLlm(null);
-    void applyEstimate(result, 'builtin', true);
+    void applyEstimate(info, result, 'builtin', true);
   });
-  const startEstimate = async (retry = false) => {
+  const startEstimate = async (paper: PaperInfo, retry = false) => {
     const generation = infoGeneration.current;
     setProviderError(null);
     setEstimating(true);
@@ -283,10 +287,10 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
       setUnlockPrompt(retry ? 'retry' : 'estimate');
       return;
     }
-    await estimate(retry ? 'external' : undefined);
+    await estimate(paper, retry ? 'external' : undefined);
   };
 
-  const grantAccess = async (origin: string) => {
+  const grantAccess = async (paper: PaperInfo, origin: string) => {
     const generation = infoGeneration.current;
     const granted = api.requestPermission(origin);
     setEstimating(true);
@@ -304,10 +308,10 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
     setEstimating(false);
     if (latest.externalLocked || latest.missingOrigin) return;
     setUnlockPrompt(null);
-    await estimate('external');
+    await estimate(paper, 'external');
   };
 
-  const unlockAndEstimate = async (form: HTMLFormElement) => {
+  const unlockAndEstimate = async (paper: PaperInfo, form: HTMLFormElement) => {
     const generation = infoGeneration.current;
     const input = form.elements.namedItem('password') as HTMLInputElement | null;
     setEstimating(true);
@@ -332,7 +336,7 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
     const latest = await api.llmStatus();
     if (generation !== infoGeneration.current) return;
     setLlm(latest);
-    await estimate('external');
+    await estimate(paper, 'external');
   };
 
   const copy = async (text: string, what: string) => {
@@ -356,7 +360,7 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
     return received && received !== 'user' ? received : baseSources[field];
   };
 
-  const fieldInput = (field: EditablePaperField) => {
+  const fieldInput = (field: EditablePaperField, paperInfo: PaperInfo) => {
     const source = sourceOf(field);
     const id = `paper-field-${field}`;
     return (
@@ -373,7 +377,7 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
           {source === 'user' && info?.academic ? (
             <button
               type="button"
-              onClick={() => revertField(field)}
+              onClick={() => revertField(field, paperInfo.original)}
               className="ml-auto text-[11px] text-text-muted underline hover:text-text"
               aria-label={t('popup.paper.revertLabel', { field: paperFieldLabel(field) })}
             >
@@ -423,13 +427,13 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
           <ModelDownloadLink reason={providerError} />
         </Notice>
       ) : null}
-      {unlockPrompt ? (
+      {info && unlockPrompt ? (
         <AccessDialog origin={llm?.missingOrigin} busy={estimating} onCancel={() => setUnlockPrompt(null)}>
           <form
             className="flex flex-col gap-3"
             onSubmit={(event) => {
               event.preventDefault();
-              if (!estimating) void unlockAndEstimate(event.currentTarget);
+              if (!estimating) void unlockAndEstimate(info, event.currentTarget);
             }}
           >
             {llm?.missingOrigin ? (
@@ -464,7 +468,7 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
                   type="button"
                   variant="primary"
                   disabled={estimating}
-                  onClick={() => llm.missingOrigin && void grantAccess(llm.missingOrigin)}
+                  onClick={() => llm.missingOrigin && void grantAccess(info, llm.missingOrigin)}
                 >
                   {t('options.ai.grantContinue')}
                 </Button>
@@ -479,7 +483,7 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
                   disabled={estimating}
                   onClick={() => {
                     setUnlockPrompt(null);
-                    void estimate('builtin');
+                    void estimate(info, 'builtin');
                   }}
                 >
                   {t('popup.paper.useBuiltin')}
@@ -515,13 +519,13 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
         !info.academic && <p className="text-xs leading-relaxed text-text-muted">{t('popup.paper.notFound')}</p>
       )}
 
-      {missingIdentity && !unlockPrompt ? (
+      {info && missingIdentity && !unlockPrompt ? (
         <div className="estimate-tools">
           <div>
             <Button
               variant="secondary"
               size="sm"
-              onClick={() => void startEstimate()}
+              onClick={() => void startEstimate(info)}
               disabled={estimating || llm === null || (!llm.available && !llm.externalLocked && !llm.missingOrigin)}
             >
               {estimating ? t('popup.paper.aiEstimating') : t('popup.paper.aiEstimate')}
@@ -539,10 +543,13 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
         </div>
       ) : null}
 
-      {builtinEstimate && !unlockPrompt && (llm?.externalAvailable || llm?.externalLocked || llm?.missingOrigin) ? (
+      {info &&
+      builtinEstimate &&
+      !unlockPrompt &&
+      (llm?.externalAvailable || llm?.externalLocked || llm?.missingOrigin) ? (
         <div className="estimate-tools">
           <div>
-            <Button variant="secondary" size="sm" onClick={() => void startEstimate(true)} disabled={estimating}>
+            <Button variant="secondary" size="sm" onClick={() => void startEstimate(info, true)} disabled={estimating}>
               {estimating ? t('popup.paper.aiEstimating') : t('popup.paper.aiRetryExternal')}
             </Button>
           </div>
@@ -591,11 +598,11 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
             const pair = PAIRS[field];
             return pair ? (
               <div key={field} className="flex gap-2">
-                {fieldInput(field)}
-                {fieldInput(pair)}
+                {fieldInput(field, info)}
+                {fieldInput(pair, info)}
               </div>
             ) : (
-              fieldInput(field)
+              fieldInput(field, info)
             );
           })}
         </section>

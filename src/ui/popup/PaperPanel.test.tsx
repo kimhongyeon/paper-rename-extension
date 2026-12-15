@@ -7,6 +7,7 @@ import { browser } from 'wxt/browser';
 import { DEFAULT_SETTINGS } from '../../core/config/settings';
 import type { ActiveTab, PaperInfo, PopupApi } from './api';
 import { PaperPanel } from './PaperPanel';
+import * as resumeAction from './ResumeAction';
 
 afterEach(cleanup);
 
@@ -513,6 +514,53 @@ describe('논문 내보내기', () => {
 });
 
 describe('AI로 서지 추정(5.4)', () => {
+  it('새 논문을 읽는 동안 이전 논문의 잠금 창을 닫고 분석하지 않는다', async () => {
+    const pending = Promise.withResolvers<PaperInfo>();
+    const nextTab: ActiveTab = { id: 23, url: 'https://www.kci.go.kr/detail/second' };
+    const api = fakeApi({
+      llmStatus: vi.fn(async () => ({ available: true, externalLocked: true, preferExternal: true })),
+      paperInfo: vi.fn((tab) => (tab.id === TAB.id ? Promise.resolve(structuredClone(NO_TITLE)) : pending.promise)),
+    });
+    const props = { api, settings: DEFAULT_SETTINGS, onSettingsChange: vi.fn(), userPresets: [] };
+    const view = render(<PaperPanel {...props} tab={TAB} />);
+    const button = await screen.findByRole('button', { name: 'AI로 서지 추정' });
+    await waitFor(() => expect(button).not.toHaveProperty('disabled', true));
+    await userEvent.click(button);
+    expect(await screen.findByLabelText('잠금 암호')).toBeTruthy();
+    view.rerender(<PaperPanel {...props} tab={nextTab} />);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(api.estimateBib).not.toHaveBeenCalled();
+    await act(async () =>
+      pending.resolve({ ...structuredClone(NO_TITLE), pageUrl: nextTab.url!, original: { titleMain: '새 논문' } }),
+    );
+    expect(await screen.findByDisplayValue('새 논문')).toBeTruthy();
+  });
+  it('논문 정보를 다시 읽는 중에 이전 내장 AI 결과가 도착하면 적용하지 않는다', async () => {
+    const pending = Promise.withResolvers<PaperInfo>();
+    const nextTab: ActiveTab = { id: 23, url: 'https://www.kci.go.kr/detail/second' };
+    let receive: (result: { ok: true; fields: { titleMain: string }; provider: 'builtin' }) => void = () => {};
+    const resumed = vi.spyOn(resumeAction, 'useResumedResult').mockImplementation((kind, _tab, _enabled, apply) => {
+      if (kind === 'estimate') receive = apply as typeof receive;
+    });
+    try {
+      const api = fakeApi({
+        paperInfo: vi.fn((tab) => (tab.id === TAB.id ? Promise.resolve(structuredClone(NO_TITLE)) : pending.promise)),
+      });
+      const props = { api, settings: DEFAULT_SETTINGS, onSettingsChange: vi.fn(), userPresets: [] };
+      const view = render(<PaperPanel {...props} tab={TAB} />);
+      expect(await screen.findByLabelText('제목')).toBeTruthy();
+      view.rerender(<PaperPanel {...props} tab={nextTab} />);
+      expect(screen.queryByLabelText('제목')).toBeNull();
+      act(() => receive({ ok: true, fields: { titleMain: '이전 AI 제목' }, provider: 'builtin' }));
+      expect(api.saveEstimate).not.toHaveBeenCalled();
+      await act(async () =>
+        pending.resolve({ ...structuredClone(NO_TITLE), pageUrl: nextTab.url!, original: { titleMain: '새 논문' } }),
+      );
+      expect(await screen.findByDisplayValue('새 논문')).toBeTruthy();
+    } finally {
+      resumed.mockRestore();
+    }
+  });
   it('이전 논문의 AI 상태 응답은 다른 논문을 거쳐 돌아왔을 때 재사용하지 않는다', async () => {
     const pending = Promise.withResolvers<Awaited<ReturnType<PopupApi['llmStatus']>>>();
     const nextTab: ActiveTab = { id: 23, url: 'https://www.kci.go.kr/detail/second' };
@@ -522,7 +570,11 @@ describe('AI로 서지 추정(5.4)', () => {
       paperInfo: vi.fn(async (tab) =>
         tab.id === TAB.id
           ? structuredClone(NO_TITLE)
-          : { ...structuredClone(NO_TITLE), pageUrl: nextTab.url!, original: { titleMain: '두 번째', authors: ['저자'] } },
+          : {
+              ...structuredClone(NO_TITLE),
+              pageUrl: nextTab.url!,
+              original: { titleMain: '두 번째', authors: ['저자'] },
+            },
       ),
     });
     const props = { api, settings: DEFAULT_SETTINGS, onSettingsChange: vi.fn(), userPresets: [] };

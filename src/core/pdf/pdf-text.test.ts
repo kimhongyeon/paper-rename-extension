@@ -117,3 +117,18 @@ describe('글자 층 상태(6.3)', () => {
     expect(meaningfulChars('가a漢かカ1 -.,\uE000')).toBe(6);
   });
 });
+
+it('문자열이 아닌 글자 조각은 글로 취급하지 않고 읽지 못한 폭으로 센다', () => {
+  const page = pageText([
+    { str: null as unknown as string, width: 12 },
+    { str: '제목', width: 10 },
+  ]);
+  expect(page).toEqual({ text: '제목', unreadableWidth: 12, readableWidth: 10 });
+});
+
+it('줄 뒤에 공백만 있거나 DOI 접미부가 슬래시로 끝나면 유효한 식별자로 쓰지 않는다', () => {
+  expect(doisInText('DOI: 10.1234/abc/\n   ', 1)).toEqual([]);
+  expect(doisInText('DOI: 10.1234/abc/\n123', 1)).toEqual([
+    { doi: '10.1234/abc/123', source: 'text', page: 1, labelled: true },
+  ]);
+});

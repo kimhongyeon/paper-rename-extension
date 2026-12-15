@@ -420,6 +420,29 @@ describe('논문 백그라운드 메시지', () => {
     expect(second).toHaveBeenCalledExactlyOnceWith(false);
   });
 
+  it('추정 저장소 응답 전에 런타임이 사라져도 읽은 추정값을 그대로 돌려준다', () => {
+    let finish!: (value: unknown) => void;
+    const get = vi.fn((_keys: unknown, callback: (value: unknown) => void) => (finish = callback));
+    const set = vi.fn();
+    vi.stubGlobal('chrome', { runtime: {}, storage: { session: { get, set } } });
+    const background = createPaperBackground();
+    const reply = vi.fn();
+    background.onMessage(
+      { type: PAPER_MESSAGES.GET_LLM_ESTIMATE, target: { pageUrl: 'https://example.org/paper' } },
+      null,
+      reply,
+    );
+    expect(reply).not.toHaveBeenCalled();
+    vi.stubGlobal('chrome', undefined);
+    expect(() => finish({
+      paperRenameLlmEstimates: {
+        'url:https://example.org/paper': { fields: { titleMain: '보존된 추정' }, provider: 'builtin', at: Date.now() },
+      },
+    })).not.toThrow();
+    expect(reply).toHaveBeenCalledExactlyOnceWith({ success: true, fields: { titleMain: '보존된 추정' }, provider: 'builtin' });
+    expect(set).not.toHaveBeenCalled();
+  });
+
   it('수정·추정 저장소가 빈 응답을 반환해도 새 추정을 저장하고 조회한다', () => {
     const get = vi.fn((_keys: unknown, callback: (value: unknown) => void) => callback(undefined));
     const set = vi.fn((_items: unknown, callback: () => void) => callback());

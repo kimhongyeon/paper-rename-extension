@@ -5,7 +5,7 @@ import { IDBFactory } from 'fake-indexeddb';
 import { describe, expect, it } from 'vitest';
 import { createFolderStore } from './folder-store';
 import type { DirLike } from './fs-handles';
-import { renameEntry, runRenames, type RenameJob } from './rename-exec';
+import { classify, ensureFolder, renameEntry, runRenames, type RenameJob } from './rename-exec';
 import { createRenameJournal, type RenameJournal } from './rename-journal';
 import type { NameLimits } from './rename-plan';
 import { createFakeFs, type FakeFsHooks } from '../../../tests/helpers/fake-fs';
@@ -199,6 +199,137 @@ function memoryJournal(failAt?: 'begin' | 'finish') {
   };
   return { journal, rows };
 }
+
+describe('파일 시스템 오류 복구', () => {
+  it('없는 파일과 사용 권한 오류를 구분한다', () => {
+    expect(classify(domError('NotFoundError'))).toBe('not-found');
+    expect(classify(domError('SecurityError'))).toBe('permission');
+    expect(classify(domError('InvalidStateError'))).toBe('busy');
+  });
+
+  it('폴더 조회가 실패하면 원본을 건드리지 않는다', async () => {
+    const { fake, root } = fs();
+    fake.put('a.pdf', '원본');
+    root.entries = async function* () {
+      yield* [];
+      throw domError('NotAllowedError');
+    };
+    expect(await renameEntry(root, 'a.pdf', 'b.pdf', LIMITS)).toEqual({ ok: false, reason: 'permission' });
+    expect(fake.read('a.pdf')).toBe('원본');
+  });
+
+  it('폴더 이름에 기존 파일이 있으면 폴더 생성을 거부한다', async () => {
+    const { fake, root } = fs();
+    fake.put('2024', '원본');
+    await expect(ensureFolder(root, '2024')).rejects.toMatchObject({ name: 'TypeMismatchError' });
+    expect(fake.read('2024')).toBe('원본');
+  });
+
+  it('이미 있는 폴더는 디스크 이름으로 재사용한다', async () => {
+    const { fake, root } = fs();
+    fake.put('Reports/a.pdf', '원본');
+    expect(await ensureFolder(root, 'reports')).toMatchObject({ name: 'Reports', created: false });
+    expect(fake.read('Reports/a.pdf')).toBe('원본');
+  });
+
+  it('복사 중 쓰기에 실패하면 새 파일을 지우고 원본을 보존한다', async () => {
+    const { fake, root } = fs({ noMove: true });
+    fake.put('a.pdf', '원본');
+    const getFileHandle = root.getFileHandle.bind(root);
+    let aborted = false;
+    root.getFileHandle = async (name, options) => {
+      const handle = await getFileHandle(name, options);
+      if (name === 'b.pdf') {
+        handle.createWritable = async () => ({
+          write: async () => {
+            throw domError('UnknownError');
+          },
+          close: async () => {},
+          abort: async () => {
+            aborted = true;
+          },
+        });
+      }
+      return handle;
+    };
+    expect(await renameEntry(root, 'a.pdf', 'b.pdf', LIMITS)).toEqual({ ok: false, reason: 'error' });
+    expect(aborted).toBe(true);
+    expect(fake.list()).toEqual(['a.pdf']);
+    expect(fake.read('a.pdf')).toBe('원본');
+  });
+
+  it('권한 확인이 실패하면 작업 기록과 파일을 변경하지 않는다', async () => {
+    const { fake, root } = fs();
+    fake.put('a.pdf', '원본');
+    root.queryPermission = async () => {
+      throw domError('UnknownError');
+    };
+    const { journal, rows } = memoryJournal();
+    const result = await runRenames([{ id: 'a', dir: root, dirPath: [], current: 'a.pdf', desired: 'b.pdf' }], {
+      root,
+      journal,
+      runId: 'run',
+      pickedAt: 1,
+      limits: LIMITS,
+    });
+    expect(result).toEqual({ outcomes: [], stopped: 'permission' });
+    expect(rows.size).toBe(0);
+    expect(fake.read('a.pdf')).toBe('원본');
+  });
+
+  it.each(['NotAllowedError', 'UnknownError'])('대상 폴더 생성이 %s로 실패하면 파일을 보존한다', async (errorName) => {
+    const { fake, root } = fs();
+    fake.put('a.pdf', '원본');
+    root.getDirectoryHandle = async () => {
+      throw domError(errorName);
+    };
+    const { journal, rows } = memoryJournal();
+    const result = await runRenames(
+      [
+        {
+          id: 'a',
+          dir: root,
+          dirPath: [],
+          current: 'a.pdf',
+          desired: 'b.pdf',
+          createIn: { parent: root, parentPath: [], name: '2024' },
+        },
+      ],
+      { root, journal, runId: 'run', pickedAt: 1, limits: LIMITS },
+    );
+    const reason = errorName === 'NotAllowedError' ? 'permission' : 'error';
+    expect(result).toEqual({
+      outcomes: [{ id: 'a', ok: false, reason }],
+      stopped: reason === 'permission' ? 'permission' : null,
+    });
+    expect(rows.size).toBe(0);
+    expect(fake.read('a.pdf')).toBe('원본');
+    expect(fake.list()).toEqual(['a.pdf']);
+  });
+
+  it('폴더 생성 기록을 완료하지 못하면 파일 이동을 중단한다', async () => {
+    const { fake, root } = fs();
+    fake.put('a.pdf', '원본');
+    const { journal, rows } = memoryJournal('finish');
+    const result = await runRenames(
+      [
+        {
+          id: 'a',
+          dir: root,
+          dirPath: [],
+          current: 'a.pdf',
+          desired: 'b.pdf',
+          createIn: { parent: root, parentPath: [], name: '2024' },
+        },
+      ],
+      { root, journal, runId: 'run', pickedAt: 1, limits: LIMITS },
+    );
+    expect(result).toEqual({ outcomes: [], stopped: 'journal' });
+    expect(fake.read('a.pdf')).toBe('원본');
+    expect(fake.list()).toEqual(['2024', 'a.pdf']);
+    expect([...rows.values()]).toMatchObject([{ state: 'pending', op: 'mkdir' }]);
+  });
+});
 
 describe('runRenames', () => {
   const jobsFor = (root: DirLike, list: [string, string][], dirPath: string[] = []): RenameJob[] =>

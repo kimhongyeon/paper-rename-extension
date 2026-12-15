@@ -257,6 +257,10 @@ describe('AI 탭(5.10)', () => {
     expect((screen.getByLabelText(/^API 키/) as HTMLInputElement).value).toBe('');
     await userEvent.selectOptions(screen.getByLabelText('제공자'), 'google');
     expect((screen.getByLabelText('모델 ID') as HTMLInputElement).value).toBe('gemini-test');
+    await userEvent.selectOptions(screen.getByLabelText('제공자'), '');
+    expect(screen.queryByLabelText('모델 ID')).toBeNull();
+    await userEvent.selectOptions(screen.getByLabelText('제공자'), 'anthropic');
+    expect((screen.getByLabelText('모델 ID') as HTMLInputElement).value).toBe('');
   });
 
   it('내장 모델 사용 가능 시 외부 연결을 접고 외부 우선만 선택할 수 있다', async () => {
@@ -361,6 +365,24 @@ describe('AI 탭(5.10)', () => {
     expect(api.saveConfig).not.toHaveBeenCalled();
     expect(api.unlock).not.toHaveBeenCalled();
     expect(api.testConnection).not.toHaveBeenCalled();
+  });
+
+  it('접근 복구 요청이 거절되면 키를 건드리지 않고 다시 허용할 수 있다', async () => {
+    const origin = 'https://api.openai.com';
+    const state: AiState = {
+      vault: { exists: true, unlocked: false, items: { openai: { origin, last4: '1234' } } },
+      config: { ...DEFAULT_LLM_CONFIG, activeExternal: 'openai', models: { openai: 'test' } },
+      permission: { origin, granted: false },
+    };
+    const { api } = fakeApi({}, { state: vi.fn(async () => state), requestPermission: vi.fn(async () => false) });
+    render(<AiPanel api={api} />);
+    await userEvent.click(await screen.findByRole('button', { name: '접근 다시 허용' }));
+    expect(await screen.findByText(t('options.ai.reasonNoPermission'))).toBeTruthy();
+    expect(screen.getByRole('button', { name: '접근 다시 허용' })).not.toHaveProperty('disabled', true);
+    expect(api.requestPermission).toHaveBeenCalledExactlyOnceWith(origin);
+    expect(api.unlock).not.toHaveBeenCalled();
+    expect(api.setKey).not.toHaveBeenCalled();
+    expect(api.saveConfig).not.toHaveBeenCalled();
   });
 
   it('이미 허용된 주소의 저장된 키를 재사용해 권한 요청 없이 모델 설정만 바꾼다', async () => {

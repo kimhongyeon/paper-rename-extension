@@ -141,6 +141,50 @@ describe('보고서 다운로드 이름 결정', () => {
     expect(saved.reportMetadata_8).toEqual(table);
   });
 
+  it('한 탭의 저장소 조회가 지연돼도 다른 탭의 보고서 정보는 저장한다', () => {
+    const saved: Record<string, unknown> = {};
+    let finishFirst!: () => void;
+    const session = {
+      get: vi.fn((key: string | string[], callback: (value: unknown) => void) => {
+        if (key === 'reportMetadata_8') finishFirst = () => callback({ [key]: saved[key] });
+        else callback(typeof key === 'string' ? { [key]: saved[key] } : {});
+      }),
+      set: vi.fn((items: Record<string, unknown>, callback: () => void) => {
+        Object.assign(saved, items);
+        callback();
+      }),
+    };
+    vi.stubGlobal('chrome', { runtime: {}, storage: { session } });
+    const background = createReportBackground();
+    const first = { url: 'https://www.khs.go.kr/report/1', reportTitle: '첫 보고서', isTableExtract: true };
+    const second = { url: 'https://www.khs.go.kr/report/2', reportTitle: '둘째 보고서', isTableExtract: true };
+    background.onMessage(
+      { type: REPORT_MESSAGES.REPORT_METADATA_EXTRACTED, metadata: first },
+      { tab: { id: 8 } },
+      vi.fn(),
+    );
+    background.onMessage(
+      { type: REPORT_MESSAGES.REPORT_METADATA_EXTRACTED, metadata: second },
+      { tab: { id: 9 } },
+      vi.fn(),
+    );
+    expect(saved.reportMetadata_8).toBeUndefined();
+    expect(saved.reportMetadata_9).toEqual(second);
+    finishFirst();
+    expect(saved.reportMetadata_8).toEqual(first);
+    expect(saved.reportMetadata_9).toEqual(second);
+  });
+
+  it('탭 번호가 없거나 유효하지 않은 보고서 정보는 저장하지 않는다', () => {
+    const session = { get: vi.fn(), set: vi.fn() };
+    vi.stubGlobal('chrome', { runtime: {}, storage: { session } });
+    const background = createReportBackground();
+    const message = { type: REPORT_MESSAGES.REPORT_METADATA_EXTRACTED, metadata: { reportTitle: '제목' } };
+    for (const id of [undefined, -1, 1.5, NaN]) background.onMessage(message, { tab: { id } }, vi.fn());
+    expect(session.get).not.toHaveBeenCalled();
+    expect(session.set).not.toHaveBeenCalled();
+  });
+
   it.each(['lastError', 'exception'])('보고서 표 정보 조회가 %s로 실패하면 기존 정보를 덮어쓰지 않는다', (failure) => {
     const runtime: { lastError?: Error } = {};
     const table = { url: 'https://www.khs.go.kr/report/1', reportTitle: '표 제목', isTableExtract: true };
@@ -314,6 +358,17 @@ it('보고서 정보 조회 중 탭이 이동하면 이전 응답을 버리고 �
   expect(saved.reportMetadata_8).toBeUndefined();
   reads[1]!();
   expect(saved.reportMetadata_8).toEqual(current);
+
+  // 이전 정보 삭제가 예외로 끝나도 새 페이지의 저장 대기열은 멈추지 않는다.
+  session.remove.mockImplementationOnce(() => {
+    throw new Error('storage unavailable');
+  });
+  const third = { url: 'https://www.khs.go.kr/report/3', reportTitle: '세 번째 제목', isTableExtract: true };
+  updated(8, { url: third.url }, { url: third.url });
+  background.onMessage({ type: REPORT_MESSAGES.REPORT_METADATA_EXTRACTED, metadata: third }, sender, vi.fn());
+  expect(reads).toHaveLength(3);
+  reads[2]!();
+  expect(saved.reportMetadata_8).toEqual(third);
 });
 
 it('보고서 저장 중 탭이 이동하면 이전 저장을 정리한 뒤 새 페이지 정보를 저장한다', () => {

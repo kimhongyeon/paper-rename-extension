@@ -289,6 +289,30 @@ describe('논문 백그라운드 메시지', () => {
     expect(done).toHaveBeenCalledExactlyOnceWith(false);
   });
 
+  it.each(['estimate', 'edit'])('저장소가 완료 콜백을 중복 호출해도 %s 저장 응답은 한 번만 보낸다', (kind) => {
+    const session = {
+      get: vi.fn((_keys: unknown, callback: (value: unknown) => void) => callback({})),
+      set: vi.fn((_items: unknown, callback: () => void) => {
+        callback();
+        callback();
+      }),
+    };
+    vi.stubGlobal('chrome', { runtime: {}, storage: { session } });
+    const background = createPaperBackground();
+    const done = vi.fn();
+    const target = { pageUrl: 'https://example.org/paper' };
+    if (kind === 'estimate') {
+      background.saveLlmEstimate('url:https://example.org/paper', { titleMain: '제목' }, done);
+      expect(done).toHaveBeenCalledExactlyOnceWith(true);
+    } else {
+      background.onMessage({ type: PAPER_MESSAGES.SET_USER_EDITS, target, edits: { year: '2024' } }, null, done);
+      expect(done).toHaveBeenCalledExactlyOnceWith({ success: true, paperKey: 'url:https://example.org/paper' });
+    }
+    const next = vi.fn();
+    background.saveLlmEstimate('url:https://example.org/next', { titleMain: '다음 제목' }, next);
+    expect(next).toHaveBeenCalledExactlyOnceWith(true);
+  });
+
   it('추정 저장에서 동기 예외가 나면 저장 실패를 알리고 성공하지 않은 값을 메모리에 남기지 않는다', () => {
     const get = vi.fn((_keys: unknown, callback: (value: unknown) => void) => callback({}));
     const set = vi.fn(() => {

@@ -1,6 +1,6 @@
 // 옵션 양식 화면의 "문장으로 만들기"(PLAN.md 11.6의 3, 5.6). 문장을 모델에 보내 토큰을 받고, 저장하지 않은 초안으로 연다.
 // 저장은 편집기의 "저장" 단추로만 한다(견본 미리보기를 본 뒤). D16: 문장 읽기가 먼저라 모델이 없어도 단추를 켠다.
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { browser } from 'wxt/browser';
 import type { LlmRunReason } from '../../core/llm/run-task';
 import { NL_PRESET_TEXT_MAX, groundedPreset, type NlPreset, type NlPresetOutput } from '../../core/llm/tasks/nl-preset';
@@ -61,12 +61,18 @@ export function NlPresetBox({
   const [status, setStatus] = useState<{ available: boolean; reason?: LlmRunReason } | null>(null);
   const [running, setRunning] = useState(false);
   const [message, setMessage] = useState('');
+  const generation = useRef(0);
 
   useEffect(() => {
     let active = true;
-    void api.status().then((next) => active && setStatus(next));
+    const sequence = generation;
+    void api
+      .status()
+      .catch(() => ({ available: false, reason: 'error' as const }))
+      .then((next) => active && setStatus(next));
     return () => {
       active = false;
+      sequence.current++;
     };
   }, [api]);
 
@@ -83,8 +89,10 @@ export function NlPresetBox({
         return;
       }
       setRunning(true);
-      const result = await api.run(sentence, side);
+      const current = generation.current;
+      const result = await api.run(sentence, side).catch(() => ({ ok: false as const, reason: 'error' as const }));
       setRunning(false);
+      if (current !== generation.current) return;
       preset = groundedPreset(sentence, side, result.ok ? result.value : null);
       if (!preset) {
         setMessage(result.ok ? t('options.nlPreset.notFound') : llmReasonMessage(result.reason));
@@ -108,14 +116,20 @@ export function NlPresetBox({
         maxLength={NL_PRESET_TEXT_MAX}
         rows={2}
         placeholder={t('options.nlPreset.placeholder')}
-        onChange={(event) => setText(event.target.value)}
+        onChange={(event) => {
+          generation.current++;
+          setText(event.target.value);
+        }}
         className="rounded-md border border-border bg-surface-raised p-2 text-xs text-text"
       />
       <div className="flex flex-wrap items-center gap-1.5">
         <select
           aria-label={t('options.nlPreset.side')}
           value={side}
-          onChange={(event) => setSide(event.target.value === 'report' ? 'report' : 'paper')}
+          onChange={(event) => {
+            generation.current++;
+            setSide(event.target.value === 'report' ? 'report' : 'paper');
+          }}
           className="rounded-md border border-border bg-surface-raised px-1 py-0.5 text-xs text-text"
         >
           <option value="paper">{t('options.nlPreset.sidePaper')}</option>

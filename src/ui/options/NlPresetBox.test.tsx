@@ -1,6 +1,6 @@
 // 5.6(PLAN.md 11.6의 3): 옵션 양식 화면의 "문장으로 만들기". 결과는 저장하지 않은 초안으로 열리고(견본 미리보기),
 // "저장"을 눌러야 내 양식이 된다. 모델을 쓸 수 없으면 단추는 비활성이고 이유를 보인다.
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_SETTINGS } from '../../core/config/settings';
@@ -75,6 +75,38 @@ describe('문장으로 만들기(5.6, D16: 문장 읽기가 먼저)', () => {
     expect(onDraft).not.toHaveBeenCalled();
   });
 
+  it('모델 호출이 예외로 끝나도 문장을 보존하고 다시 시도할 수 있다', async () => {
+    const api = fakeApi({
+      run: vi.fn().mockRejectedValueOnce(new Error('unavailable')).mockResolvedValue({ ok: true, value: OUTPUT }),
+    });
+    const onDraft = vi.fn();
+    render(<NlPresetBox api={api} onDraft={onDraft} />);
+    await make('알아서 정리해 줘');
+    expect(await screen.findByText(t('llm.reason.error'))).toBeTruthy();
+    expect((screen.getByLabelText(t('options.nlPreset.label')) as HTMLTextAreaElement).value).toBe('알아서 정리해 줘');
+    expect(onDraft).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: t('options.nlPreset.make') }));
+    await waitFor(() => expect(onDraft).toHaveBeenCalledOnce());
+  });
+
+  it('모델 응답을 기다리는 동안 문장이나 자료 유형을 바꾸면 이전 초안을 열지 않는다', async () => {
+    const pending = Promise.withResolvers<Awaited<ReturnType<NlPresetApi['run']>>>();
+    const api = fakeApi({ run: vi.fn(() => pending.promise) });
+    const onDraft = vi.fn();
+    render(<NlPresetBox api={api} onDraft={onDraft} />);
+    await make('알아서 정리해 줘');
+    const input = screen.getByLabelText(t('options.nlPreset.label')) as HTMLTextAreaElement;
+    await userEvent.clear(input);
+    await userEvent.type(input, '보고서 제목');
+    await userEvent.selectOptions(screen.getByLabelText(t('options.nlPreset.side')), 'report');
+    await act(async () => pending.resolve({ ok: true, value: OUTPUT }));
+    expect(onDraft).not.toHaveBeenCalled();
+    expect(input.value).toBe('보고서 제목');
+    await userEvent.click(screen.getByRole('button', { name: t('options.nlPreset.make') }));
+    expect(onDraft).toHaveBeenCalledWith(expect.any(Object), 'report', '보고서 제목');
+    expect(api.run).toHaveBeenCalledOnce();
+  });
+
   it('보고서 양식을 문장에서 만들면 보고서 미리보기로 열고 아직 저장하지 않는다', async () => {
     const api = fakeApi();
     renderEditor(api);
@@ -111,6 +143,16 @@ describe('문장으로 만들기(5.6, D16: 문장 읽기가 먼저)', () => {
     expect(await screen.findByText(new RegExp(t('llm.reason.notConfigured')))).toBeTruthy();
     expect(api.run).not.toHaveBeenCalled();
     expect(onDraft).not.toHaveBeenCalled();
+  });
+
+  it('모델 상태 조회가 실패해도 문장에서 읽을 수 있는 양식은 만들 수 있다', async () => {
+    const api = fakeApi({ status: vi.fn().mockRejectedValue(new Error('unavailable')) });
+    const onDraft = vi.fn();
+    render(<NlPresetBox api={api} onDraft={onDraft} />);
+    expect(await screen.findByText(t('options.nlPreset.hintNoModel'))).toBeTruthy();
+    await make('저자 연도 제목');
+    expect(onDraft).toHaveBeenCalledWith(expect.any(Object), 'paper', '저자 연도 제목');
+    expect(api.run).not.toHaveBeenCalled();
   });
 
   it('저장하지 않은 초안에서 다른 양식을 고르면 먼저 묻는다', async () => {

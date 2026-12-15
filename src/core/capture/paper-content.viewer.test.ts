@@ -12,7 +12,7 @@ it('원문 뷰어에서 부모 문서 접근이 막히면 안전하게 넘기고
   (window as unknown as { happyDOM: { setURL(url: string): void } }).happyDOM.setURL('https://www.riss.kr/pdfView');
   document.head.replaceChildren();
   document.body.replaceChildren();
-  const parent = new DOMParser().parseFromString(
+  let parent: Document | null = new DOMParser().parseFromString(
     '<meta name="citation_title" content="백제 토기 연구"><meta name="citation_author" content="김연구">',
     'text/html',
   );
@@ -53,6 +53,19 @@ it('원문 뷰어에서 부모 문서 접근이 막히면 안전하게 넘기고
       expect.objectContaining({ metadata: expect.not.objectContaining({ titleMain: '백제 토기 연구' }) }),
     );
     opener.closed = false;
+    const paper = parent;
+    parent = null;
+    listener({ type: PAPER_MESSAGES.GET_PAGE_INFO }, {}, respond);
+    expect(respond).toHaveBeenLastCalledWith(
+      expect.objectContaining({ metadata: expect.not.objectContaining({ titleMain: '백제 토기 연구' }) }),
+    );
+    parent = new DOMParser().parseFromString('<h1>일반 페이지</h1>', 'text/html');
+    opener.location.href = 'https://example.org/unrelated';
+    listener({ type: PAPER_MESSAGES.GET_PAGE_INFO }, {}, respond);
+    expect(respond).toHaveBeenLastCalledWith(
+      expect.objectContaining({ metadata: expect.not.objectContaining({ titleMain: '일반 페이지' }) }),
+    );
+    parent = paper;
     opener.location.href = 'https://www.khs.go.kr/report/detail';
     listener({ type: PAPER_MESSAGES.GET_PAGE_INFO }, {}, respond);
     expect(respond).toHaveBeenLastCalledWith(

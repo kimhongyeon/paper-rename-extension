@@ -539,9 +539,8 @@ export function startReportContent() {
 
   function contextForQueueDownload(plan: EminwonPlan, targetIndex: number, position: number): ReportPageContext {
     const context = Object.assign({}, plan.contexts[targetIndex]);
-    if (plan.targetIndexes.length > 1) {
-      context.sequenceNumber = String(position + 1);
-    }
+    // 순차 대기열은 두 개 이상의 첨부일 때만 시작한다.
+    context.sequenceNumber = String(position + 1);
     context.queueBatchId = plan.queueBatchId;
     context.queueOrder = String(position + 1);
     context.queueTargetIndex = String(targetIndex);
@@ -567,14 +566,14 @@ export function startReportContent() {
     }
   }
 
-  function settleEminwonQueueWaiter(result?: Record<string, unknown>): boolean {
+  function settleEminwonQueueWaiter(result: Record<string, unknown>): boolean {
     if (!eminwonQueueWaiter) {
       return false;
     }
     const waiter = eminwonQueueWaiter;
     eminwonQueueWaiter = null;
     window.clearTimeout(waiter.timeoutId);
-    waiter.done(result || {});
+    waiter.done(result);
     return true;
   }
 

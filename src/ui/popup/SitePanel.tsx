@@ -246,7 +246,9 @@ export function SitePanel({
           ) : null}
           {access.state === 'not-allowed' && !access.proxyHint ? (
             <>
-              <p className="text-text-muted">{t('popup.site.notAllowed')}</p>
+              <p className="text-text-muted">
+                {t(access.siteOrigin || access.proxyOrigin ? 'popup.site.notAllowed' : 'popup.site.cannotAllow')}
+              </p>
               <div className="flex flex-col items-start gap-1.5">
                 {access.siteOrigin ? (
                   <Button size="sm" variant="primary" onClick={() => requestAllow(access.siteOrigin as string, 'site')}>

@@ -144,6 +144,7 @@ popup:
     otherDevice: '다른 기기에서 허용한 {kind}입니다. 이 기기에서도 허용해야 동작합니다.'
     allowOnDevice: 이 기기에서 허용
     notAllowed: '허용하면 논문 파일명이 자동으로 바뀝니다. 서지 확인과 복사는 허용 없이도 가능합니다.'
+    cannotAllow: 이 주소는 사이트로 등록할 수 없습니다. 서지 확인과 복사는 가능합니다.
     allowSite: 이 사이트에서 자동으로 이름 바꾸기
     allowProxyHost: '학교 프록시로 허용 ({domain}만)'
     allowProxy: '학교 프록시로 허용 ({domain} 전체)'

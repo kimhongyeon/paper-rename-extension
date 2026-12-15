@@ -82,6 +82,16 @@ describe('팝업 사이트 탭: 학교 프록시 주소', () => {
     expect(screen.getAllByRole('button')[0]?.textContent).toBe('이 사이트에서 자동으로 이름 바꾸기');
   });
 
+  it('포트가 포함돼 등록할 수 없는 주소는 허용 단추 대신 이유를 알린다', async () => {
+    render(<SitePanel tab={{ id: 5, url: 'https://journal.example.org:8443/article' }} />);
+    expect(
+      await screen.findByText('이 주소는 사이트로 등록할 수 없습니다. 서지 확인과 복사는 가능합니다.'),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: '이 사이트에서 자동으로 이름 바꾸기' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /학교 프록시로 허용/ })).toBeNull();
+    expect(fakePermissions().request).not.toHaveBeenCalled();
+  });
+
   it('프록시로 추정된 주소도 현재 호스트만 사이트로 허용할 수 있다', async () => {
     render(<SitePanel tab={{ id: 5, url: HYPHEN }} />);
     await userEvent.click(await screen.findByRole('button', { name: '이 사이트에서 자동으로 이름 바꾸기' }));

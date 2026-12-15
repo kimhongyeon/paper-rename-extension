@@ -139,6 +139,7 @@ popup:
     otherDevice: 'You allowed this {kind} on another device. Allow it on this device too for it to work.'
     allowOnDevice: Allow on this device
     notAllowed: 'Allow this site to rename papers automatically. You can view and copy details without permission.'
+    cannotAllow: This address cannot be registered. You can still view and copy details.
     allowSite: Rename automatically on this site
     allowProxyHost: 'Allow as a school proxy ({domain} only)'
     allowProxy: 'Allow as a school proxy (all of {domain})'

@@ -37,6 +37,12 @@ it('e-minwon 대기열은 파일 정보와 다운로드 버튼이 갖춰질 때�
     },
   });
   startReportContent();
+  // 문서 자체에 전달된 클릭은 다운로드 요소가 아니므로 사이트 동작을 방해하지 않는다.
+  sent.mockClear();
+  const documentClick = new MouseEvent('click', { bubbles: true, cancelable: true });
+  expect(() => document.dispatchEvent(documentClick)).not.toThrow();
+  expect(documentClick.defaultPrevented).toBe(false);
+  expect(sent).not.toHaveBeenCalled();
   const help = document.createElement('button');
   help.textContent = '도움말';
   document.body.append(help);

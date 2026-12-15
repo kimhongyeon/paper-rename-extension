@@ -186,6 +186,22 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
   // 5.4: AI 추정 서지(core/match/llm-estimates). 고친 값과 같은 읽기에서 함께 읽는다(새 대기를 만들지 않는다).
   let llmEstimates: LlmEstimatesMap | null = null;
   const userEditsWaiters: Array<(ok: boolean) => void> = [];
+  const writeQueue: Array<(done: () => void) => void> = [];
+
+  // 각 기록은 전체 맵을 쓰므로 저장이 끝난 다음 요청이 최신 맵에서 시작해야 한다.
+  function queueWrite(write: (done: () => void) => void) {
+    writeQueue.push(write);
+    if (writeQueue.length !== 1) return;
+    const next = () => {
+      const current = writeQueue[0];
+      if (!current) return;
+      current(() => {
+        writeQueue.shift();
+        next();
+      });
+    };
+    next();
+  }
 
   function loadUserEdits(callback: (ok: boolean) => void) {
     if (userEdits) {
@@ -263,25 +279,43 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
       callback(false);
       return;
     }
-    loadUserEdits((loaded) => {
-      if (!loaded) {
-        callback(false);
-        return;
-      }
-      llmEstimates = putLlmEstimate(
-        llmEstimates || {},
-        key,
-        estimate,
-        Date.now(),
-        isEstimateProvider(provider) ? provider : undefined,
-      );
-      const area = contextArea();
-      if (!area) {
-        callback(true);
-        return;
-      }
-      area.set({ [LLM_ESTIMATES_STORAGE_KEY]: llmEstimates }, () => callback(!consumeLastError()));
-    });
+    queueWrite((done) =>
+      loadUserEdits((loaded) => {
+        if (!loaded) {
+          try {
+            callback(false);
+          } finally {
+            done();
+          }
+          return;
+        }
+        const next = putLlmEstimate(
+          llmEstimates || {},
+          key,
+          estimate,
+          Date.now(),
+          isEstimateProvider(provider) ? provider : undefined,
+        );
+        const area = contextArea();
+        let settled = false;
+        const finish = (ok: boolean) => {
+          if (settled) return;
+          settled = true;
+          if (ok) llmEstimates = next;
+          try {
+            callback(ok);
+          } finally {
+            done();
+          }
+        };
+        if (!area) return finish(true);
+        try {
+          area.set({ [LLM_ESTIMATES_STORAGE_KEY]: next }, () => finish(!consumeLastError()));
+        } catch {
+          finish(false);
+        }
+      }),
+    );
   }
 
   /** 팝업이 보낸 대상의 논문 열쇠(고친 값과 같은 규칙) */
@@ -310,22 +344,37 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
       callback({ success: false });
       return;
     }
-    loadUserEdits((loaded) => {
-      if (!loaded) {
-        callback({ success: false, paperKey: key });
-        return;
-      }
-      userEdits = putUserEdits(userEdits || {}, key, edits, Date.now());
-      const area = contextArea();
-      if (!area) {
-        callback({ success: true, paperKey: key });
-        return;
-      }
-      area.set({ [USER_EDITS_STORAGE_KEY]: userEdits }, () => {
-        const error = consumeLastError();
-        callback({ success: !error, paperKey: key });
-      });
-    });
+    queueWrite((done) =>
+      loadUserEdits((loaded) => {
+        if (!loaded) {
+          try {
+            callback({ success: false, paperKey: key });
+          } finally {
+            done();
+          }
+          return;
+        }
+        const next = putUserEdits(userEdits || {}, key, edits, Date.now());
+        const area = contextArea();
+        let settled = false;
+        const finish = (ok: boolean) => {
+          if (settled) return;
+          settled = true;
+          if (ok) userEdits = next;
+          try {
+            callback({ success: ok, paperKey: key });
+          } finally {
+            done();
+          }
+        };
+        if (!area) return finish(true);
+        try {
+          area.set({ [USER_EDITS_STORAGE_KEY]: next }, () => finish(!consumeLastError()));
+        } catch {
+          finish(false);
+        }
+      }),
+    );
   }
 
   function renderDownloadFilename(entry: ContextEntry, downloadItem: DownloadLike) {

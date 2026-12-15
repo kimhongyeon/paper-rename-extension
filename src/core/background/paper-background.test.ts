@@ -264,6 +264,86 @@ describe('논문 백그라운드 메시지', () => {
     expect(done).toHaveBeenCalledExactlyOnceWith(false);
   });
 
+  it('추정 저장에서 동기 예외가 나면 저장 실패를 알리고 성공하지 않은 값을 메모리에 남기지 않는다', () => {
+    const get = vi.fn((_keys: unknown, callback: (value: unknown) => void) => callback({}));
+    const set = vi.fn(() => {
+      throw new Error('write failed');
+    });
+    vi.stubGlobal('chrome', { runtime: {}, storage: { session: { get, set } } });
+    const background = createPaperBackground();
+    const result = vi.fn();
+    background.saveLlmEstimate('url:https://example.org/paper', { titleMain: '저장 실패 제목' }, result);
+    expect(result).toHaveBeenCalledExactlyOnceWith(false);
+    const has = vi.fn();
+    background.hasLlmEstimate('url:https://example.org/paper', has);
+    expect(has).toHaveBeenCalledExactlyOnceWith(false);
+  });
+
+  it('서로 다른 논문의 수정 저장이 겹치면 앞선 저장이 끝난 다음 두 값을 함께 저장한다', () => {
+    const writes: Array<{ items: Record<string, unknown>; finish: () => void }> = [];
+    const session = {
+      get: vi.fn((_keys: unknown, callback: (value: unknown) => void) => callback({})),
+      set: vi.fn((items: Record<string, unknown>, callback: () => void) => writes.push({ items, finish: callback })),
+    };
+    vi.stubGlobal('chrome', { runtime: {}, storage: { session } });
+    const background = createPaperBackground();
+    const first = vi.fn();
+    const second = vi.fn();
+    background.onMessage(
+      { type: PAPER_MESSAGES.SET_USER_EDITS, target: { pageUrl: 'https://example.org/one' }, edits: { year: '2023' } },
+      null,
+      first,
+    );
+    background.onMessage(
+      { type: PAPER_MESSAGES.SET_USER_EDITS, target: { pageUrl: 'https://example.org/two' }, edits: { year: '2024' } },
+      null,
+      second,
+    );
+    expect(writes).toHaveLength(1);
+    expect(second).not.toHaveBeenCalled();
+    writes[0]!.finish();
+    expect(first).toHaveBeenCalledWith(expect.objectContaining({ success: true }));
+    expect(writes).toHaveLength(2);
+    expect(writes[1]!.items.paperRenameUserEdits).toMatchObject({
+      'url:https://example.org/one': { fields: { year: '2023' } },
+      'url:https://example.org/two': { fields: { year: '2024' } },
+    });
+    writes[1]!.finish();
+    expect(second).toHaveBeenCalledWith(expect.objectContaining({ success: true }));
+  });
+
+  it('앞선 수정 저장이 실패하면 실패한 값을 섞지 않고 다음 논문의 저장을 진행한다', () => {
+    const runtime = { lastError: undefined as { message: string } | undefined };
+    const writes: Array<{ items: Record<string, unknown>; finish: () => void }> = [];
+    const session = {
+      get: vi.fn((_keys: unknown, callback: (value: unknown) => void) => callback({})),
+      set: vi.fn((items: Record<string, unknown>, callback: () => void) => writes.push({ items, finish: callback })),
+    };
+    vi.stubGlobal('chrome', { runtime, storage: { session } });
+    const background = createPaperBackground();
+    const first = vi.fn();
+    const second = vi.fn();
+    background.onMessage(
+      { type: PAPER_MESSAGES.SET_USER_EDITS, target: { pageUrl: 'https://example.org/one' }, edits: { year: '2023' } },
+      null,
+      first,
+    );
+    background.onMessage(
+      { type: PAPER_MESSAGES.SET_USER_EDITS, target: { pageUrl: 'https://example.org/two' }, edits: { year: '2024' } },
+      null,
+      second,
+    );
+    runtime.lastError = { message: 'write failed' };
+    writes[0]!.finish();
+    runtime.lastError = undefined;
+    expect(first).toHaveBeenCalledWith(expect.objectContaining({ success: false }));
+    expect(writes[1]!.items.paperRenameUserEdits).toEqual({
+      'url:https://example.org/two': expect.objectContaining({ fields: { year: '2024' } }),
+    });
+    writes[1]!.finish();
+    expect(second).toHaveBeenCalledWith(expect.objectContaining({ success: true }));
+  });
+
   it('수정값을 읽지 못하면 원래 파일명을 유지한다', () => {
     const runtime = { lastError: undefined as { message: string } | undefined };
     const session = {

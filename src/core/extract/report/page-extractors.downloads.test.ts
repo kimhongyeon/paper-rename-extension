@@ -144,6 +144,16 @@ it('e-minwon detail table exposes report metadata and RAON file name', () => {
   assert.equal(rendered, '(재)한울문화유산연구원, 2026, 울산 서하리 240-1번지 유적.pdf');
 });
 
+it('e-minwon의 단일 첨부는 파일명에서 제목을 찾고 순번을 붙이지 않는다', () => {
+  const contexts = extractors.extractEminwonContextsFromDocument(
+    documentForEminwon(['백제 유적 발굴조사 보고서.pdf'], { omitReportTitle: true }),
+  );
+  assert.equal(contexts.length, 1);
+  assert.equal(contexts[0]?.reportTitle, '백제 유적 발굴조사 보고서');
+  assert.equal(contexts[0]?.originalFilename, '백제 유적 발굴조사 보고서.pdf');
+  assert.equal(contexts[0]?.sequenceNumber, '');
+});
+
 it('e-minwon multi-file contexts keep RAON order and add sequence numbers', () => {
   const contexts = extractors.extractEminwonContextsFromDocument(
     documentForEminwon(['경주읍성 III 보고서-1.pdf', '경주읍성 III 보고서-2.pdf', '경주읍성 III 보고서-3.pdf']),

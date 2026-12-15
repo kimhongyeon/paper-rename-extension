@@ -42,6 +42,20 @@ it('목록형 상세 정보는 값이 있는 첫 항목을 쓰고 잘못된 항�
   });
 });
 
+it('발행일에 연도가 없으면 만들어 내지 않고 명시된 발행연도는 그대로 둔다', () => {
+  const withoutYear = documentOf('<dl><dt>발행일</dt><dd>날짜 미상</dd></dl>');
+  expect(extractTableFactsFromDocument(withoutYear)).toMatchObject({ submittedDate: '날짜 미상', year: '' });
+  const withYear = documentOf('<dl><dt>발행일</dt><dd>2024-03-01</dd><dt>발행연도</dt><dd>2023</dd></dl>');
+  expect(extractTableFactsFromDocument(withYear)).toMatchObject({ submittedDate: '2024-03-01', year: '2023' });
+});
+
+it('너무 긴 목록형 메타데이터는 저장하지 않고 뒤의 유효한 값을 쓴다', () => {
+  const doc = documentOf(
+    `<div class="infos"><ul><li><strong>발행기관</strong><p>${'가'.repeat(201)}</p></li><li><strong>발행기관</strong><p>국립문화유산연구원</p></li></ul></div>`,
+  );
+  expect(extractTableFactsFromDocument(doc)).toMatchObject({ agency: '국립문화유산연구원' });
+});
+
 it('첨부 주소가 없으면 빈 이름을 쓰고 인코딩된 이름은 읽는다', () => {
   expect(extractFilenameFromUrl(null)).toBe('');
   expect(extractFilenameFromUrl('https://example.org/%ED%95%9C%EA%B8%80.pdf')).toBe('한글.pdf');
@@ -112,6 +126,7 @@ it('e-minwon 선택 목록은 범위를 벗어난 번호와 중복을 제거한�
   expect(chooseEminwonDownloadTargetIndexes(3, [], 'all')).toEqual([0, 1, 2]);
   expect(chooseEminwonDownloadTargetIndexes(1, [0], 'all')).toEqual([]);
   expect(chooseEminwonDownloadTargetIndexes(3, [], 'unknown')).toEqual([]);
+  expect(chooseEminwonDownloadTargetIndexes(3, [0, 1.5, Number.NaN, 2], 'download')).toEqual([0, 2]);
 });
 
 it('같은 첨부의 중복 컨트롤은 하나로 세고 다른 출처는 제외한다', () => {

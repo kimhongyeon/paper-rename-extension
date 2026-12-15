@@ -159,6 +159,8 @@ it('함수 인수 안의 따옴표와 중첩 호출의 쉼표를 보존한다', 
   expect(parseJsCallArgs(null, 'get')).toEqual([]);
   expect(parseJsCallArgs(String.raw`get('a\'b',pair(1,2))`, 'get')).toEqual(["a'b", 'pair(1,2)']);
   expect(decodeHtmlEntities('&#0;&#x0;')).toBe('&#0;&#x0;');
+  expect(decodeHtmlEntities('&#1114112;&#x110000;')).toBe('&#1114112;&#x110000;');
+  expect(decodeHtmlEntities('&#1114111;&#x10ffff;')).toBe('\u{10ffff}\u{10ffff}');
 });
 it('빠진 컨트롤, 이미지 검색이 없는 노드와 오류가 있는 선택자를 처리한다', () => {
   expect(getControlSource(null)).toBe('');

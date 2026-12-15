@@ -138,6 +138,13 @@ it('빈 첨부 제목은 보고서 제목 후보에서 빼고 남은 제목을 �
   ).toBe('왕궁리 발굴조사 보고서');
 });
 
+it('첨부명에 범위 밖 문자 참조가 있어도 나머지 보고서 정보를 추출한다', () => {
+  const doc = documentOf(`<script>RAONKUPLOAD.AddUploadedFile('1', "왕궁리 조사 &#1114112;.pdf", "id", "1")</script>`);
+  expect(extractEminwonContextsFromDocument(doc)).toMatchObject([
+    { reportTitle: '왕궁리 조사 &#1114112;', fileTitle: '왕궁리 조사 &#1114112;.pdf' },
+  ]);
+});
+
 it('접근할 수 없는 보고서 문서는 빈 결과로 처리한다', () => {
   expect(extractEminwonContextFromDocument(null)).toBeNull();
   expect(extractEminwonContextFromDocument(undefined)).toBeNull();

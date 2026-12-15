@@ -104,6 +104,23 @@ describe('undoRun', () => {
     expect(dropped).toEqual([1]);
   });
 
+  it.each([true, false])('이동된 폴더나 파일 목록을 읽지 못하면 기록을 남긴다 (이동: %s)', async (moved) => {
+    const { fake, root } = fs();
+    fake.put('b.pdf', 'A');
+    const broken: DirLike = {
+      ...root,
+      async *entries() {
+        yield* [];
+        throw domError('InvalidStateError');
+      },
+    };
+    const { run, journal, dropped } = records(entry(moved ? { toDir: ['new'] } : {}));
+    const result = await undoRun(run, { root: broken, journal, limits: LIMITS });
+    expect(result.outcomes[0]).toMatchObject({ status: 'failed', reason: 'busy' });
+    expect(dropped).toEqual([]);
+    expect(fake.read('b.pdf')).toBe('A');
+  });
+
   it('폴더 권한 확인에 실패하면 파일이나 기록을 수정하지 않는다', async () => {
     const { fake, root } = fs();
     fake.put('b.pdf', 'A');

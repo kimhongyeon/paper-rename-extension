@@ -143,3 +143,78 @@ it('빈 폴더 생성 기록을 되돌리면 폴더 경로를 표시한다', asy
   expect(document.querySelector('[data-undo-line="folder-removed"]')?.textContent).toContain('2024/');
   expect(fake.list()).not.toContain('2024');
 });
+
+it('파일명 제한을 읽지 못하면 파일과 기록을 유지하고 화면을 다시 사용할 수 있다', async () => {
+  const fake = createFakeFs();
+  fake.put('b.pdf', '원본');
+  const folder = { handle: fake.root, name: '논문', pickedAt: 42 };
+  const entry = { runId: 'r1', pickedAt: 42, dir: [], from: 'a.pdf', to: 'b.pdf', state: 'done' as const, at: 1 };
+  const journal = { records: vi.fn().mockResolvedValue([{ id: 1, entry }]), drop: vi.fn() };
+  const busy = vi.fn();
+  const undone = vi.fn();
+  render(
+    <RenameUndo
+      folder={folder}
+      journal={journal}
+      limits={async () => {
+        throw new Error('limits');
+      }}
+      disabled={false}
+      version={0}
+      onBusy={busy}
+      onUndone={undone}
+    />,
+  );
+  await userEvent.click(await screen.findByRole('button', { name: '이 실행 되돌리기' }));
+  expect(await screen.findByText('되돌리기를 마치지 못했습니다.')).toBeTruthy();
+  expect(fake.read('b.pdf')).toBe('원본');
+  expect(journal.drop).not.toHaveBeenCalled();
+  expect(busy.mock.calls).toEqual([[true], [false]]);
+  expect(undone).toHaveBeenCalledOnce();
+});
+
+it('파일은 돌렸지만 기록을 지우지 못하면 중단 사유를 보여준다', async () => {
+  const fake = createFakeFs();
+  fake.put('b.pdf', '원본');
+  const folder = { handle: fake.root, name: '논문', pickedAt: 42 };
+  const entry = { runId: 'r1', pickedAt: 42, dir: [], from: 'a.pdf', to: 'b.pdf', state: 'done' as const, at: 1 };
+  const journal = {
+    records: vi.fn().mockResolvedValue([{ id: 1, entry }]),
+    drop: vi.fn().mockRejectedValue(new Error('write')),
+  };
+  render(
+    <RenameUndo
+      folder={folder}
+      journal={journal}
+      limits={async () => ({ maxChars: 180, maxBytes: 235 })}
+      disabled={false}
+      version={0}
+      onBusy={vi.fn()}
+      onUndone={vi.fn()}
+    />,
+  );
+  await userEvent.click(await screen.findByRole('button', { name: '이 실행 되돌리기' }));
+  expect(await screen.findByText('기록을 지우지 못해 멈췄습니다.')).toBeTruthy();
+  expect(fake.read('a.pdf')).toBe('원본');
+});
+
+it('화면을 닫은 뒤 기록 조회가 완료돼도 결과를 표시하지 않는다', async () => {
+  const fake = createFakeFs();
+  const pending = Promise.withResolvers<never[]>();
+  const journal = { records: vi.fn(() => pending.promise), drop: vi.fn() };
+  const view = render(
+    <RenameUndo
+      folder={{ handle: fake.root, name: '논문', pickedAt: 42 }}
+      journal={journal}
+      limits={async () => ({ maxChars: 180, maxBytes: 235 })}
+      disabled={false}
+      version={0}
+      onBusy={vi.fn()}
+      onUndone={vi.fn()}
+    />,
+  );
+  view.unmount();
+  pending.resolve([]);
+  await pending.promise;
+  expect(screen.queryByText('되돌리기')).toBeNull();
+});

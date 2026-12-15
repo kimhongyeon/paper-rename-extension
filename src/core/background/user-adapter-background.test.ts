@@ -197,3 +197,30 @@ it('저장소 쓰기가 즉시 실패해도 다음 규칙 저장은 진행한다
   expect(second).toHaveBeenCalledWith({ success: true, host: 'www.riss.kr' });
   expect(Object.keys(values[USER_ADAPTERS_STORAGE_KEY] as object)).toEqual(['www.riss.kr']);
 });
+
+it('읽은 뒤 저장소가 사라지면 성공을 알리지 않고 다음 저장을 진행한다', async () => {
+  let finishRead!: (items: Record<string, unknown>) => void;
+  const get = vi.fn((_key: string, callback: (items: Record<string, unknown>) => void) => {
+    finishRead = callback;
+  });
+  const set = vi.fn();
+  const chrome = { runtime: {}, storage: { local: { get, set } as { get: typeof get; set: typeof set } | undefined } };
+  vi.stubGlobal('chrome', chrome);
+  const first = vi.fn();
+  const adapter = { fields: { title: [{ selector: 'h1' }] } };
+  handleUserAdapterMessage(
+    { type: PAPER_MESSAGES.SET_USER_ADAPTER, pageUrl: 'https://www.kci.go.kr/a', adapter },
+    first,
+  );
+  chrome.storage.local = undefined;
+  finishRead({});
+  expect(first).toHaveBeenCalledWith({ success: false, host: 'www.kci.go.kr' });
+  expect(set).not.toHaveBeenCalled();
+  const second = vi.fn();
+  handleUserAdapterMessage(
+    { type: PAPER_MESSAGES.SET_USER_ADAPTER, pageUrl: 'https://www.riss.kr/a', adapter },
+    second,
+  );
+  expect(second).toHaveBeenCalledWith({ success: false, errors: ['storage'] });
+  await Promise.resolve();
+});

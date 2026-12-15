@@ -2,9 +2,36 @@ import { act, cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 import { createFakeFs } from '../../../tests/helpers/fake-fs';
+import * as undo from '../../core/library/rename-undo';
 import { RenameUndo } from './RenameUndo';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+it('되돌리기 실패에 상세 사유가 없어도 일반 오류를 표시하고 파일과 기록을 보존한다', async () => {
+  const fake = createFakeFs();
+  fake.put('b.pdf', '원본');
+  const entry = { runId: 'r1', pickedAt: 42, dir: [], from: 'a.pdf', to: 'b.pdf', state: 'done' as const, at: 1 };
+  const journal = { records: vi.fn().mockResolvedValue([{ id: 1, entry }]), drop: vi.fn() };
+  vi.spyOn(undo, 'undoRun').mockResolvedValueOnce({ outcomes: [{ id: 1, entry, status: 'failed' }], stopped: null });
+  render(
+    <RenameUndo
+      folder={{ handle: fake.root, name: '논문', pickedAt: 42 }}
+      journal={journal}
+      limits={async () => ({ maxChars: 180, maxBytes: 235 })}
+      disabled={false}
+      version={0}
+      onBusy={vi.fn()}
+      onUndone={vi.fn()}
+    />,
+  );
+  await userEvent.click(await screen.findByRole('button', { name: '이 실행 되돌리기' }));
+  expect(await screen.findByText(/돌리지 못함: 바꾸지 못함/)).toBeTruthy();
+  expect(fake.read('b.pdf')).toBe('원본');
+  expect(journal.drop).not.toHaveBeenCalled();
+});
 
 it('되돌리기를 멈추면 파일과 실행 기록을 보존한다', async () => {
   const fake = createFakeFs();

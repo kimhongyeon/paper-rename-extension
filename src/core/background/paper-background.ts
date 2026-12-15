@@ -1334,13 +1334,20 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
               downloadItem,
               (entry) => {
                 if (finished) return;
-                if (
-                  settingsCache.enabled === false ||
-                  !entry ||
-                  !entry.context ||
-                  !entry.context.metadata ||
-                  options.siteDisabled?.(entry.context.pageUrl)
-                ) {
+                let unavailable: boolean;
+                try {
+                  unavailable = Boolean(
+                    settingsCache.enabled === false ||
+                    !entry ||
+                    !entry.context ||
+                    !entry.context.metadata ||
+                    options.siteDisabled?.(entry.context.pageUrl),
+                  );
+                } catch {
+                  done();
+                  return;
+                }
+                if (unavailable || !entry) {
                   recordDownloadDiagnostic({ status: 'no-context', reason: 'no-matching-metadata', downloadItem });
                   done();
                   return;

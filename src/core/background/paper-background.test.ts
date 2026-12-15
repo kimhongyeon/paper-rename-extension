@@ -795,6 +795,35 @@ describe('논문 백그라운드 메시지', () => {
     expect(decide).toHaveBeenCalledExactlyOnceWith(undefined);
   });
 
+  it('활성 탭 조회가 비동기로 끝난 뒤 사이트 설정에 오류가 나도 원래 이름으로 바로 진행한다', () => {
+    vi.useFakeTimers();
+    let finishQuery: ((tabs: unknown[]) => void) | undefined;
+    vi.stubGlobal('chrome', {
+      runtime: {},
+      tabs: {
+        query: (_query: unknown, callback: (tabs: unknown[]) => void) => {
+          finishQuery = callback;
+        },
+      },
+    });
+    const background = createPaperBackground({
+      siteDisabled: () => {
+        throw new Error('site settings unavailable');
+      },
+    });
+    background.rememberContext(
+      { pageUrl: 'https://www.riss.kr/detail/1', capturedAt: Date.now(), metadata: { titleMain: '고고학 연구' } },
+      { tab: { id: 7 } },
+    );
+    const decide = vi.fn();
+    background.decidePaperFilename({ url: 'https://www.riss.kr/paper.pdf', tabId: 7 }, decide);
+    expect(finishQuery).toBeTypeOf('function');
+    expect(() => finishQuery?.([{ id: 7 }])).not.toThrow();
+    expect(decide).toHaveBeenCalledExactlyOnceWith(undefined);
+    vi.runAllTimers();
+    expect(decide).toHaveBeenCalledOnce();
+  });
+
   it('설정 저장소가 응답하지 않아도 다운로드는 시간 제한 후 진행한다', () => {
     vi.useFakeTimers();
     let finish: ((items: Record<string, unknown>) => void) | undefined;

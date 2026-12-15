@@ -227,6 +227,7 @@ export function createVault(deps: VaultDeps) {
   }
 
   async function unlock(password: string): Promise<VaultResult> {
+    const generation = lockGeneration;
     const vault = await readVault();
     if (!vault) return { ok: false, reason: 'no-vault' };
     if (typeof password !== 'string' || password.length > PASSWORD_MAX) return { ok: false, reason: 'wrong-password' };
@@ -235,6 +236,10 @@ export function createVault(deps: VaultDeps) {
     const items = await openAll(vault, key);
     if (!items) return { ok: false, reason: 'corrupt' };
     await deps.session.set({ [VAULT_SESSION_KEY]: { key: await exportKey(key), items, lastUsed: now() } });
+    if (generation !== lockGeneration) {
+      await lock();
+      return { ok: false, reason: 'locked' };
+    }
     lockRequested = false;
     return { ok: true };
   }

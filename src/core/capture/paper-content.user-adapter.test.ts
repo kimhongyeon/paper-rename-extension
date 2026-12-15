@@ -210,6 +210,16 @@ it('자동 규칙 요청을 전달하지 못해도 페이지 수집을 중단하
   expect(messages.some((message) => message.type === 'paper-rename-set-user-adapter')).toBe(false);
 });
 
+it('표시 텍스트가 비어 있어도 본문의 학술 정보로 추출 규칙을 제안한다', () => {
+  Object.defineProperty(document.body, 'innerText', { configurable: true, value: '' });
+  try {
+    const messages = run(null);
+    expect(messages.filter((message) => message.type === 'llm-auto-rule')).toEqual([{ type: 'llm-auto-rule' }]);
+  } finally {
+    delete (document.body as unknown as { innerText?: string }).innerText;
+  }
+});
+
 it.each([
   '<p>논문 초록과 저자, 학술지 정보를 소개하는 글입니다.</p>',
   '<h1>공지사항</h1>',

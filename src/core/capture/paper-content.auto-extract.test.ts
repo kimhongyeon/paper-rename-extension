@@ -108,4 +108,15 @@ describe('자동 실행 글 넘기기', () => {
   it('상세 주소라도 본문이 비어 있으면 빈 글을 자동 분석에 보내지 않는다', () => {
     expect(run('<html><head><title>KCI</title></head><body>  \n  </body></html>', KCI)).toHaveLength(0);
   });
+
+  it('화면에 표시된 글을 읽지 못해도 본문 텍스트가 있으면 자동 분석에 전달한다', () => {
+    Object.defineProperty(document.body, 'innerText', { configurable: true, value: '' });
+    try {
+      const sent = run('<html><body><p>고려 청자의 제작 기법에 관한 연구</p></body></html>', KCI);
+      expect(sent).toHaveLength(1);
+      expect(sent[0].text).toContain('고려 청자의 제작 기법에 관한 연구');
+    } finally {
+      delete (document.body as unknown as { innerText?: string }).innerText;
+    }
+  });
 });

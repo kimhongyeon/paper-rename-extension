@@ -124,6 +124,32 @@ describe('보고서 다운로드 이름 결정', () => {
     }
   });
 
+  it.each([null, {}])('보고서 메시지 발신 탭이 %j여도 정확히 일치하는 첨부만 처리한다', (sender) => {
+    vi.stubGlobal('chrome', { runtime: {} });
+    const background = createReportBackground();
+    const pageUrl = 'https://www.khs.go.kr/report/1';
+    const downloadUrl = 'https://cdn.example.org/files/report.pdf';
+    background.onMessage(
+      { type: REPORT_MESSAGES.DOWNLOAD_CONTEXT, context: { pageUrl, downloadUrl, reportTitle: '왕궁리 보고서' } },
+      sender,
+      vi.fn(),
+    );
+    expect(background._state.pendingContexts).toHaveLength(1);
+    expect(background._state.pendingContexts[0]).toMatchObject({ tabId: -1, context: { pageUrl, downloadUrl } });
+    expect(background._state.tabSources).toEqual({});
+    const unrelated = vi.fn();
+    background.decideReportFilename(
+      { url: 'https://other.example.org/unrelated.pdf', filename: 'unrelated.pdf', tabId: 7 },
+      unrelated,
+    );
+    expect(unrelated).toHaveBeenCalledExactlyOnceWith(undefined);
+    const matched = vi.fn();
+    background.decideReportFilename({ url: downloadUrl, filename: 'report.pdf', tabId: 7 }, matched);
+    expect(matched).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ filename: expect.stringContaining('왕궁리 보고서') }),
+    );
+  });
+
   it('같은 첨부의 최신 정보를 사용하고 다른 확장과 학술 논문은 건드리지 않는다', () => {
     vi.stubGlobal('chrome', { runtime: { id: 'our-extension' } });
     const background = createReportBackground();

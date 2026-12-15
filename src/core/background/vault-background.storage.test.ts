@@ -55,6 +55,21 @@ describe('키 보관소 저장소 연결', () => {
     await expect(area.set({ key: 'value' })).resolves.toBeUndefined();
   });
 
+  it('저장소가 빈 응답을 반환해도 빈 객체로 처리한다', async () => {
+    const callbackArea = promiseArea({
+      get: (_key, callback) => callback?.(undefined as unknown as Record<string, unknown>),
+      set: (_items, callback) => callback?.(),
+      remove: (_key, callback) => callback?.(),
+    });
+    const promiseAreaWithEmptyResult = promiseArea({
+      get: () => Promise.resolve(undefined as unknown as Record<string, unknown>),
+      set: async () => undefined,
+      remove: async () => undefined,
+    });
+    expect(await callbackArea.get('missing')).toEqual({});
+    expect(await promiseAreaWithEmptyResult.get('missing')).toEqual({});
+  });
+
   it('저장소 접근 제한을 사용할 수 없거나 실패하면 안전하게 실패한다', async () => {
     const area = { get: vi.fn(), set: vi.fn(), remove: vi.fn() };
     expect(await restrictLocalStorage(area)).toBe(false);

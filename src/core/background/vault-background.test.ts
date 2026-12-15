@@ -91,6 +91,28 @@ it('저장소 오류 메시지를 숨기고 잘못된 키 제거 요청을 거�
   expect(await send({ type: 'llm-vault-unknown' })).toEqual({ ok: false, reason: 'unknown' });
 });
 
+it('암호나 키가 빠진 요청은 보관소를 열거나 키를 저장하지 않는다', async () => {
+  const { send, background } = setup();
+  expect(await send({ type: LLM_MESSAGES.VAULT_SETUP })).toEqual({ ok: false, reason: 'weak-password' });
+  expect(await send({ type: LLM_MESSAGES.VAULT_SETUP, password: 'Correct-Horse-9-Battery' })).toEqual({ ok: true });
+  expect(await send({ type: LLM_MESSAGES.VAULT_SET_KEY, provider: 'openai' })).toEqual({
+    ok: false,
+    reason: 'bad-key',
+  });
+  await send({ type: LLM_MESSAGES.VAULT_LOCK });
+  expect(await send({ type: LLM_MESSAGES.VAULT_UNLOCK })).toEqual({ ok: false, reason: 'wrong-password' });
+  expect((await background.vault.status()).unlocked).toBe(false);
+});
+
+it('잠금 알람을 지우지 못해도 보관소는 잠기고 오류 상세는 응답하지 않는다', async () => {
+  const { send, alarms, background } = setup();
+  expect(await send({ type: LLM_MESSAGES.VAULT_SETUP, password: 'Correct-Horse-9-Battery' })).toEqual({ ok: true });
+  alarms.clear.mockRejectedValue(new Error('secret alarm failure'));
+  expect(await send({ type: LLM_MESSAGES.VAULT_LOCK })).toEqual({ ok: true });
+  expect((await background.vault.status()).unlocked).toBe(false);
+  expect(alarms.clear).toHaveBeenCalledWith(AUTO_LOCK_ALARM);
+});
+
 it('알람을 지원하지 않는 환경에서도 보관소 설정 응답은 정상 반환한다', async () => {
   const background = createVaultBackground({ storage: { local: memory(), session: memory() } }, { iterations: 1000 });
   const result = await new Promise<unknown>((resolve) => {

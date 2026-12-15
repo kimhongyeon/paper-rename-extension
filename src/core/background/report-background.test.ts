@@ -1,9 +1,63 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createReportBackground } from './report-background';
+import { REPORT_MESSAGES } from '../messaging/messages';
 
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
+});
+
+describe('보고서 다운로드 이름 결정', () => {
+  it('같은 첨부의 최신 정보를 사용하고 다른 확장과 학술 논문은 건드리지 않는다', () => {
+    vi.stubGlobal('chrome', { runtime: { id: 'our-extension' } });
+    const background = createReportBackground();
+    background._state.reset();
+    const pageUrl = 'https://www.khs.go.kr/report/1';
+    const downloadUrl = 'https://www.khs.go.kr/files/report.pdf';
+    const sender = { tab: { id: 3 }, frameId: 0 };
+    const response = vi.fn();
+    const context = { source: 'heritage', pageUrl, downloadUrl, reportTitle: '이전 제목', year: '2024' };
+    background.onMessage({ type: REPORT_MESSAGES.DOWNLOAD_CONTEXT, context }, sender, response);
+    background.onMessage(
+      { type: REPORT_MESSAGES.DOWNLOAD_CONTEXT, context: { ...context, reportTitle: '왕궁리 발굴조사 보고서' } },
+      sender,
+      response,
+    );
+    expect(background._state.pendingContexts).toHaveLength(1);
+    const decide = vi.fn();
+    background.decideReportFilename({ url: downloadUrl, filename: 'report.pdf', tabId: 3 }, decide);
+    expect(decide).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        filename: expect.stringContaining('왕궁리 발굴조사 보고서'),
+        conflictAction: 'uniquify',
+      }),
+    );
+    background.decideReportFilename({ url: 'https://www.riss.kr/paper.pdf' }, decide);
+    expect(decide).toHaveBeenLastCalledWith(undefined);
+    background.decideReportFilename({ url: downloadUrl, tabId: 3, byExtensionId: 'other-extension' }, decide);
+    expect(decide).toHaveBeenLastCalledWith(undefined);
+  });
+
+  it('보고서 기능이 꺼지거나 사이트가 비활성화되면 파일명을 유지한다', () => {
+    vi.stubGlobal('chrome', { runtime: { id: 'our-extension' } });
+    const background = createReportBackground({ siteDisabled: () => true });
+    background._state.reset();
+    const url = 'https://www.khs.go.kr/report.pdf';
+    background.onMessage(
+      {
+        type: REPORT_MESSAGES.DOWNLOAD_CONTEXT,
+        context: { source: 'heritage', pageUrl: url, downloadUrl: url, reportTitle: '보고서 제목' },
+      },
+      { tab: { id: 5 } },
+      vi.fn(),
+    );
+    const decide = vi.fn();
+    background.decideReportFilename({ url, tabId: 5 }, decide);
+    expect(decide).toHaveBeenLastCalledWith(undefined);
+    background._state.setSettings({ enabled: false });
+    background.decideReportFilename({ url, tabId: 5 }, decide);
+    expect(decide).toHaveBeenLastCalledWith(undefined);
+  });
 });
 
 describe('보고서 다운로드의 출처 확인', () => {

@@ -66,6 +66,9 @@ it('e-minwon 대기열은 파일 정보와 다운로드 버튼이 갖춰질 때�
   expect(ask()).toMatchObject({ started: false, reason: 'no-file-checkboxes' });
   expect(unreadyClick).not.toHaveBeenCalled();
   expect(sent).not.toHaveBeenCalled();
+  unreadyButton.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, cancelable: true }));
+  unreadyButton.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+  expect(sent).not.toHaveBeenCalled();
   script.remove();
   unreadyButton.remove();
   const table = document.createElement('table');

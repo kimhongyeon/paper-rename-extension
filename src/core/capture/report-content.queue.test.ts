@@ -287,7 +287,63 @@ it('e-minwon 대기열은 파일 정보와 다운로드 버튼이 갖춰질 때�
   listener!({ type: 'arch-report-eminwon-get-contexts' }, {}, disabledContexts);
   expect(disabledContexts).toHaveBeenCalledWith({ contexts: [] });
   const clicksBeforeDisable = visibleClick.mock.calls.length;
+  expect(boxes.map((box) => box.checked)).toEqual([true, false]);
+
+  // 중단 직후 다시 켜도 이전 대기열의 예약 클릭이 새 대기열에 섞이지 않는다.
+  enabled = true;
+  changed({ settings: { newValue: { enabled: { report: true } } } }, 'sync');
+  sent.mockClear();
+  expect(ask()).toMatchObject({ started: true, targetCount: 2 });
+  const restarted = sent.mock.calls.map(([message]) => message.context).find((item) => item?.queueOrder === '1');
+  expect(restarted).toBeTruthy();
+  vi.advanceTimersByTime(350);
+  expect(visibleClick).toHaveBeenCalledTimes(clicksBeforeDisable + 1);
+  const restartedAck = (order: string) => {
+    const reply = vi.fn();
+    listener!(
+      { type: 'arch-report-eminwon-queue-download-started', queueBatchId: restarted.queueBatchId, queueOrder: order },
+      {},
+      reply,
+    );
+    expect(reply).toHaveBeenCalledWith({ received: true });
+  };
+  restartedAck('1');
+  vi.advanceTimersByTime(700);
+  expect(visibleClick).toHaveBeenCalledTimes(clicksBeforeDisable + 2);
+  restartedAck('2');
   vi.advanceTimersByTime(30_000);
-  expect(visibleClick).toHaveBeenCalledTimes(clicksBeforeDisable);
+  expect(visibleClick).toHaveBeenCalledTimes(clicksBeforeDisable + 2);
+  expect(boxes.map((box) => box.checked)).toEqual([true, false]);
+
+  // 시작 알림을 받은 뒤 다음 파일 대기 중에 껐다 켜는 경우도 이전 진행 콜백을 무시한다.
+  sent.mockClear();
+  expect(ask()).toMatchObject({ started: true, targetCount: 2 });
+  const interrupted = sent.mock.calls.map(([message]) => message.context).find((item) => item?.queueOrder === '1');
+  vi.advanceTimersByTime(350);
+  listener!(
+    { type: 'arch-report-eminwon-queue-download-started', queueBatchId: interrupted.queueBatchId, queueOrder: '1' },
+    {},
+    vi.fn(),
+  );
+  enabled = false;
+  changed({ settings: { newValue: { enabled: { report: false } } } }, 'sync');
+  enabled = true;
+  changed({ settings: { newValue: { enabled: { report: true } } } }, 'sync');
+  sent.mockClear();
+  const beforeRestart = visibleClick.mock.calls.length;
+  expect(ask()).toMatchObject({ started: true, targetCount: 2 });
+  const final = sent.mock.calls.map(([message]) => message.context).find((item) => item?.queueOrder === '1');
+  vi.advanceTimersByTime(350);
+  expect(visibleClick).toHaveBeenCalledTimes(beforeRestart + 1);
+  const finalAck = (order: string) => listener!(
+    { type: 'arch-report-eminwon-queue-download-started', queueBatchId: final.queueBatchId, queueOrder: order },
+    {},
+    vi.fn(),
+  );
+  finalAck('1');
+  vi.advanceTimersByTime(700);
+  finalAck('2');
+  vi.advanceTimersByTime(30_000);
+  expect(visibleClick).toHaveBeenCalledTimes(beforeRestart + 2);
   expect(boxes.map((box) => box.checked)).toEqual([true, false]);
 });

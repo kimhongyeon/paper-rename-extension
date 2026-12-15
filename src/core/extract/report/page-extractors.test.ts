@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 import {
   chooseEminwonDownloadTargetIndexes,
   deriveReportTitleFromUploadedFiles,
+  extractEminwonContextFromDocument,
   extractEminwonContextsFromDocument,
   extractReportTitleFromDocument,
   extractTableFactsFromDocument,
@@ -43,6 +44,25 @@ it('첨부 제목의 공통 부분으로 보고서명을 만들고 단일 파일
     { reportTitle: '왕궁리 발굴조사 보고서', sequenceNumber: '' },
   ]);
   expect(extractEminwonContextsFromDocument(documentOf('<main></main>'))).toEqual([]);
+});
+
+it('공통 제목이 있는 첨부는 공통 부분을 쓰고 없으면 첫 제목을 유지한다', () => {
+  expect(
+    deriveReportTitleFromUploadedFiles([
+      { fileTitle: '왕궁리 발굴조사 본문.pdf' },
+      { fileTitle: '왕궁리 발굴조사 도판.pdf' },
+    ]),
+  ).toBe('왕궁리 발굴조사');
+  expect(deriveReportTitleFromUploadedFiles([{ fileTitle: '서산 조사.pdf' }, { fileTitle: '부여 조사.pdf' }])).toBe(
+    '서산 조사',
+  );
+});
+
+it('접근할 수 없는 보고서 문서는 빈 결과로 처리한다', () => {
+  expect(extractEminwonContextFromDocument(null)).toBeNull();
+  expect(extractEminwonContextFromDocument(undefined)).toBeNull();
+  expect(extractEminwonContextsFromDocument(null)).toEqual([]);
+  expect(extractEminwonContextsFromDocument(undefined)).toEqual([]);
 });
 
 it('e-minwon 선택 목록은 범위를 벗어난 번호와 중복을 제거한다', () => {

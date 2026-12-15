@@ -334,8 +334,9 @@ function deriveReportTitleFromUploadedFiles(files: UploadedFile[] | null | undef
 }
 
 function extractEminwonContextFromDocument(doc: Document | null | undefined) {
+  if (!doc) return null;
   const facts = extractTableFactsFromDocument(doc);
-  const scripts = Array.from((doc as Document).querySelectorAll('script'))
+  const scripts = Array.from(doc.querySelectorAll('script'))
     .map((script) => script.textContent || '')
     .join('\n');
   const files = parseRaonUploadedFiles(scripts);
@@ -356,8 +357,9 @@ function extractEminwonContextFromDocument(doc: Document | null | undefined) {
 }
 
 function extractEminwonContextsFromDocument(doc: Document | null | undefined) {
+  if (!doc) return [];
   const facts = extractTableFactsFromDocument(doc);
-  const scripts = Array.from((doc as Document).querySelectorAll('script'))
+  const scripts = Array.from(doc.querySelectorAll('script'))
     .map((script) => script.textContent || '')
     .join('\n');
   const files = parseRaonUploadedFiles(scripts);

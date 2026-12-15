@@ -110,3 +110,57 @@ describe('createOffscreenPdfClient', () => {
     await expect(client.release()).resolves.toBeUndefined();
   });
 });
+
+it('저장된 폴더를 불러올 수 없으면 파일 없음으로 처리한다', async () => {
+  const createReader = vi.fn();
+  const handle = createOffscreenPdfHandler({
+    loadFolder: async () => {
+      throw new Error('database unavailable');
+    },
+    createReader,
+  });
+  expect(await handle(read('a.pdf'))).toEqual({ ok: false, reason: 'no-file' });
+  expect(await handle(render('a.pdf'))).toBeNull();
+  expect(await handle({ type: OFFSCREEN_PDF_MESSAGE, op: 'release' })).toBe(true);
+  expect(createReader).not.toHaveBeenCalled();
+});
+
+it('파일 접근 도중 오류가 나면 권한 문제로 처리한다', async () => {
+  const folder = {
+    handle: {
+      queryPermission: async () => {
+        throw new Error('permission unavailable');
+      },
+    },
+    name: '논문',
+    pickedAt: 1,
+  } as unknown as StoredFolder;
+  const handle = createOffscreenPdfHandler({ loadFolder: async () => folder, createReader: vi.fn() });
+  expect(await handle(read('a.pdf'))).toEqual({ ok: false, reason: 'permission' });
+  expect(await handle(render('a.pdf'))).toBeNull();
+});
+
+it('그림을 생성할 수 없으면 빈 결과를 반환한다', async () => {
+  const { fake, reader } = setup();
+  fake.put('a.pdf', 'AAA');
+  vi.mocked(reader.renderFirstPage).mockResolvedValue(null);
+  const folder: StoredFolder = { handle: fake.root, name: '논문', pickedAt: 1 };
+  const handle = createOffscreenPdfHandler({ loadFolder: async () => folder, createReader: async () => reader });
+  expect(await handle(render('a.pdf'))).toBeNull();
+});
+
+it('워커 쪽에서 정상 응답을 전달하고 렌더 요청 실패는 빈 결과로 처리한다', async () => {
+  const send = vi.fn(async (message: { op: string }) => {
+    if (message.op === 'render') throw new Error('disconnected');
+    return { ok: false, reason: 'invalid' };
+  });
+  const client = createOffscreenPdfClient({ send, ensure: async () => undefined });
+  expect(await client.read('a.pdf')).toEqual({ ok: false, reason: 'invalid' });
+  expect(await client.render('a.pdf')).toBeNull();
+});
+
+it('워커가 이미지 응답을 받으면 그대로 전달한다', async () => {
+  const image = { mediaType: 'image/jpeg', base64: 'AQID' };
+  const client = createOffscreenPdfClient({ send: async () => image, ensure: async () => undefined });
+  expect(await client.render('a.pdf')).toEqual(image);
+});

@@ -425,3 +425,16 @@ describe('createLlmClient', () => {
     });
   });
 });
+
+it('사용할 내장 모델이 없고 외부 보관소가 잠겼으면 상태에도 잠금 안내를 보존한다', async () => {
+  const builtin = fakeProvider({ available: false, reason: 'needs-download' });
+  const external = fakeProvider({ kind: 'external', available: false, reason: 'locked' });
+  const client = createLlmClient({ providers: { builtin, external }, preferExternal: () => true });
+  expect(await client.status()).toMatchObject({
+    available: false,
+    provider: null,
+    reason: 'locked',
+    externalLocked: true,
+    preferExternal: true,
+  });
+});

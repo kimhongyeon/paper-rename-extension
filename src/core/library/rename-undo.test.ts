@@ -337,6 +337,23 @@ describe('undoRun', () => {
     expect(dropped).toEqual([]);
   });
 
+  it('되돌리는 동안 파일이 사라지면 찾지 못한 기록을 지우고 다음 작업을 계속한다', async () => {
+    const { fake, root } = fs({
+      moveError: (from) => (from === 'd.pdf' ? domError('NotFoundError') : null),
+    });
+    fake.put('d.pdf');
+    fake.put('b.pdf', 'A');
+    const { run, journal, dropped } = records(entry({}), entry({ from: 'c.pdf', to: 'd.pdf' }));
+    const result = await undoRun(run, { root, journal, limits: LIMITS });
+    expect(result.stopped).toBeNull();
+    expect(brief(result.outcomes)).toEqual([
+      [2, 'missing'],
+      [1, 'restored', 'a.pdf'],
+    ]);
+    expect(dropped).toEqual([2, 1]);
+    expect(fake.read('a.pdf')).toBe('A');
+  });
+
   it('사용 중이면 그 기록은 남기고 다음으로 간다', async () => {
     const { fake, root } = fs({
       moveError: (from) => (from === 'd.pdf' ? domError('NoModificationAllowedError') : null),

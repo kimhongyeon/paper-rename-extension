@@ -228,6 +228,16 @@ describe('외부 제공자(AI SDK, 5.9)', () => {
     },
   );
 
+  it('OpenAI 스키마의 필수 목록이 없으면 모든 칸을 null 허용으로 보낸다', async () => {
+    const { external, calls } = await setup('openai');
+    const schema = { type: 'object', properties: { title: { type: 'string' } } };
+    await expect(external.generate({ ...REQUEST, jsonSchema: schema })).rejects.toMatchObject({ reason: 'auth-failed' });
+    expect(JSON.parse(calls[0]!.body).text.format.schema).toMatchObject({
+      required: ['title'],
+      properties: { title: { anyOf: [{ type: 'string' }, { type: 'null' }] } },
+    });
+  });
+
   // 6.4: 스캔본 첫 쪽 OCR. 이미지가 실제로 요청 본문에 들어가는지(제공자마다 모양은 SDK가 정한다)
   const IMAGE = { mediaType: 'image/jpeg', base64: '/9j/4AAQSkZJRgABAQAAAQABAAD' };
   it.each([

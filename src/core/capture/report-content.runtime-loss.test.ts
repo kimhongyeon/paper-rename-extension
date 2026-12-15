@@ -29,4 +29,29 @@ it('보고서 페이지를 연 뒤 메시지 전송 기능이 사라지면 전�
   button.dispatchEvent(event);
   expect(event.defaultPrevented).toBe(false);
   expect(nativeClick).toHaveBeenCalledOnce();
+
+  runtime.sendMessage = vi.fn();
+  const checkboxes = Array.from(document.querySelectorAll<HTMLInputElement>('input[type=checkbox]'));
+  checkboxes[0]!.checked = true;
+  const individual = document.getElementById('button_download')!;
+  const individualClick = vi.fn();
+  individual.addEventListener('click', individualClick);
+  const queued = new MouseEvent('click', { bubbles: true, cancelable: true });
+  button.dispatchEvent(queued);
+  expect(queued.defaultPrevented).toBe(true);
+  expect(individualClick).toHaveBeenCalledOnce();
+  runtime.sendMessage = undefined;
+  vi.advanceTimersByTime(30_000);
+  expect(individualClick).toHaveBeenCalledOnce();
+  expect(checkboxes.map((box) => box.checked)).toEqual([true, false]);
+
+  runtime.sendMessage = vi.fn();
+  const retry = new MouseEvent('click', { bubbles: true, cancelable: true });
+  button.dispatchEvent(retry);
+  expect(retry.defaultPrevented).toBe(true);
+  expect(individualClick).toHaveBeenCalledTimes(2);
+  runtime.sendMessage = vi.fn(() => { throw new Error('Extension context invalidated.'); });
+  vi.advanceTimersByTime(30_000);
+  expect(individualClick).toHaveBeenCalledTimes(2);
+  expect(checkboxes.map((box) => box.checked)).toEqual([true, false]);
 });

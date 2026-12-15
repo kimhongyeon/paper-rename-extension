@@ -89,6 +89,7 @@ export function startReportContent() {
   const EMINWON_CHILD_INTERCEPT_MARK = '__archReportEminwonChildInterceptInstalled';
   const DEBUG_PREFIX = '[archreport]';
   let eminwonDownloadQueueRunning = false;
+  let cancelEminwonQueue: (() => void) | null = null;
   let eminwonQueueClickInProgress = false;
   let eminwonQueueWaiter: QueueWaiter | null = null;
   let bridgedEminwonContexts: ReportPageContext[] = [];
@@ -145,7 +146,10 @@ export function startReportContent() {
         callback?.(response);
       });
     } catch (error) {
-      if (/extension context invalidated/i.test(String(error))) runtimeInvalidated = true;
+      if (/extension context invalidated/i.test(String(error))) {
+        runtimeInvalidated = true;
+        cancelEminwonQueue?.();
+      }
     }
   }
 
@@ -154,6 +158,7 @@ export function startReportContent() {
     const enabled = enabledFrom(items, 'report') && !frameDisabled(items);
     if (enabled !== extensionEnabled) enabledRevision += 1;
     extensionEnabled = enabled;
+    if (!enabled) cancelEminwonQueue?.();
   }
 
   function loadExtensionSettings(done: () => void) {
@@ -616,13 +621,23 @@ export function startReportContent() {
     plan.queueBatchId = plan.queueBatchId || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
     eminwonDownloadQueueRunning = true;
     const originalStates = plan.checkboxes.map((checkbox) => checkbox.checked);
+    let active = true;
     let position = 0;
 
+    const finish = () => {
+      if (!active) return;
+      active = false;
+      restoreCheckboxes(plan.checkboxes, originalStates);
+      eminwonDownloadQueueRunning = false;
+      clearEminwonQueueWaiter();
+      cancelEminwonQueue = null;
+    };
+    cancelEminwonQueue = finish;
+
     const runNext = () => {
-      if (position >= plan.targetIndexes.length) {
-        restoreCheckboxes(plan.checkboxes, originalStates);
-        eminwonDownloadQueueRunning = false;
-        clearEminwonQueueWaiter();
+      if (!active) return;
+      if (!extensionEnabled || !canSendMessage() || position >= plan.targetIndexes.length) {
+        finish();
         return;
       }
 
@@ -632,6 +647,7 @@ export function startReportContent() {
       });
       const context = contextForQueueDownload(plan, targetIndex, position);
       sendContext(context);
+      if (!active) return;
 
       waitForEminwonQueueDownloadStart(context, () => {
         position += 1;
@@ -642,6 +658,11 @@ export function startReportContent() {
         clickEminwonDownloadButton(plan.downloadButton);
       } else {
         window.setTimeout(() => {
+          if (!active) return;
+          if (!extensionEnabled || !canSendMessage()) {
+            finish();
+            return;
+          }
           clickEminwonDownloadButton(plan.downloadButton);
         }, EMINWON_QUEUE_CLICK_DELAY_MS);
       }

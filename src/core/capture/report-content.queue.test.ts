@@ -286,4 +286,8 @@ it('e-minwon 대기열은 파일 정보와 다운로드 버튼이 갖춰질 때�
   const disabledContexts = vi.fn();
   listener!({ type: 'arch-report-eminwon-get-contexts' }, {}, disabledContexts);
   expect(disabledContexts).toHaveBeenCalledWith({ contexts: [] });
+  const clicksBeforeDisable = visibleClick.mock.calls.length;
+  vi.advanceTimersByTime(30_000);
+  expect(visibleClick).toHaveBeenCalledTimes(clicksBeforeDisable);
+  expect(boxes.map((box) => box.checked)).toEqual([true, false]);
 });

@@ -90,4 +90,17 @@ it('수집을 끈 뒤 도착한 프레임 응답은 다시 켜도 사용하지 �
   const reply = vi.fn();
   listener({ type: REPORT_MESSAGES.EMINWON_GET_CONTEXTS }, {}, reply);
   expect(reply).toHaveBeenCalledWith({ contexts: [] });
+  expect(replies).toHaveLength(2);
+  enabled = false;
+  changed({ settings: { newValue: {} } }, 'sync');
+  enabled = true;
+  changed({ settings: { newValue: {} } }, 'sync');
+  vi.advanceTimersByTime(0);
+  replies[1]!({ contexts: [{ reportTitle: '이전 요청 보고서', fileTitle: '보고서.pdf' }] });
+  listener({ type: REPORT_MESSAGES.EMINWON_GET_CONTEXTS }, {}, reply);
+  expect(reply).toHaveBeenLastCalledWith({ contexts: [] });
+  expect(replies).toHaveLength(3);
+  replies[2]!({ contexts: [{ reportTitle: '현재 보고서', fileTitle: '현재.pdf' }] });
+  listener({ type: REPORT_MESSAGES.EMINWON_GET_CONTEXTS }, {}, reply);
+  expect(reply).toHaveBeenLastCalledWith({ contexts: [expect.objectContaining({ reportTitle: '현재 보고서' })] });
 });

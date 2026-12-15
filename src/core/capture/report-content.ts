@@ -93,6 +93,7 @@ export function startReportContent() {
   let eminwonQueueWaiter: QueueWaiter | null = null;
   let bridgedEminwonContexts: ReportPageContext[] = [];
   let extensionEnabled = true;
+  let enabledRevision = 0;
   let lastCapturedControl: Element | null = null;
   let lastCapturedAt = 0;
   const INTENT_DEBOUNCE_MS = 250;
@@ -134,7 +135,9 @@ export function startReportContent() {
 
   // 3.10: 통합 설정의 enabled.report(없으면 옛 키)를 본다(core/config/enabled-gate).
   function applyStoredSettings(items: Record<string, unknown> | undefined) {
-    extensionEnabled = enabledFrom(items, 'report') && !frameDisabled(items);
+    const enabled = enabledFrom(items, 'report') && !frameDisabled(items);
+    if (enabled !== extensionEnabled) enabledRevision += 1;
+    extensionEnabled = enabled;
   }
 
   function loadExtensionSettings(callback?: () => void) {
@@ -393,9 +396,10 @@ export function startReportContent() {
     if (!chrome.runtime || !chrome.runtime.sendMessage) {
       return;
     }
+    const revision = enabledRevision;
     chrome.runtime.sendMessage({ type: EMINWON_CONTEXT_REQUEST_TYPE }, (response) => {
       void chrome.runtime.lastError;
-      if (extensionEnabled && response) {
+      if (extensionEnabled && revision === enabledRevision && response) {
         storeBridgedEminwonContexts((response as { contexts?: unknown }).contexts);
       }
     });

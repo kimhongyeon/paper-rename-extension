@@ -59,6 +59,30 @@ describe('보고서 다운로드 이름 결정', () => {
     expect(new TextEncoder().encode(filename).length).toBeLessThanOrEqual(235);
   });
 
+  it.each([
+    ['최신 운영체제 정보', { userAgentData: { platform: 'Windows' }, platform: 'MacIntel' }, true],
+    ['사용자 에이전트', { platform: '', userAgent: 'Mozilla/5.0 (Windows NT 10.0)' }, true],
+    ['정보 없음', { platform: '', userAgent: '' }, false],
+  ])('%s로 운영체제를 판별해 보고서 파일명 길이를 제한한다', (_label, navigatorInfo, windows) => {
+    vi.stubGlobal('chrome', { runtime: { id: 'our-extension' } });
+    vi.stubGlobal('navigator', navigatorInfo);
+    const background = createReportBackground();
+    const url = 'https://www.khs.go.kr/report.pdf';
+    background.onMessage(
+      { type: REPORT_MESSAGES.DOWNLOAD_CONTEXT, context: { pageUrl: url, downloadUrl: url, reportTitle: '발굴조사'.repeat(60) } },
+      { tab: { id: 3 }, frameId: 0 },
+      vi.fn(),
+    );
+    const decide = vi.fn();
+    background.decideReportFilename({ url, filename: 'report.pdf', tabId: 3 }, decide);
+    const result = (decide.mock.calls[0]?.[0] as { filename: string }).filename;
+    expect(result).toContain('발굴조사');
+    expect(result.length).toBeLessThanOrEqual(180);
+    const byteLength = new TextEncoder().encode(result).length;
+    if (windows) expect(byteLength).toBeGreaterThan(235);
+    else expect(byteLength).toBeLessThanOrEqual(235);
+  });
+
   it('보고서 상태 표시를 위임하지 않은 경우 툴바에 끄기 상태를 표시한다', () => {
     const action = { setBadgeText: vi.fn(), setBadgeBackgroundColor: vi.fn(), setTitle: vi.fn() };
     vi.stubGlobal('chrome', { action });
@@ -859,6 +883,25 @@ it('보고서 상태를 복원하는 동안 저장소가 사라져도 출처를 
       '4': { pageUrl: 'https://www.khs.go.kr/report/4' },
     },
   });
+});
+
+it('보고서 복원 응답 전에 확장 API가 사라져도 수집된 출처를 유지한다', () => {
+  let finish!: (value: unknown) => void;
+  const session = {
+    get: vi.fn((_key: unknown, callback: (value: unknown) => void) => (finish = callback)),
+    set: vi.fn((_items: unknown, callback: () => void) => callback()),
+  };
+  vi.stubGlobal('chrome', { runtime: {}, storage: { session } });
+  const background = createReportBackground();
+  background.onMessage(
+    { type: REPORT_MESSAGES.PAGE_READY, source: 'heritage', pageUrl: 'https://www.khs.go.kr/report/3' },
+    { tab: { id: 3 }, frameId: 0 },
+    vi.fn(),
+  );
+  vi.stubGlobal('chrome', undefined);
+  expect(() => finish({})).not.toThrow();
+  expect(background._state.tabSources['3']?.pageUrl).toBe('https://www.khs.go.kr/report/3');
+  expect(session.set).not.toHaveBeenCalled();
 });
 
 it('주소가 없는 프레임 알림은 기존 탭 주소를 지우지 않고 프레임에 빈 주소를 기록한다', () => {

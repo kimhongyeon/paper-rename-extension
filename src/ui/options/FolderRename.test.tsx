@@ -484,6 +484,24 @@ describe('폴더 정리: 이름 바꾸기(6.5)', () => {
     expect(calls).toHaveLength(1);
   });
 
+  it('제공자 접근 안내를 닫은 뒤 다시 열어 권한을 요청할 수 있다', async () => {
+    const { api, calls } = setup({
+      files: ['permission-dismiss.pdf'],
+      external: 'openai',
+      missingOrigin: 'https://api.openai.com',
+      decide: (_path, _consent) => ({ status: 'needs-external-model', reason: 'no-permission' }),
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'PDF 찾고 분석하기' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent(dialog, new Event('cancel', { cancelable: true }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(api.requestPermission).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: '외부 AI 접근 허용' }));
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '접근 허용하고 계속' }));
+    await waitFor(() => expect(api.requestPermission).toHaveBeenCalledWith('https://api.openai.com'));
+    await waitFor(() => expect(calls).toHaveLength(2));
+  });
+
   it('잠금 해제 요청이 실패해도 암호를 지우고 다시 시도할 수 있다', async () => {
     const { api, calls } = setup({ files: ['a.pdf'], decide: () => ({ status: 'locked' }) });
     vi.mocked(api.unlock).mockRejectedValueOnce(new Error('worker unavailable'));
@@ -1217,6 +1235,25 @@ describe('폴더 정리 방식 선택', () => {
         },
       };
     });
+  it('새 분류에서 외부 모델 전송 안내를 보이고 기존 폴더 목록은 보내지 않는다', async () => {
+    const runTask = run();
+    const { fake } = setup({
+      files: ['external.pdf', '기존/keep.pdf'],
+      decide: () => resolved('백제 토기'),
+      external: 'openai',
+      runTask,
+    });
+    await choose('fresh');
+    await analyze();
+    expect(document.querySelector('[data-notice="topic"]')?.textContent).toContain(
+      '외부 AI를 사용하면 제목·부제·학술지·연도를 OpenAI에 보냅니다. 기존 폴더 목록은 보내지 않습니다.',
+    );
+    await classify();
+    expect(runTask).toHaveBeenCalledOnce();
+    expect(runTask.mock.calls[0]?.[1]).toMatchObject({ allowNew: true, folders: [] });
+    expect(fake.list()).toEqual(['external.pdf', '기존']);
+    expect(fake.list('기존')).toEqual(['keep.pdf']);
+  });
   it('기존 주제를 활용하고 새 폴더와 이동은 일괄 실행할 때만 적용한다', async () => {
     const runTask = run();
     const { fake, begun } = setup({

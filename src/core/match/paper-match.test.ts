@@ -90,3 +90,16 @@ describe('리서치게이트 논문 번호', () => {
     expect(conflictingPaperIds(same, page)).toBe(false);
   });
 });
+
+it('dCollection의 빈 주소와 잘못된 상대 주소를 안전하게 판정한다', () => {
+  expect(extractDcollectionId(null)).toBe('');
+  expect(extractDcollectionId('/search/detail/abc123')).toBe('abc123');
+  expect(extractDcollectionId('/unrelated/path')).toBe('');
+});
+
+it('교보 스콜라 경로의 논문 번호를 읽고 다른 경로의 번호와 구분한다', () => {
+  expect(id('https://scholar.kyobobook.co.kr/article/detail/12345')).toBe('scholar:12345');
+  expect(id('https://www.earticle.net/Article/A335000')).toBe('earticle:A335000');
+  expect(id('https://scholar.kyobobook.co.kr/search/12345')).toBe('');
+  expect(conflictingPaperIds('scholar:12345', 'scholar:54321')).toBe(true);
+});

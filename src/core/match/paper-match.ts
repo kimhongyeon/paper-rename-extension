@@ -136,13 +136,13 @@ export function extractPaperId(
         return `${key}:${val}`;
       }
     }
-    const earticleMatch = parsed.pathname.match(/\/Article\/([A-Za-z0-9]+)/i);
-    if (earticleMatch) {
-      return `earticle:${earticleMatch[1]}`;
-    }
     const scholarMatch = parsed.pathname.match(/\/article\/detail\/([A-Za-z0-9]+)/i);
     if (scholarMatch) {
       return `scholar:${scholarMatch[1]}`;
+    }
+    const earticleMatch = parsed.pathname.match(/\/Article\/([A-Za-z0-9]+)/i);
+    if (earticleMatch) {
+      return `earticle:${earticleMatch[1]}`;
     }
     // 4.9·4.14: 경로에 논문 번호가 있는 사이트(리서치게이트)는 어댑터의 download.idPath로 읽는다. 그 사이트 도메인 주소에서만 본다.
     // eArticle·교보 스콜라의 위 규칙은 어느 호스트에서나 보던 것이라(학교 프록시 경로 포함) 그대로 둔다.

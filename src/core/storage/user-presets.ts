@@ -43,6 +43,14 @@ async function readIndex(): Promise<string[]> {
     : [];
 }
 
+// 같은 화면이나 워커에서 동시에 목록을 갱신할 때 앞선 변경을 덮어쓰지 않는다.
+let mutations: Promise<unknown> = Promise.resolve();
+function queueMutation<T>(operation: () => Promise<T>): Promise<T> {
+  const result = mutations.then(operation);
+  mutations = result.catch(() => undefined);
+  return result;
+}
+
 /** 저장된 사용자 프리셋(목록 순서). 검사에 걸리는 항목은 건너뛴다. */
 export async function listUserPresets(): Promise<Template[]> {
   const ids = await readIndex();
@@ -59,6 +67,10 @@ export async function saveUserPreset(input: unknown): Promise<SaveResult> {
       : input,
   );
   if (!parsed) return { ok: false, reason: 'invalid' };
+  return queueMutation(() => saveParsedPreset(parsed));
+}
+
+async function saveParsedPreset(parsed: Template): Promise<SaveResult> {
   try {
     const ids = await readIndex();
     const existing = parsed.id.startsWith('user:') && ids.includes(parsed.id);
@@ -84,6 +96,10 @@ export async function saveUserPreset(input: unknown): Promise<SaveResult> {
 
 /** 목록 삭제가 성공한 뒤 항목 정리만 실패할 수 있으므로 두 결과를 구분한다. */
 export async function deleteUserPreset(id: string): Promise<{ cleaned: boolean }> {
+  return queueMutation(() => deletePreset(id));
+}
+
+async function deletePreset(id: string): Promise<{ cleaned: boolean }> {
   const ids = await readIndex();
   await storage.setItem(
     PRESET_INDEX_KEY,

@@ -67,6 +67,51 @@ describe('store', () => {
     expect(Object.keys(await syncItems())).toEqual(['presetIndex']);
   });
 
+  it('동시에 두 양식을 저장해도 둘 다 목록에 남는다', async () => {
+    const gate = Promise.withResolvers<void>();
+    const original = fakeBrowser.storage.sync.get.bind(fakeBrowser.storage.sync);
+    const get = vi.spyOn(fakeBrowser.storage.sync, 'get');
+    get.mockImplementationOnce(async (...args) => {
+      await gate.promise;
+      return original(...args);
+    });
+    try {
+      const first = saveUserPreset(sample('첫 양식'));
+      const second = saveUserPreset(sample('둘째 양식'));
+      await vi.waitFor(() => expect(get).toHaveBeenCalledTimes(1));
+      gate.resolve();
+      expect((await Promise.all([first, second])).every((result) => result.ok)).toBe(true);
+    } finally {
+      get.mockRestore();
+    }
+    expect((await listUserPresets()).map((preset) => preset.name)).toEqual(['첫 양식', '둘째 양식']);
+  });
+
+  it('동시에 삭제해도 다른 양식을 되살리거나 지우지 않는다', async () => {
+    const saved = await Promise.all(['첫 양식', '둘째 양식', '남길 양식'].map((name) => saveUserPreset(sample(name))));
+    if (!saved.every((result) => result.ok)) throw new Error('save failed');
+    const [first, second] = saved;
+    if (!first?.ok || !second?.ok) throw new Error('save failed');
+    await Promise.all([deleteUserPreset(first.preset.id), deleteUserPreset(second.preset.id)]);
+    expect((await listUserPresets()).map((preset) => preset.name)).toEqual(['남길 양식']);
+    const items = await syncItems();
+    expect(items[presetKey(first.preset.id).slice('sync:'.length)]).toBeUndefined();
+    expect(items[presetKey(second.preset.id).slice('sync:'.length)]).toBeUndefined();
+  });
+
+  it('삭제가 실패해도 대기 중인 저장은 진행한다', async () => {
+    const get = vi.spyOn(fakeBrowser.storage.sync, 'get').mockRejectedValueOnce(new Error('storage unavailable'));
+    try {
+      const failed = deleteUserPreset('user:missing');
+      const next = saveUserPreset(sample('보존할 양식'));
+      await expect(failed).rejects.toThrow('storage unavailable');
+      expect((await next).ok).toBe(true);
+    } finally {
+      get.mockRestore();
+    }
+    expect((await listUserPresets()).map((preset) => preset.name)).toEqual(['보존할 양식']);
+  });
+
   it(`최대 ${USER_PRESETS_MAX}개`, async () => {
     for (let index = 0; index < USER_PRESETS_MAX; index++) {
       expect((await saveUserPreset(sample(`p${index}`))).ok).toBe(true);

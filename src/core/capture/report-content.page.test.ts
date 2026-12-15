@@ -121,3 +121,31 @@ it('e-minwon 보고서 iframe을 담은 바깥 페이지는 팝업 제목 요청
     expect.objectContaining({ type: REPORT_MESSAGES.REPORT_METADATA_EXTRACTED }),
   );
 });
+
+it('확장 런타임 연결이 사라져도 보고서 다운로드 클릭은 사이트에 전달한다', () => {
+  vi.useFakeTimers();
+  (window as unknown as { happyDOM: { setURL(url: string): void } }).happyDOM.setURL(
+    'https://www.cihc.or.kr/report/view/1',
+  );
+  document.head.replaceChildren();
+  const heading = document.createElement('h1');
+  heading.textContent = '왕궁리 발굴조사 보고서';
+  const link = document.createElement('a');
+  link.dataset.url = 'https://www.cihc.or.kr/files/report.pdf';
+  link.textContent = '보고서 다운로드';
+  document.body.replaceChildren(heading, link);
+  const sendMessage = vi.fn((_message: unknown, callback?: () => void) => callback?.());
+  const runtime = { id: 'test', sendMessage: sendMessage as typeof sendMessage | undefined, onMessage: { addListener() {} } };
+  vi.stubGlobal('chrome', { runtime });
+  startReportContent();
+  vi.advanceTimersByTime(1000);
+  sendMessage.mockClear();
+  runtime.sendMessage = undefined;
+  const siteClick = vi.fn();
+  link.addEventListener('click', siteClick);
+  const event = new MouseEvent('click', { bubbles: true, cancelable: true });
+  expect(() => link.dispatchEvent(event)).not.toThrow();
+  expect(event.defaultPrevented).toBe(false);
+  expect(siteClick).toHaveBeenCalledOnce();
+  expect(sendMessage).not.toHaveBeenCalled();
+});

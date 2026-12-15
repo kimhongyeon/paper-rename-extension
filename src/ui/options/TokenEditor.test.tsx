@@ -149,4 +149,28 @@ describe('인용 양식 항목 편집', () => {
       { kind: 'field', field: 'title' },
     ]);
   });
+
+  it('팔레트에서 끈 새 항목을 지정한 칩 앞에 삽입한다', () => {
+    const changed = setup([{ kind: 'field', field: 'title' }]);
+    const palette = screen.getByRole('button', { name: '연도 넣기' });
+    const title = screen.getByRole('button', { name: '제목 (1번째)' }).parentElement!;
+    const dataTransfer = { effectAllowed: '', setData: vi.fn() };
+    fireEvent.dragStart(palette, { dataTransfer });
+    fireEvent.dragOver(title, { dataTransfer, clientX: 10 });
+    fireEvent.drop(title, { dataTransfer });
+    expect(changed).toHaveBeenLastCalledWith([
+      { kind: 'field', field: 'year' },
+      { kind: 'field', field: 'title' },
+    ]);
+  });
+
+  it('묶음 안의 칩을 선택한 상태에서 새 묶음을 넣으면 바깥에 추가한다', async () => {
+    const changed = setup([{ kind: 'group', prefix: '(', suffix: ')', tokens: [{ kind: 'field', field: 'year' }] }]);
+    await userEvent.click(screen.getByRole('button', { name: /연도.*묶음.*1번째/ }));
+    await userEvent.click(screen.getByRole('button', { name: '( 묶음 ) 넣기' }));
+    expect(changed).toHaveBeenLastCalledWith([
+      { kind: 'group', prefix: '(', suffix: ')', tokens: [{ kind: 'field', field: 'year' }] },
+      { kind: 'group', prefix: '(', suffix: ')', tokens: [] },
+    ]);
+  });
 });

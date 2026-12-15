@@ -248,6 +248,44 @@ describe('보고서 다운로드 이름 결정', () => {
     expect(saved.reportMetadata_8).toEqual(table);
   });
 
+  it('저장 완료 콜백이 중복 호출돼도 같은 탭의 후속 서지를 순서대로 저장한다', () => {
+    const saved: Record<string, unknown> = {};
+    const callbacks: Array<() => void> = [];
+    const session = {
+      get: vi.fn((key: string | string[], callback: (value: unknown) => void) =>
+        callback(typeof key === 'string' ? { [key]: saved[key] } : {}),
+      ),
+      set: vi.fn((items: Record<string, unknown>, callback: () => void) => {
+        Object.assign(saved, items);
+        callbacks.push(callback);
+      }),
+    };
+    vi.stubGlobal('chrome', { runtime: {}, storage: { session } });
+    const background = createReportBackground();
+    const sender = { tab: { id: 8 }, frameId: 0 };
+    const send = (title: string) =>
+      background.onMessage(
+        {
+          type: REPORT_MESSAGES.REPORT_METADATA_EXTRACTED,
+          metadata: { url: 'https://www.khs.go.kr/report/1', reportTitle: title, isTableExtract: true },
+        },
+        sender,
+        vi.fn(),
+      );
+    send('첫 보고서');
+    send('둘째 보고서');
+    expect(session.set).toHaveBeenCalledTimes(1);
+    callbacks[0]!();
+    expect(session.set).toHaveBeenCalledTimes(2);
+    send('셋째 보고서');
+    callbacks[0]!();
+    expect(session.set).toHaveBeenCalledTimes(2);
+    callbacks[1]!();
+    expect(session.set).toHaveBeenCalledTimes(3);
+    expect(saved.reportMetadata_8).toMatchObject({ reportTitle: '셋째 보고서' });
+    callbacks[2]!();
+  });
+
   it('한 탭의 저장소 조회가 지연돼도 다른 탭의 보고서 정보는 저장한다', () => {
     const saved: Record<string, unknown> = {};
     let finishFirst!: () => void;

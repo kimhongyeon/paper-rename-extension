@@ -9,6 +9,7 @@ import { createReportBackground } from '../core/background/report-background';
 import { startAllowedRegistration, type RegistrationApi } from '../core/sites/allowed-registration';
 import { migrateLegacySettings } from '../core/config/migrate-legacy';
 import { ACCESS_PORT, createAutoAccess, createDownloadOffer, type AccessTask } from '../core/background/auto-access';
+import { createRuleSuggestion } from '../core/background/rule-suggestion';
 import { estimateBib, learnSite } from '../core/background/page-tasks';
 import {
   createModelResume,
@@ -107,6 +108,7 @@ export default defineBackground(() => {
     );
   }
   const llm = createLlmBackground({
+    suggestRule: (url, id) => suggestRule(url, id),
     offerDownload: (url, tabId, key) => void defer({ kind: 'page', url, tabId, key }).catch(() => undefined),
     requestAccess: (url, id) => requestAccess('page', url, id),
     client,
@@ -213,10 +215,23 @@ export default defineBackground(() => {
     return (
       (await browser.tabs.get(job.tabId)).url === job.url &&
       !(await sites.skip({ url: job.url })) &&
-      (job.kind !== 'page' || (isAutoExtractPage(job.url) && (await runtimeConfig()).settings.enabled.paper))
+      ((job.kind !== 'page' && job.kind !== 'rule') ||
+        (isAutoExtractPage(job.url) && (await runtimeConfig()).settings.enabled.paper))
     );
   }
+  const suggestRule = createRuleSuggestion({
+    session,
+    valid: validPage,
+    active: currentPage,
+    open: async () => browser.action.openPopup(),
+    defer,
+    async run(payload) {
+      if (!(await llm.takeAutoSlot())) return { ok: false, reason: 'error' };
+      return runLlmTask(client, LLM_TASKS, payload, undefined, 'auto', llm.takeAutoSlot);
+    },
+  });
   async function resumePage(job: PageJob) {
+    if (job.kind === 'rule') return suggestRule(job.url, job.tabId, true);
     if (!(await validPage(job))) return;
     const tab = { id: job.tabId, url: job.url };
     const auto = job.kind === 'page';
@@ -259,7 +274,7 @@ export default defineBackground(() => {
     if (state === 'unavailable') return;
     // 사용자가 내려받기를 시작하기 전에는 워커를 주기적으로 깨우지 않는다.
     await resume.add(job, state !== 'downloadable' || job.kind === 'estimate' || job.kind === 'learn');
-    if (state === 'downloadable' && (job.kind === 'page' || job.kind === 'pdf'))
+    if (state === 'downloadable' && (job.kind === 'page' || job.kind === 'rule' || job.kind === 'pdf'))
       await offerDownload(async () => job.kind === 'pdf' || currentPage(job.url, job.tabId), scan);
   }
   browser.alarms.onAlarm.addListener((alarm) => {

@@ -109,3 +109,15 @@ it('모델 준비 여부를 기다리는 사이 취소하면 실행하지 않는
   await queue.add(page);
   expect(run).not.toHaveBeenCalled();
 });
+
+it('다운로드 대기 중 같은 페이지에서 직접 규칙 생성을 요청하면 자동 제안과 중복 실행하지 않는다', async () => {
+  const { worker, run, ready } = setup();
+  const w = worker();
+  const manual = { ...page, kind: 'learn' as const };
+  await w.add({ ...page, kind: 'rule' });
+  await w.add(manual);
+  await w.add({ ...page, kind: 'rule' });
+  ready.add(false);
+  await worker().check();
+  expect(run.mock.calls).toEqual([[manual]]);
+});

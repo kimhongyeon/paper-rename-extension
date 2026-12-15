@@ -92,6 +92,7 @@ export const LLM_MESSAGES = {
    * 콘텐츠 → 백그라운드(5.4 자동 실행): 결정론적으로 제목이나 저자를 얻지 못한 상세 페이지의 글을 넘긴다.
    * `{ pageUrl, doi?, title?, text }`. 콘텐츠 스크립트는 LLM을 부르지 않는다: 조건은 모두 백그라운드가 다시 본다. 응답 없음
    */
+  AUTO_RULE: 'llm-auto-rule',
   AUTO_EXTRACT: 'llm-auto-extract',
   // 5.8 키 보관소(PLAN.md 11.7). 확장 화면 → 백그라운드만. 응답은 이유 코드·상태(last4·출처)뿐이고 키를 돌려주지 않는다.
   /** → `{ ok, status: { exists, unlocked, items: { [제공자]: { last4, origin } } }, autoLockMinutes }` */

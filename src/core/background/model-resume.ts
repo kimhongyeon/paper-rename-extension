@@ -12,14 +12,16 @@ export type PdfJob = {
   lastModified: number;
   scan: boolean;
 };
-export type PageJob = { kind: 'page' | 'estimate' | 'learn'; tabId: number; url: string; key: string };
+export type PageJob = { kind: 'page' | 'estimate' | 'learn' | 'rule'; tabId: number; url: string; key: string };
 export type ManualRequest = { kind: 'estimate' | 'learn'; tabId: number; url: string; target?: unknown };
 export type ResumeJob = PdfJob | PageJob;
 type Entry = { job: ResumeJob; at: number };
 const KEY = 'builtinResumeJobs';
 const TTL = 24 * 3600_000;
 function identity(job: ResumeJob) {
-  return job.kind === 'pdf' ? 'pdf:' + job.id : JSON.stringify([job.kind === 'learn', job.tabId, job.url]);
+  return job.kind === 'pdf'
+    ? 'pdf:' + job.id
+    : JSON.stringify([job.kind === 'learn' || job.kind === 'rule', job.tabId, job.url]);
 }
 
 // 세션에는 원문 대신 다시 찾을 단서만 둔다. 모델 실행 중에도 새 작업을 받을 수 있게 목록 변경만 직렬화한다.
@@ -92,7 +94,7 @@ export function createModelResume(deps: {
       await update((list) => {
         const index = list.findIndex((e) => identity(job) === identity(e.job));
         if (index >= 0) {
-          if (job.kind !== 'estimate') return;
+          if (job.kind !== 'estimate' && job.kind !== 'learn') return;
           list.splice(index, 1);
         }
         list.push({ job, at: Date.now() });

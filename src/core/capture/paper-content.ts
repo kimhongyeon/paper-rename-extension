@@ -16,7 +16,13 @@ import {
 import type { ControlLike } from './paper-capture';
 import { LLM_MESSAGES, LLM_PAGE_TEXT_MAX_CHARS, PAPER_MESSAGES } from '../messaging/messages';
 import { PAPER_SOURCES } from '../config/sources';
-import { isAcademicSite, isKnownAcademicSite, looksLikeReportSite, sameUrl } from '../sites/site-policy';
+import {
+  isAcademicSite,
+  isAllowedSiteUrl,
+  isKnownAcademicSite,
+  looksLikeReportSite,
+  sameUrl,
+} from '../sites/site-policy';
 import { paperFilenameFromUrl } from '../format/file-name-parts';
 import { frameDisabled } from '../sites/site-preferences';
 import { enabledFrom, gateKeys, touchesGate } from '../config/enabled-gate';
@@ -25,11 +31,11 @@ import { blankMetadata, type PaperMetadata as FullPaperMetadata } from '../extra
 import { parseResultText, parseScholarResultRow } from '../extract/sites/result-rows';
 import { isUsableTitle, normalizeSpaces } from '../extract/text';
 import { extractDcollectionId } from '../match/paper-match';
-import { detectSource, isAcademicListPage, pathSignatureSource } from '../sites/paper-source';
+import { detectSource, isAcademicMainPage, isAcademicListPage, pathSignatureSource } from '../sites/paper-source';
 import type { ChromeApi } from '../browser/chrome-api';
 import { isScholarlyPage as isScholarlyDocument, singleScholarlyFrame } from '../extract/scholarly';
 import { pageUserAdapter, setPageUserAdapter } from '../sites/user-adapter-store';
-import { isAnchoredSelector } from '../sites/user-adapter';
+import { isAnchoredSelector, toSiteAdapter } from '../sites/user-adapter';
 import { readAdapterValue } from '../extract/sites/adapter-fields';
 import { buildLearnedAdapter, buildOutline, type LearnPicks, type PageOutline } from './learn-outline';
 
@@ -180,8 +186,7 @@ export function startPaperContent() {
 
   // 5.5: 학습한 규칙을 허용 사이트의 논문 근거로 칠 때는 좁게 본다(2.10: 허용만으로 사이트의 아무 페이지나 논문이 되지 않는다).
   // 표지(클래스·id·속성)가 있는 제목 규칙이나 표 라벨이 쓸 만한 제목을 읽고, 저자·연도·학술지·발행기관 중 하나도 읽혀야 한다.
-  function learnedTitleFound(url: string): boolean {
-    const adapter = pageUserAdapter(url);
+  function learnedTitleFound(url: string, adapter = pageUserAdapter(url)) {
     if (!adapter) return false;
     const anchored = {
       ...adapter,
@@ -604,6 +609,11 @@ export function startPaperContent() {
         }
         if (message && (message as { type?: unknown }).type === PAPER_MESSAGES.GET_PAGE_OUTLINE) {
           // 5.5: "이 사이트 학습". 개요의 번호 → 요소는 여기 둔다(모델은 번호만 고른다).
+          const autoUrl = (message as { autoUrl?: string }).autoUrl;
+          if (autoUrl && (autoUrl !== pageUrl() || !ruleCandidate())) {
+            sendResponse({ success: false });
+            return true;
+          }
           learnOutline = buildOutline(document);
           learnOutlineId += 1;
           sendResponse({
@@ -620,6 +630,17 @@ export function startPaperContent() {
             return true;
           }
           const built = buildLearnedAdapter(document, learnOutline, picks as LearnPicks);
+          const autoUrl = (message as { autoUrl?: string }).autoUrl;
+          if (
+            autoUrl &&
+            built.ok &&
+            (autoUrl !== pageUrl() ||
+              !ruleCandidate() ||
+              !learnedTitleFound(autoUrl, toSiteAdapter(location.hostname, built.adapter)))
+          ) {
+            sendResponse({ success: false, reason: 'nothing-found' });
+            return true;
+          }
           sendResponse(
             built.ok
               ? { success: true, adapter: built.adapter, preview: built.preview }
@@ -696,6 +717,7 @@ export function startPaperContent() {
       lastTitle = document.title;
       lastMetadata = null;
       loginPageCache = null;
+      setTimeout(requestAutoExtract, 1500);
       [300, 1500].forEach((delay) => setTimeout(sendInitialContext, delay));
     };
     try {
@@ -713,7 +735,7 @@ export function startPaperContent() {
       const softTimer = setInterval(() => {
         softChecks += 1;
         if (softChecks > 120 || runtimeInvalidated) clearInterval(softTimer);
-        if (listening) checkForSoftNavigation();
+        checkForSoftNavigation();
       }, 2000);
     }
   }
@@ -766,13 +788,58 @@ export function startPaperContent() {
 
   // 5.4(PLAN.md 11.2, 11.6의 1): 결정론적으로 제목이나 저자를 얻지 못한 상세 페이지는 글을 백그라운드에 넘겨 AI 추정을 맡긴다.
   // LLM은 부르지 않는다(백그라운드가 사이트·화면 종류를 다시 보고 내장 모델로만 돌린다). 페이지마다 한 번, 맨 위 프레임에서만.
+  // 허용만으로 일반 페이지를 논문으로 취급하지 않는다. 규칙을 저장하기 전까지 다운로드 컨텍스트도 만들지 않는다.
+  function ruleCandidate() {
+    const url = pageUrl();
+    if (
+      !paperEnabled ||
+      window.top !== window ||
+      !isAllowedSiteUrl(url) ||
+      isKnownAcademicSite(url) ||
+      isBlacklistedSite(url) ||
+      pageUserAdapter(url) ||
+      isLoginPage() ||
+      isAcademicMainPage(url) ||
+      isAcademicListPage(url) ||
+      /\/(?:search|results?|list|browse)(?:[/.]|$)/i.test(location.pathname) ||
+      document.querySelector('input[type=password]') ||
+      isScholarlyDocument(document)
+    )
+      return false;
+    const body = document.body;
+    if (!body || !body.querySelector('h1,h2,h3,[class*="title" i],th,dt')) return false;
+    const metadata = getCurrentMetadata();
+    if (isUsableTitle(metadata.titleMain) && metadata.authors?.length && !isGenericPageMetadata(metadata)) return false;
+    const text = (body.innerText || body.textContent || '').slice(0, 12000);
+    const signals = [
+      /초록|요약|\babstract\b/i,
+      /간행물|학술지|발행처|권호|\bjournal\b|\bissn\b/i,
+      /저자|필자|\bauthors?\b/i,
+      /주제어|키워드|\bkeywords?\b/i,
+      /10\.\d{4,9}\//,
+      /논문|\b(?:paper|article)\b/i,
+      /제\s*\d+\s*권|\bvol\.?\s*\d+/i,
+    ];
+    return signals.filter((pattern) => pattern.test(text)).length >= 2;
+  }
   let autoExtractSentFor = '';
   function requestAutoExtract() {
-    if (!paperEnabled || !activate() || window.top !== window || !canUseRuntimeMessaging()) return;
+    if (!paperEnabled || window.top !== window || !canUseRuntimeMessaging() || autoExtractSentFor === pageUrl()) return;
+    if (ruleCandidate()) {
+      autoExtractSentFor = pageUrl();
+      startSoftNavigationWatch();
+      try {
+        chrome.runtime.sendMessage({ type: LLM_MESSAGES.AUTO_RULE }, consumeRuntimeLastError);
+      } catch (error) {
+        markRuntimeInvalidated(error);
+      }
+      return;
+    }
+    if (!activate()) return;
     const metadata = getCurrentMetadata();
     const url = pageUrl();
     const hasAuthors = Array.isArray(metadata.authors) && metadata.authors.length > 0;
-    if ((metadata.titleMain && hasAuthors) || autoExtractSentFor === url) return;
+    if (metadata.titleMain && hasAuthors) return;
     if (isAcademicListPage(url, metadata.source) || isRissSearchPage(metadata) || !isScholarlyPage()) return;
     const body = document.body as HTMLElement | null;
     const text = String((body && (body.innerText || body.textContent)) || '').slice(0, LLM_PAGE_TEXT_MAX_CHARS);
@@ -818,5 +885,5 @@ export function startPaperContent() {
     if (activate()) getCurrentMetadata();
   });
   [500, 1500, 4000].forEach((delay) => setTimeout(sendInitialContext, delay));
-  setTimeout(requestAutoExtract, 1500);
+  [1500, 4000].forEach((delay) => setTimeout(requestAutoExtract, delay));
 }

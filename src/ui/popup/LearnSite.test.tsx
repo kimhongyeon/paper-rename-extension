@@ -189,3 +189,22 @@ describe('AI로 추출 규칙 만들기(5.5)', () => {
     );
   });
 });
+
+it.each(['취소', '추출 규칙 저장'])('자동 제안은 대화상자에서 사용자가 결정한다 (%s)', async (choice) => {
+  const api = fakeApi();
+  await browser.storage.session.set({
+    ['builtinResult:learn:' + TAB.id]: {
+      url: TAB.url,
+      at: Date.now(),
+      result: { automatic: true, ok: true, adapter: ADAPTER, preview: { title: '제안된 제목' } },
+    },
+  });
+  render(<LearnSite api={api} tab={TAB} missing onChanged={vi.fn()} showStatus={vi.fn()} />);
+  expect((await screen.findByRole('dialog', { name: '이 사이트의 추출 규칙을 저장할까요?' })).textContent).toContain(
+    '제안된 제목',
+  );
+  expect(api.saveLearned).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole('button', { name: choice }));
+  expect(api.saveLearned).toHaveBeenCalledTimes(choice === '취소' ? 0 : 1);
+  expect(screen.queryByRole('dialog')).toBeNull();
+});

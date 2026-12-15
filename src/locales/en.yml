@@ -98,6 +98,7 @@ popup:
     hint: 'AI locates the title and authors. Save the rule to read future pages without AI.'
     learnedHint: 'Using saved extraction rules.'
     allowFirst: Allow this site on the Site tab first.
+    suggest: Save extraction rules for this site?
     previewTitle: Values these rules read on this page
     previewHint: Save if the values are right. The same places are read on other paper pages.
     save: Save rules

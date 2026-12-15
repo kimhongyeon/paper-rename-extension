@@ -29,6 +29,7 @@ export interface LlmBackgroundOptions {
   tasks: readonly LlmTask[];
   /** 없으면 자동 실행을 받지 않는다 */
   estimates?: EstimateStore;
+  suggestRule?: (url: string, tabId: number) => Promise<void>;
   offerDownload?: (pageUrl: string, tabId: number, key: string) => void;
   requestAccess?: (pageUrl: string, tabId: number) => Promise<boolean>;
   onAutoExtractDone?: (key: string, saved: boolean) => void;
@@ -63,6 +64,7 @@ export function createLlmBackground({
   tasks,
   estimates,
   requestAccess,
+  suggestRule,
   offerDownload,
   onAutoExtractDone,
   vault,
@@ -222,6 +224,14 @@ export function createLlmBackground({
         usage.clear().then(
           () => sendResponse({ ok: true }),
           () => sendResponse({ ok: false, reason: 'error' }),
+        );
+        return true;
+      }
+      if (type === LLM_MESSAGES.AUTO_RULE && suggestRule) {
+        const { pageUrl, tabId } = message as { pageUrl: string; tabId: number };
+        void suggestRule(pageUrl, tabId).then(
+          () => sendResponse(null),
+          () => sendResponse(null),
         );
         return true;
       }

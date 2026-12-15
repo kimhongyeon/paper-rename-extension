@@ -134,3 +134,31 @@ it('제목·저자·연도·학술지가 있어도 학습한 규칙으로 빈 �
     pageLast: '78',
   });
 });
+
+it('허용 사이트에서 표준 서지가 없으면 한 번 제안하고 제목만 찾은 규칙은 거른다', () => {
+  const messages = run(null);
+  expect(messages.filter((m) => m.type === 'llm-auto-rule')).toEqual([{ type: 'llm-auto-rule' }]);
+  const ask = (message: Loose) => {
+    let response: Loose;
+    listener?.({ ...message, autoUrl: URL_B }, {}, (v) => (response = v));
+    return response;
+  };
+  const outline = ask({ type: 'paper-rename-get-page-outline' });
+  const lines: string[] = outline.outline.split('\n');
+  const title = [lines.findIndex((line) => line.includes('고려 시대 사찰'))];
+  const author = [lines.findIndex((line) => line.includes('박지훈'))];
+  const build = { type: 'paper-rename-build-learned-adapter', outlineId: outline.outlineId };
+  expect(ask({ ...build, picks: { title } }).success).toBe(false);
+  expect(ask({ ...build, picks: { title, author } })).toMatchObject({
+    success: true,
+    preview: { title: '고려 시대 사찰 기와의 편년 연구', author: '박지훈' },
+  });
+  expect(messages.some((m) => m.type === 'paper-rename-set-user-adapter')).toBe(false);
+});
+it.each([
+  '<h1>공지사항</h1>',
+  '<input type="password"><h1>논문 초록</h1>',
+  '<meta name="citation_title" content="한빛고고학 연구"><meta name="citation_author" content="김지훈"><meta name="citation_journal_title" content="한빛사학"><h1>논문 초록</h1>',
+])('일반 화면, 로그인, 표준 서지에는 추출 규칙을 제안하지 않는다 %#', (html) => {
+  expect(run(null, html).some((m) => m.type === 'llm-auto-rule')).toBe(false);
+});

@@ -15,7 +15,7 @@ export type EstimateResult =
 
 /** "이 사이트 학습" 결과: 만든 규칙과 이 페이지에서 읽은 값, 또는 이유 */
 export type LearnResult =
-  | { ok: true; adapter: LearnedAdapter; preview: Partial<Record<LearnableField, string>> }
+  | { ok: true; automatic?: boolean; adapter: LearnedAdapter; preview: Partial<Record<LearnableField, string>> }
   | { ok: false; reason: LlmRunReason | 'no-outline' | 'nothing-found' | 'stale' | 'invalid' };
 
 /** 페이지 글(맨 위 프레임) → llm-run(서지 추출) → 저장할 칸. 모델은 백그라운드가 부른다(사용자 실행) */
@@ -54,15 +54,16 @@ export async function estimateBib(tab: Tab, prefer?: 'external' | 'builtin', run
 }
 
 /** 페이지 개요(맨 위 프레임) → llm-run(learn-adapter, 번호 고르기) → 콘텐츠 스크립트가 규칙을 만들어 이 페이지에 적용 */
-export async function learnSite(tab: Tab, run: Run = send): Promise<LearnResult> {
+export async function learnSite(tab: Tab, run: Run = send, automatic = false): Promise<LearnResult> {
   if (!Number.isInteger(tab.id)) return { ok: false, reason: 'no-outline' };
   const tabId = tab.id as number;
+  const scope = automatic ? { autoUrl: tab.url } : {};
   type Outline = { success?: boolean; outlineId?: number; outline?: string };
   let outline: Outline | null;
   try {
     outline = (await browser.tabs.sendMessage(
       tabId,
-      { type: PAPER_MESSAGES.GET_PAGE_OUTLINE },
+      { type: PAPER_MESSAGES.GET_PAGE_OUTLINE, ...scope },
       { frameId: 0 },
     )) as Outline | null;
   } catch {
@@ -83,7 +84,7 @@ export async function learnSite(tab: Tab, run: Run = send): Promise<LearnResult>
   try {
     const built = (await browser.tabs.sendMessage(
       tabId,
-      { type: PAPER_MESSAGES.BUILD_LEARNED_ADAPTER, outlineId: outline.outlineId, picks },
+      { type: PAPER_MESSAGES.BUILD_LEARNED_ADAPTER, outlineId: outline.outlineId, picks, ...scope },
       { frameId: 0 },
     )) as
       | { success: true; adapter: LearnedAdapter; preview: Partial<Record<LearnableField, string>> }

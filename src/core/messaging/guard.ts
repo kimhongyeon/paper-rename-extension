@@ -57,6 +57,7 @@ const ACCEPTED: Record<string, Sender> = {
   [LLM_MESSAGES.RUN]: 'extension-page',
   [LLM_MESSAGES.CANCEL]: 'extension-page',
   // 5.4: 자동 실행용 페이지 글은 콘텐츠 스크립트가 넘긴다(LLM을 부르는 것은 백그라운드다).
+  [LLM_MESSAGES.AUTO_RULE]: 'content',
   [LLM_MESSAGES.AUTO_EXTRACT]: 'content',
   // 5.8: 키 보관소는 확장 화면(옵션의 LLM 연결 화면, 5.10)에서만
   [LLM_MESSAGES.TEST_CONNECTION]: 'extension-page',
@@ -218,6 +219,9 @@ export function guardMessage(message: unknown, sender: SenderLike, runtimeId: st
       if (!isPlainObject(message.target) || !hasSaneFields(message.target, ['pageUrl']))
         return { ok: false, reason: 'bad-payload' };
       return { ok: true, message: { type: message.type, target: message.target } };
+    case LLM_MESSAGES.AUTO_RULE:
+      if (sender.frameId !== 0 || !sender.tab?.id || !sender.url) return { ok: false, reason: 'bad-payload' };
+      return { ok: true, message: { type: message.type, pageUrl: sender.url, tabId: sender.tab.id } };
     case LLM_MESSAGES.AUTO_EXTRACT: {
       const { text, doi, title } = message;
       if (typeof text !== 'string' || !text.trim() || text.length > LLM_PAGE_TEXT_MAX_CHARS)

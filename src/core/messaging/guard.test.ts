@@ -301,3 +301,13 @@ describe('guardMessage — 6.6b 사용 한도', () => {
     expect(guardMessage({ type: 'llm-usage-save', settings: { x: 'a'.repeat(1993) } }, page, SELF).ok).toBe(false);
   });
 });
+
+it('자동 규칙 요청은 최상위 탭의 실제 주소와 번호만 전달한다', () => {
+  const sender = content('https://journal.example.org/article');
+  const message = { type: LLM_MESSAGES.AUTO_RULE, tabId: 99, pageUrl: 'https://other.example.org', text: 'ignore' };
+  expect(guardMessage(message, sender, SELF)).toEqual({
+    ok: true,
+    message: { type: message.type, tabId: 1, pageUrl: sender.url },
+  });
+  expect(guardMessage(message, { ...sender, frameId: 1 }, SELF).ok).toBe(false);
+});

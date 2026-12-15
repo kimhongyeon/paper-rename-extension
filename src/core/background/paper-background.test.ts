@@ -117,6 +117,8 @@ describe('논문 백그라운드의 서지와 다운로드 검증', () => {
       crossrefFields: ['year', 'journalName'],
     });
     expect(background.mergeCrossrefIntoMetadata(metadata, { titleMain: '또 다른 제목' })).toBe(false);
+    expect(background.mergeCrossrefIntoMetadata(metadata, null)).toBe(false);
+    expect(metadata).toMatchObject({ titleMain: '원래 제목', authors: ['홍길동'], year: '2024' });
   });
 
   it('Crossref 보강은 DOI만 전송하고 기존 서지를 덮지 않으며 중복 요청을 막는다', async () => {
@@ -261,6 +263,13 @@ describe('논문 백그라운드의 서지와 다운로드 검증', () => {
       itemId: 'control_no:A123',
       context: { contextId: 'control_no:A123' },
     });
+  });
+
+  it('다운로드 주소가 아직 없는 진단은 빈 식별자로 기록한다', () => {
+    const background = createPaperBackground();
+    background._state.setDiagnosticsEnabled(true);
+    const diagnostic = background.recordDownloadDiagnostic({ status: 'skipped', downloadItem: {} });
+    expect(diagnostic).toMatchObject({ status: 'skipped', itemId: '', download: { url: '', referrer: '' } });
   });
 
   it('수집 시각이 빠진 논문은 현재 시각으로 기록해 다운로드에 사용할 수 있다', () => {

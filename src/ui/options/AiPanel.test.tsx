@@ -132,6 +132,54 @@ describe('AI 탭(5.10)', () => {
     expect(api.requestPermission).not.toHaveBeenCalled();
     expect(api.setKey).not.toHaveBeenCalled();
   });
+
+  it('저장된 키가 없고 키 칸이 비어 있으면 권한 요청이나 저장을 하지 않는다', async () => {
+    const { api } = fakeApi({ exists: true, unlocked: true });
+    render(<AiPanel api={api} />);
+    await chooseOpenai();
+    await userEvent.click(screen.getByRole('button', { name: '저장하고 연결' }));
+    expect(await screen.findByText(t('options.ai.reasonNoKey'))).toBeTruthy();
+    expect(api.requestPermission).not.toHaveBeenCalled();
+    expect(api.setKey).not.toHaveBeenCalled();
+    expect(api.saveConfig).not.toHaveBeenCalled();
+  });
+
+  it('연결 설정 저장에 실패하면 성공으로 알리지 않고 키 입력을 유지한다', async () => {
+    const { api } = fakeApi(
+      { exists: true, unlocked: true },
+      { saveConfig: vi.fn(async () => ({ ok: false as const, reason: 'error' })) },
+    );
+    render(<AiPanel api={api} />);
+    await chooseOpenai();
+    const key = screen.getByLabelText(/^API 키/) as HTMLInputElement;
+    await userEvent.type(key, KEY);
+    await userEvent.click(screen.getByRole('button', { name: '저장하고 연결' }));
+    expect(await screen.findByText(t('llm.reason.error'))).toBeTruthy();
+    expect(key.value).toBe(KEY);
+    expect(screen.queryByText(t('options.ai.connected'))).toBeNull();
+  });
+
+  it('잠금 암호 변경에 실패하면 변경 화면을 유지한다', async () => {
+    const { api } = fakeApi(
+      { exists: true, unlocked: true },
+      { changePassword: vi.fn(async () => ({ ok: false as const, reason: 'wrong-password' })) },
+    );
+    render(<AiPanel api={api} />);
+    await userEvent.click(await screen.findByRole('button', { name: '잠금 암호 바꾸기' }));
+    await userEvent.type(screen.getByLabelText('지금 암호'), 'Wrong-Password-123');
+    await userEvent.type(screen.getByLabelText('새 암호'), 'New-Password-123');
+    await userEvent.click(screen.getByRole('button', { name: '저장' }));
+    expect(await screen.findByText(t('options.ai.reasonWrongPassword'))).toBeTruthy();
+    expect(screen.getByLabelText('지금 암호')).toBeTruthy();
+    expect(screen.getByLabelText('새 암호')).toBeTruthy();
+  });
+
+  it('외부 자동 보완을 직접 켜면 그 설정만 저장한다', async () => {
+    const { api } = fakeApi();
+    render(<AiPanel api={api} />);
+    await userEvent.click(await screen.findByRole('checkbox', { name: /외부 AI로 제목·저자 자동 보완/ }));
+    expect(api.saveConfig).toHaveBeenCalledWith({ autoEnrichExternal: true });
+  });
   it('잠금 암호를 바꾸고 입력값을 지운 뒤 보관소를 잠근다', async () => {
     const { api } = fakeApi({ exists: true, unlocked: true });
     render(<AiPanel api={api} />);

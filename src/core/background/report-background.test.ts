@@ -8,6 +8,50 @@ afterEach(() => {
 });
 
 describe('보고서 다운로드 이름 결정', () => {
+  it.each(['missing', 'throws'])('운영체제 정보가 %s여도 보고서 파일명의 바이트 길이를 제한한다', (condition) => {
+    vi.stubGlobal('chrome', { runtime: { id: 'our-extension' } });
+    vi.stubGlobal(
+      'navigator',
+      condition === 'missing'
+        ? undefined
+        : {
+            get userAgentData() {
+              throw new Error('platform unavailable');
+            },
+          },
+    );
+    const background = createReportBackground();
+    const url = 'https://www.khs.go.kr/report.pdf';
+    background.onMessage(
+      {
+        type: REPORT_MESSAGES.DOWNLOAD_CONTEXT,
+        context: { pageUrl: url, downloadUrl: url, reportTitle: '발굴조사'.repeat(45) },
+      },
+      { tab: { id: 3 }, frameId: 0 },
+      vi.fn(),
+    );
+    const decide = vi.fn();
+    background.decideReportFilename({ url, filename: 'report.pdf', tabId: 3 }, decide);
+    expect(decide).toHaveBeenCalledOnce();
+    const filename = (decide.mock.calls[0]?.[0] as { filename: string }).filename;
+    expect(filename).toContain('발굴조사');
+    expect(new TextEncoder().encode(filename).length).toBeLessThanOrEqual(235);
+  });
+
+  it('보고서 상태 표시를 위임하지 않은 경우 툴바에 끄기 상태를 표시한다', () => {
+    const action = { setBadgeText: vi.fn(), setBadgeBackgroundColor: vi.fn(), setTitle: vi.fn() };
+    vi.stubGlobal('chrome', { action });
+    const background = createReportBackground();
+    background.updateActionState({ enabled: false });
+    expect(action.setBadgeText).toHaveBeenLastCalledWith({ text: 'OFF' });
+    expect(action.setBadgeBackgroundColor).toHaveBeenCalledWith({ color: '#9b5b1c' });
+    expect(action.setTitle).toHaveBeenCalledWith({ title: expect.any(String) });
+    background.updateActionState({ enabled: true });
+    expect(action.setBadgeText).toHaveBeenLastCalledWith({ text: '' });
+    vi.stubGlobal('chrome', { action: {} });
+    expect(() => background.updateActionState({ enabled: false })).not.toThrow();
+  });
+
   it('같은 첨부의 최신 정보를 사용하고 다른 확장과 학술 논문은 건드리지 않는다', () => {
     vi.stubGlobal('chrome', { runtime: { id: 'our-extension' } });
     const background = createReportBackground();

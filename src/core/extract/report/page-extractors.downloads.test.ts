@@ -337,3 +337,21 @@ it('extractTableFactsFromDocument normalizes label spacing and rejects oversized
   assert.equal(facts.province, '경북');
   assert.equal(facts.reportTitle, undefined);
 });
+
+it('첨부 정보가 없거나 목록이 잘못되면 순번을 만들지 않는다', () => {
+  assert.equal(extractors.parseDownloadControl(null), null);
+  assert.equal(extractors.isDownloadControl(null), false);
+  assert.equal(extractors.downloadIdentity(null), '');
+  assert.equal(extractors.inferSequenceNumberForDownload(null, []), '');
+  const file = { sourceKind: 'nrich', fileIdx: '10' };
+  assert.equal(extractors.inferSequenceNumberForDownload(file, null as never), '');
+  assert.equal(extractors.inferSequenceNumberForDownload({ sourceKind: '' }, [file]), '');
+});
+
+it('여러 첨부에 지정 순번이 있으면 이를 쓰고 대상이 목록에 없으면 순번을 만들지 않는다', () => {
+  const first = { sourceKind: 'nrich', fileIdx: '10', sequenceNumber: ' 5 ' };
+  const second = { sourceKind: 'nrich', fileIdx: '11' };
+  assert.equal(extractors.inferSequenceNumberForDownload(first, [first, second]), '5');
+  assert.equal(extractors.inferSequenceNumberForDownload({ sourceKind: 'nrich', fileIdx: '12' }, [first, second]), '');
+  assert.equal(extractors.inferSequenceNumberForDownload(first, [first]), '');
+});

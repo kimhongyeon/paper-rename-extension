@@ -151,10 +151,6 @@ export function startPaperContent() {
         (document.body.innerText || '').trim().length < 400);
     return loginPageCache;
   }
-  if (!filenameModule) {
-    return;
-  }
-
   function pageUrl() {
     if (/^about:(?:blank|srcdoc)/i.test(location.href)) {
       try {

@@ -98,10 +98,6 @@ export function startReportContent() {
   let lastCapturedAt = 0;
   const INTENT_DEBOUNCE_MS = 250;
 
-  if (!extractors || !filename) {
-    return;
-  }
-
   // e-minwon 순차 다운로드의 DOM 조작(core/sites/modules/eminwon-queue)
   const { getClosestText, isFileCheckbox, getEminwonFileCheckboxes, getEminwonRegularDownloadButton } =
     createEminwonQueueDom({
@@ -178,13 +174,12 @@ export function startReportContent() {
     return Boolean(adapter && adapter.spec.modules && adapter.spec.modules.includes('eminwon-queue'));
   }
 
-  function hasRaonUploadControls(doc?: Document | null): boolean {
-    const root = doc || document;
+  function hasRaonUploadControls(doc: Document): boolean {
     return Boolean(
-      root.getElementById('button_download') ||
-      root.getElementById('button_download_all') ||
-      root.querySelector("input[id^='chk_file_']") ||
-      root.querySelector("iframe[id^='raonkuploader_frame_']"),
+      doc.getElementById('button_download') ||
+      doc.getElementById('button_download_all') ||
+      doc.querySelector("input[id^='chk_file_']") ||
+      doc.querySelector("iframe[id^='raonkuploader_frame_']"),
     );
   }
 

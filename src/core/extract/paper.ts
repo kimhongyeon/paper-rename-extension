@@ -6,7 +6,6 @@
 // - heuristic: 제목(사이트별 선택자 → og:title → <title>), 저자 요소, 본문 연도, doi.org 링크. 가장 낮은 축이라 빈 칸만 채운다.
 // 콘텐츠 스크립트에서 돈다: 템플릿 엔진·zod를 가져오지 않는다.
 import { textOf, type ParentNodeLike } from './text';
-import { splitAuthors } from '../locale/ko/text';
 import { detectPageLanguage } from './page-language';
 import { runExtractors, type ExtractResult } from './pipeline';
 import { textRulesOf } from './text-rules';
@@ -26,10 +25,9 @@ export const HEURISTIC_CONFIDENCE = 0.6;
 // legacy mergePreferExtra와 같다(값이 있는 칸은 덮어쓰고, 저자는 목록이 비지 않을 때만).
 function mergePreferExtra(base: PaperFields, extra: PaperFields): PaperFields {
   const next: PaperFields = { ...base };
-  for (const [key, value] of Object.entries(extra || {})) {
+  for (const [key, value] of Object.entries(extra)) {
     if (key === 'authors') {
-      const authors = Array.isArray(value) ? value : splitAuthors(value);
-      if (authors.length) next.authors = authors;
+      if (extra.authors?.length) next.authors = extra.authors;
       continue;
     }
     if (value) next[key] = value;

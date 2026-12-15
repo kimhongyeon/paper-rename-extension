@@ -69,6 +69,15 @@ describe('휴리스틱 추출기', () => {
     expect(fromSourced(result!)).toMatchObject({ title: '상세 화면 제목' });
   });
 
+  it('본문이 없는 XML 문서도 문서 요소의 KCI 인용문을 읽는다', () => {
+    const document = new DOMParser().parseFromString(
+      '<article>title={XML 논문 제목} year={2024}</article>',
+      'application/xml',
+    );
+    const result = siteDomExtractor('KCI').extract({ document, url: new URL('https://www.kci.go.kr/article') });
+    expect(fromSourced(result!)).toMatchObject({ title: 'XML 논문 제목', issued: { year: 2024 } });
+  });
+
   it('heuristic: 제목·저자·본문 연도·doi.org 링크', () => {
     const item = fromSourced(
       heuristicExtractor('unknown').extract(

@@ -371,6 +371,22 @@ describe('파일 시스템 오류 복구', () => {
     expect(fake.read('Reports/a.pdf')).toBe('원본');
   });
 
+  it('새 폴더가 직후 목록에 보이지 않아도 생성된 핸들과 요청한 이름을 사용한다', async () => {
+    const { fake, root } = fs();
+    const entries = root.entries.bind(root);
+    root.entries = async function* () {
+      for await (const entry of entries()) {
+        if (entry[0] !== '2024') yield entry;
+      }
+    };
+    const result = await ensureFolder(root, '2024');
+    expect(result).toMatchObject({ name: '2024', created: true });
+    expect(fake.list()).toEqual(['2024']);
+    const file = await result.dir.getFileHandle('test.pdf', { create: true });
+    expect(file.kind).toBe('file');
+    expect(fake.list('2024')).toEqual(['test.pdf']);
+  });
+
   it('복사 중 쓰기에 실패하면 새 파일을 지우고 원본을 보존한다', async () => {
     const { fake, root } = fs({ noMove: true });
     fake.put('a.pdf', '원본');

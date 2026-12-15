@@ -1,6 +1,6 @@
 import { fullMeta } from '../fixtures/paper/full-metadata';
 import assert from 'node:assert/strict';
-import { afterEach, it as test } from 'vitest';
+import { afterEach, it as test, vi } from 'vitest';
 import { createWorker as startWorker, type Worker, type WorkerOptions } from '../helpers/worker';
 
 const workers: Worker[] = [];
@@ -138,9 +138,10 @@ test('async storage hydration does not clobber existing tab contexts and lineage
     },
     0,
   );
-  await new Promise((resolve) => setTimeout(resolve, 40));
-  assert.equal(worker.data.paperRenameRecentContexts.length, 2, '기존 탭과 새 탭 컨텍스트가 모두 보존되어야 한다');
-  assert.equal(worker.data.paperRenameTabGraph.parents['11'].parent, 10, '기존 탭 계보가 덮어써지지 않아야 한다');
+  await vi.waitFor(() => {
+    assert.equal(worker.data.paperRenameRecentContexts.length, 2, '기존 탭과 새 탭 컨텍스트가 모두 보존되어야 한다');
+    assert.equal(worker.data.paperRenameTabGraph.parents['11'].parent, 10, '기존 탭 계보가 덮어써지지 않아야 한다');
+  });
 });
 
 test("context survives the tab's own loading event caused by the download click", async () => {
@@ -278,14 +279,15 @@ test('async storage hydration does not clobber existing report contexts and tabS
     },
     { tab: { id: 22 }, frameId: 0 },
   );
-  await new Promise((resolve) => setTimeout(resolve, 40));
-  assert.equal(
-    worker.data.archReportDownloadState.pendingContexts.length,
-    2,
-    '기존 탭과 새 탭 보고서 컨텍스트가 모두 보존되어야 한다',
-  );
-  assert.ok(worker.data.archReportDownloadState.tabSources['10'], '기존 탭 출처가 덮어써지지 않아야 한다');
-  assert.ok(worker.data.archReportDownloadState.tabSources['22'], '새 탭 출처도 저장되어야 한다');
+  await vi.waitFor(() => {
+    assert.equal(
+      worker.data.archReportDownloadState.pendingContexts.length,
+      2,
+      '기존 탭과 새 탭 보고서 컨텍스트가 모두 보존되어야 한다',
+    );
+    assert.ok(worker.data.archReportDownloadState.tabSources['10'], '기존 탭 출처가 덮어써지지 않아야 한다');
+    assert.ok(worker.data.archReportDownloadState.tabSources['22'], '새 탭 출처도 저장되어야 한다');
+  });
 });
 
 test('background deduplicates empty-URL contexts while keeping distinct e-minwon queue items', () => {

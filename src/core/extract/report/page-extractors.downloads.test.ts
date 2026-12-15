@@ -257,6 +257,13 @@ it('e-minwon bulk target planner intercepts only multi-file downloads', () => {
   assert.deepEqual(extractors.chooseEminwonDownloadTargetIndexes(1, [0], 'all'), []);
 });
 
+it('e-minwon의 잘못된 첨부 개수나 선택 목록은 다른 파일을 다운로드하지 않는다', () => {
+  assert.deepEqual(extractors.chooseEminwonDownloadTargetIndexes(Number.NaN, [0, 1], 'all'), []);
+  assert.deepEqual(extractors.chooseEminwonDownloadTargetIndexes(4, null as never, 'download'), []);
+  assert.deepEqual(extractors.chooseEminwonDownloadTargetIndexes(4, [0, 0, -1, 9, 2], 'download'), [0, 2]);
+  assert.deepEqual(extractors.chooseEminwonDownloadTargetIndexes(4, [0, 1], 'unknown'), []);
+});
+
 it('relaxed text download controls are detected only on supported archive hosts', () => {
   const cihcControl = controlFrom('<a id="c" href="#">선택된 자료 다운로드</a>');
   const parsed = extractors.relaxedDownloadControlForHost(cihcControl, 'www.cihc.or.kr');

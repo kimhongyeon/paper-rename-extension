@@ -11,6 +11,28 @@ afterEach(() => {
 });
 
 describe('논문 백그라운드의 서지와 다운로드 검증', () => {
+  it('RISS 뷰어 보강 대기는 현재 시각을 기준으로 최근 검색 결과에만 적용한다', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-16T12:00:00Z'));
+    const background = createPaperBackground();
+    const entry = {
+      tabId: 7,
+      frameId: 0,
+      context: {
+        pageUrl: 'https://www.riss.kr/search/Search.do?query=archaeology',
+        capturedAt: Date.now() - 4999,
+        source: 'RISS',
+        metadata: { titleMain: '백제 토기 연구' },
+      },
+    };
+    const download = { url: 'https://www.riss.kr/file.pdf', referrer: 'https://www.riss.kr/viewer' };
+    expect(background.shouldWaitForRissEnrichment(entry, download)).toBe(true);
+    vi.advanceTimersByTime(1);
+    expect(background.shouldWaitForRissEnrichment(entry, download)).toBe(false);
+    entry.context.capturedAt = Date.now() + 1;
+    expect(background.shouldWaitForRissEnrichment(entry, download)).toBe(false);
+  });
+
   it('Chrome 런타임이 없으면 리스너 등록을 안전하게 건너뛴다', () => {
     vi.stubGlobal('chrome', undefined);
     const background = createPaperBackground();

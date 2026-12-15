@@ -55,6 +55,16 @@ function setup(options: { autoExternal?: boolean; session?: ReturnType<typeof me
 }
 
 describe('자동 실행 전역 상한(5.9)', () => {
+  it('현재 시간의 손상된 실행 횟수는 0부터 다시 세고 정상 횟수를 저장한다', async () => {
+    const session = memoryArea();
+    const now = Date.UTC(2026, 11, 4, 10, 5);
+    session.data[AUTO_RUNS_SESSION_KEY] = { hour: Math.floor(now / 3_600_000), count: '손상된 값' };
+    const t = setup({ session });
+    await t.autoRun();
+    expect(t.builtin.calls).toHaveLength(1);
+    expect(session.data[AUTO_RUNS_SESSION_KEY]).toEqual({ hour: Math.floor(now / 3_600_000), count: 1 });
+  });
+
   it(`내장: 시간당 ${AUTO_RUN_CAPS.builtin}회까지, 넘으면 모델을 부르지 않는다, 정시가 지나면 다시 센다`, async () => {
     const t = setup();
     for (let i = 0; i < AUTO_RUN_CAPS.builtin; i++) await t.autoRun();
@@ -95,6 +105,19 @@ describe('자동 실행 전역 상한(5.9)', () => {
     await restarted.autoRun();
     expect(restarted.builtin.calls).toHaveLength(0);
   });
+});
+
+it('주소가 없는 자동 추출 요청은 모델이나 저장소를 사용하지 않는다', () => {
+  const builtin = fakeProvider({ replies: [REPLY] });
+  const keyFor = vi.fn();
+  const background = createLlmBackground({
+    client: createLlmClient({ providers: { builtin } }),
+    tasks: LLM_TASKS,
+    estimates: { keyFor, has: vi.fn(), save: vi.fn() },
+  });
+  expect(background.onMessage({ type: 'llm-auto-extract', text: '본문' }, {}, vi.fn())).toBe(false);
+  expect(keyFor).not.toHaveBeenCalled();
+  expect(builtin.calls).toHaveLength(0);
 });
 
 it('자동 분석에서 모델을 받을 수 있을 때만 해당 탭의 안내를 요청한다', async () => {

@@ -9,6 +9,17 @@ function ask(background: ReturnType<typeof createLlmBackground>, message: unknow
 }
 
 describe('AI 메시지 오류 응답', () => {
+  it('실행 ID가 없어도 작업을 끝내며 없는 실행의 취소는 영향이 없다', async () => {
+    const client = createLlmClient({ providers: {} });
+    const background = createLlmBackground({ client, tasks: LLM_TASKS });
+    expect(await ask(background, { type: 'llm-run', task: 'extract-bib', input: { text: '본문' } })).toEqual({
+      ok: false,
+      reason: 'not-configured',
+    });
+    expect(await ask(background, { type: 'llm-cancel', runId: 'missing' })).toEqual({ ok: true, cancelled: false });
+    expect(background.onMessage({ type: 'unknown' }, {}, vi.fn())).toBe(false);
+  });
+
   it('같은 실행 ID를 다시 쓰면 앞선 작업을 중단하고 새 작업 취소는 유지한다', async () => {
     const client = createLlmClient({ providers: {} });
     const first = Promise.withResolvers<{ ok: false; reason: 'aborted' }>();

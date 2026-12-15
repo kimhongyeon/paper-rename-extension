@@ -107,6 +107,21 @@ it('기본 등록 사이트의 자동 동작만 껐다가 다시 켠다', async 
   expect(fakePermissions().request).not.toHaveBeenCalled();
 });
 
+it('기본 사이트 설정을 저장하지 못하면 오류를 표시하고 켜진 상태를 유지한다', async () => {
+  render(<SitePanel tab={{ id: 2, url: 'https://www.kci.go.kr/paper' }} />);
+  const toggle = await screen.findByRole('switch', { name: /kci.go.kr/ });
+  vi.spyOn(browser.storage.sync, 'set').mockRejectedValueOnce(new Error('storage unavailable'));
+  await userEvent.click(toggle);
+  expect((await screen.findByRole('alert')).textContent).toContain('저장하지 못했습니다');
+  expect(toggle.getAttribute('aria-checked')).toBe('true');
+});
+
+it('웹 페이지가 아닌 탭에서는 지원하지 않는다고 안내한다', async () => {
+  render(<SitePanel tab={{ id: 2, url: 'chrome://settings' }} />);
+  expect(await screen.findByText('현재 탭')).toBeTruthy();
+  expect(screen.getByText('웹 페이지가 아니라 이 탭에서는 쓸 수 없습니다.')).toBeTruthy();
+});
+
 it('다른 기기에서 동기화된 사이트는 이 기기의 권한을 받은 뒤 활성화한다', async () => {
   const origin = 'https://journal.example.org';
   await browser.storage.sync.set({ [ALLOWED_SITES_KEY]: [{ origin, kind: 'site' }] });

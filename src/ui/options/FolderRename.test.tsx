@@ -558,6 +558,23 @@ describe('폴더 정리: 이름 바꾸기(6.5)', () => {
     await waitFor(() => expect(calls).toHaveLength(2));
   });
 
+  it('잠금 해제를 기다리는 동안 다시 제출해도 중복 요청하지 않는다', async () => {
+    const pending = Promise.withResolvers<AiResult>();
+    const { api, calls } = setup({ files: ['locked.pdf'], decide: () => ({ status: 'locked' }) });
+    vi.mocked(api.unlock).mockReturnValue(pending.promise);
+    await userEvent.click(await screen.findByRole('button', { name: 'PDF 찾고 분석하기' }));
+    const input = await screen.findByLabelText(/키 보관소가 잠겨/);
+    await userEvent.type(input, 'pw{Enter}');
+    expect(api.unlock).toHaveBeenCalledOnce();
+    const form = input.closest('form');
+    if (!form) throw new Error('unlock form missing');
+    fireEvent.submit(form);
+    expect(api.unlock).toHaveBeenCalledOnce();
+    expect(calls).toHaveLength(1);
+    await act(async () => pending.resolve({ ok: false, reason: 'wrong' }));
+    expect(await screen.findByText('잠금을 풀지 못했습니다. 암호를 확인하세요.')).toBeTruthy();
+  });
+
   it('잠금 해제 요청이 실패해도 암호를 지우고 다시 시도할 수 있다', async () => {
     const { api, calls } = setup({ files: ['a.pdf'], decide: () => ({ status: 'locked' }) });
     vi.mocked(api.unlock).mockRejectedValueOnce(new Error('worker unavailable'));

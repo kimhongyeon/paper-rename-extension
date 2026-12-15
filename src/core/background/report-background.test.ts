@@ -58,6 +58,30 @@ describe('보고서 다운로드 이름 결정', () => {
     background.decideReportFilename({ url, tabId: 5 }, decide);
     expect(decide).toHaveBeenLastCalledWith(undefined);
   });
+
+  it('같은 페이지에서는 표에서 추출한 정보를 일반 추출 결과보다 우선 보관한다', () => {
+    const saved: Record<string, unknown> = {};
+    const get = vi.fn((key: string, callback: (value: unknown) => void) => callback({ [key]: saved[key] }));
+    const set = vi.fn((items: Record<string, unknown>, callback: () => void) => {
+      Object.assign(saved, items);
+      callback();
+    });
+    vi.stubGlobal('chrome', { runtime: {}, storage: { session: { get, set } } });
+    const background = createReportBackground();
+    const sender = { tab: { id: 8 }, frameId: 0 };
+    const table = { url: 'https://www.khs.go.kr/report/1', reportTitle: '표 제목', isTableExtract: true };
+    const general = { ...table, reportTitle: '일반 제목', isTableExtract: false };
+    const submit = (metadata: object) =>
+      background.onMessage({ type: REPORT_MESSAGES.REPORT_METADATA_EXTRACTED, metadata }, sender, vi.fn());
+    submit(table);
+    submit(general);
+    expect(saved.reportMetadata_8).toEqual(table);
+    expect(set).toHaveBeenCalledOnce();
+    const otherPage = { ...general, url: 'https://www.khs.go.kr/report/2' };
+    submit(otherPage);
+    expect(saved.reportMetadata_8).toEqual(otherPage);
+    expect(set).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe('보고서 다운로드의 출처 확인', () => {

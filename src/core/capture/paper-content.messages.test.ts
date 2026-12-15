@@ -65,4 +65,8 @@ it('팝업에 페이지 글 상한을 지키고 오래된 학습 개요는 거�
     ask({ type: 'paper-rename-build-learned-adapter', outlineId: outline.outlineId + 1, picks: {} }).value,
   ).toEqual({ success: false, reason: 'stale' });
   expect(ask({ type: 'unrelated' }).handled).toBe(false);
+  document.body.textContent = '  \n  ';
+  expect(ask({ type: 'paper-rename-get-page-text' }).value).toMatchObject({ success: false });
+  document.body.remove();
+  expect(ask({ type: 'paper-rename-get-page-text' }).value).toEqual({ success: false, text: '' });
 });

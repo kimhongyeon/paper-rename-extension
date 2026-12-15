@@ -2,15 +2,18 @@
 // 주소를 풀지 않는다). 경로·주소 파라미터에 원래 주소를 담는 프록시는 그 호스트 하나, 하이픈 호스트는 도메인 전체를 권한다.
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { browser } from 'wxt/browser';
 import { ALLOWED_SITES_KEY } from '../../core/sites/allowed-sites';
 import { allowedSitePatterns } from '../../core/sites/site-policy';
 import { OptionsApp } from '../options/OptionsApp';
-import { SitePanel } from './SitePanel';
+import { readSiteState, siteNeedsAttention, SitePanel } from './SitePanel';
 import { fakePermissions } from '../../testing/fake-extras';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 const WRAPPER =
   'https://libproxy.univ.ac.kr/_Lib_Proxy_Url/https://www.krm.or.kr/krmts/search/detailview/research.html?m201_id=1';
@@ -102,4 +105,48 @@ it('기본 등록 사이트의 자동 동작만 껐다가 다시 켠다', async 
   await userEvent.click(toggle);
   await waitFor(() => expect(toggle.getAttribute('aria-checked')).toBe('true'));
   expect(fakePermissions().request).not.toHaveBeenCalled();
+});
+
+it('다른 기기에서 동기화된 사이트는 이 기기의 권한을 받은 뒤 활성화한다', async () => {
+  const origin = 'https://journal.example.org';
+  await browser.storage.sync.set({ [ALLOWED_SITES_KEY]: [{ origin, kind: 'site' }] });
+  render(<SitePanel tab={{ id: 2, url: origin + '/article' }} />);
+  await userEvent.click(await screen.findByRole('button', { name: '이 기기에서 허용' }));
+  await waitFor(() => expect(fakePermissions().request).toHaveBeenCalledWith({ origins: allowedSitePatterns(origin) }));
+  expect(await screen.findByText(/허용한 사이트입니다/)).toBeTruthy();
+});
+
+it('현재 사이트 허용을 해제하면 목록과 권한을 함께 갱신한다', async () => {
+  const origin = 'https://journal.example.org';
+  await browser.storage.sync.set({ [ALLOWED_SITES_KEY]: [{ origin, kind: 'site' }] });
+  fakePermissions().grant(allowedSitePatterns(origin));
+  render(<SitePanel tab={{ id: 2, url: origin + '/article' }} />);
+  await userEvent.click(await screen.findByRole('button', { name: '허용 해제' }));
+  await waitFor(async () => expect(await stored()).toEqual([]));
+  expect(await screen.findByText(/허용하면 논문 파일명이 자동으로 바뀝니다/)).toBeTruthy();
+  expect(fakePermissions().remove).toHaveBeenCalledWith({ origins: allowedSitePatterns(origin) });
+});
+
+it('새 사이트의 권한 요청을 거절하면 허용 목록에 추가하지 않는다', async () => {
+  const origin = 'https://denied.example.org';
+  fakePermissions().request.mockResolvedValueOnce(false);
+  render(<SitePanel tab={{ id: 2, url: origin + '/article' }} />);
+  await userEvent.click(await screen.findByRole('button', { name: '이 사이트에서 자동으로 이름 바꾸기' }));
+  await waitFor(() => expect(fakePermissions().request).toHaveBeenCalledOnce());
+  expect(await stored()).toBeUndefined();
+  expect(await screen.findByText(/허용하면 논문 파일명이 자동으로 바뀝니다/)).toBeTruthy();
+});
+
+it('저장소와 권한 조회가 실패하면 접근을 허용된 것으로 보지 않는다', async () => {
+  const get = vi.spyOn(browser.storage.sync, 'get').mockRejectedValueOnce(new Error('storage'));
+  const first = await readSiteState({ id: 1, url: 'https://journal.example.org/article' });
+  expect(first.access.state).toBe('not-allowed');
+  get.mockRestore();
+  await browser.storage.sync.set({ [ALLOWED_SITES_KEY]: [{ origin: 'https://journal.example.org', kind: 'site' }] });
+  const contains = vi.spyOn(browser.permissions, 'contains').mockRejectedValueOnce(new Error('permission'));
+  const second = await readSiteState({ id: 1, url: 'https://journal.example.org/article' });
+  expect(second.access.state).toBe('needs-device-permission');
+  expect(siteNeedsAttention(second.access)).toBe(true);
+  expect(siteNeedsAttention(null)).toBe(false);
+  contains.mockRestore();
 });

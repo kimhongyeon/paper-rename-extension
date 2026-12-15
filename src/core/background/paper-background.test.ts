@@ -227,4 +227,40 @@ describe('논문 백그라운드 메시지', () => {
     background.onMessage({ type: PAPER_MESSAGES.GET_DOWNLOAD_DIAGNOSTICS }, null, response);
     expect(response).toHaveBeenLastCalledWith({ success: true, enabled: false, diagnostics: [] });
   });
+
+  it('같은 탭의 논문 다운로드에 서지 파일명을 제안하고 비활성화하면 제안하지 않는다', () => {
+    vi.stubGlobal('chrome', {});
+    const background = createPaperBackground();
+    const decide = vi.fn();
+    background.rememberContext(
+      {
+        pageUrl: 'https://www.riss.kr/search/detail/DetailView.do?control_no=A1',
+        capturedAt: Date.now(),
+        source: 'RISS',
+        metadata: { titleMain: '고고학 연구', authors: ['홍길동'], year: '2024' },
+      },
+      { tab: { id: 7 } },
+    );
+    const download = { url: 'https://www.riss.kr/download/paper.pdf', filename: 'paper.pdf', tabId: 7 };
+    background.decidePaperFilename(download, decide);
+    expect(decide).toHaveBeenCalledOnce();
+    expect(decide.mock.calls[0]?.[0]).toMatchObject({
+      filename: expect.stringContaining('고고학 연구'),
+      conflictAction: 'uniquify',
+    });
+    background._state.setSettings({ enabled: false });
+    background.decidePaperFilename(download, decide);
+    expect(decide).toHaveBeenLastCalledWith(undefined);
+  });
+
+  it('보고서 확장이 받은 다운로드와 논문이 아닌 파일은 이름을 바꾸지 않는다', () => {
+    vi.stubGlobal('chrome', {});
+    const background = createPaperBackground();
+    const decide = vi.fn();
+    background.decidePaperFilename({ byExtensionName: '국가유산 보고서 파일명 정리' }, decide);
+    background.decidePaperFilename({ url: 'https://example.org/image.png', tabId: 7 }, decide);
+    expect(decide).toHaveBeenCalledTimes(2);
+    expect(decide).toHaveBeenNthCalledWith(1, undefined);
+    expect(decide).toHaveBeenNthCalledWith(2, undefined);
+  });
 });

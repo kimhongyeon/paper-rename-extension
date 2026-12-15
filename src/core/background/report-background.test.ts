@@ -775,6 +775,42 @@ it('보고서 다운로드 상태 저장이 실패해도 메모리 출처를 유
   });
 });
 
+it('보고서 상태를 복원하는 동안 저장소가 사라져도 출처를 유지하고 다음 변경에서 저장한다', () => {
+  let finish!: (value: unknown) => void;
+  const saved: Record<string, unknown> = {};
+  const session = {
+    get: vi.fn((_key: unknown, callback: (value: unknown) => void) => (finish = callback)),
+    set: vi.fn((items: Record<string, unknown>, callback: () => void) => {
+      Object.assign(saved, items);
+      callback();
+    }),
+  };
+  const storage: { session?: typeof session } = { session };
+  vi.stubGlobal('chrome', { runtime: {}, storage });
+  const background = createReportBackground();
+  const record = (id: number) =>
+    background.onMessage(
+      { type: REPORT_MESSAGES.PAGE_READY, source: 'heritage', pageUrl: `https://www.khs.go.kr/report/${id}` },
+      { tab: { id }, frameId: 0 },
+      vi.fn(),
+    );
+  record(3);
+  expect(finish).toBeTypeOf('function');
+  delete storage.session;
+  expect(() => finish({})).not.toThrow();
+  expect(session.set).not.toHaveBeenCalled();
+  expect(background._state.tabSources['3']?.pageUrl).toBe('https://www.khs.go.kr/report/3');
+  storage.session = session;
+  record(4);
+  expect(session.set).toHaveBeenCalledOnce();
+  expect(saved.archReportDownloadState).toMatchObject({
+    tabSources: {
+      '3': { pageUrl: 'https://www.khs.go.kr/report/3' },
+      '4': { pageUrl: 'https://www.khs.go.kr/report/4' },
+    },
+  });
+});
+
 it('보고서 복원 시간 초과 후 늦게 온 응답은 무시하고 다음 변경에서 다시 복원한다', () => {
   vi.useFakeTimers();
   let late!: (data: Record<string, unknown>) => void;

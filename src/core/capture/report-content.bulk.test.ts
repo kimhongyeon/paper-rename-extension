@@ -37,4 +37,13 @@ it('전체 다운로드를 행별 클릭으로 바꾸고 같은 클릭의 중복
   vi.advanceTimersByTime(300);
   expect(clicks[1]).toHaveBeenCalledOnce();
   expect(clicks[0]).toHaveBeenCalledOnce();
+
+  // 개별 다운로드 대상이 없으면 원래 일괄 다운로드를 막지 않는다.
+  document.querySelector('table')!.remove();
+  const noTargets = new MouseEvent('click', { bubbles: true, cancelable: true });
+  bulk.dispatchEvent(noTargets);
+  expect(noTargets.defaultPrevented).toBe(false);
+  vi.advanceTimersByTime(500);
+  expect(clicks[0]).toHaveBeenCalledOnce();
+  expect(clicks[1]).toHaveBeenCalledOnce();
 });

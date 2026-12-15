@@ -38,6 +38,23 @@ describe('키 보관소 저장소 연결', () => {
     await expect(area.remove('key')).rejects.toBe(failure);
   });
 
+  it('콜백과 Promise가 함께 완료돼도 먼저 받은 결과만 사용한다', async () => {
+    const area = promiseArea({
+      get: (_key, callback) => {
+        callback?.({ key: 'first' });
+        callback?.({ key: 'second' });
+        return Promise.resolve({ key: 'third' });
+      },
+      set: (_items, callback) => {
+        callback?.();
+        return Promise.resolve();
+      },
+      remove: (_key, callback) => callback?.(),
+    });
+    expect(await area.get('key')).toEqual({ key: 'first' });
+    await expect(area.set({ key: 'value' })).resolves.toBeUndefined();
+  });
+
   it('저장소 접근 제한을 사용할 수 없거나 실패하면 안전하게 실패한다', async () => {
     const area = { get: vi.fn(), set: vi.fn(), remove: vi.fn() };
     expect(await restrictLocalStorage(area)).toBe(false);

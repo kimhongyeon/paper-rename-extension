@@ -90,3 +90,11 @@ it('저장소 오류 메시지를 숨기고 잘못된 키 제거 요청을 거�
   expect(await send({ type: LLM_MESSAGES.VAULT_STATUS })).toEqual({ ok: false, reason: 'error' });
   expect(await send({ type: 'llm-vault-unknown' })).toEqual({ ok: false, reason: 'unknown' });
 });
+
+it('알람을 지원하지 않는 환경에서도 보관소 설정 응답은 정상 반환한다', async () => {
+  const background = createVaultBackground({ storage: { local: memory(), session: memory() } }, { iterations: 1000 });
+  const result = await new Promise<unknown>((resolve) => {
+    expect(background.onMessage({ type: LLM_MESSAGES.VAULT_SET_AUTO_LOCK, minutes: 10 }, resolve)).toBe(true);
+  });
+  expect(result).toEqual({ ok: true });
+});

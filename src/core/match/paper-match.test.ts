@@ -103,3 +103,11 @@ it('교보 스콜라 경로의 논문 번호를 읽고 다른 경로의 번호�
   expect(id('https://scholar.kyobobook.co.kr/search/12345')).toBe('');
   expect(conflictingPaperIds('scholar:12345', 'scholar:54321')).toBe(true);
 });
+
+it('식별자 없는 주소나 빈 매개변수는 임의의 논문 번호로 취급하지 않는다', () => {
+  expect(hostnameOf(null)).toBe('');
+  expect(id('https://example.org/article?control_no=&artiId=')).toBe('');
+  expect(id('not-a-url-without-paper-id')).toBe('');
+  expect(isDocumentDownload({ finalUrl: '', url: 'https://example.org/download/report.pdf' })).toBe(true);
+  expect(isDocumentDownload({ url: 'https://example.org/download/readme.txt' })).toBe(false);
+});

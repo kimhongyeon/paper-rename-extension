@@ -232,6 +232,28 @@ describe('양식 편집기', () => {
     expect(await listUserPresets()).toEqual([]);
   });
 
+  it('논문과 보고서에 모두 활성인 양식은 목록에 표시하고 삭제하면 둘 다 기본값으로 돌린다', async () => {
+    const saved = await saveUserPreset(mine);
+    if (!saved.ok) throw new Error('save failed');
+    const settings = { ...DEFAULT_SETTINGS, activePreset: { paper: saved.preset.id, report: saved.preset.id } };
+    const { onSettingsChange } = renderEditor(settings);
+    const list = within(screen.getByRole('navigation', { name: '양식 목록' }));
+    expect(await list.findByRole('button', { name: /연도 먼저 논문·보고서 활성/ })).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: '지우기' }));
+    await userEvent.click(within(screen.getByText('정말 지울까요?')).getByRole('button', { name: '지우기' }));
+    await waitFor(() => expect(onSettingsChange).toHaveBeenCalledWith(DEFAULT_SETTINGS));
+    expect(await listUserPresets()).toEqual([]);
+  });
+
+  it('보고서 전용 기본 양식에는 논문 종류 탭을 표시하지 않는다', async () => {
+    renderEditor();
+    const list = within(screen.getByRole('navigation', { name: '양식 목록' }));
+    await userEvent.click(await list.findByRole('button', { name: /참고문헌식/ }));
+    expect(screen.queryByRole('tab', { name: '학위논문' })).toBeNull();
+    expect(preview('보고서')).toBeTruthy();
+    expect(screen.queryByText('일반 논문')).toBeNull();
+  });
+
   it('삭제 전 목록 조회에 실패하면 양식과 활성 설정을 유지하고 다시 삭제할 수 있다', async () => {
     const saved = await saveUserPreset(mine);
     if (!saved.ok) throw new Error('save failed');

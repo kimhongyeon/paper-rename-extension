@@ -224,7 +224,7 @@ export function PresetEditor({
     if (variant === 'default' && thesisDerived) byType.thesis = thesisVariant(next);
     setDraft({ ...draft, byType });
   };
-  const side = selected ? presetSide(selected) : 'paper';
+  const side = selected ? (isBuiltin(selected.id) ? sideOfBuiltin(selected.id) : presetSide(selected)) : 'paper';
   const previewSamples = useMemo(
     () =>
       selected

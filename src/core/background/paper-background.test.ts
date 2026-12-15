@@ -426,6 +426,27 @@ describe('논문 백그라운드 메시지', () => {
       expect.objectContaining({ filename: expect.stringContaining('자료 제목') }),
     );
   });
+
+  it('활성 탭 목록이 비어 있거나 창 정보를 못 읽어도 같은 탭의 서지로 파일명을 정한다', () => {
+    const query = vi.fn((_query, callback) => callback(undefined));
+    vi.stubGlobal('chrome', { runtime: {}, tabs: { query } });
+    const background = createPaperBackground();
+    background.rememberContext(
+      {
+        pageUrl: 'https://www.riss.kr/search/detail/DetailView.do?control_no=A1',
+        capturedAt: Date.now(),
+        source: 'RISS',
+        metadata: { titleMain: '백제 토기 연구', authors: ['김연구'] },
+      },
+      { tab: { id: 7 } },
+    );
+    const decide = vi.fn();
+    background.decidePaperFilename({ url: 'https://www.riss.kr/paper.pdf', tabId: 7 }, decide);
+    expect(query).toHaveBeenCalledOnce();
+    expect(decide).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ filename: expect.stringContaining('백제 토기 연구') }),
+    );
+  });
 });
 
 it('탭의 로딩은 서지를 유지하고 실제 이동이나 종료는 이전 페이지 정보를 지운다', () => {
@@ -465,6 +486,35 @@ it('탭의 로딩은 서지를 유지하고 실제 이동이나 종료는 이전
   removed(5);
   get(5);
   expect(reply).toHaveBeenLastCalledWith({ success: false });
+});
+
+it('새 자식 탭의 부모 관계를 기록해 원문 다운로드와 연결하고 잘못된 탭 정보는 무시한다', () => {
+  let created: (tab: { id?: number; openerTabId?: number } | null) => void = () => {};
+  const event = { addListener: vi.fn() };
+  vi.stubGlobal('chrome', {
+    runtime: { onInstalled: event, onStartup: event },
+    tabs: { onCreated: { addListener: (fn: typeof created) => (created = fn) } },
+  });
+  const background = createPaperBackground();
+  background.registerListeners();
+  const now = Date.now();
+  background.rememberContext(
+    {
+      pageUrl: 'https://www.riss.kr/search/detail/DetailView.do?control_no=A1',
+      capturedAt: now,
+      source: 'RISS',
+      metadata: { titleMain: '백제 고고학 연구', authors: ['김연구'] },
+    },
+    { tab: { id: 3 } },
+  );
+  created(null);
+  created({ id: -1, openerTabId: 3 });
+  created({ id: 5 });
+  created({ id: 4, openerTabId: 3 });
+  background.recordTabTop(4, 'https://www.riss.kr/viewer', now);
+  const result = background.selectContextMatch({ tabId: 4, url: 'https://www.riss.kr/download/file.pdf' }, now);
+  expect(result?.entry.tabId).toBe(3);
+  expect(result?.entry.context.metadata?.titleMain).toBe('백제 고고학 연구');
 });
 
 it('저장된 논문 정보를 복원하는 동안 닫힌 탭은 되살리지 않고 다른 탭은 유지한다', () => {

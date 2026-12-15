@@ -24,7 +24,7 @@ export function normalizeUrl(value: unknown): string {
   try {
     return decodeURIComponent(String(value || ''));
   } catch (_error) {
-    return String(value || '');
+    return String(value);
   }
 }
 
@@ -85,7 +85,7 @@ export function extractDcollectionId(urlText: unknown): string {
       raw.match(/\/(?:srch\/srchDetail|common\/orgView|search\/detail|public_resource\/detail)\/([A-Za-z0-9_-]+)/i)) ||
     (dcollectionHost && raw.match(/\/handler\/[^/]+\/([A-Za-z0-9_-]+)/i));
   if (inlineMatch) {
-    return inlineMatch[1] ?? '';
+    return inlineMatch[1] as string;
   }
   return '';
 }

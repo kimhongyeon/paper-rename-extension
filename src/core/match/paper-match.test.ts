@@ -34,6 +34,8 @@ describe('다운로드 주소와 파일 판정', () => {
   });
   it('손상된 인코딩과 주소를 안전하게 처리한다', () => {
     expect(normalizeUrl('%broken')).toBe('%broken');
+    expect(normalizeUrl('%E0%A4%A')).toBe('%E0%A4%A');
+    expect(normalizeUrl(null)).toBe('');
     expect(hostnameOf('invalid')).toBe('');
     expect(siteKey('https://lib.example.ac.kr/path')).toBe('example.ac.kr');
     expect(siteKey('http://localhost/path')).toBe('localhost');
@@ -43,6 +45,7 @@ describe('다운로드 주소와 파일 판정', () => {
     expect(extractDcollectionId('https://uos.dcollection.net/search/detail/123456')).toBe('123456');
     expect(extractDcollectionId('https://example.org/search/detail/123456')).toBe('');
     expect(extractDcollectionId("javascript:orgView('123456')")).toBe('123456');
+    expect(extractDcollectionId('https://uos.dcollection.net/public_resource/pdf/ABC_1.pdf')).toBe('ABC');
     expect(extractPaperId('https://www.riss.kr/detail?control_no=ABC123', () => '')).toBe('control_no:ABC123');
     expect(extractPaperId('broken?artiId=ART123', () => '')).toBe('ART123');
     expect(conflictingPaperIds('control_no:A', 'control_no:B')).toBe(true);

@@ -1,6 +1,6 @@
 // 5.6(PLAN.md 11.6의 3): 옵션 양식 화면의 "문장으로 만들기". 결과는 저장하지 않은 초안으로 열리고(견본 미리보기),
 // "저장"을 눌러야 내 양식이 된다. 모델을 쓸 수 없으면 단추는 비활성이고 이유를 보인다.
-import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_SETTINGS } from '../../core/config/settings';
@@ -59,6 +59,24 @@ describe('문장으로 만들기(5.6, D16: 문장 읽기가 먼저)', () => {
     await userEvent.click(button);
     expect(api.run).not.toHaveBeenCalled();
     expect(onDraft).not.toHaveBeenCalled();
+  });
+
+  it('문장에 제어 문자가 섞여도 양식 이름에는 남기지 않는다', async () => {
+    const api = fakeApi();
+    renderEditor(api);
+    fireEvent.change(screen.getByLabelText('원하는 양식을 문장으로 적기'), { target: { value: '제목\u0001연도' } });
+    await userEvent.click(screen.getByRole('button', { name: '문장으로 만들기' }));
+    expect(((await screen.findByLabelText('이름')) as HTMLInputElement).value).toBe('제목 연도');
+    expect(api.run).not.toHaveBeenCalled();
+  });
+
+  it('이름으로 쓸 글자가 없는 문장으로 모델 초안을 만들면 기본 이름을 쓴다', async () => {
+    const api = fakeApi();
+    renderEditor(api);
+    fireEvent.change(screen.getByLabelText('원하는 양식을 문장으로 적기'), { target: { value: '\u0001' } });
+    await userEvent.click(screen.getByRole('button', { name: '문장으로 만들기' }));
+    expect(((await screen.findByLabelText('이름')) as HTMLInputElement).value).toBe(t('options.presets.newPreset'));
+    expect(api.run).toHaveBeenCalledOnce();
   });
 
   it('문장에서 읽히면 모델을 부르지 않고 초안으로 열어 미리보기를 보이며, 저장해야 내 양식이 된다', async () => {

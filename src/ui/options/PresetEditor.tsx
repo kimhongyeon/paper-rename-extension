@@ -544,14 +544,14 @@ export function PresetEditor({
         </div>
         <NlPresetBox
           {...(nlApi ? { api: nlApi } : {})}
-          onDraft={(preset, presetSideChoice, sentence) => {
+          onDraft={(preset, presetSideChoice) => {
             // 5.6: 문장으로 만든 양식은 저장하지 않은 초안으로 연다(견본 미리보기를 보고 "저장"해야 남는다).
             const base = (
               presetSideChoice === 'report' ? BUILTIN_REPORT_PRESETS[0] : BUILTIN_PAPER_PRESETS[0]
             ) as Template;
             startDraft(
               { ...base, locale: preset.locale ?? base.locale, byType: { default: preset.tokens } },
-              preset.name || sentence.slice(0, 40),
+              preset.name || t('options.presets.newPreset'),
             );
           }}
         />

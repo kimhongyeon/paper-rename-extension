@@ -213,8 +213,19 @@ it('자동 규칙 요청을 전달하지 못해도 페이지 수집을 중단하
 it.each([
   '<p>논문 초록과 저자, 학술지 정보를 소개하는 글입니다.</p>',
   '<h1>공지사항</h1>',
+  '<input type="password">',
   '<input type="password"><h1>논문 초록</h1>',
   '<meta name="citation_title" content="한빛고고학 연구"><meta name="citation_author" content="김지훈"><meta name="citation_journal_title" content="한빛사학"><h1>논문 초록</h1>',
 ])('일반 화면, 로그인, 표준 서지에는 추출 규칙을 제안하지 않는다 %#', (html) => {
   expect(run(null, html).some((m) => m.type === 'llm-auto-rule')).toBe(false);
 });
+
+it('본문이 충분한 논문은 머리글에 암호 입력이 있어도 표준 서지를 수집한다', () => {
+  const html = `<meta name="citation_title" content="백제 토기 연구"><meta name="citation_author" content="김연구">
+    <meta name="citation_journal_title" content="고고학보"><meta name="citation_publication_date" content="2024">
+    <input type="password"><h1>백제 토기 연구</h1><p>${'고고학 연구 내용 '.repeat(100)}</p>`;
+  const messages = run(null, html);
+  expect(messages.filter((message) => message.type === 'paper-rename-download-context').at(-1)?.context.metadata)
+    .toMatchObject({ titleMain: '백제 토기 연구', authors: ['김연구'] });
+});
+

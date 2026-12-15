@@ -7,6 +7,7 @@ import { DEFAULT_SETTINGS, readSettings, settingsItem, type Settings } from '../
 import type { Template } from '../../core/format/template';
 import { BUILTIN_PAPER_PRESETS } from '../../core/format/presets';
 import { exportPresetsJson, listUserPresets, saveUserPreset, USER_PRESETS_MAX } from '../../core/storage/user-presets';
+import * as presetStorage from '../../core/storage/user-presets';
 import { GeneralPanel } from './GeneralPanel';
 import { OptionsApp } from './OptionsApp';
 import { PresetEditor } from './PresetEditor';
@@ -58,6 +59,25 @@ describe('양식 편집기', () => {
     const saved = await listUserPresets();
     expect(saved.map((preset) => preset.name)).toEqual(['기본 확장 양식 사본']);
     expect(within(screen.getByRole('navigation', { name: '양식 목록' })).getByText('기본 확장 양식 사본')).toBeTruthy();
+  });
+
+  it('새 양식의 저장 클릭이 연속으로 겹쳐도 하나만 저장한다', async () => {
+    const pending = Promise.withResolvers<presetStorage.SaveResult>();
+    const save = vi.spyOn(presetStorage, 'saveUserPreset').mockReturnValueOnce(pending.promise).mockResolvedValue({ ok: false, reason: 'storage' });
+    renderEditor();
+    await userEvent.click(await screen.findByRole('button', { name: '새 양식' }));
+    const button = screen.getByRole('button', { name: '저장' });
+    act(() => {
+      fireEvent.click(button);
+      fireEvent.click(button);
+    });
+    expect(save).toHaveBeenCalledOnce();
+    expect(button).toHaveProperty('disabled', true);
+    await act(async () => pending.resolve({ ok: false, reason: 'storage' }));
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(button).toHaveProperty('disabled', false);
+    await userEvent.click(button);
+    expect(save).toHaveBeenCalledTimes(2);
   });
 
   it('기본 양식의 학위논문 배열은 미리 볼 수 있지만 직접 고칠 수 없다', async () => {

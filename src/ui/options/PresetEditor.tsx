@@ -83,6 +83,8 @@ export function PresetEditor({
   const [pending, setPending] = useState<(() => void) | null>(null);
   const [message, setMessage] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
   const [variant, setVariant] = useState<'default' | 'thesis'>('default');
   const fileInput = useRef<HTMLInputElement>(null);
   const nameId = useId();
@@ -120,15 +122,23 @@ export function PresetEditor({
     });
 
   const save = async (draft: Template) => {
-    const result = await saveUserPreset(draft);
-    if (!result.ok) {
-      setMessage({ tone: 'error', text: saveFailureMessage(result) });
-      return;
+    if (savingRef.current) return;
+    savingRef.current = true;
+    setSaving(true);
+    try {
+      const result = await saveUserPreset(draft);
+      if (!result.ok) {
+        setMessage({ tone: 'error', text: saveFailureMessage(result) });
+        return;
+      }
+      await reload();
+      setDraft(null);
+      setSelectedId(result.preset.id);
+      setMessage({ tone: 'ok', text: t('options.presets.saved') });
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
     }
-    await reload();
-    setDraft(null);
-    setSelectedId(result.preset.id);
-    setMessage({ tone: 'ok', text: t('options.presets.saved') });
   };
 
   const remove = async (draft: Template) => {
@@ -499,7 +509,7 @@ export function PresetEditor({
               <div className="flex flex-wrap items-center gap-2">
                 {draft ? (
                   <>
-                    <Button variant="primary" disabled={!dirty} onClick={() => void save(draft)}>
+                    <Button variant="primary" disabled={!dirty || saving} onClick={() => void save(draft)}>
                       {t('options.presets.save')}
                     </Button>
                     {saved ? (

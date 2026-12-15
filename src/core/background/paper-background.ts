@@ -135,7 +135,7 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
   // 다운로드와 논문 정보를 짝짓는 판정(core/match/paper-matcher). hasContextMetadata는 아래의 함수 선언이다.
   const matcher = createPaperMatcher(store, {
     hasContextMetadata,
-    knownHostPatterns: KNOWN_HOST_PATTERNS || [],
+    knownHostPatterns: KNOWN_HOST_PATTERNS,
     extractDcollectionId: (urlText) => extractDcollectionId(urlText),
     filenameFromUrl: (value) => paperFilenameFromUrl(value),
   });
@@ -163,7 +163,7 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
   // macOS(APFS)/리눅스(ext4 등)는 255바이트라 한글 제목이 쉽게 넘쳐 별도 상한이 필요하다.
   // navigator는 서비스 워커에서 동기로 읽히므로 getPlatformInfo의 비동기 경합이 없다.
   function detectFilenameByteLimit(): number {
-    const cap = Number(MAX_FILENAME_BYTES) || 235;
+    const cap = MAX_FILENAME_BYTES;
     try {
       if (typeof navigator === 'undefined') {
         return cap;
@@ -554,25 +554,20 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
     );
   }
 
-  function loadDiagnosticsEnabled(callback?: (enabled: boolean) => void) {
-    const done = typeof callback === 'function' ? callback : () => {};
-    if (!hasChromeApi(['storage', 'local', 'get'])) {
-      done(diagnosticsEnabled);
-      return;
-    }
+  function loadDiagnosticsEnabled() {
+    if (!hasChromeApi(['storage', 'local', 'get'])) return;
     chrome.storage.local.get(DIAGNOSTICS_ENABLED_STORAGE_KEY, (result) => {
       diagnosticsEnabled = Boolean(result && result[DIAGNOSTICS_ENABLED_STORAGE_KEY]);
-      done(diagnosticsEnabled);
     });
   }
 
-  function setDiagnosticsEnabled(enabled: unknown, callback?: (enabled: boolean) => void) {
+  function setDiagnosticsEnabled(enabled: unknown, callback: (enabled: boolean) => void) {
     diagnosticsEnabled = Boolean(enabled);
     if (!diagnosticsEnabled) {
       recentDiagnostics = [];
     }
     if (!hasChromeApi(['storage', 'local', 'set'])) {
-      if (typeof callback === 'function') callback(diagnosticsEnabled);
+      callback(diagnosticsEnabled);
       return;
     }
     chrome.storage.local.set(
@@ -582,7 +577,7 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
       },
       () => {
         consumeLastError();
-        if (typeof callback === 'function') callback(diagnosticsEnabled);
+        callback(diagnosticsEnabled);
       },
     );
   }

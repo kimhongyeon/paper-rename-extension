@@ -1,83 +1,65 @@
-# 원격 코드와 난독화
+# 실행 코드의 출처와 배포 빌드 검사
 
-이 확장은 확장 파일 밖에서 가져온 코드를 실행하지 않고, 코드를 난독화하지 않는다. 운영 빌드(`pnpm build`, `.output/chrome-mv3`)를 문자열로 검사하고 크롬에서 직접 확인했다. 같은 검사를 `pnpm check:build`가 빌드마다 되풀이한다.
+1.0.0 운영 ZIP에는 서비스 워커, 콘텐츠 스크립트, 화면 코드, PDF 처리 라이브러리와 워커가 포함됩니다. 확장은 원격 JavaScript나 WebAssembly를 내려받아 실행하지 않습니다. 학술 사이트의 응답, Crossref 서지와 AI 출력은 확장에 포함된 코드가 해석하는 입력 데이터입니다.
 
-## 기준
+## 실행 파일이 만들어지는 경로
 
-- 크롬 웹 스토어가 말하는 원격 코드(RHC)는 확장 자체 파일이 아닌 곳에서 불러와 브라우저가 실행하는 모든 것이고, JavaScript와 WASM이 여기에 든다. 데이터(JSON 등)는 들지 않는다. ([Chrome for Developers, remotely hosted code](https://developer.chrome.com/docs/extensions/develop/migrate/remote-hosted-code))
-- MV3 요건: 밖에서 데이터는 가져올 수 있지만 그 안에 로직이 있으면 안 된다. ([MV3 요건](https://developer.chrome.com/docs/webstore/program-policies/mv3-requirements))
-- 코드 가독성: 난독화는 금지되고, 공백 제거·이름 줄이기·파일 합치기 같은 압축(minify)은 허용된다. ([Code Readability](https://developer.chrome.com/docs/webstore/program-policies/code-readability))
-- 2026-12-06에 위 세 페이지를 읽고 확인했다.
+[WXT 설정](../../wxt.config.ts)과 [진입점](../../src/entrypoints)을 기준으로 정리했습니다. 파일명에 해시가 붙는 청크는 빌드마다 이름이 달라질 수 있습니다.
 
-## 확장의 설정
+| 실행 경로           | 코드와 리소스의 위치                                                                                                                                                                                                                                         |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 백그라운드          | `background.ts`에서 만든 서비스 워커가 확장 메시지, 다운로드, 키 보관소, 모델 호출과 대기 작업을 처리합니다. PDF.js 본체는 워커 번들에서 제외합니다.                                                                                                         |
+| 등록·허용 사이트    | `content.ts`에서 만든 `/content-scripts/content.js`를 사용합니다. 기본 사이트는 manifest로 지정하고 추가 사이트는 승인한 범위에 등록합니다. 팝업의 일회성 실행도 번들 파일만 지정합니다.                                                                     |
+| PDF 뷰어 확인       | [pdf-viewer.ts](../../src/entrypoints/pdf-viewer.ts)를 독립 파일 `/pdf-viewer.js`로 빌드합니다. 팝업이 `scripting.executeScript`의 `files`에 이 파일을 지정합니다. 실행 결과는 PDF일 때 현재 문서 주소, 그 외에는 `null`입니다. 팝업이 탭 주소와 비교합니다. |
+| 팝업·설정           | [theme-init.ts](../../src/entrypoints/theme-init.ts)를 `/theme-init.js`로 빌드해 두 HTML의 첫 스크립트로 동기 실행합니다. 이어지는 모듈과 스타일도 확장 안의 `/chunks/`와 `/assets/`에서 불러옵니다. `public/`에는 아이콘만 둡니다.                          |
+| 폴더 정리·자동 보정 | 설정 화면 또는 확장 내부의 `offscreen.html`에서 PDF.js 청크를 필요할 때 불러옵니다. 워커는 `/assets/pdf.worker…mjs`, CJK 문자 매핑은 `/pdfjs/cmaps/`, PDF.js 라이선스는 `/pdfjs/LICENSE`에 포함합니다.                                                       |
 
-- manifest에 `content_security_policy`가 없다. 크롬 기본 CSP가 그대로 걸려 `eval`·`new Function`과 밖의 스크립트를 막는다. 크롬 148에서 확인한 결과는 이렇다.
-  - 백그라운드와 확장 화면에서 `Function('')`은 `EvalError`가 난다.
-  - 옵션 화면에서는 WebAssembly 컴파일도 CSP에 막힌다.
-- `sandbox`와 `web_accessible_resources`가 없다. 확장 페이지를 웹에 내주지 않는다.
-- HTML(`popup`·`options`·`offscreen`)의 스크립트와 스타일은 모두 확장 안 파일(`/chunks/…`, `/theme-init.js`, `/assets/…`)이다. 인라인 스크립트도 없다.
-- 콘텐츠 스크립트를 넣을 때(`scripting.executeScript`)는 번들의 콘텐츠 스크립트 파일만 넘긴다(`files:`). 글이나 함수를 넘기지 않는다.
-- pdf.js 워커와 한글 CMap은 번들 파일이다(`/assets/pdf.worker…mjs`, `/pdfjs/cmaps/`). `.wasm` 파일은 없다.
+운영 manifest에는 별도의 `content_security_policy`, `sandbox`, `web_accessible_resources` 선언이 없습니다. 확장 화면은 기본 콘텐츠 보안 정책을 사용합니다. 팝업·설정·오프스크린 HTML에 인라인 스크립트를 넣지 않습니다. 시험 전용 페이지와 가상 호스트는 별도 빌드에서만 사용합니다.
 
-## 번들에서 걸린 것과 설명
+## 네트워크 응답의 처리
 
-코드를 문자열이나 바이트에서 만들거나 다른 곳에서 불러오는 모양을 모든 `.js`·`.mjs`·`.html`에서 찾았다. 찾은 모양은 `eval`, `Function` 생성자, 동적 `import()`, `importScripts`, 문자열 타이머, `Worker`, JS Blob, `WebAssembly`, `<script>` 만들기, `document.write`, `executeScript`이다. 걸린 것은 모두 아래 표에 있다.
+- [사이트 서지 수집](../../src/core/capture/paper-capture.ts)은 같은 출처의 상세 문서를 요청하고 응답을 DOM으로 파싱해 서지 필드를 읽습니다. 원문 다운로드는 파일 저장 경로로 처리합니다.
+- [Crossref 조회](../../src/core/net/crossref-fetch.ts)는 DOI에 대응하는 JSON을 읽습니다. 응답을 스크립트나 모듈 주소로 사용하지 않습니다.
+- [외부 AI 제공자](../../src/core/llm/providers/external/provider.ts)는 OpenAI, Anthropic, Google 또는 사용자가 입력한 OpenAI 호환 서버의 모델 객체를 직접 생성합니다. SDK에 모델 이름만 넘겨 기본 게이트웨이를 선택하는 경로는 사용하지 않습니다. [요청 함수](../../src/core/llm/providers/external/http.ts)는 선택한 출처와 다른 URL, 리다이렉트를 거부합니다.
+- 호환 서버에 대한 추론 끄기 설정은 구조화된 출력 요청에 `reasoning_effort: "none"`을 추가합니다. 이 옵션은 기본으로 켜져 있으며 서버에 따라 동작이 다를 수 있습니다. 추론 필드를 최종 답변으로 채택하지 않습니다.
+- [Chrome 내장 모델](../../src/core/llm/providers/chrome-builtin.ts)은 브라우저의 `LanguageModel` API를 사용합니다. 사용자가 모델 다운로드를 시작하면 Chrome이 모델을 관리합니다. 확장이 별도 모델 실행 코드를 받아 로드하지 않습니다. 대기 작업 재개는 번들에 포함된 처리 함수를 호출합니다.
 
-- `check:build`는 표에 없는 자리가 생기거나 개수가 달라지면 실패한다.
-- 콘텐츠 스크립트에서는 하나도 걸리지 않는다.
+필요한 [권한](permissions.md)과 [전송 항목·조건](data-use.md)은 별도 문서에 정리했습니다.
 
-| 걸린 것                                                               | 어디서                    | 하는 일                                                    | 원격 코드가 아닌 이유                                                                                    |
-| --------------------------------------------------------------------- | ------------------------- | ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `Function('')`                                                        | zod(서지 검사 라이브러리) | eval이 되는지 시험한다                                     | 진입점이 먼저 `jitless`를 켜 시험하지 않는다(`src/core/config/zod-jitless.ts`). 켜지 않아도 CSP가 막는다 |
-| `let e=Function; new e(…)`                                            | zod                       | 빠른 검사 함수를 만든다                                    | `jitless`라 부르지 않는다                                                                                |
-| `import('./pdf-….js')`                                                | 이 확장                   | pdf.js 본체를 처음 쓸 때 불러온다                          | 번들 안 파일이다                                                                                         |
-| `new Worker(…)`                                                       | pdf.js                    | 번들의 워커 파일을 띄운다                                  | 워커 주소는 번들 파일이다(`GlobalWorkerOptions.workerSrc`)                                               |
-| `await import(this.workerSrc)`                                        | pdf.js                    | 워커를 못 띄울 때 같은 워커 파일을 불러온다                | 번들 파일이다                                                                                            |
-| ``Blob([`await import("…")`])``                                       | pdf.js                    | 워커가 다른 출처일 때 감싼다                               | 워커가 확장과 같은 출처라 쓰지 않는다                                                                    |
-| `import(…_noWasmFilename)`, `qcms_bg.wasm`, `WebAssembly.instantiate` | pdf.js 워커               | 그림 해독용 wasm을 불러온다                                | `wasmUrl`을 주지 않는다(기본값 없음). 파일도 없고 부르지 않는다                                          |
-| `new WebAssembly.Module(n)`                                           | pdf.js 워커               | PDF 안의 PostScript 함수를 그 자리에서 wasm으로 컴파일한다 | `useWasm: false`로 끈다(`src/core/pdf/reader.ts`). pdf.js가 같은 함수를 JS로 계산한다                    |
-| ``createElement(`script`)``                                           | React DOM                 | 화면에 `<script src>`를 그리면 문서 머리로 옮긴다          | 화면에 script를 그리지 않는다                                                                            |
-| `executeScript({files:[…]})`                                          | 이 확장                   | 허용 사이트·한 번 읽기와 열린 PDF 확인에 사용한다          | 번들 파일만 넘긴다                                                                                       |
+### 모델 출력과 사이트 규칙
 
-`new WebAssembly.Module(n)`은 PDF 내용에서 코드를 만드는 일이라 7.2에서 껐다. 확장 파일에 없는 코드를 실행하는 것으로 볼 수 있다. 끈 뒤에도 PDF 글 읽기와 첫 쪽 그리기 시험(단위·e2e)은 그대로 통과한다. PostScript 함수는 pdf.js가 JS로 계산하는데, 이 함수가 든 시험 PDF는 없어 그 길은 따로 확인하지 않았다. 이 함수는 음영·색에만 쓰여 글 읽기에는 닿지 않는다.
+[메시지 검사](../../src/core/messaging/guard.ts)는 발신 확장과 메시지 종류를 확인합니다. 일반 AI 실행 요청은 확장 화면에서만 받으며 콘텐츠 스크립트의 자동 분석 요청은 별도 경로로 처리합니다.
 
-## 번들 안의 주소
+[AI 작업 실행기](../../src/core/llm/run-task.ts)는 등록한 작업을 찾고 입력을 검사합니다. 내장 모델은 `responseConstraint`, 외부 모델은 `Output.object`를 사용합니다. [클라이언트](../../src/core/llm/client.ts)가 JSON 파싱과 스키마 검사를 통과한 값만 후처리로 넘깁니다. 모델 응답을 코드로 실행하지 않습니다.
 
-번들에서 `http(s)://` 주소를 모두 모아 분류했다. CDN(unpkg·jsdelivr·cdnjs 등)이나 스크립트를 불러오는 주소는 없다.
+| 입력                     | 확장이 허용하는 처리                                                                                                                                                                                                                                                  |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 페이지·PDF 서지와 스캔본 | 제목·저자 등 정의된 필드를 읽습니다. 글이 있으면 원문과 대조하며, 이미지에서 얻은 값은 별도의 OCR 후처리를 거칩니다.                                                                                                                                                  |
+| 사이트 학습              | 모델은 페이지 개요의 요소 번호를 고릅니다. 확장이 해당 요소에서 선택자와 표 라벨을 만들고 사용자가 확인 후 저장합니다. [사용자 규칙](../../src/core/sites/user-adapter.ts)에는 임의 정규식, 실행 모듈, 타 사이트 매칭이나 다운로드 가로채기 설정을 허용하지 않습니다. |
+| 문장으로 만든 양식       | [양식 변환기](../../src/core/llm/tasks/nl-preset.ts)가 지원하는 필드·옵션·구분자를 검사해 편집 가능한 초안을 만듭니다.                                                                                                                                                |
+| 주제 분류                | [분류 작업](../../src/core/llm/tasks/classify-topic.ts)이 요청에 포함된 문서와 폴더의 식별 번호를 대조합니다. 모델이 반환한 임의 경로를 파일 작업에 쓰지 않습니다.                                                                                                    |
 
-- **외부 AI 제공자**(`api.openai.com`, `api.anthropic.com`, `generativelanguage.googleapis.com`):
-  - 사용자가 연결했을 때만 그 주소 한 곳으로 요청한다(선택 호스트 권한).
-  - 요청은 그 출처에만 가도록 묶었다(`secureFetch`, `src/core/llm/providers/external/provider.ts`).
-- **`api.crossref.org`**: DOI로 서지를 찾는다. 기본 꺼짐이다. 받는 것은 JSON 데이터다.
-- **`ai-gateway.vercel.sh`**: AI SDK의 기본 게이트웨이다.
-  - 모델을 이름(문자열)으로 넘길 때만 쓰인다. 이 확장은 제공자 객체를 넘기므로 쓰이지 않는다.
-  - 요청도 연결한 출처 밖으로는 나가지 않는다(`secureFetch`).
-- **등록 사이트 주소**(`viewer.dcollection.net` 등)는 사이트 규칙이다. 접속하지 않는다.
-- **나머지**는 접속하지 않는 글이다.
-  - XML 이름공간: `w3.org`, `ns.adobe.com`, `xfa.org`, `json-schema.org`.
-  - 라이브러리 오류 문구의 안내 링크: `vercel.com`, `react.dev`, `wxt.dev`, `github.com` 등.
-  - 주소를 해석할 때 쓰는 자리 표시(`foo.bar`, `example.com`, `example.invalid`).
+## 번들에서 발견되는 동적 실행 관련 코드
 
-## AI가 내놓는 것은 데이터다
+2026년 12월 15일 `pnpm check:build`가 운영 빌드에서 확인한 패턴별 개수입니다. 숫자는 번들 문자열에 나타난 위치 수입니다. 실제 호출 횟수와는 다릅니다.
 
-- 외부 AI와 크롬 내장 모델의 답은 정해진 JSON 모양으로만 받는다(외부 AI는 `Output.object`, 내장 모델은 `responseConstraint`). 확장이 그 모양을 다시 검사한 뒤(zod `safeParse`, `src/core/llm/client.ts`) 파일 이름·서지 칸의 글로만 쓴다. 실행하지 않는다.
-- 사이트 학습(이 사이트 학습)에서 모델은 축약 개요의 **번호만** 고른다(`src/core/llm/tasks/learn-adapter.ts`).
-  - 선택자와 표 라벨은 확장이 그 번호에서 만든다.
-  - 받은 어댑터에는 정규식, 다른 사이트에 맞는 규칙(match), 다운로드 가로채기가 생길 수 없다(`src/core/sites/user-adapter.ts`).
-  - 어댑터는 선언형 데이터(선택자·라벨)이고 코드가 아니다.
-- 크롬 내장 모델(Prompt API)은 브라우저 기능이다. 확장이 모델 코드를 받지 않는다.
+| 패턴                                                       |                       위치 수 | 처리 방식                                                                                                                             |
+| ---------------------------------------------------------- | ----------------------------: | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Zod의 `Function` 지원 검사와 검사 함수 생성                |                        각각 2 | [jitless 설정](../../src/core/config/zod-jitless.ts)을 활성화합니다. 서비스 워커와 Zod를 포함하는 화면 청크에서 이 설정을 검사합니다. |
+| PDF.js 본체의 동적 가져오기                                |                             1 | 확장 내부 청크를 불러옵니다.                                                                                                          |
+| PDF.js 워커·렌더러 생성, 워커 대체 로딩                    |                          2, 1 | [PDF 로더](../../src/core/pdf/browser-pdf.ts)가 번들에 포함된 워커 URL을 지정합니다.                                                  |
+| 다른 출처 워커용 가져오기와 JavaScript Blob                |                        각각 1 | PDF.js가 다른 출처의 워커를 감싸는 분기입니다. 현재 워커는 확장과 같은 출처에 있습니다.                                               |
+| PDF.js 워커의 디코더 관련 WebAssembly와 대체 모듈 가져오기 |                          4, 1 | `wasmUrl`을 지정하지 않으며 ZIP에 `.wasm` 파일이 없습니다.                                                                            |
+| PDF의 PostScript 함수에 대한 WebAssembly 컴파일            |                             2 | [문서 읽기 옵션](../../src/core/pdf/reader.ts)에 `useWasm: false`를 지정합니다.                                                       |
+| React DOM의 스크립트 요소 생성                             |                             3 | 라이브러리의 리소스 처리 코드입니다. 확장 화면은 원격 스크립트를 렌더링하지 않습니다.                                                 |
+| `scripting.executeScript`                                  | 콘텐츠 스크립트 3, PDF 확인 1 | 두 경로 모두 확장에 포함된 파일을 지정합니다. 외부 응답으로 실행할 문자열이나 함수를 만들지 않습니다.                                 |
 
-## 난독화
+WXT와 Vite가 프로덕션 빌드에서 코드를 압축합니다. 별도 난독화 도구를 사용하지 않습니다. 의존성 변경으로 압축 결과가 달라지면 새로 나타난 패턴의 원본과 실행 경로를 먼저 확인합니다.
 
-- 빌드는 WXT(Vite)의 기본 압축만 한다. 난독화 도구는 의존성에 없다(`check:build`가 확인).
-- 소스는 이 저장소에 그대로 있다. 빌드는 파일을 합치고 이름을 줄일 뿐이며(정책이 허용하는 압축), 로직을 바꾸거나 숨기지 않는다.
+## 재검증 방법과 한계
 
-## 빌드 검사
+1. `pnpm zip`으로 운영 빌드와 ZIP을 만듭니다.
+2. `pnpm check:build`로 manifest, HTML의 로컬 참조와 초기 테마 실행 순서, PDF 확인 스크립트의 반환값, 워커·CMap, 동적 실행 패턴과 개수, 난독화 도구 의존성을 확인합니다. 콘텐츠 스크립트에서는 검사 대상 동적 실행 패턴을 허용하지 않습니다.
+3. `pnpm check:zip`으로 배포 파일 구성을 확인하고 `pnpm check`로 소스와 테스트를 검사합니다.
 
-`pnpm check:build`(`scripts/check-build.mjs`)가 위 내용을 빌드마다 확인한다.
-
-- manifest에 `content_security_policy`, `sandbox`, `web_accessible_resources`가 없다.
-- HTML의 스크립트·스타일이 확장 안 파일이고 인라인 스크립트가 없다.
-- 코드를 만들거나 불러오는 자리가 모두 위 표로 설명되고 개수가 같다. 콘텐츠 스크립트에는 없다.
-- 백그라운드가 zod의 `jitless`를 켠다. 난독화 도구가 없다.
-- 변이로 확인한 것: 콘텐츠 스크립트에 `eval`을, 백그라운드에 밖의 주소 `import()`를 넣었다. 백그라운드에서는 `jitless`도 뺐다. 세 가지 모두 실패했다.
+[빌드 검사](../../scripts/check-build.mjs)는 알려진 문자열 패턴과 빌드 구성을 확인합니다. 모든 실행 경로와 네트워크 요청을 관찰하지는 않습니다. 별도 Chrome 158 시험에서 본문 생성 전 팝업·설정의 초기 테마가 적용됐고, PDF 확인 스크립트가 실제 PDF에는 주소를, 확장자만 PDF인 HTML에는 `null`을 반환했습니다.

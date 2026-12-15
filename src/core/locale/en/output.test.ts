@@ -14,3 +14,11 @@ describe('영문 서지 출력', () => {
     expect(enOutput.volumeIssue('', '3')).toBe('no. 3');
   });
 });
+
+it('영문 출력에 숫자가 아닌 권호와 이름을 보존한다', () => {
+  expect(enOutput.volumeIssue('Supplement', '')).toBe('Supplement');
+  expect(enOutput.volumeIssue('', 'Special')).toBe('Special');
+  expect(enOutput.volumeIssue('', '')).toBe('');
+  expect(enOutput.defaultName('report')).toBe('report');
+  expect(enOutput.defaultName('article-journal')).toBe('paper');
+});

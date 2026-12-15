@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { browser } from 'wxt/browser';
 import { ALLOWED_SITES_KEY } from '../../core/sites/allowed-sites';
+import { SITES, type SiteEntry } from '../../core/sites/registry';
 import { allowedSitePatterns } from '../../core/sites/site-policy';
 import { OptionsApp } from '../options/OptionsApp';
 import { readSiteState, siteNeedsAttention, SitePanel } from './SitePanel';
@@ -170,6 +171,24 @@ it('기본 등록 사이트의 자동 동작만 껐다가 다시 켠다', async 
   await userEvent.click(toggle);
   await waitFor(() => expect(toggle.getAttribute('aria-checked')).toBe('true'));
   expect(fakePermissions().request).not.toHaveBeenCalled();
+});
+
+it('HTTP 호스트만 있는 기본 사이트도 스위치를 표시하고 자동 동작을 끌 수 있다', async () => {
+  const entries = SITES as SiteEntry[];
+  const entry: SiteEntry = { id: 'archive-http', kind: 'report', domains: [], httpHosts: ['archive.example.org'] };
+  entries.push(entry);
+  try {
+    render(<SitePanel tab={{ id: 2, url: 'http://archive.example.org/report' }} />);
+    const toggle = await screen.findByRole('switch', { name: /archive-http/ });
+    expect(toggle.getAttribute('aria-checked')).toBe('true');
+    await userEvent.click(toggle);
+    await waitFor(() => expect(toggle.getAttribute('aria-checked')).toBe('false'));
+    expect(await browser.storage.sync.get('disabledBuiltinSites')).toMatchObject({
+      disabledBuiltinSites: ['archive-http'],
+    });
+  } finally {
+    entries.splice(entries.indexOf(entry), 1);
+  }
 });
 
 it('기본 사이트 설정을 저장하지 못하면 오류를 표시하고 켜진 상태를 유지한다', async () => {

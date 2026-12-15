@@ -234,7 +234,15 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
       return next;
     });
     // 백그라운드에 저장해 이 논문의 다운로드 이름에도 쓰이게 한다(페이지 정보가 있는 논문). 없으면 화면·복사·내보내기에만 쓴다.
-    if (target && !resumed) await api.saveEstimate(target, result.fields, result.provider);
+    if (target && !resumed) {
+      const generation = infoGeneration.current;
+      const saved = await api.saveEstimate(target, result.fields, result.provider).catch(() => false);
+      if (generation !== infoGeneration.current) return;
+      if (!saved) {
+        showStatus(t('popup.paper.aiSaveFailed'));
+        return;
+      }
+    }
     showStatus(t('popup.paper.aiDone'));
   }
 

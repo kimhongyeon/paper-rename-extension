@@ -231,6 +231,41 @@ describe('AI로 서지 추정(5.4)', () => {
     expect((screen.getByLabelText('다운로드 이름') as HTMLTextAreaElement).value).toContain('사용자가 고친 제목');
     expect(api.saveEdits).toHaveBeenCalledWith(expect.anything(), { titleMain: '사용자가 고친 제목' });
   });
+
+  it.each(['failure', 'exception'])('AI 추정 저장이 %s이면 화면의 값은 남기고 저장 실패를 알린다', async (failure) => {
+    const saveEstimate =
+      failure === 'failure' ? vi.fn().mockResolvedValue(false) : vi.fn().mockRejectedValue(new Error('storage'));
+    const api = fakeApi({ saveEstimate });
+    renderPaper(api);
+    await userEvent.click(await screen.findByRole('button', { name: 'AI로 서지 추정' }));
+    expect(
+      await screen.findByText('추정값을 화면에 채웠지만 저장하지 못했습니다. 값을 확인하고 다시 입력해 주세요.'),
+    ).toBeTruthy();
+    expect((screen.getByLabelText('제목') as HTMLInputElement).value).toBe('AI 제목');
+    expect(screen.queryByText('AI가 추정한 값을 빈 칸에 채웠습니다. 맞는지 확인해 주세요.')).toBeNull();
+  });
+
+  it('추정 저장을 기다리다 다른 논문으로 이동하면 이전 결과의 안내를 새 논문에 표시하지 않는다', async () => {
+    const nextTab: ActiveTab = { id: 23, url: 'https://www.kci.go.kr/detail/second' };
+    const pending = Promise.withResolvers<boolean>();
+    const api = fakeApi({
+      saveEstimate: vi.fn(() => pending.promise),
+      paperInfo: vi.fn(async (tab) => ({
+        ...structuredClone(NO_TITLE),
+        pageUrl: tab.url!,
+        original: { ...NO_TITLE.original, titleMain: tab.id === TAB.id ? '' : '두 번째 논문' },
+      })),
+    });
+    const props = { api, settings: DEFAULT_SETTINGS, onSettingsChange: vi.fn(), userPresets: [] };
+    const view = render(<PaperPanel {...props} tab={TAB} />);
+    await userEvent.click(await screen.findByRole('button', { name: 'AI로 서지 추정' }));
+    await waitFor(() => expect(api.saveEstimate).toHaveBeenCalledOnce());
+    view.rerender(<PaperPanel {...props} tab={nextTab} />);
+    await waitFor(() => expect((screen.getByLabelText('제목') as HTMLInputElement).value).toBe('두 번째 논문'));
+    await act(async () => pending.resolve(false));
+    expect(screen.queryByText(/추정값을 화면에 채웠지만 저장하지 못했습니다/)).toBeNull();
+    expect(screen.queryByText('AI가 추정한 값을 빈 칸에 채웠습니다. 맞는지 확인해 주세요.')).toBeNull();
+  });
   it('추정 시작 뒤 보관소가 잠기면 다시 잠금 해제를 제안하고 취소할 수 있다', async () => {
     const llmStatus = vi
       .fn()

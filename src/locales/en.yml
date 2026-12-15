@@ -52,6 +52,7 @@ popup:
     aiEstimating: Estimating…
     aiHint: 'Fill missing details with AI. The first run may take 30 seconds.'
     aiDone: AI filled the empty fields. Please check that they are right.
+    aiSaveFailed: The estimates are shown here but could not be saved. Check and enter them again.
     aiNothing: AI found nothing to fill in the empty fields.
     aiNoText: This page's text can't be read.
     autoPage: 'Automatic analysis paused. Continuing sends the text of this page to {origin} and may incur charges.'

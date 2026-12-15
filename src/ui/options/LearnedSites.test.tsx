@@ -57,6 +57,19 @@ describe('사이트별 추출 규칙(5.5)', () => {
     );
   });
 
+  it.each([
+    ['필드만 있는 규칙', { fields: { title: [{ selector: 'h1' }] } }],
+    ['라벨만 있는 규칙', { labels: { 간행물: 'containerTitle' as const } }],
+  ])('%s을 편집할 때 없는 항목을 만들지 않고 그대로 저장한다', async (_name, rule) => {
+    const api = fakeApi([{ host: ENTRY.host, at: ENTRY.at, ...rule }]);
+    render(<SiteList api={api} sites={[]} renderAllowed={() => null} renderBuiltin={() => null} />);
+    await userEvent.click(await screen.findByRole('button', { name: '규칙 편집' }));
+    const box = screen.getByRole('textbox') as HTMLTextAreaElement;
+    expect(JSON.parse(box.value)).toEqual(rule);
+    await userEvent.click(screen.getByRole('button', { name: '저장' }));
+    await waitFor(() => expect(api.save).toHaveBeenCalledWith(ENTRY.host, rule));
+  });
+
   it('규칙 저장이 실패하면 편집 내용을 유지하고 취소할 수 있다', async () => {
     const api = fakeApi();
     api.save.mockResolvedValueOnce(false);

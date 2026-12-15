@@ -112,6 +112,13 @@ describe('classifyByRules', () => {
     });
   });
 
+  it('폴더 목록의 경로가 일치하지 않아도 현재 폴더 키가 후보에 있으면 이동을 제안하지 않는다', () => {
+    const current = { key: '주제', dirPath: ['2024'] };
+    const other = { key: '다른 폴더', dirPath: ['2024년'] };
+    expect(classifyByRules([current], { dirPath: ['주제'], year: '2024' })).toEqual({ status: 'stay' });
+    expect(classifyByRules([other, current], { dirPath: ['주제'], year: '2024' })).toEqual({ status: 'stay' });
+  });
+
   describe('새 연도 폴더(기본 꺼짐)', () => {
     const years = tree('2022', '2023', '논문');
     it('꺼져 있으면 만들지 않는다', () => {

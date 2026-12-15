@@ -318,3 +318,42 @@ describe('논문 백그라운드 메시지', () => {
     expect(decide).toHaveBeenCalledOnce();
   });
 });
+
+it('탭의 로딩은 서지를 유지하고 실제 이동이나 종료는 이전 페이지 정보를 지운다', () => {
+  let updated: (tabId: number, change: { status?: string; url?: string }, tab: { url?: string }) => void = () => {};
+  let removed: (tabId: number) => void = () => {};
+  const event = { addListener: vi.fn() };
+  vi.stubGlobal('chrome', {
+    runtime: { onInstalled: event, onStartup: event },
+    tabs: {
+      onUpdated: { addListener: (fn: typeof updated) => (updated = fn) },
+      onRemoved: { addListener: (fn: typeof removed) => (removed = fn) },
+    },
+  });
+  const background = createPaperBackground();
+  background.registerListeners();
+  const pageUrl = 'https://www.riss.kr/search/detail/DetailView.do?control_no=A1';
+  const context = {
+    pageUrl,
+    capturedAt: Date.now(),
+    source: 'RISS',
+    metadata: { titleMain: '논문 제목', authors: ['저자'] },
+  };
+  const reply = vi.fn();
+  const get = (tabId: number) => background.onMessage({ type: PAPER_MESSAGES.GET_TAB_PAGE_INFO, tabId }, null, reply);
+  background.rememberContext(context, { tab: { id: 3 } });
+  updated(3, { status: 'loading' }, {});
+  get(3);
+  expect(reply).toHaveBeenLastCalledWith(expect.objectContaining({ success: true, pageUrl }));
+  updated(3, { url: 'https://example.org/' }, { url: 'https://example.org/' });
+  get(3);
+  expect(reply).toHaveBeenLastCalledWith({ success: false });
+  background.rememberContext(context, { tab: { id: 4 } });
+  updated(4, { status: 'complete' }, {});
+  get(4);
+  expect(reply).toHaveBeenLastCalledWith({ success: false });
+  background.rememberContext(context, { tab: { id: 5 } });
+  removed(5);
+  get(5);
+  expect(reply).toHaveBeenLastCalledWith({ success: false });
+});

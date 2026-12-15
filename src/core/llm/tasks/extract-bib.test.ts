@@ -406,3 +406,16 @@ describe('총서와 저자 보수적 판별', () => {
     });
   });
 });
+
+it('화면 안내를 제목으로 쓰지 않고 확인된 저자는 보존한다', () => {
+  const result = refineExtraction({ title: 'Loading', authors: ['Kim, Jane'], subtitle: '   ', ungrounded: [] });
+  expect(result).toMatchObject({ title: '', authors: ['Jane Kim'] });
+  expect(result).not.toHaveProperty('subtitle');
+  expect(refineExtraction({ title: 'Loading', authors: [], ungrounded: [] })).toBeNull();
+});
+
+it('총서처럼 시작하지만 총서로 끝나지 않는 일반 행은 총서 후보에서 제외한다', () => {
+  const result = { title: '유적 조사 보고서', authors: [], ungrounded: [] };
+  refineSeries(result, ['연구총서 보조자료 제3책'], true);
+  expect(result).not.toHaveProperty('containerTitle');
+});

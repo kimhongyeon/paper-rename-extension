@@ -53,7 +53,15 @@ export function createBrowserLibraryApi(
     pick() {
       if (typeof picker !== 'function') return Promise.resolve({ ok: false, reason: 'unsupported' });
       // 창을 먼저 연다(여기 전에 await가 있으면 사용자 동작을 잃는다)
-      const picking = picker.call(globalThis, { mode: 'readwrite', id: 'paper-rename-library', startIn: 'downloads' });
+      let picking: Promise<FolderHandle>;
+      try {
+        picking = picker.call(globalThis, { mode: 'readwrite', id: 'paper-rename-library', startIn: 'downloads' });
+      } catch (error) {
+        return Promise.resolve({
+          ok: false,
+          reason: (error as { name?: string } | null)?.name === 'AbortError' ? 'aborted' : 'error',
+        });
+      }
       return picking.then(
         (handle) =>
           store.save(handle).then(

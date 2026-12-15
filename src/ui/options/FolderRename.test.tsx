@@ -446,6 +446,34 @@ describe('폴더 정리: 이름 바꾸기(6.5)', () => {
     expect(calls).toHaveLength(2);
   });
 
+  it('제공자 권한 요청이 실패해도 안내하고 다시 요청할 수 있다', async () => {
+    const { api, calls } = setup({
+      files: ['a.pdf'],
+      external: 'openai',
+      missingOrigin: 'https://api.openai.com',
+      decide: () => ({ status: 'needs-external-model', reason: 'no-permission' }),
+    });
+    vi.mocked(api.requestPermission).mockRejectedValueOnce(new Error('permission service unavailable'));
+    await userEvent.click(await screen.findByRole('button', { name: 'PDF 찾고 분석하기' }));
+    await userEvent.click(await screen.findByRole('button', { name: '접근 허용하고 계속' }));
+    expect(await screen.findByText('제공자 주소에 접근할 권한을 받지 못했습니다.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: '접근 허용하고 계속' })).not.toHaveProperty('disabled', true);
+    expect(calls).toHaveLength(1);
+  });
+
+  it('잠금 해제 요청이 실패해도 암호를 지우고 다시 시도할 수 있다', async () => {
+    const { api, calls } = setup({ files: ['a.pdf'], decide: () => ({ status: 'locked' }) });
+    vi.mocked(api.unlock).mockRejectedValueOnce(new Error('worker unavailable'));
+    await userEvent.click(await screen.findByRole('button', { name: 'PDF 찾고 분석하기' }));
+    const input = await screen.findByLabelText(/키 보관소가 잠겨/);
+    await userEvent.type(input, 'pw{Enter}');
+    expect(await screen.findByText('잠금을 풀지 못했습니다. 암호를 확인하세요.')).toBeTruthy();
+    expect((input as HTMLInputElement).value).toBe('');
+    await userEvent.type(input, 'retry');
+    expect(screen.getByRole('button', { name: '잠금 풀고 다시 분석' })).not.toHaveProperty('disabled', true);
+    expect(calls).toHaveLength(1);
+  });
+
   it('잠금은 한 번 묻고, 풀면 잠겨서 못 읽은 파일만 다시 분석한다', async () => {
     let unlocked = false;
     const { calls, api } = setup({

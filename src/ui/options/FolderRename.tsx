@@ -462,7 +462,7 @@ export function FolderRename({ folder, api }: { folder: StoredFolder; api?: Rena
   const unlock = async () => {
     setRestoring(true);
     if (missingOrigin) {
-      const allowed = await lib.requestPermission(missingOrigin);
+      const allowed = await lib.requestPermission(missingOrigin).catch(() => false);
       if (!allowed) {
         setPassword('');
         setMessage({ tone: 'error', text: t('options.ai.reasonNoPermission') });
@@ -483,9 +483,9 @@ export function FolderRename({ folder, api }: { folder: StoredFolder; api?: Rena
     }
     const unlocking = lib.unlock(password);
     setPassword('');
-    const result = await unlocking;
+    const result = await unlocking.catch(() => null);
     setRestoring(false);
-    if (!result.ok) {
+    if (!result?.ok) {
       setMessage({ tone: 'error', text: t('options.library.rename.unlockFailed') });
       return;
     }

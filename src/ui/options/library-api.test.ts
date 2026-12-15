@@ -53,6 +53,21 @@ describe('폴더 정리 브라우저 API', () => {
     expect(await createBrowserLibraryApi(store, undefined).pick()).toEqual({ ok: false, reason: 'unsupported' });
   });
 
+  it('선택 창이 동기적으로 실패해도 오류를 반환하고 저장하지 않으며 다음 시도를 허용한다', async () => {
+    const { store, handle } = setup();
+    const picker = vi
+      .fn()
+      .mockImplementationOnce(() => {
+        throw new DOMException('picker unavailable', 'SecurityError');
+      })
+      .mockResolvedValue(handle);
+    const api = createBrowserLibraryApi(store, picker);
+    expect(await api.pick()).toEqual({ ok: false, reason: 'error' });
+    expect(store.save).not.toHaveBeenCalled();
+    expect(await api.pick()).toMatchObject({ ok: true });
+    expect(store.save).toHaveBeenCalledOnce();
+  });
+
   it('저장된 폴더를 읽지 못하면 빈 상태를 반환한다', async () => {
     const { store } = setup();
     vi.mocked(store.load).mockRejectedValue(new Error('database'));

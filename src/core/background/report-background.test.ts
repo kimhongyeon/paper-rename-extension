@@ -686,6 +686,46 @@ it('관련 없는 저장소 변경이나 다운로드 변경은 설정 조회와
   expect(search).not.toHaveBeenCalled();
 });
 
+it('다운로드 조회가 실패하거나 결과가 없으면 ZIP 취소나 삭제를 시도하지 않는다', () => {
+  let changed!: (delta: unknown) => void;
+  const event = { addListener: vi.fn() };
+  const runtime: { onInstalled: typeof event; onStartup: typeof event; lastError?: Error } = {
+    onInstalled: event,
+    onStartup: event,
+  };
+  const search = vi
+    .fn()
+    .mockImplementationOnce((_query, callback) => callback([]))
+    .mockImplementationOnce((_query, callback) => callback(undefined))
+    .mockImplementationOnce((_query, callback) => {
+      runtime.lastError = new Error('download unavailable');
+      callback([{ id: 1, url: 'https://www.e-minwon.go.kr/reports.zip' }]);
+      runtime.lastError = undefined;
+    });
+  const cancel = vi.fn();
+  const erase = vi.fn();
+  const removeFile = vi.fn();
+  vi.stubGlobal('chrome', {
+    runtime,
+    storage: { onChanged: event },
+    downloads: {
+      onCreated: event,
+      onChanged: { addListener: (fn: typeof changed) => (changed = fn) },
+      search,
+      cancel,
+      erase,
+      removeFile,
+    },
+    tabs: { onRemoved: event, onUpdated: event },
+  });
+  createReportBackground().registerListeners();
+  for (let i = 0; i < 3; i++) changed({ id: 1, state: { current: 'complete' } });
+  expect(search).toHaveBeenCalledTimes(3);
+  expect(cancel).not.toHaveBeenCalled();
+  expect(erase).not.toHaveBeenCalled();
+  expect(removeFile).not.toHaveBeenCalled();
+});
+
 describe('보고서 다운로드의 출처 확인', () => {
   it('Chrome 런타임을 사용할 수 없으면 이벤트 등록을 건너뛴다', () => {
     vi.stubGlobal('chrome', undefined);

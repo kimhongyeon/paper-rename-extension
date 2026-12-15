@@ -38,6 +38,37 @@ describe('휴리스틱 추출기', () => {
     expect(item).toMatchObject({ title: '경운궁 흥덕전 연구', author: [{ literal: '홍길동' }] });
   });
 
+  it('KCI 인용문은 확인된 칸만 상세 화면 값을 덮고 빠진 저자는 보존한다', () => {
+    const html = `<h1 id="artiTitle">상세 화면 제목</h1><div class="author">김연구</div>
+      <pre>title={인용문 제목} year={2024}</pre>`;
+    const result = siteDomExtractor('KCI').extract(input(html));
+    expect(result).not.toBeNull();
+    expect(fromSourced(result!)).toMatchObject({
+      title: '인용문 제목',
+      author: [{ literal: '김연구' }],
+      issued: { year: 2024 },
+    });
+  });
+
+  it('명시적으로 인용문 모듈만 쓰는 어댑터는 상세 DOM의 저자를 임의로 추가하지 않는다', () => {
+    const page = input('<div class="author">다른 논문 저자</div><pre>title={인용문 제목}</pre>');
+    const result = siteDomExtractor('unknown').extract({
+      ...page,
+      adapter: { id: 'custom', kind: 'paper', domains: ['journal.example'], modules: ['kci-citation'] },
+    });
+    expect(fromSourced(result!)).toMatchObject({ title: '인용문 제목' });
+    expect(fromSourced(result!).author).toBeUndefined();
+  });
+
+  it('상세 DOM 모듈만 켠 어댑터는 화면의 인용문으로 제목을 덮어쓰지 않는다', () => {
+    const page = input('<h1 id="artiTitle">상세 화면 제목</h1><pre>title={다른 인용문 제목}</pre>');
+    const result = siteDomExtractor('unknown').extract({
+      ...page,
+      adapter: { id: 'custom', kind: 'paper', domains: ['journal.example'], modules: ['kci-dom'] },
+    });
+    expect(fromSourced(result!)).toMatchObject({ title: '상세 화면 제목' });
+  });
+
   it('heuristic: 제목·저자·본문 연도·doi.org 링크', () => {
     const item = fromSourced(
       heuristicExtractor('unknown').extract(
@@ -61,6 +92,13 @@ describe('휴리스틱 추출기', () => {
 });
 
 describe('extractPaper', () => {
+  it('명시된 페이지 언어는 어댑터 언어보다 우선하고 없으면 어댑터 언어를 쓴다', () => {
+    const page = input('<h1>Archaeological survey</h1>');
+    const adapter = { id: 'custom', kind: 'paper' as const, domains: ['journal.example'], language: 'en' as const };
+    expect(extractPaper({ ...page, adapter }, 'unknown').item.language).toBe('en');
+    expect(extractPaper({ ...page, adapter, language: 'ko' }, 'unknown').item.language).toBe('ko');
+  });
+
   it('표 라벨은 citation_*보다 낮다(쪽수)', () => {
     const { item, sourced } = extractPaper(input(fixture('pages-label-vs-highwire')), 'unknown');
     expect(item.page).toBe('101-130');

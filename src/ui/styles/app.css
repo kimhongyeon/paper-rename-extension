@@ -305,9 +305,16 @@ label:has(input:is([type='checkbox'], [type='radio'])) {
   font-weight: 650;
 }
 .usage-mark {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 3px;
+  border-radius: 5px;
+  padding: 2px 6px;
+  background: var(--primary);
+  color: var(--primary-contrast);
   font-size: 11px;
-  color: var(--primary);
-  font-weight: 500;
+  font-weight: 600;
 }
 .preset-detail .tabs > [role='tabpanel']:empty {
   padding: 0;

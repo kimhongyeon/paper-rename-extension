@@ -23,13 +23,18 @@ import { useUserPresets } from '../hooks/use-user-presets';
 import { Button } from '../components/Button';
 import { Chip } from '../components/Chip';
 import { Tabs } from '../components/Tabs';
-import { presetSide } from '../popup/format';
+import { Switch } from '../popup/parts';
+import { AccessDialog } from '../llm/AccessDialog';
+import { presetSide, resolvePreset } from '../popup/format';
 import { t } from '../i18n';
 import { presetDisplayName } from '../preset-names';
 import { previewSamples as getPreviewSamples, saveFailureMessage, tokenLabel } from './labels';
 import { TokenEditor } from './TokenEditor';
 import { NlPresetBox, type NlPresetApi } from './NlPresetBox';
 
+type Side = 'paper' | 'report';
+const activeLabel = (side: Side) =>
+  side === 'paper' ? t('options.presets.activePaper') : t('options.presets.activeReport');
 const BUILTINS = [...BUILTIN_PAPER_PRESETS, ...BUILTIN_REPORT_PRESETS];
 const isBuiltin = (id: string) => BUILTINS.some((preset) => preset.id === id);
 const sideOfBuiltin = (id: string): 'paper' | 'report' =>
@@ -148,8 +153,15 @@ export function PresetEditor({
     setMessage({ tone: 'ok', text: t('options.presets.deleted') });
   };
 
-  const use = (side: 'paper' | 'report', id: string) =>
+  const [activating, setActivating] = useState<Side | null>(null);
+  const active = {
+    paper: resolvePreset('paper', settings.activePreset.paper, userPresets),
+    report: resolvePreset('report', settings.activePreset.report, userPresets),
+  };
+  const activate = (side: Side, id: string) => {
+    setActivating(null);
     onSettingsChange({ ...settings, activePreset: { ...settings.activePreset, [side]: id } });
+  };
 
   const onImport = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -207,7 +219,7 @@ export function PresetEditor({
   );
 
   const listItem = (template: Template) => {
-    const usedFor = (['paper', 'report'] as const).filter((s) => settings.activePreset[s] === template.id);
+    const usedFor = (['paper', 'report'] as const).filter((s) => active[s].id === template.id);
     const current = template.id === selectedId;
     return (
       <li key={template.id}>
@@ -218,11 +230,16 @@ export function PresetEditor({
           className={`flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-sm focus-visible:outline-2 focus-visible:outline-focus ${current ? 'bg-primary-soft text-primary' : 'text-text hover:bg-surface-sunken'}`}
         >
           <span className="min-w-0 flex-1 truncate">{presetDisplayName(template)}</span>
-          {usedFor.map((s) => (
-            <span key={s} className="usage-mark">
-              {s === 'paper' ? t('options.presets.usedPaper') : t('options.presets.usedReport')}
+          {usedFor[0] && (
+            <span className="usage-mark">
+              <Icon name="check" size={13} />
+              {isBuiltin(template.id)
+                ? t('options.presets.active')
+                : usedFor.length === 2
+                  ? t('options.presets.activeBoth')
+                  : activeLabel(usedFor[0])}
             </span>
-          ))}
+          )}
         </button>
       </li>
     );
@@ -315,24 +332,63 @@ export function PresetEditor({
 
           {selected ? (
             <>
-              {draft ? (
-                <div className="flex flex-col gap-1">
-                  <label htmlFor={nameId} className="text-sm font-medium text-text">
-                    {t('options.presets.name')}
-                  </label>
-                  <input
-                    id={nameId}
-                    value={draft.name}
-                    maxLength={40}
-                    onChange={(event) => setDraft({ ...draft, name: event.target.value })}
-                    className="rounded-md border border-border bg-surface-raised px-2 py-1.5 text-sm text-text"
-                  />
-                </div>
-              ) : (
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-xl font-bold tracking-tight text-text">{presetDisplayName(selected)}</h2>
-                  <span className="text-xs text-text-muted">{t('options.presets.builtinReadonly')}</span>
-                </div>
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                {draft ? (
+                  <div className="flex min-w-0 flex-1 flex-col gap-1">
+                    <label htmlFor={nameId} className="text-sm font-medium text-text">
+                      {t('options.presets.name')}
+                    </label>
+                    <input
+                      id={nameId}
+                      value={draft.name}
+                      maxLength={40}
+                      onChange={(event) => setDraft({ ...draft, name: event.target.value })}
+                      className="rounded-md border border-border bg-surface-raised px-2 py-1.5 text-sm text-text"
+                    />
+                  </div>
+                ) : (
+                  <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+                    <h2 className="text-xl font-bold tracking-tight text-text">{presetDisplayName(selected)}</h2>
+                    <span className="text-xs text-text-muted">{t('options.presets.builtinReadonly')}</span>
+                  </div>
+                )}
+
+                {selected.id !== 'draft' && (
+                  <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+                    {sidesOf(selected).map((s, _, sides) => {
+                      const checked = active[s].id === selected.id;
+                      return (
+                        <Switch
+                          key={s}
+                          label={sides.length === 1 ? t('options.presets.active') : activeLabel(s)}
+                          checked={checked}
+                          disabled={checked || dirty}
+                          onChange={() => setActivating(s)}
+                        />
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+              {activating && (
+                <AccessDialog
+                  title={activating === 'paper' ? t('options.presets.changePaper') : t('options.presets.changeReport')}
+                  busy={false}
+                  onCancel={() => setActivating(null)}
+                >
+                  <p className="text-sm leading-relaxed wrap-anywhere">
+                    {t('options.presets.replaceStyle', {
+                      previous: presetDisplayName(active[activating]),
+                      next: presetDisplayName(selected),
+                    })}
+                  </p>
+                  <div className="mt-5 flex justify-end gap-2">
+                    <Button onClick={() => setActivating(null)}>{t('options.presets.cancel')}</Button>
+                    <Button variant="primary" onClick={() => activate(activating, selected.id)}>
+                      {t('options.presets.activate')}
+                    </Button>
+                  </div>
+                </AccessDialog>
               )}
 
               {side !== 'report' ? (
@@ -445,20 +501,6 @@ export function PresetEditor({
                     {t('options.presets.duplicate')}
                   </Button>
                 )}
-                {(draft && draft.id !== 'draft' && !dirty) || !draft
-                  ? sidesOf(selected).map((s) =>
-                      settings.activePreset[s] === selected.id ? (
-                        <span key={s} className="inline-flex items-center gap-1 text-xs font-medium text-primary">
-                          <Icon name="check" size={14} />
-                          {s === 'paper' ? t('options.presets.inUsePaper') : t('options.presets.inUseReport')}
-                        </span>
-                      ) : (
-                        <Button key={s} size="sm" variant="ghost" onClick={() => use(s, selected.id)}>
-                          {s === 'paper' ? t('options.presets.usePaper') : t('options.presets.useReport')}
-                        </Button>
-                      ),
-                    )
-                  : null}
                 {draft && draft.id !== 'draft' ? (
                   confirmDelete ? (
                     <span className="ml-auto flex items-center gap-1 text-sm text-text">

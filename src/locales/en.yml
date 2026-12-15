@@ -557,8 +557,6 @@ options:
     imported: 'Imported {count}.'
     importSkipped: 'Skipped {count} that did not fit ({positions}).'
     position: 'no. {n}'
-    usedPaper: Used for papers
-    usedReport: Used for reports
     list: Format list
     paperBuiltin: Built-in paper formats
     reportBuiltin: Built-in report formats
@@ -587,10 +585,14 @@ options:
     revert: Revert
     copyName: '{name} copy'
     duplicate: 'Edit a copy'
-    inUsePaper: 'Used for papers'
-    inUseReport: 'Used for reports'
-    usePaper: Use for papers
-    useReport: Use for reports
+    active: 'Active'
+    activePaper: 'Active for papers'
+    activeReport: 'Active for reports'
+    activeBoth: 'Active for both'
+    changePaper: 'Change the paper style?'
+    changeReport: 'Change the report style?'
+    replaceStyle: 'Use “{next}” instead of “{previous}”.'
+    activate: 'Activate'
     confirmDelete: Delete this format?
     delete: Delete
     cancel: Cancel

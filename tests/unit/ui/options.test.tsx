@@ -166,7 +166,27 @@ describe('양식 편집기', () => {
     expect((await screen.findByRole('alert')).textContent).toContain('이름(1~40자)');
   });
 
-  it('논문·보고서에 쓰기, 쓰던 양식을 지우면 기본 양식으로 돌린다', async () => {
+  it('목록에서 열어 본 양식과 활성 양식을 구분하고 확인한 뒤에만 바꾼다', async () => {
+    const { onSettingsChange } = renderEditor();
+    const list = within(screen.getByRole('navigation', { name: '양식 목록' }));
+    await userEvent.click(list.getByText('APA 인용 양식'));
+    expect(list.getByRole('button', { name: /기본 확장 양식 활성/ })).toBeTruthy();
+    const toggle = screen.getByRole('switch', { name: '활성', checked: false });
+    await userEvent.click(toggle);
+    const dialog = screen.getByRole('dialog', { name: '논문 양식을 바꿀까요?' });
+    expect(dialog.textContent).toContain('기본 확장 양식');
+    expect(dialog.textContent).toContain('APA 인용 양식');
+    await userEvent.click(within(dialog).getByRole('button', { name: '취소' }));
+    expect(onSettingsChange).not.toHaveBeenCalled();
+    await userEvent.click(toggle);
+    await userEvent.click(screen.getByRole('button', { name: '활성화' }));
+    expect(onSettingsChange).toHaveBeenCalledExactlyOnceWith({
+      ...DEFAULT_SETTINGS,
+      activePreset: { ...DEFAULT_SETTINGS.activePreset, paper: 'builtin:apa' },
+    });
+  });
+
+  it('논문·보고서 각각 활성화, 쓰던 양식을 지우면 기본 양식으로 돌린다', async () => {
     const result = await saveUserPreset(mine);
     const id = result.ok ? result.preset.id : '';
     const { onSettingsChange } = renderEditor({
@@ -175,8 +195,12 @@ describe('양식 편집기', () => {
     });
     // 쓰던 내 양식이 처음부터 열려 있다
     expect(((await screen.findByLabelText('이름')) as HTMLInputElement).value).toBe('연도 먼저');
-    expect(screen.getByText('논문에 사용 중')).toBeTruthy();
-    await userEvent.click(screen.getByRole('button', { name: '보고서에 쓰기' }));
+    expect(screen.getByRole('switch', { name: '논문 활성', checked: true })).toBeTruthy();
+    await userEvent.click(screen.getByRole('switch', { name: '보고서 활성', checked: false }));
+    const dialog = screen.getByRole('dialog', { name: '보고서 양식을 바꿀까요?' });
+    expect(dialog.textContent).toContain('참고문헌식');
+    expect(dialog.textContent).toContain('연도 먼저');
+    await userEvent.click(within(dialog).getByRole('button', { name: '활성화' }));
     expect(onSettingsChange).toHaveBeenLastCalledWith({ ...DEFAULT_SETTINGS, activePreset: { paper: id, report: id } });
     await userEvent.click(screen.getByRole('button', { name: '지우기' }));
     await userEvent.click(within(screen.getByText('정말 지울까요?')).getByRole('button', { name: '지우기' }));

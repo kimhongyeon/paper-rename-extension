@@ -565,8 +565,6 @@ options:
     imported: '{count}개를 가져왔습니다.'
     importSkipped: '맞지 않는 {count}개는 건너뛰었습니다({positions}).'
     position: '{n}번째'
-    usedPaper: 논문에 씀
-    usedReport: 보고서에 씀
     list: 양식 목록
     paperBuiltin: 논문 기본 양식
     reportBuiltin: 보고서 기본 양식
@@ -595,10 +593,14 @@ options:
     revert: 되돌리기
     copyName: '{name} 사본'
     duplicate: '복사해서 편집'
-    inUsePaper: '논문에 사용 중'
-    inUseReport: '보고서에 사용 중'
-    usePaper: 논문에 쓰기
-    useReport: 보고서에 쓰기
+    active: '활성'
+    activePaper: '논문 활성'
+    activeReport: '보고서 활성'
+    activeBoth: '논문·보고서 활성'
+    changePaper: '논문 양식을 바꿀까요?'
+    changeReport: '보고서 양식을 바꿀까요?'
+    replaceStyle: '“{previous}” 대신 “{next}”만 활성화합니다.'
+    activate: '활성화'
     confirmDelete: 정말 지울까요?
     delete: 지우기
     cancel: 취소

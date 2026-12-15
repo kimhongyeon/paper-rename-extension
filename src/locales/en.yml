@@ -152,7 +152,7 @@ popup:
     addTitle: Allow a site
     addHelp: 'Enter a site or campus proxy address and allow access in Chrome.'
     address: Address
-    allowOnlySite: Allow this site only
+    allowOnlySite: Allow this site
     allowAsProxy: Allow as a school proxy (all subaddresses)
     proxyHint: This looks like a {site} address through a school proxy. Allow it as a school proxy to rename papers downloaded from it.
     kindMismatch: You allowed this as a site, but it looks like a {site} address through a school proxy. Allow it as a school proxy to rename downloads.

@@ -157,7 +157,7 @@ popup:
     addTitle: 사이트 허용하기
     addHelp: '학술 사이트나 학교 프록시 주소를 입력하고 Chrome에서 접근을 허용하세요.'
     address: 주소
-    allowOnlySite: 이 사이트만 허용
+    allowOnlySite: 이 사이트 허용
     allowAsProxy: 학교 프록시로 허용(하위 주소 전체)
     proxyHint: 학교 프록시를 거친 {site} 주소로 보입니다. 학교 프록시로 허용해야 이 주소에서 받은 논문의 이름을 바꿀 수 있습니다.
     kindMismatch: 사이트로 허용했지만 학교 프록시를 거친 {site} 주소로 보입니다. 학교 프록시로 허용해야 이름을 바꿀 수 있습니다.

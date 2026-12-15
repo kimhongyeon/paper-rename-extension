@@ -330,7 +330,7 @@ describe('옵션 페이지 전체', () => {
     render(<OptionsApp />);
     await userEvent.click(await screen.findByRole('tab', { name: '사이트' }));
     await userEvent.type(await screen.findByLabelText('주소'), 'journal.example.org');
-    await userEvent.click(screen.getByRole('button', { name: '이 사이트만 허용' }));
+    await userEvent.click(screen.getByRole('button', { name: '이 사이트 허용' }));
     expect(await screen.findByText('journal.example.org')).toBeTruthy();
   });
 
@@ -338,7 +338,7 @@ describe('옵션 페이지 전체', () => {
     render(<OptionsApp />);
     await userEvent.click(await screen.findByRole('tab', { name: '사이트' }));
     await userEvent.type(await screen.findByLabelText('주소'), 'http://localhost:8080');
-    await userEvent.click(screen.getByRole('button', { name: '이 사이트만 허용' }));
+    await userEvent.click(screen.getByRole('button', { name: '이 사이트 허용' }));
     expect((await screen.findByRole('alert')).textContent).toContain('포트가 붙은 주소');
     expect(screen.getByText('사이트 목록')).toBeTruthy();
   });

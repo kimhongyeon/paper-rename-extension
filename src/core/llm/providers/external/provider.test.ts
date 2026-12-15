@@ -125,7 +125,7 @@ async function setup(
     fetch,
     ...(options.timeoutMs ? { timeoutMs: options.timeoutMs } : {}),
   });
-  return { external, calls, fetch };
+  return { external, calls, fetch, vault, config };
 }
 
 const REQUEST: ProviderRequest = {
@@ -137,6 +137,32 @@ const REQUEST: ProviderRequest = {
 };
 
 describe('외부 제공자(AI SDK, 5.9)', () => {
+  it('보관소에서 키를 제거하거나 서버 주소가 유효하지 않으면 호출하지 않는다', async () => {
+    const { external, vault, calls } = await setup('openai');
+    await vault.removeKey('openai');
+    expect((await external.status()).reason).toBe('not-configured');
+    await expect(external.generate(REQUEST)).rejects.toMatchObject({ reason: 'not-configured' });
+    expect(calls).toHaveLength(0);
+    const invalid = await setup('openai_compatible', { config: { compatibleBaseUrl: 'invalid url' } });
+    expect((await invalid.external.status()).reason).toBe('not-configured');
+    expect(invalid.calls).toHaveLength(0);
+  });
+
+  it('호출하기 전에 중단하면 사용량을 예약하지 않는다', async () => {
+    const reserve = vi.fn(UNLIMITED.reserve);
+    const { external, calls } = await setup('openai', { usage: { reserve, settle: UNLIMITED.settle } });
+    const controller = new AbortController();
+    controller.abort();
+    await expect(external.generate(REQUEST, controller.signal)).rejects.toMatchObject({ reason: 'error' });
+    expect(reserve).not.toHaveBeenCalled();
+    expect(calls).toHaveLength(0);
+  });
+
+  it('제공자 ID는 연결된 모델 설정을 확인한 뒤 갱신한다', async () => {
+    const { external } = await setup('anthropic');
+    await external.status();
+    expect(external.id).toBe('anthropic');
+  });
   it.each([
     ['openai', 'https://api.openai.com', 'authorization', `Bearer ${KEY}`],
     ['anthropic', 'https://api.anthropic.com', 'x-api-key', KEY],

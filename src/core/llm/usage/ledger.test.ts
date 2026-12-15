@@ -1,7 +1,7 @@
 // @vitest-environment node
 // 6.6b(PLAN.md 11.10): 사용 기록(IndexedDB)과 한도 관문. 확인·예약은 한 줄로, 예약을 못 적으면 부르지 않음, 정산, 보관 기간.
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createUsageGate, createUsageLedger } from './ledger';
 import { DEFAULT_USAGE_SETTINGS, OUTPUT_RESERVE, type UsageSettings } from './limits';
 
@@ -22,6 +22,29 @@ const tight = (calls: number): UsageSettings => ({
 });
 
 describe('사용 한도 관문', () => {
+  it('한 번 설정 읽기에 실패해도 다음 예약은 진행한다', async () => {
+    const ledger = createUsageLedger(new IDBFactory(), IDBKeyRange);
+    const settings = vi.fn().mockRejectedValueOnce(new Error('read')).mockResolvedValue(DEFAULT_USAGE_SETTINGS);
+    const gate = createUsageGate({ ledger, settings, now: () => 1_800_000_000_000 });
+    await expect(gate.reserve(call())).rejects.toThrow('read');
+    expect((await gate.reserve(call())).ok).toBe(true);
+    expect(await ledger.since(0)).toHaveLength(1);
+  });
+
+  it('만료 기록 정리나 호출 결과 기록이 실패해도 예약과 정산을 계속한다', async () => {
+    const ledger = createUsageLedger(new IDBFactory(), IDBKeyRange);
+    vi.spyOn(ledger, 'prune').mockRejectedValue(new Error('prune'));
+    const gate = createUsageGate({
+      ledger,
+      settings: async () => DEFAULT_USAGE_SETTINGS,
+      now: () => 1_800_000_000_000,
+    });
+    const result = await gate.reserve(call());
+    if (!result.ok) throw new Error('not reserved');
+    vi.spyOn(ledger, 'put').mockRejectedValue(new Error('write'));
+    await expect(gate.settle(result.reservation, null, false)).resolves.toBeUndefined();
+    expect(await ledger.since(0)).toMatchObject([{ state: 'reserved', estimated: true }]);
+  });
   it('예약 줄(예상치)을 먼저 적고, 정산하면 실제 사용량으로 고친다(시각은 예약 시각 그대로)', async () => {
     const { ledger, gate, advance, now } = setup();
     const reserved = await gate.reserve(call());

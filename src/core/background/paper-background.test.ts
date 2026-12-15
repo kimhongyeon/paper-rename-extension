@@ -1351,6 +1351,25 @@ describe('논문 백그라운드 메시지', () => {
     expect(decide).toHaveBeenCalledOnce();
   });
 
+  it.each([undefined, { id: 2 }])('포커스 창 정보 %j에 맞는 탭이 없어도 확인된 탭의 논문을 사용한다', (focusedWindow) => {
+    const query = vi.fn((_query: unknown, callback: (tabs: unknown[]) => void) => callback([{ id: 7, windowId: 1 }]));
+    const getLastFocused = vi.fn((_options: unknown, callback: (window: unknown) => void) => callback(focusedWindow));
+    vi.stubGlobal('chrome', { runtime: {}, tabs: { query }, windows: { getLastFocused } });
+    const background = createPaperBackground();
+    background.rememberContext(
+      {
+        pageUrl: 'https://www.riss.kr/search/detail/DetailView.do?control_no=A1',
+        capturedAt: Date.now(),
+        metadata: { titleMain: '자료 제목', authors: ['저자'] },
+      },
+      { tab: { id: 7 } },
+    );
+    const decide = vi.fn();
+    background.decidePaperFilename({ url: 'https://www.riss.kr/paper.pdf', tabId: 7 }, decide);
+    expect(getLastFocused).toHaveBeenCalledOnce();
+    expect(decide).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ filename: expect.stringContaining('자료 제목') }));
+  });
+
   it('사용자 수정 정보 조회가 늦어 시간 제한을 넘으면 나중에 응답해도 다운로드 이름을 다시 정하지 않는다', () => {
     vi.useFakeTimers();
     let finishEdits: ((items: Record<string, unknown>) => void) | undefined;

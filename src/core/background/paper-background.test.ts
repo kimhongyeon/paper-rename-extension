@@ -170,6 +170,50 @@ describe('논문 백그라운드 메시지', () => {
     expect(done).toHaveBeenCalledExactlyOnceWith(false);
   });
 
+  it('탭에서 수집한 정보에 사용자 수정과 AI 추정을 순서대로 얹어 반환한다', () => {
+    vi.stubGlobal('chrome', {});
+    const background = createPaperBackground();
+    const response = vi.fn();
+    const pageUrl = 'https://www.riss.kr/search/detail/DetailView.do?control_no=A1';
+    const context = {
+      pageUrl,
+      capturedAt: Date.now(),
+      source: 'RISS',
+      metadata: { titleMain: '원래 제목', authors: ['원래 저자'] },
+    };
+    background.onMessage({ type: PAPER_MESSAGES.DOWNLOAD_CONTEXT, context }, { tab: { id: 7 } }, response);
+    expect(background.onMessage({ type: PAPER_MESSAGES.GET_TAB_PAGE_INFO, tabId: 7 }, null, response)).toBe(true);
+    const initial = response.mock.lastCall?.[0];
+    expect(initial).toMatchObject({ success: true, academic: true, pageUrl, metadata: context.metadata });
+    const target = { paperKey: initial.paperKey };
+    background.onMessage(
+      {
+        type: PAPER_MESSAGES.SET_LLM_ESTIMATE,
+        target,
+        fields: { titleMain: '모델 제목', year: '2023' },
+        provider: 'builtin',
+      },
+      null,
+      response,
+    );
+    background.onMessage(
+      { type: PAPER_MESSAGES.SET_USER_EDITS, target, edits: { titleMain: '수정 제목' } },
+      null,
+      response,
+    );
+    background.onMessage({ type: PAPER_MESSAGES.GET_TAB_PAGE_INFO, tabId: 7 }, null, response);
+    expect(response).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        metadata: { titleMain: '수정 제목', authors: ['원래 저자'], year: '2023' },
+        original: { titleMain: '원래 제목', authors: ['원래 저자'], year: '2023' },
+        edits: { titleMain: '수정 제목' },
+        estimateProvider: 'builtin',
+      }),
+    );
+    background.onMessage({ type: PAPER_MESSAGES.GET_TAB_PAGE_INFO, tabId: 8 }, null, response);
+    expect(response).toHaveBeenLastCalledWith({ success: false });
+  });
+
   it('진단 기록을 켜고 조회한 다음 끄면 기록이 지워진다', () => {
     vi.stubGlobal('chrome', {});
     const background = createPaperBackground();

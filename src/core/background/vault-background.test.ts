@@ -192,6 +192,34 @@ it('알람 등록과 세션 삭제가 함께 실패해도 세션을 덮어써 �
   expect((await background.vault.status()).unlocked).toBe(false);
 });
 
+it('알람 등록과 세션 삭제·덮어쓰기가 모두 실패하면 오류를 반환하고 이후 잠금을 다시 시도할 수 있다', async () => {
+  const { send, session, alarms, background } = setup();
+  expect(await send({ type: LLM_MESSAGES.VAULT_SETUP, password: 'Correct-Horse-9-Battery' })).toEqual({ ok: true });
+  alarms.create.mockImplementationOnce(() => {
+    throw new Error('private alarm failure');
+  });
+  session.remove.mockRejectedValueOnce(new Error('private remove failure'));
+  session.set.mockRejectedValueOnce(new Error('private write failure'));
+  expect(await send({ type: LLM_MESSAGES.VAULT_STATUS })).toEqual({ ok: false, reason: 'error' });
+  expect((await background.vault.status()).unlocked).toBe(true);
+  expect(await send({ type: LLM_MESSAGES.VAULT_LOCK })).toEqual({ ok: true });
+  expect((await background.vault.status()).unlocked).toBe(false);
+});
+
+it('알람 처리와 세션 삭제·덮어쓰기가 모두 실패해도 이후 잠금을 다시 시도할 수 있다', async () => {
+  const { send, local, session, fire, background } = setup();
+  expect(await send({ type: LLM_MESSAGES.VAULT_SETUP, password: 'Correct-Horse-9-Battery' })).toEqual({ ok: true });
+  local.get.mockRejectedValueOnce(new Error('private storage failure'));
+  session.remove.mockRejectedValueOnce(new Error('private remove failure'));
+  session.set.mockRejectedValueOnce(new Error('private write failure'));
+  fire(AUTO_LOCK_ALARM);
+  await vi.waitFor(() => expect(session.remove).toHaveBeenCalledOnce());
+  await vi.waitFor(() => expect(session.set).toHaveBeenCalledTimes(2));
+  expect((await background.vault.status()).unlocked).toBe(true);
+  expect(await send({ type: LLM_MESSAGES.VAULT_LOCK })).toEqual({ ok: true });
+  expect((await background.vault.status()).unlocked).toBe(false);
+});
+
 it('알람을 지원하지 않는 환경에서도 보관소 설정 응답은 정상 반환한다', async () => {
   const background = createVaultBackground({ storage: { local: memory(), session: memory() } }, { iterations: 1000 });
   const result = await new Promise<unknown>((resolve) => {

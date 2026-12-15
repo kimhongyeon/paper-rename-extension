@@ -458,6 +458,23 @@ describe('AI 탭(5.10)', () => {
     expect(api.setAutoLock).toHaveBeenCalledWith(5);
   });
 
+  it('빈 암호나 잠금 해제 진행 중 제출은 보관소에 추가 요청을 보내지 않는다', async () => {
+    const pending = Promise.withResolvers<{ ok: true }>();
+    const { api } = fakeApi({ exists: true, unlocked: false }, { unlock: vi.fn(() => pending.promise) });
+    render(<AiPanel api={api} />);
+    const input = (await screen.findByLabelText('잠금 암호')) as HTMLInputElement;
+    const form = input.closest('form');
+    if (!form) throw new Error('unlock form missing');
+    fireEvent.submit(form);
+    expect(api.unlock).not.toHaveBeenCalled();
+    await userEvent.type(input, 'correct');
+    fireEvent.submit(form);
+    expect(api.unlock).toHaveBeenCalledExactlyOnceWith('correct');
+    fireEvent.submit(form);
+    expect(api.unlock).toHaveBeenCalledOnce();
+    await act(async () => pending.resolve({ ok: true }));
+  });
+
   it('초기화는 두 단계로만, 연결 시험 실패는 이유를 보인다', async () => {
     const { api, order } = fakeApi({ exists: true, unlocked: true });
     render(<AiPanel api={api} />);

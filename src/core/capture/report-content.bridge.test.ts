@@ -104,3 +104,20 @@ it('수집을 끈 뒤 도착한 프레임 응답은 다시 켜도 사용하지 �
   listener({ type: REPORT_MESSAGES.EMINWON_GET_CONTEXTS }, {}, reply);
   expect(reply).toHaveBeenLastCalledWith({ contexts: [expect.objectContaining({ reportTitle: '현재 보고서' })] });
 });
+
+it('메시지 전송 기능이 없는 프레임에서도 빈 보고서 응답을 안전하게 반환한다', () => {
+  vi.useFakeTimers();
+  (window as unknown as { happyDOM: { setURL(url: string): void } }).happyDOM.setURL('https://upload.example.org/view');
+  vi.spyOn(document, 'readyState', 'get').mockReturnValue('complete');
+  document.head.replaceChildren();
+  document.body.replaceChildren();
+  vi.stubGlobal('parent', {});
+  type Listener = (message: unknown, sender: unknown, respond: (value: unknown) => void) => void;
+  let listener!: Listener;
+  vi.stubGlobal('chrome', { runtime: { onMessage: { addListener: (fn: Listener) => (listener = fn) } } });
+  expect(() => startReportContent()).not.toThrow();
+  vi.advanceTimersByTime(5000);
+  const reply = vi.fn();
+  listener({ type: REPORT_MESSAGES.EMINWON_GET_CONTEXTS }, {}, reply);
+  expect(reply).toHaveBeenCalledWith({ contexts: [] });
+});

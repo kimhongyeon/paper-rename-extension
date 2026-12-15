@@ -53,17 +53,43 @@ const renderPaper = (api: PopupApi) =>
   render(<PaperPanel api={api} tab={TAB} settings={DEFAULT_SETTINGS} onSettingsChange={vi.fn()} userPresets={[]} />);
 
 describe('논문 내보내기', () => {
+  it('논문 정보를 읽는 동안 편집을 막고 탭이 바뀌면 새 정보가 올 때까지 이전 논문을 숨긴다', async () => {
+    const first = Promise.withResolvers<PaperInfo>();
+    const second = Promise.withResolvers<PaperInfo>();
+    const nextTab: ActiveTab = { id: 23, url: 'https://www.kci.go.kr/detail/second' };
+    const api = fakeApi({ paperInfo: vi.fn((tab) => (tab.id === TAB.id ? first.promise : second.promise)) });
+    const props = { api, settings: DEFAULT_SETTINGS, onSettingsChange: vi.fn(), userPresets: [] };
+    const view = render(<PaperPanel {...props} tab={TAB} />);
+    expect(screen.queryByLabelText('제목')).toBeNull();
+    await act(async () => first.resolve(structuredClone(NO_TITLE)));
+    expect(await screen.findByLabelText('제목')).toBeTruthy();
+    view.rerender(<PaperPanel {...props} tab={nextTab} />);
+    expect(screen.queryByLabelText('제목')).toBeNull();
+    expect(api.saveEdits).not.toHaveBeenCalled();
+    await act(async () =>
+      second.resolve({ ...structuredClone(NO_TITLE), pageUrl: nextTab.url!, original: { titleMain: '새 논문' } }),
+    );
+    expect(await screen.findByDisplayValue('새 논문')).toBeTruthy();
+  });
   it('이전 논문의 잠금 상태 확인이 늦게 끝나도 현재 논문에 잠금 창을 열지 않는다', async () => {
     const pending = Promise.withResolvers<{ available: boolean; externalLocked: boolean }>();
     const nextTab: ActiveTab = { id: 23, url: 'https://www.kci.go.kr/detail/second' };
-    const llmStatus = vi.fn().mockResolvedValueOnce({ available: true }).mockResolvedValueOnce({ available: true }).mockReturnValueOnce(pending.promise);
+    const llmStatus = vi
+      .fn()
+      .mockResolvedValueOnce({ available: true })
+      .mockResolvedValueOnce({ available: true })
+      .mockReturnValueOnce(pending.promise);
     const api = fakeApi({
       llmStatus,
       estimateBib: vi.fn(async () => ({ ok: false as const, reason: 'locked' as const })),
       paperInfo: vi.fn(async (tab) =>
         tab.id === TAB.id
           ? structuredClone(NO_TITLE)
-          : { ...structuredClone(NO_TITLE), pageUrl: nextTab.url!, original: { titleMain: '현재 논문', authors: ['새 저자'] } },
+          : {
+              ...structuredClone(NO_TITLE),
+              pageUrl: nextTab.url!,
+              original: { titleMain: '현재 논문', authors: ['새 저자'] },
+            },
       ),
     });
     const props = { api, settings: DEFAULT_SETTINGS, onSettingsChange: vi.fn(), userPresets: [] };
@@ -87,7 +113,11 @@ describe('논문 내보내기', () => {
       paperInfo: vi.fn(async (tab) =>
         tab.id === TAB.id
           ? structuredClone(NO_TITLE)
-          : { ...structuredClone(NO_TITLE), pageUrl: nextTab.url!, original: { titleMain: '현재 논문', authors: ['새 저자'] } },
+          : {
+              ...structuredClone(NO_TITLE),
+              pageUrl: nextTab.url!,
+              original: { titleMain: '현재 논문', authors: ['새 저자'] },
+            },
       ),
     });
     const props = { api, settings: DEFAULT_SETTINGS, onSettingsChange: vi.fn(), userPresets: [] };
@@ -128,7 +158,11 @@ describe('논문 내보내기', () => {
       paperInfo: vi.fn(async (tab) =>
         tab.id === TAB.id
           ? pending.promise
-          : { ...structuredClone(NO_TITLE), pageUrl: nextTab.url!, original: { titleMain: '현재 논문', authors: ['새 저자'] } },
+          : {
+              ...structuredClone(NO_TITLE),
+              pageUrl: nextTab.url!,
+              original: { titleMain: '현재 논문', authors: ['새 저자'] },
+            },
       ),
     });
     const props = { api, settings: DEFAULT_SETTINGS, onSettingsChange: vi.fn(), userPresets: [] };
@@ -136,7 +170,9 @@ describe('논문 내보내기', () => {
     await waitFor(() => expect(api.paperInfo).toHaveBeenCalledWith(TAB));
     view.rerender(<PaperPanel {...props} tab={nextTab} />);
     expect(await screen.findByDisplayValue('현재 논문')).toBeTruthy();
-    await act(async () => pending.resolve({ ...structuredClone(NO_TITLE), original: { titleMain: '이전 논문', authors: ['옛 저자'] } }));
+    await act(async () =>
+      pending.resolve({ ...structuredClone(NO_TITLE), original: { titleMain: '이전 논문', authors: ['옛 저자'] } }),
+    );
     expect((screen.getByLabelText('제목') as HTMLInputElement).value).toBe('현재 논문');
     expect((screen.getByLabelText('저자') as HTMLInputElement).value).toBe('새 저자');
     expect(api.saveEdits).not.toHaveBeenCalled();
@@ -390,7 +426,10 @@ describe('논문 내보내기', () => {
   it.each(['sync', 'async'] as const)('PDF 다운로드가 %s 예외로 실패해도 알리고 다시 받을 수 있다', async (mode) => {
     const viewer = { id: 45, url: 'https://www.riss.kr/original.pdf' };
     const saveViewerPdf = vi.fn().mockResolvedValue(true);
-    if (mode === 'sync') saveViewerPdf.mockImplementationOnce(() => { throw new Error('download unavailable'); });
+    if (mode === 'sync')
+      saveViewerPdf.mockImplementationOnce(() => {
+        throw new Error('download unavailable');
+      });
     else saveViewerPdf.mockRejectedValueOnce(new Error('download unavailable'));
     const api = fakeApi({
       paperInfo: async () => ({

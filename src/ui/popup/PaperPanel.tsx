@@ -90,7 +90,8 @@ function editedMeta(info: PaperInfo, edits: UserEdits): PaperMeta {
 }
 
 export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }: PaperPanelProps) {
-  const [info, setInfo] = useState<PaperInfo | null>(null);
+  const [loadedInfo, setInfo] = useState<PaperInfo | null>(null);
+  const [loadedFor, setLoadedFor] = useState<{ api: PopupApi; tab: ActiveTab; reload: number } | null>(null);
   const [edits, setEdits] = useState<UserEdits>({});
   const latestEdits = useRef<UserEdits>({});
   const infoGeneration = useRef(0);
@@ -108,6 +109,7 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
   const [estimating, setEstimating] = useState(false);
   // 5.5: 학습한 규칙을 저장·지우면 페이지 정보를 다시 읽는다
   const [reload, setReload] = useState(0);
+  const info = loadedFor?.api === api && loadedFor.tab === tab && loadedFor.reload === reload ? loadedInfo : null;
 
   useEffect(() => {
     let active = true;
@@ -120,6 +122,7 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
       setAccessError('');
       setProviderError(null);
       setInfo(loaded);
+      setLoadedFor({ api, tab, reload });
       latestEdits.current = loaded.edits;
       setEdits(loaded.edits);
       setTexts(textsFrom(applyUserEdits(loaded.original, loaded.edits)));
@@ -498,10 +501,10 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
         />
       </div>
 
-      {info === null ? (
+      {!info ? (
         <p className="text-sm text-text-muted">{t('popup.paper.reading')}</p>
-      ) : info.academic ? null : (
-        <p className="text-xs leading-relaxed text-text-muted">{t('popup.paper.notFound')}</p>
+      ) : (
+        !info.academic && <p className="text-xs leading-relaxed text-text-muted">{t('popup.paper.notFound')}</p>
       )}
 
       {missingIdentity && !unlockPrompt ? (
@@ -573,20 +576,22 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
           {t('popup.paper.savePdf')}
         </Button>
       ) : null}
-      <section aria-label={t('popup.paper.fieldsLabel')} className="flex flex-col gap-2">
-        <h2 className="text-sm font-semibold">{t('popup.paper.fieldsLabel')}</h2>
-        {EDITABLE_PAPER_FIELDS.filter((field) => !SECOND.has(field)).map((field) => {
-          const pair = PAIRS[field];
-          return pair ? (
-            <div key={field} className="flex gap-2">
-              {fieldInput(field)}
-              {fieldInput(pair)}
-            </div>
-          ) : (
-            fieldInput(field)
-          );
-        })}
-      </section>
+      {info && (
+        <section aria-label={t('popup.paper.fieldsLabel')} className="flex flex-col gap-2">
+          <h2 className="text-sm font-semibold">{t('popup.paper.fieldsLabel')}</h2>
+          {EDITABLE_PAPER_FIELDS.filter((field) => !SECOND.has(field)).map((field) => {
+            const pair = PAIRS[field];
+            return pair ? (
+              <div key={field} className="flex gap-2">
+                {fieldInput(field)}
+                {fieldInput(pair)}
+              </div>
+            ) : (
+              fieldInput(field)
+            );
+          })}
+        </section>
+      )}
 
       <LearnSite
         api={api}
@@ -596,45 +601,49 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
         showStatus={showStatus}
       />
 
-      {!info?.academic && filenameOutput}
-      <OutputField
-        label={t('common.citation')}
-        value={citation}
-        onCopy={() => void copy(citation, t('common.citation'))}
-        rows={2}
-      />
-      <NormalizeTools
-        meta={meta}
-        preset={preset}
-        onApply={(changes) => {
-          // 5.7: 받아들인 정리는 고친 값으로 넣는다(칸마다 되돌리기가 된다)
-          const next = { ...edits } as UserEdits;
-          for (const change of changes) next[change.field] = change.after;
-          setEdits(next);
-          setTexts((previous) => {
-            const updated = { ...previous };
-            for (const change of changes) updated[change.field] = change.after;
-            return updated;
-          });
-          send(next);
-        }}
-        onCopy={(text, what) => void copy(text, what)}
-        showStatus={showStatus}
-      />
-      <div className="flex flex-wrap gap-1.5">
-        <Button size="sm" onClick={() => void copy(paperExport(meta, 'bibtex'), 'BibTeX')}>
-          {t('popup.paper.copyBibtex')}
-        </Button>
-        <Button size="sm" onClick={() => void copy(paperExport(meta, 'ris'), 'RIS')}>
-          {t('popup.paper.copyRis')}
-        </Button>
-        <Button size="sm" onClick={() => void saveFile('bibtex')}>
-          {t('popup.paper.saveBib')}
-        </Button>
-        <Button size="sm" onClick={() => void saveFile('ris')}>
-          {t('popup.paper.saveRis')}
-        </Button>
-      </div>
+      {info && (
+        <>
+          {!info.academic && filenameOutput}
+          <OutputField
+            label={t('common.citation')}
+            value={citation}
+            onCopy={() => void copy(citation, t('common.citation'))}
+            rows={2}
+          />
+          <NormalizeTools
+            meta={meta}
+            preset={preset}
+            onApply={(changes) => {
+              // 5.7: 받아들인 정리는 고친 값으로 넣는다(칸마다 되돌리기가 된다)
+              const next = { ...edits } as UserEdits;
+              for (const change of changes) next[change.field] = change.after;
+              setEdits(next);
+              setTexts((previous) => {
+                const updated = { ...previous };
+                for (const change of changes) updated[change.field] = change.after;
+                return updated;
+              });
+              send(next);
+            }}
+            onCopy={(text, what) => void copy(text, what)}
+            showStatus={showStatus}
+          />
+          <div className="flex flex-wrap gap-1.5">
+            <Button size="sm" onClick={() => void copy(paperExport(meta, 'bibtex'), 'BibTeX')}>
+              {t('popup.paper.copyBibtex')}
+            </Button>
+            <Button size="sm" onClick={() => void copy(paperExport(meta, 'ris'), 'RIS')}>
+              {t('popup.paper.copyRis')}
+            </Button>
+            <Button size="sm" onClick={() => void saveFile('bibtex')}>
+              {t('popup.paper.saveBib')}
+            </Button>
+            <Button size="sm" onClick={() => void saveFile('ris')}>
+              {t('popup.paper.saveRis')}
+            </Button>
+          </div>
+        </>
+      )}
       {status}
     </div>
   );

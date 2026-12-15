@@ -1320,6 +1320,28 @@ describe('폴더 정리 방식 선택', () => {
     expect(fake.list()).toEqual(['selected.pdf']);
   });
 
+  it('최상위 이름 목록이 없는 스캔 결과도 새 주제 제안을 미리 보고 적용한다', async () => {
+    const originalScan = folderScan.scanFolder;
+    const scan = vi.spyOn(folderScan, 'scanFolder').mockImplementation(async (...args) => {
+      const result = await originalScan(...args);
+      result.names.delete('');
+      return result;
+    });
+    try {
+      const { fake } = setup({ files: ['missing-names.pdf'], decide: () => resolved('백제 토기'), runTask: run() });
+      await choose('fresh');
+      await analyze();
+      await classify();
+      expect(target('missing-names.pdf').value).toBe('n:토기 연구');
+      expect(fake.list()).toEqual(['missing-names.pdf']);
+      await userEvent.click(screen.getByRole('button', { name: '고른 1개 바꾸기' }));
+      await screen.findByText(/1개를 바꿨습니다/);
+      expect(fake.list('토기 연구')).toEqual(['백제 토기.pdf']);
+    } finally {
+      scan.mockRestore();
+    }
+  });
+
   it('새 주제 분류에서는 제목을 읽지 못한 파일을 AI에 보내지 않는다', async () => {
     const runTask = run();
     const { fake } = setup({

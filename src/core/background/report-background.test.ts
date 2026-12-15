@@ -594,6 +594,18 @@ it('보고서 복원이 진행 중일 때 여러 다운로드는 한 번의 조�
   expect(second).toHaveBeenCalledOnce();
 });
 
+it('저장된 보고서 목록이 손상돼 배열이 아니어도 다운로드를 완료한다', () => {
+  const get = vi.fn((_key: unknown, callback: (items: object) => void) =>
+    callback({ archReportDownloadState: { pendingContexts: 'invalid', tabSources: {} } }),
+  );
+  vi.stubGlobal('chrome', { runtime: {}, storage: { session: { get, set: vi.fn() } } });
+  const background = createReportBackground();
+  const decide = vi.fn();
+  background.decideReportFilename({ url: 'https://www.khs.go.kr/report.pdf', tabId: 1 }, decide);
+  expect(decide).toHaveBeenCalledExactlyOnceWith(undefined);
+  expect(background._state.pendingContexts).toEqual([]);
+});
+
 it('동기화 저장소가 없는 환경에서는 기본 설정으로 시작하고 다운로드를 판단한다', () => {
   const event = { addListener: vi.fn() };
   vi.stubGlobal('chrome', {

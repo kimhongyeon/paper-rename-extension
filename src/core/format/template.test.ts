@@ -50,6 +50,7 @@ describe('render rules', () => {
     expect(renderTemplate(tpl([f('authors', { maxAuthors: 1 })], { locale: 'en' }), item)).toBe('김영희 et al.');
     expect(renderTemplate(tpl([f('authors', { joiner: ', ' })]), item)).toBe('김영희, 박철수');
     expect(renderTemplate(tpl([f('journal', { truncate: 3 })]), item)).toBe('『학보');
+    expect(renderTemplate(tpl([f('title', { wrap: 'none', truncate: 10 })]), item)).toBe('제목');
   });
   it('유형별 템플릿과 인용문용 템플릿', () => {
     const template = tpl([f('title')], {
@@ -58,6 +59,7 @@ describe('render rules', () => {
     });
     expect(renderTemplate(template, { ...item, type: 'thesis' })).toBe('김영희·박철수');
     expect(renderTemplate(template, item, {}, 'citation')).toBe('2025');
+    expect(renderTemplate(tpl([f('title')]), item, {}, 'citation')).toBe('「제목」');
   });
   it('결과가 비면 제목 → 원래 파일명 → 기본 이름', () => {
     const empty = tpl([f('doi')]);

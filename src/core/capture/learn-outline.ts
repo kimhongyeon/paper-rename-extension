@@ -11,6 +11,7 @@ import {
   cleanLabel,
   cleanValue,
   parsePages,
+  parseYear,
   parseVolumeIssue,
   isMetadataUiLabel,
   isUsableTitle,
@@ -185,6 +186,8 @@ function completeTablePicks(doc: Document, outline: PageOutline, picks: LearnPic
   const volumes: number[] = [];
   const pages: number[] = [];
   let pageCells = 0;
+  const years: number[] = [];
+  let yearCells = 0;
   outline.elements.forEach((element, index) => {
     const table = element.closest('table, dl');
     if (!table || !tables.has(table)) return;
@@ -192,6 +195,15 @@ function completeTablePicks(doc: Document, outline: PageOutline, picks: LearnPic
     if (/^권호(?:사항)?$/.test(label)) {
       const { volume, issue } = parseVolumeIssue(element.textContent);
       if (volume && issue) volumes.push(index);
+    } else if (
+      /^(?:발행(?:년월일|연월일|년월|연월|년도|연도|년|일자?|시기)|출판(?:연도|년도|년|일)|게재(?:연도|년도|년|일)|published|publication(?:date|year)|yearofpublication|year)$/i.test(
+        label,
+      )
+    ) {
+      yearCells += 1;
+      const text = cleanValue(element.textContent);
+      const dates = text.match(/\d{4,}/g);
+      if (dates?.length === 1 && dates[0] === parseYear(text) && valueForLabel(doc, label) === text) years.push(index);
     } else if (/^(?:수록면|수록쪽|페이지|쪽수?|pages?|pagerange)$/i.test(label)) {
       pageCells += 1;
       const text = cleanValue(element.textContent);
@@ -206,14 +218,18 @@ function completeTablePicks(doc: Document, outline: PageOutline, picks: LearnPic
     result.volume = volumes;
     result.issue = [];
   }
-  if (pageCells === 1 && pages.length === 1) {
-    // 모델이 수록면을 연도 등으로 골라도 앞 필드에서 먼저 소비하지 않게 한다.
-    for (const field of LEARNABLE_FIELDS) {
-      const indexes = result[field];
-      if (indexes?.includes(pages[0]!)) result[field] = indexes.filter((index) => index !== pages[0]);
+  // 명시된 날짜와 쪽을 모델이 다른 칸에 배정해도 해당 요소는 원래 용도로만 쓴다.
+  function assignUnique(field: 'page' | 'year', count: number, candidates: number[]) {
+    const [index] = candidates;
+    if (count !== 1 || index === undefined) return;
+    for (const other of LEARNABLE_FIELDS) {
+      const indexes = result[other];
+      if (indexes?.includes(index)) result[other] = indexes.filter((i) => i !== index);
     }
-    result.page = pages;
+    result[field] = [index];
   }
+  assignUnique('page', pageCells, pages);
+  assignUnique('year', yearCells, years);
   return result;
 }
 

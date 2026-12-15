@@ -857,13 +857,14 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
     if (!match || !match.entry) {
       return null;
     }
-    const bestEntry = match.entry;
-    bestEntry.diagnosticMatch = {
-      score: match.score,
-      reason: match.reason,
-      itemId: match.itemId,
-      contextId: match.contextId,
-    };
+    const bestEntry = Object.assign(match.entry, {
+      diagnosticMatch: {
+        score: match.score,
+        reason: match.reason,
+        itemId: match.itemId,
+        contextId: match.contextId,
+      },
+    });
     // 원문 뷰어 팝업에서 재시도·부록 연속 다운로드를 지원하기 위해 컨텍스트를 즉시 삭제하지 않고
     // 소비 시각만 남긴다(탭 종료·페이지 이동·TTL 만료 시 정리되며, 저신뢰 시간 폴백 재사용만 막는다).
     bestEntry.consumedAt = Number(nowValue) || Date.now();
@@ -893,7 +894,7 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
 
   function chooseAfterRestore(
     downloadItem: DownloadLike | null | undefined,
-    callback: (entry: ContextEntry | null) => void,
+    callback: (entry: ReturnType<typeof chooseContextEntry>) => void,
     focusInfo?: FocusInfo | null,
   ) {
     const entry = chooseContextEntry(downloadItem, undefined, focusInfo);
@@ -932,14 +933,14 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
 
   function findContextEntry(
     downloadItem: DownloadLike | null | undefined,
-    callback: (entry: ContextEntry | null) => void,
+    callback: (entry: ReturnType<typeof chooseContextEntry>) => void,
     focusInfo?: FocusInfo | null,
   ) {
     if (isBlacklistedDownload(downloadItem)) {
       callback(null);
       return;
     }
-    const finish = (entry: ContextEntry | null) => callback(entry || null);
+    const finish = (entry: ReturnType<typeof chooseContextEntry>) => callback(entry);
     const now = Date.now();
     const first = selectContextEntry(downloadItem, now, focusInfo);
     // B14(PLAN.md 8절): 페이지가 뜬 직후의 다운로드는 콘텐츠 스크립트의 정보(로드 뒤 0.5초, 클릭 때)보다 결정이 먼저
@@ -1349,7 +1350,7 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
                     const filename = renderDownloadFilename(entry, downloadItem);
                     recordDownloadDiagnostic({
                       status: 'renamed',
-                      reason: (entry.diagnosticMatch && entry.diagnosticMatch.reason) || 'matched-context',
+                      reason: entry.diagnosticMatch.reason,
                       downloadItem,
                       entry,
                       suggestedFilename: filename,

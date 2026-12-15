@@ -48,7 +48,7 @@ export interface PaperMatchDeps {
 export interface ContextMatch {
   entry: ContextEntry;
   score: number;
-  reason: string;
+  reason: 'best-score' | 'single-fresh-context';
   itemId?: string;
   contextId?: string;
 }

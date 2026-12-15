@@ -4,13 +4,15 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_SETTINGS, readSettings, type Settings } from '../../core/config/settings';
 import type { Template } from '../../core/format/template';
-import { listUserPresets, saveUserPreset, USER_PRESETS_MAX } from '../../core/storage/user-presets';
+import { exportPresetsJson, listUserPresets, saveUserPreset, USER_PRESETS_MAX } from '../../core/storage/user-presets';
 import { GeneralPanel } from './GeneralPanel';
 import { OptionsApp } from './OptionsApp';
 import { PresetEditor } from './PresetEditor';
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -230,6 +232,44 @@ describe('양식 편집기', () => {
     expect(await listUserPresets()).toHaveLength(2);
     await userEvent.upload(input, new File(['{"x":1}'], 'bad.json', { type: 'application/json' }));
     expect((await screen.findByRole('alert')).textContent).toContain('내보낸 양식 파일이 아닙니다');
+  });
+
+  it('실제 내보내기는 JSON 다운로드를 시작하고 사용한 임시 주소를 해제한다', async () => {
+    await saveUserPreset(mine);
+    const create = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:presets-test');
+    const revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      expect(this.download).toBe('paper-rename-presets.json');
+      expect(this.href).toBe('blob:presets-test');
+    });
+    render(<PresetEditor settings={DEFAULT_SETTINGS} onSettingsChange={vi.fn()} />);
+    const button = await screen.findByRole('button', { name: '내보내기' });
+    await waitFor(() => expect(button).not.toHaveProperty('disabled', true));
+    vi.useFakeTimers();
+    fireEvent.click(button);
+    expect(create).toHaveBeenCalledWith(expect.any(Blob));
+    expect(click).toHaveBeenCalledOnce();
+    expect(revoke).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(10000);
+    expect(revoke).toHaveBeenCalledExactlyOnceWith('blob:presets-test');
+  });
+
+  it('가져오기 도중 양식 개수 상한에 닿으면 저장한 수와 실패를 함께 알린다', async () => {
+    for (let i = 0; i < USER_PRESETS_MAX - 1; i++) await saveUserPreset({ ...mine, name: `양식 ${i}` });
+    renderEditor();
+    const input = await screen.findByLabelText('양식 파일 가져오기');
+    const json = exportPresetsJson([
+      { ...mine, name: '마지막 양식' },
+      { ...mine, name: '초과 양식' },
+    ]);
+    await userEvent.upload(input, new File([json], 'presets.json', { type: 'application/json' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('1개를 가져왔습니다');
+    expect(alert.textContent).toContain(`${USER_PRESETS_MAX}개까지`);
+    const saved = await listUserPresets();
+    expect(saved).toHaveLength(USER_PRESETS_MAX);
+    expect(saved.some((preset) => preset.name === '마지막 양식')).toBe(true);
+    expect(saved.some((preset) => preset.name === '초과 양식')).toBe(false);
   });
 
   it('손상되거나 너무 큰 양식 파일을 거절하고 저장된 양식은 유지한다', async () => {

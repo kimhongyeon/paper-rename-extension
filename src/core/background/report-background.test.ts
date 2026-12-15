@@ -102,6 +102,14 @@ describe('보고서 다운로드 이름 결정', () => {
     submit(otherPage);
     expect(saved.reportMetadata_8).toEqual(otherPage);
     expect(set).toHaveBeenCalledTimes(2);
+    const newerTable = { ...otherPage, reportTitle: '새 표 제목', isTableExtract: true };
+    submit(newerTable);
+    expect(saved.reportMetadata_8).toEqual(newerTable);
+    submit({ ...otherPage, reportTitle: '뒤늦은 일반 제목' });
+    expect(saved.reportMetadata_8).toEqual(newerTable);
+    expect(set).toHaveBeenCalledTimes(3);
+    background.onMessage({ type: REPORT_MESSAGES.REPORT_METADATA_EXTRACTED }, sender, vi.fn());
+    expect(saved.reportMetadata_8).toEqual(newerTable);
   });
 
   it('설정과 임시 저장소가 응답하지 않아도 다운로드 판단을 끝내고 늦은 복원은 무시한다', () => {
@@ -284,6 +292,15 @@ describe('보고서 다운로드의 출처 확인', () => {
       { tabId: 5, context: { pageUrl: 'https://www.khs.go.kr/a', capturedAt: 2000 } },
     );
     expect(background.resolveDownloadTabId({ referrer: 'https://www.khs.go.kr/a' })).toBe(5);
+  });
+
+  it('보고서 프레임 주소가 참조 주소일 때 같은 탭을 찾고 무관한 프레임은 연결하지 않는다', () => {
+    const background = createReportBackground();
+    background.rememberTabSource(5, 'heritage', 'https://www.khs.go.kr/report/1', 0);
+    background.rememberTabSource(5, 'heritage', 'https://www.khs.go.kr/attachment/1', 2);
+    expect(background.resolveDownloadTabId({ referrer: 'https://www.khs.go.kr/report/1' })).toBe(5);
+    expect(background.resolveDownloadTabId({ referrer: 'https://www.khs.go.kr/attachment/1' })).toBe(5);
+    expect(background.resolveDownloadTabId({ referrer: 'https://www.khs.go.kr/attachment/2' })).toBe(-1);
   });
 
   it('대상 프레임이 없으면 중계 결과를 즉시 빈 목록으로 돌려준다', () => {

@@ -1115,6 +1115,37 @@ describe('논문 백그라운드 메시지', () => {
     expect(decide).toHaveBeenCalledExactlyOnceWith(undefined);
   });
 
+  it('활성 탭 조회 중 논문 기능이 꺼지면 이름을 바꾸지 않고 비활성 사유를 기록한다', () => {
+    vi.useFakeTimers();
+    let finishQuery!: (tabs: unknown[]) => void;
+    vi.stubGlobal('chrome', {
+      runtime: {},
+      tabs: { query: (_query: unknown, callback: (tabs: unknown[]) => void) => (finishQuery = callback) },
+    });
+    const background = createPaperBackground();
+    background._state.setDiagnosticsEnabled(true);
+    background.rememberContext(
+      {
+        pageUrl: 'https://www.riss.kr/search/detail/DetailView.do?control_no=A1',
+        capturedAt: Date.now(),
+        metadata: { titleMain: '기존 논문', authors: ['저자'] },
+      },
+      { tab: { id: 7 } },
+    );
+    const decide = vi.fn();
+    background.decidePaperFilename(
+      { url: 'https://unrelated.example/paper.pdf', referrer: 'https://unrelated.example/view', filename: 'paper.pdf' },
+      decide,
+    );
+    expect(finishQuery).toBeTypeOf('function');
+    background._state.setSettings({ enabled: false });
+    finishQuery([]);
+    expect(decide).toHaveBeenCalledExactlyOnceWith(undefined);
+    expect(background._state.recentDiagnostics[0]).toMatchObject({ status: 'skipped', reason: 'disabled' });
+    vi.runAllTimers();
+    expect(decide).toHaveBeenCalledOnce();
+  });
+
   it('활성 탭 조회가 멈추거나 늦게 응답해도 파일명 결정은 한 번만 한다', () => {
     vi.useFakeTimers();
     let finish: ((tabs: unknown[]) => void) | undefined;

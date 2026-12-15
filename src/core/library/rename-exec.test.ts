@@ -201,6 +201,64 @@ function memoryJournal(failAt?: 'begin' | 'finish') {
 }
 
 describe('파일 시스템 오류 복구', () => {
+  it('move가 실제 이동 후 오류를 내도 디스크 결과를 확인해 중복 복사하지 않는다', async () => {
+    const { fake, root } = fs();
+    fake.put('a.pdf', '원본');
+    const entries = root.entries.bind(root);
+    root.entries = async function* () {
+      for await (const [name, handle] of entries()) {
+        if (name === 'a.pdf' && handle.kind === 'file' && handle.move) {
+          const move = handle.move.bind(handle);
+          handle.move = async (...args) => {
+            await move(...args);
+            throw domError('UnknownError');
+          };
+        }
+        yield [name, handle];
+      }
+    };
+    expect(await renameEntry(root, 'a.pdf', 'b.pdf', LIMITS)).toMatchObject({ ok: true, to: 'b.pdf', method: 'move' });
+    expect(fake.list()).toEqual(['b.pdf']);
+    expect(fake.read('b.pdf')).toBe('원본');
+  });
+
+  it('복사 후 원본 제거 권한이 사라지면 사본을 지우고 원본을 보존한다', async () => {
+    const { fake, root } = fs({
+      noMove: true,
+      removeError: (name) => (name === 'a.pdf' ? domError('NotAllowedError') : null),
+    });
+    fake.put('a.pdf', '원본');
+    expect(await renameEntry(root, 'a.pdf', 'b.pdf', LIMITS)).toEqual({ ok: false, reason: 'permission' });
+    expect(fake.list()).toEqual(['a.pdf']);
+    expect(fake.read('a.pdf')).toBe('원본');
+  });
+
+  it('쓰기 중단과 사본 정리까지 실패해도 원본은 지우지 않는다', async () => {
+    const { fake, root } = fs({
+      noMove: true,
+      removeError: (name) => (name === 'b.pdf' ? domError('UnknownError') : null),
+    });
+    fake.put('a.pdf', '원본');
+    const getFileHandle = root.getFileHandle.bind(root);
+    root.getFileHandle = async (name, options) => {
+      const handle = await getFileHandle(name, options);
+      if (name === 'b.pdf') {
+        handle.createWritable = async () => ({
+          write: async () => {
+            throw domError('UnknownError');
+          },
+          close: async () => {},
+          abort: async () => {
+            throw domError('UnknownError');
+          },
+        });
+      }
+      return handle;
+    };
+    expect(await renameEntry(root, 'a.pdf', 'b.pdf', LIMITS)).toEqual({ ok: false, reason: 'error' });
+    expect(fake.read('a.pdf')).toBe('원본');
+    expect(fake.list()).toEqual(['a.pdf', 'b.pdf']);
+  });
   it('없는 파일과 사용 권한 오류를 구분한다', () => {
     expect(classify(domError('NotFoundError'))).toBe('not-found');
     expect(classify(domError('SecurityError'))).toBe('permission');

@@ -218,8 +218,12 @@ it('e-minwon 대기열은 파일 정보와 다운로드 버튼이 갖춰질 때�
   document.body.append(all);
   sent.mockClear();
   const click = new MouseEvent('click', { bubbles: true, cancelable: true });
+  // 즉시 전파 중단을 제공하지 않는 환경에서는 일반 전파 중단을 쓴다.
+  Object.defineProperty(click, 'stopImmediatePropagation', { value: undefined });
+  const stopPropagation = vi.spyOn(click, 'stopPropagation');
   all.dispatchEvent(click);
   expect(click.defaultPrevented).toBe(true);
+  expect(stopPropagation).toHaveBeenCalledOnce();
   const first = sent.mock.calls.map(([message]) => message.context).find((item) => item?.queueOrder === '1');
   expect(first).toBeTruthy();
   const duplicate = new MouseEvent('click', { bubbles: true, cancelable: true });

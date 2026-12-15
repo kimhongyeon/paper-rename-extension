@@ -70,6 +70,23 @@ it('저장소가 복원 콜백을 중복 호출해도 처음 결과만 반영하
   expect(store.restoreInFlight).toBe(false);
 });
 
+it('복원 완료 후 발생한 예외는 실패로 다시 완료하지 않고 그대로 전달한다', () => {
+  const area = {
+    get: vi.fn((_keys, callback) => {
+      callback({});
+      throw new Error('after callback');
+    }),
+    set: vi.fn(),
+  };
+  vi.stubGlobal('chrome', { runtime: {}, storage: { session: area } });
+  const store = createContextStore(60_000);
+  const done = vi.fn();
+  expect(() => restoreContexts(store, done)).toThrow('after callback');
+  expect(done).toHaveBeenCalledOnce();
+  expect(store.contextsRestored).toBe(true);
+  expect(store.restoreInFlight).toBe(false);
+});
+
 it('저장소 읽기에 실패하면 기존 저장본을 덮어쓰지 않고 다음 저장 때 다시 복원한다', () => {
   let fail = true;
   const capturedAt = Date.now();

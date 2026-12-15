@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { parseDcollectionVolumeLine, parseKciCitationText, parseKciDom } from './modules';
+import { parseDcollectionDom, parseDcollectionVolumeLine, parseKciCitationText, parseKciDom } from './modules';
 
 it.each(['PDF 다운로드', 'PDF내려받기', '원문'])('KCI 발행기관 뒤의 %s 단추를 제외한다', (button) => {
   expect(parseKciCitationText(`발행기관: 한국고고학회 ${button}`).publisher).toBe('한국고고학회');
@@ -40,11 +40,26 @@ it('KCI 한글 저자에 병기된 로마자 이름을 중복 저자로 읽지 �
   expect(parseKciDom(document)).toMatchObject({ titleMain: '백제 고고학 연구', authors: ['홍길동'] });
 });
 
+it('KCI 저자의 슬래시 뒤가 비어 있어도 저자를 읽는다', () => {
+  const document = new DOMParser().parseFromString('<div class="author">홍길동 /</div>', 'text/html');
+  expect(parseKciDom(document).authors).toEqual(['홍길동']);
+});
+
 it('dCollection 권호에 학술지나 연도가 없으면 해당 값을 만들지 않는다', () => {
   const parsed = parseDcollectionVolumeLine('Vol. 12, No. 3, 12-18');
   expect(parsed).toMatchObject({ volume: '12', issue: '3', pageFirst: '12', pageLast: '18' });
   expect(parsed).not.toHaveProperty('journalName');
   expect(parsed).not.toHaveProperty('year');
+});
+
+it('dCollection 저자 링크가 없으면 저자 영역의 텍스트를 읽는다', () => {
+  const document = new DOMParser().parseFromString(
+    '<div class="bookBriefInfo"><p class="bookTit">백제 고고학 연구</p><p class="writer">홍길동</p></div>',
+    'text/html',
+  );
+  expect(parseDcollectionDom(document)).toMatchObject({ titleMain: '백제 고고학 연구', authors: ['홍길동'] });
+  document.querySelector('.writer')?.remove();
+  expect(parseDcollectionDom(document)).not.toHaveProperty('authors');
 });
 
 it('인용문에 이미 있는 정보는 뒤따르는 화면 요약으로 덮어쓰지 않는다', () => {

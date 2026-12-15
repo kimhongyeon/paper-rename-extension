@@ -362,6 +362,18 @@ describe('폴더 정리: 이름 바꾸기(6.5)', () => {
     expect(calls.map((c) => c.path)).toEqual(['a.pdf', 'b.pdf', 'a.pdf']);
   });
 
+  it('잠금 해제 안내를 닫으면 암호를 지우고 나중에 다시 열 수 있다', async () => {
+    setup({ files: ['dismiss-vault.pdf'], external: 'openai', vaultLocked: true, decide: () => ({ status: 'locked' }) });
+    await userEvent.click(await screen.findByRole('button', { name: 'PDF 찾고 분석하기' }));
+    const dialog = await screen.findByRole('dialog');
+    const password = within(dialog).getByLabelText(/키 보관소/);
+    await userEvent.type(password, 'temporary');
+    fireEvent(dialog, new Event('cancel', { cancelable: true }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: '키 보관소 잠금 풀기' }));
+    expect((within(screen.getByRole('dialog')).getByLabelText(/키 보관소/) as HTMLInputElement).value).toBe('');
+  });
+
   it('내장 모델을 내려받기 전과 내려받는 중에는 파일별로 다음 조치를 안내한다', async () => {
     setup({
       files: ['a.pdf', 'b.pdf'],

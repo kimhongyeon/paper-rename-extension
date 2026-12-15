@@ -1,0 +1,79 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createReportBackground } from './report-background';
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+describe('보고서 다운로드의 출처 확인', () => {
+  it('다른 확장에서 시작한 다운로드와 우리 확장 다운로드를 구분한다', () => {
+    vi.stubGlobal('chrome', { runtime: { id: 'our-extension' } });
+    const background = createReportBackground();
+    expect(background.isRenamedByOtherExtension({ byExtensionId: 'other' })).toBe(true);
+    expect(background.isRenamedByOtherExtension({ byExtensionId: 'our-extension' })).toBe(false);
+    expect(background.isRenamedByOtherExtension(null)).toBe(false);
+  });
+
+  it('유효한 탭과 프레임만 기억하고 최신 주소로 다운로드 탭을 찾는다', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(1000);
+    const background = createReportBackground();
+    background._state.reset();
+    background.rememberTabSource(-1, 'heritage', 'https://www.khs.go.kr/a', 0);
+    background.rememberTabSource(1, '', 'https://www.khs.go.kr/a', 0);
+    expect(Object.keys(background._state.tabSources)).toEqual([]);
+    background.rememberTabSource(1, 'heritage', 'https://www.khs.go.kr/a', 0);
+    vi.setSystemTime(2000);
+    background.rememberTabSource(2, 'heritage', 'https://www.khs.go.kr/a', 1);
+    expect(background.resolveDownloadTabId(null)).toBe(-1);
+    expect(background.resolveDownloadTabId({ tabId: 9 })).toBe(9);
+    expect(background.resolveDownloadTabId({ referrer: 'https://www.khs.go.kr/a' })).toBe(2);
+    expect(background.resolveDownloadTabId({ referrer: 'https://unknown.example/' })).toBe(-1);
+  });
+
+  it('탭 출처가 없으면 가장 최근에 수집된 보고서의 탭을 찾는다', () => {
+    const background = createReportBackground();
+    background._state.reset();
+    background._state.pendingContexts.push(
+      { tabId: 4, context: { pageUrl: 'https://www.khs.go.kr/a', capturedAt: 1000 } },
+      { tabId: 5, context: { pageUrl: 'https://www.khs.go.kr/a', capturedAt: 2000 } },
+    );
+    expect(background.resolveDownloadTabId({ referrer: 'https://www.khs.go.kr/a' })).toBe(5);
+  });
+
+  it('대상 프레임이 없으면 중계 결과를 즉시 빈 목록으로 돌려준다', () => {
+    vi.stubGlobal('chrome', { runtime: { id: 'extension' } });
+    const background = createReportBackground();
+    background._state.reset();
+    const reply = vi.fn();
+    expect(background.relayEminwonContexts(3, 0, reply)).toBe(false);
+    expect(reply).toHaveBeenCalledWith({ contexts: [] });
+  });
+
+  it('같은 탭의 e-minwon 프레임만 묻고 잘못된 컨텍스트를 걸러 중계한다', () => {
+    const sendMessage = vi.fn(
+      (_tab: number, _message: unknown, _options: unknown, callback: (value: unknown) => void) => {
+        callback({
+          contexts: [
+            { reportTitle: '보고서', pageUrl: 'https://www.e-minwon.go.kr/' },
+            { nested: { secret: true } },
+            null,
+          ],
+        });
+      },
+    );
+    vi.stubGlobal('chrome', { runtime: { id: 'extension' }, tabs: { sendMessage } });
+    const background = createReportBackground();
+    background._state.reset();
+    background.rememberTabSource(3, 'e-minwon', 'https://www.e-minwon.go.kr/detail', 2);
+    background.rememberTabSource(3, 'other', 'https://other.example/', 4);
+    const reply = vi.fn();
+    expect(background.relayEminwonContexts(3, 1, reply)).toBe(true);
+    expect(sendMessage).toHaveBeenCalledTimes(1);
+    expect(sendMessage.mock.calls[0]?.[2]).toEqual({ frameId: 2 });
+    expect(reply).toHaveBeenCalledWith({
+      contexts: [{ reportTitle: '보고서', pageUrl: 'https://www.e-minwon.go.kr/' }],
+    });
+  });
+});

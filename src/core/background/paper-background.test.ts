@@ -128,6 +128,48 @@ describe('논문 백그라운드 메시지', () => {
     expect(done).toHaveBeenCalledExactlyOnceWith(false);
   });
 
+  it('동시에 요청한 추정 조회는 저장소를 한 번 읽고 각각 응답한다', () => {
+    let finish: ((value: unknown) => void) | undefined;
+    const get = vi.fn((_keys: unknown, callback: (value: unknown) => void) => {
+      finish = callback;
+    });
+    const set = vi.fn();
+    vi.stubGlobal('chrome', { runtime: {}, storage: { session: { get, set } } });
+    const background = createPaperBackground();
+    const first = vi.fn();
+    const second = vi.fn();
+    background.hasLlmEstimate('url:https://example.org/one', first);
+    background.hasLlmEstimate('url:https://example.org/two', second);
+    expect(get).toHaveBeenCalledOnce();
+    expect(first).not.toHaveBeenCalled();
+    finish?.({
+      paperRenameLlmEstimates: {
+        'url:https://example.org/one': { fields: { titleMain: '제목' }, at: Date.now() },
+      },
+    });
+    expect(first).toHaveBeenCalledExactlyOnceWith(true);
+    expect(second).toHaveBeenCalledExactlyOnceWith(false);
+  });
+
+  it('저장소 읽기 오류는 빈 상태로 복구하고 쓰기 오류는 호출자에게 알린다', () => {
+    const runtime = { lastError: undefined as { message: string } | undefined };
+    const get = vi.fn(() => {
+      throw new Error('read failed');
+    });
+    const set = vi.fn((_items: unknown, callback: () => void) => {
+      runtime.lastError = { message: 'write failed' };
+      callback();
+      runtime.lastError = undefined;
+    });
+    vi.stubGlobal('chrome', { runtime, storage: { session: { get, set } } });
+    const background = createPaperBackground();
+    const done = vi.fn();
+    background.saveLlmEstimate('url:https://example.org/paper', { titleMain: '제목' }, done, 'external');
+    expect(get).toHaveBeenCalledOnce();
+    expect(set).toHaveBeenCalledOnce();
+    expect(done).toHaveBeenCalledExactlyOnceWith(false);
+  });
+
   it('진단 기록을 켜고 조회한 다음 끄면 기록이 지워진다', () => {
     vi.stubGlobal('chrome', {});
     const background = createPaperBackground();

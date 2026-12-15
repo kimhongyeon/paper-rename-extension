@@ -571,6 +571,7 @@ options:
     deleted: Deleted.
     importTooLarge: The file is too large (up to 1 MB).
     importNotJson: This is not a JSON file.
+    importReadFailed: Could not read the file. Select it again.
     importNotOurs: This is not a format file exported by this extension.
     importFailed: 'Could not import. {reason}'
     imported: 'Imported {count}.'

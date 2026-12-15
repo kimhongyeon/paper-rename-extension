@@ -298,6 +298,21 @@ describe('양식 편집기', () => {
     expect((await listUserPresets()).map((preset) => preset.name)).toEqual(['연도 먼저']);
   });
 
+  it('가져올 파일을 읽지 못하면 실패를 알리고 기존 양식을 보존하며 재시도할 수 있다', async () => {
+    await saveUserPreset(mine);
+    renderEditor();
+    await screen.findByRole('button', { name: /연도 먼저/ });
+    const input = screen.getByLabelText('양식 파일 가져오기');
+    const file = new File([exportPresetsJson([mine])], 'presets.json', { type: 'application/json' });
+    vi.spyOn(file, 'text').mockRejectedValueOnce(new Error('file unavailable'));
+    await userEvent.upload(input, file);
+    expect((await screen.findByRole('alert')).textContent).toContain('파일을 읽지 못했습니다');
+    expect((await listUserPresets()).map((preset) => preset.name)).toEqual(['연도 먼저']);
+    await userEvent.upload(input, file);
+    expect(await screen.findByText('1개를 가져왔습니다.')).toBeTruthy();
+    expect(await listUserPresets()).toHaveLength(2);
+  });
+
   it('손상되거나 너무 큰 양식 파일을 거절하고 저장된 양식은 유지한다', async () => {
     await saveUserPreset(mine);
     renderEditor();

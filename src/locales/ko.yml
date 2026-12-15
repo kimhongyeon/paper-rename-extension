@@ -579,6 +579,7 @@ options:
     deleted: 지웠습니다.
     importTooLarge: 파일이 너무 큽니다(1MB까지).
     importNotJson: JSON 파일이 아닙니다.
+    importReadFailed: 파일을 읽지 못했습니다. 다시 선택해 주세요.
     importNotOurs: 이 확장에서 내보낸 양식 파일이 아닙니다.
     importFailed: '가져오지 못했습니다. {reason}'
     imported: '{count}개를 가져왔습니다.'

@@ -15,6 +15,8 @@ it('e-minwon 대기열은 파일 정보와 다운로드 버튼이 갖춰질 때�
   document.body.replaceChildren();
   type Listener = (message: unknown, sender: unknown, callback: (value: unknown) => void) => void;
   let listener: Listener | undefined;
+  let changed!: (changes: Record<string, unknown>, area: string) => void;
+  let enabled = true;
   const sent = vi.fn();
   vi.stubGlobal('chrome', {
     runtime: {
@@ -27,8 +29,11 @@ it('e-minwon 대기열은 파일 정보와 다운로드 버튼이 갖춰질 때�
       },
     },
     storage: {
-      sync: { get: (_keys: unknown, callback: (value: unknown) => void) => callback({}) },
-      onChanged: { addListener() {} },
+      sync: {
+        get: (_keys: unknown, callback: (value: unknown) => void) =>
+          callback({ settings: { enabled: { report: enabled } } }),
+      },
+      onChanged: { addListener: (fn: typeof changed) => (changed = fn) },
     },
   });
   startReportContent();
@@ -39,7 +44,7 @@ it('e-minwon 대기열은 파일 정보와 다운로드 버튼이 갖춰질 때�
   };
   expect(ask()).toMatchObject({ started: false, reason: 'no-eminwon-contexts' });
   const table = document.createElement('table');
-  for (const index of [1, 2]) {
+  for (const index of [1]) {
     const row = document.createElement('tr');
     const cell = document.createElement('td');
     const box = document.createElement('input');
@@ -49,6 +54,28 @@ it('e-minwon 대기열은 파일 정보와 다운로드 버튼이 갖춰질 때�
     table.append(row);
   }
   document.body.append(table);
+  const singleDownload = document.createElement('button');
+  singleDownload.id = 'button_download';
+  singleDownload.textContent = '다운로드';
+  const singleAll = document.createElement('button');
+  singleAll.textContent = '전체 다운로드';
+  document.body.append(singleDownload, singleAll);
+  table.querySelector('input')!.checked = true;
+  expect(ask()).toMatchObject({ started: false, reason: 'single-target', detail: { targetCount: 0 } });
+  sent.mockClear();
+  const singleClick = new MouseEvent('click', { bubbles: true, cancelable: true });
+  singleAll.dispatchEvent(singleClick);
+  expect(singleClick.defaultPrevented).toBe(false);
+  expect(sent.mock.calls.some(([message]) => message.context?.fileTitle === '왕궁리 조사 보고서 1권.pdf')).toBe(true);
+  singleDownload.remove();
+  singleAll.remove();
+  const secondRow = document.createElement('tr');
+  const secondCell = document.createElement('td');
+  const secondCheckbox = document.createElement('input');
+  secondCheckbox.type = 'checkbox';
+  secondCell.append(secondCheckbox, document.createTextNode('왕궁리 조사 보고서 2권.pdf'));
+  secondRow.append(secondCell);
+  table.append(secondRow);
   const contextsReply = vi.fn();
   listener!({ type: 'arch-report-eminwon-get-contexts' }, {}, contextsReply);
   expect(contextsReply).toHaveBeenCalledWith({
@@ -128,4 +155,10 @@ it('e-minwon 대기열은 파일 정보와 다운로드 버튼이 갖춰질 때�
   expect(callback).toHaveBeenCalledWith({ received: true });
   vi.advanceTimersByTime(350);
   expect(sent.mock.calls.some(([message]) => message.context?.queueOrder === '2')).toBe(true);
+  enabled = false;
+  changed({ settings: { newValue: { enabled: { report: false } } } }, 'sync');
+  expect(ask()).toEqual({ started: false, reason: 'extension-disabled' });
+  const disabledContexts = vi.fn();
+  listener!({ type: 'arch-report-eminwon-get-contexts' }, {}, disabledContexts);
+  expect(disabledContexts).toHaveBeenCalledWith({ contexts: [] });
 });

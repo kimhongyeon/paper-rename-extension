@@ -414,6 +414,39 @@ describe('팝업 전체', () => {
     expect(api.openOptions).not.toHaveBeenCalled();
   });
 
+  it('폴더 정리 바로 열기를 지원하지 않으면 알림에서 일반 설정을 연다', async () => {
+    const api = fakeApi({ autoFixAlert: vi.fn(async () => ({ skipped: 1 })) });
+    render(<App api={api} />);
+    await userEvent.click(await screen.findByRole('button', { name: '폴더 정리 열기' }));
+    expect(api.openOptions).toHaveBeenCalledOnce();
+  });
+
+  it('자동 보정 알림 조회가 실패해도 팝업은 열리고 알림은 표시하지 않는다', async () => {
+    const api = fakeApi({ autoFixAlert: vi.fn(async () => Promise.reject(new Error('storage unavailable'))) });
+    render(<App api={api} />);
+    expect(await screen.findByRole('tab', { name: '논문' })).toBeTruthy();
+    expect(document.querySelector('[data-autofix-banner]')).toBeNull();
+  });
+
+  it('이전 API의 늦은 탭과 알림 조회가 새 상태를 덮지 않는다', async () => {
+    const oldTab = Promise.withResolvers<ActiveTab>();
+    const oldAlert = Promise.withResolvers<{ skipped: number } | null>();
+    const oldApi = fakeApi({ activeTab: () => oldTab.promise, autoFixAlert: () => oldAlert.promise });
+    const newApi = fakeApi({
+      activeTab: async () => ({ id: 3, url: 'https://www.heritage.go.kr/x' }),
+      autoFixAlert: async () => null,
+    });
+    const view = render(<App api={oldApi} />);
+    view.rerender(<App api={newApi} />);
+    expect((await screen.findByRole('tab', { name: '보고서' })).getAttribute('aria-selected')).toBe('true');
+    await act(async () => {
+      oldTab.resolve(TAB);
+      oldAlert.resolve({ skipped: 3 });
+    });
+    expect(screen.getByRole('tab', { name: '보고서' }).getAttribute('aria-selected')).toBe('true');
+    expect(document.querySelector('[data-autofix-banner]')).toBeNull();
+  });
+
   it('알림이 없거나 건너뛴 것이 없으면 그만큼만 보인다', async () => {
     render(<App api={fakeApi({ autoFixAlert: vi.fn(async () => ({ skipped: 0 })) })} />);
     const banner = await waitFor(() => {

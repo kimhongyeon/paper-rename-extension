@@ -2,6 +2,22 @@ import assert from 'node:assert/strict';
 import { it } from 'vitest';
 import { parseResultText, parseScholarResultRow } from './result-rows';
 
+it('검색 행에 구분자만 있으면 저자나 발행기관을 만들어내지 않는다', () => {
+  const result = parseResultText('백제 유적에 대한 조사 연구\n| |', 'KCI');
+  assert.equal(result.titleMain, '백제 유적에 대한 조사 연구');
+  assert.deepEqual(result.authors, []);
+  assert.equal(result.publisher, '');
+});
+
+it('KCI 행에 연도가 연속으로 나와도 앞서 확인한 발행연도를 유지한다', () => {
+  const result = parseResultText(
+    '백제 유적의 공간 분포와 고고학적 해석에 관한 장문의 조사 연구\n홍길동\n한국고고학회\n고고학보\n2024\n2023',
+    'KCI',
+  );
+  assert.equal(result.year, '2024');
+  assert.equal(result.publisher, '한국고고학회');
+});
+
 const htmlDoc = (html: string) => new DOMParser().parseFromString(html, 'text/html');
 
 it('KCI 파이프 형식에서 저자와 발행기관, 권호와 쪽을 구분한다', () => {
@@ -24,6 +40,14 @@ it('빈 결과와 구글 스칼라 행이 없을 때 임의의 제목을 만들�
   assert.equal(parseResultText(null).titleMain, '');
   assert.equal(parseScholarResultRow(null).titleMain, '');
   assert.equal(parseScholarResultRow(htmlDoc('<main></main>').body).titleMain, '');
+});
+
+it('스칼라 제목에 배지만 있으면 저자와 연도는 읽되 제목을 만들지 않는다', () => {
+  const doc = htmlDoc('<div class="gs_r"><h3 class="gs_rt">[PDF]</h3><div class="gs_a">홍길동 - 2024</div></div>');
+  const result = parseScholarResultRow(doc.querySelector('.gs_r'));
+  assert.equal(result.titleMain, '');
+  assert.deepEqual(result.authors, ['홍길동']);
+  assert.equal(result.year, '2024');
 });
 
 it('구글 학술검색 결과에서 없는 저자와 발행연도를 만들어 내지 않는다', () => {

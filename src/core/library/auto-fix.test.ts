@@ -133,6 +133,15 @@ describe('autoFixDownload', () => {
     fileSize,
   });
 
+  it('시계를 주입하지 않으면 시스템 시각으로 결과를 기록한다', async () => {
+    const { deps } = setup();
+    const before = Date.now();
+    const result = await autoFixDownload(download(), { ...deps, now: undefined, loadFolder: async () => null });
+    expect(result).toMatchObject({ status: 'skipped', reason: 'off' });
+    expect(result.at).toBeGreaterThanOrEqual(before);
+    expect(result.at).toBeLessThanOrEqual(Date.now());
+  });
+
   it('고른 폴더의 같은 이름·크기 파일을 서지로 바꾸고 기록한다', async () => {
     const { fake, deps, journal, resolve } = setup();
     fake.put('download.pdf', 'PDFBYTES');

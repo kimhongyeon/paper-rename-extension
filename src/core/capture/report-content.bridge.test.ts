@@ -121,3 +121,30 @@ it('메시지 전송 기능이 없는 프레임에서도 빈 보고서 응답을
   listener({ type: REPORT_MESSAGES.EMINWON_GET_CONTEXTS }, {}, reply);
   expect(reply).toHaveBeenCalledWith({ contexts: [] });
 });
+
+it('프레임 보고서 정보에 순환 참조가 있어도 팝업에는 빈 목록으로 안전하게 응답한다', () => {
+  vi.useFakeTimers();
+  (window as unknown as { happyDOM: { setURL(url: string): void } }).happyDOM.setURL('https://upload.example.org/view');
+  vi.spyOn(document, 'readyState', 'get').mockReturnValue('complete');
+  document.head.replaceChildren();
+  document.body.replaceChildren();
+  vi.stubGlobal('parent', {});
+  type Listener = (message: unknown, sender: unknown, respond: (value: unknown) => void) => void;
+  let listener!: Listener;
+  const context: Record<string, unknown> = { reportTitle: '왕궁리 보고서', fileTitle: '보고서.pdf' };
+  context.self = context;
+  const sendMessage = vi.fn((message: { type: string }, callback?: (value?: unknown) => void) => {
+    callback?.(message.type === REPORT_MESSAGES.EMINWON_CONTEXT_REQUEST ? { contexts: [context] } : undefined);
+  });
+  vi.stubGlobal('chrome', {
+    runtime: { id: 'test', sendMessage, onMessage: { addListener: (fn: Listener) => (listener = fn) } },
+  });
+  startReportContent();
+  expect(sendMessage).toHaveBeenCalledWith(
+    expect.objectContaining({ type: REPORT_MESSAGES.PAGE_READY, source: 'e-minwon' }),
+    expect.any(Function),
+  );
+  const reply = vi.fn();
+  expect(() => listener({ type: REPORT_MESSAGES.EMINWON_GET_CONTEXTS }, {}, reply)).not.toThrow();
+  expect(reply).toHaveBeenCalledExactlyOnceWith({ contexts: [] });
+});

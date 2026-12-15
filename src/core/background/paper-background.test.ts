@@ -348,6 +348,21 @@ describe('논문 백그라운드 메시지', () => {
     expect(second).toHaveBeenCalledExactlyOnceWith(false);
   });
 
+  it('수정·추정 저장소가 빈 응답을 반환해도 새 추정을 저장하고 조회한다', () => {
+    const get = vi.fn((_keys: unknown, callback: (value: unknown) => void) => callback(undefined));
+    const set = vi.fn((_items: unknown, callback: () => void) => callback());
+    vi.stubGlobal('chrome', { runtime: {}, storage: { session: { get, set } } });
+    const background = createPaperBackground();
+    const key = 'url:https://example.org/paper';
+    const saved = vi.fn();
+    background.saveLlmEstimate(key, { titleMain: '새 추정 제목' }, saved, 'builtin');
+    expect(saved).toHaveBeenCalledExactlyOnceWith(true);
+    expect(set).toHaveBeenCalledOnce();
+    const found = vi.fn();
+    background.hasLlmEstimate(key, found);
+    expect(found).toHaveBeenCalledExactlyOnceWith(true);
+  });
+
   it('저장소 읽기 오류는 저장을 막고 다음 요청에서 다시 읽는다', () => {
     const runtime = { lastError: undefined as { message: string } | undefined };
     const saved = {
@@ -947,6 +962,33 @@ describe('논문 백그라운드 메시지', () => {
     const filename = (decide.mock.calls[0]?.[0] as { filename: string }).filename;
     expect(filename).toContain('고고학');
     expect(new TextEncoder().encode(filename).length).toBeLessThanOrEqual(235);
+  });
+
+  it.each([
+    ['최신 운영체제 정보', { userAgentData: { platform: 'Windows' }, platform: 'MacIntel' }, true],
+    ['사용자 에이전트', { platform: '', userAgent: 'Mozilla/5.0 (Windows NT 10.0)' }, true],
+    ['정보 없음', { platform: '', userAgent: '' }, false],
+  ])('%s를 이용해 논문 파일명의 길이를 제한한다', (_label, navigatorInfo, windows) => {
+    vi.stubGlobal('chrome', {});
+    vi.stubGlobal('navigator', navigatorInfo);
+    const background = createPaperBackground();
+    background.rememberContext(
+      {
+        pageUrl: 'https://www.riss.kr/detail/1',
+        capturedAt: Date.now(),
+        metadata: { titleMain: '고고학'.repeat(55), authors: ['홍길동'] },
+      },
+      { tab: { id: 7 } },
+    );
+    const decide = vi.fn();
+    background.decidePaperFilename({ url: 'https://www.riss.kr/paper.pdf', tabId: 7 }, decide);
+    expect(decide).toHaveBeenCalledOnce();
+    const result = (decide.mock.calls[0]?.[0] as { filename: string }).filename;
+    expect(result).toContain('고고학');
+    expect(result.length).toBeLessThanOrEqual(180);
+    const bytes = new TextEncoder().encode(result).length;
+    if (windows) expect(bytes).toBeGreaterThan(235);
+    else expect(bytes).toBeLessThanOrEqual(235);
   });
 
   it('잘못된 탭 이벤트와 자기 자신을 부모로 가리키는 이벤트는 수집한 논문 정보를 지우지 않는다', () => {

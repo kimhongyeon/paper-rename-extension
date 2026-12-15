@@ -129,6 +129,44 @@ describe('논문 내보내기', () => {
       titleMain: '두 번째 논문 수정',
     });
   });
+
+  it('세 논문의 수정이 대기하면 논문별 마지막 값만 각각 순서대로 저장한다', async () => {
+    const tabs: ActiveTab[] = [
+      TAB,
+      { id: 23, url: 'https://www.kci.go.kr/detail/second' },
+      { id: 24, url: 'https://www.kci.go.kr/detail/third' },
+    ];
+    const pending = Promise.withResolvers<boolean>();
+    const saveEdits = vi.fn().mockReturnValueOnce(pending.promise).mockResolvedValue(true);
+    const api = fakeApi({
+      saveEdits,
+      paperInfo: vi.fn(async (tab) => ({
+        ...structuredClone(NO_TITLE),
+        pageUrl: tab.url!,
+        paperKey: `paper-${tab.id}`,
+        original: { ...NO_TITLE.original, titleMain: `원래 제목 ${tab.id}` },
+      })),
+    });
+    const props = { api, settings: DEFAULT_SETTINGS, onSettingsChange: vi.fn(), userPresets: [] };
+    const view = render(<PaperPanel {...props} tab={tabs[0]!} />);
+    for (const [index, tab] of tabs.entries()) {
+      if (index) view.rerender(<PaperPanel {...props} tab={tab} />);
+      await waitFor(() =>
+        expect((screen.getByLabelText('제목') as HTMLInputElement).value).toBe(`원래 제목 ${tab.id}`),
+      );
+      fireEvent.change(screen.getByLabelText('제목'), { target: { value: `수정 ${tab.id}` } });
+      if (index === 1) fireEvent.change(screen.getByLabelText('제목'), { target: { value: `최종 수정 ${tab.id}` } });
+    }
+    expect(saveEdits).toHaveBeenCalledOnce();
+    await act(async () => pending.resolve(false));
+    await waitFor(() => expect(saveEdits).toHaveBeenCalledTimes(3));
+    expect(saveEdits).toHaveBeenNthCalledWith(2, expect.objectContaining({ pageUrl: tabs[1]!.url }), {
+      titleMain: '최종 수정 23',
+    });
+    expect(saveEdits).toHaveBeenNthCalledWith(3, expect.objectContaining({ pageUrl: tabs[2]!.url }), {
+      titleMain: '수정 24',
+    });
+  });
   it('RIS와 BibTeX를 복사하고 파일 저장 실패를 알린다', async () => {
     const api = fakeApi({ copyText: vi.fn(async () => false), saveTextFile: vi.fn(async () => false) });
     renderPaper(api);

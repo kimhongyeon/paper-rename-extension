@@ -334,6 +334,13 @@ describe('보고서 머리말과 표제를 구분한다', () => {
     const text = `${title}\n자료 상세\n조선왕실 학술자료집\n생산기관 문화재단`;
     expect(groundExtraction({ title, authors: [] }, text)?.title).toBe(title);
   });
+  it('자료집 앞의 메뉴나 뒤의 기관 행이 빠지면 제목 교정 근거로 사용하지 않는다', () => {
+    const title = '백제 성곽 조사 보고서';
+    expect(groundExtraction({ title, authors: [] }, `조선왕실 학술자료집\n생산기관 문화재단\n${title}`)?.title).toBe(
+      title,
+    );
+    expect(groundExtraction({ title, authors: [] }, `${title}\n자료 상세\n조선왕실 학술자료집`)?.title).toBe(title);
+  });
   it('소장자료 머리말과 발행처 편자 표기를 구분한다', () => {
     const publisher = '문화유산연구소';
     const value = { title: '도서관 소장자료', authors: [], publisher };
@@ -370,6 +377,12 @@ describe('총서와 저자 보수적 판별', () => {
     expect(
       groundExtraction({ title, authors: [publisher], publisher }, title + '\n편자: ' + publisher)?.authors,
     ).toEqual([publisher]);
+  });
+
+  it('문서 끝의 빈 편자 표시는 앞서 확인된 개인 저자를 지우지 않는다', () => {
+    const title = '왕궁리 조사 보고서';
+    const result = groundExtraction({ title, authors: ['김연구'] }, `${title}\n김연구\n편자`, { report: true });
+    expect(result?.authors).toEqual(['김연구']);
   });
 
   it('저자 표기가 없는 독립 기관명은 본문에 있어도 저자로 추정하지 않는다', () => {

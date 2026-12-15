@@ -113,6 +113,59 @@ function setup(options: {
 const row = (id: string) => document.querySelector(`[data-row="${CSS.escape(id)}"]`) as HTMLElement;
 
 describe('폴더 정리: 이름 바꾸기(6.5)', () => {
+  it('폴더 읽기에 실패하면 안내하고 다시 시작할 수 있다', async () => {
+    const { fake } = setup({ files: ['read-failure.pdf'], decide: () => resolved('제목') });
+    const entries = fake.root.entries.bind(fake.root);
+    fake.root.entries = async function* () {
+      yield* [];
+      throw new Error('permission revoked');
+    };
+    await userEvent.click(await screen.findByRole('button', { name: 'PDF 찾고 분석하기' }));
+    expect(await screen.findByText(/폴더를 읽지 못했습니다/)).toBeTruthy();
+    fake.root.entries = entries;
+    await userEvent.click(screen.getByRole('button', { name: 'PDF 찾고 분석하기' }));
+    expect(await screen.findByRole('button', { name: '고른 1개 바꾸기' })).toBeTruthy();
+  });
+
+  it('분석 세션을 열지 못하면 오류를 표시하고 파일을 바꾸지 않는다', async () => {
+    const { fake, api } = setup({ files: ['session-failure.pdf'], decide: () => resolved('제목') });
+    api.session = async () => {
+      throw new Error('unavailable');
+    };
+    await userEvent.click(await screen.findByRole('button', { name: 'PDF 찾고 분석하기' }));
+    expect(await screen.findByText('분석을 시작하지 못했습니다.')).toBeTruthy();
+    expect(fake.list()).toEqual(['session-failure.pdf']);
+  });
+
+  it('Crossref 사용을 거절하면 동의가 필요한 파일을 거절 상태로 다시 분석한다', async () => {
+    const { calls } = setup({
+      files: ['consent-denied.pdf'],
+      decide: (_path, consent) =>
+        consent === 'unknown'
+          ? { status: 'needs-crossref-consent', doi: '10.1234/example' }
+          : { status: 'unresolved', reason: 'no-result' },
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'PDF 찾고 분석하기' }));
+    await userEvent.click(await screen.findByRole('button', { name: '쓰지 않기' }));
+    await waitFor(() => expect(calls).toHaveLength(2));
+    expect(calls.map((item) => item.consent)).toEqual(['unknown', 'denied']);
+  });
+
+  it('외부 제공자 권한을 거절하면 오류를 표시하고 파일을 다시 보내지 않는다', async () => {
+    const { api, calls } = setup({
+      files: ['permission-denied.pdf'],
+      external: 'openai',
+      missingOrigin: 'https://api.openai.com',
+      decide: () => ({ status: 'needs-external-model', reason: 'no-permission' }),
+    });
+    vi.mocked(api.requestPermission).mockResolvedValue(false);
+    await userEvent.click(await screen.findByRole('button', { name: 'PDF 찾고 분석하기' }));
+    await userEvent.click(await screen.findByRole('button', { name: '접근 허용하고 계속' }));
+    expect(await screen.findByText('제공자 주소에 접근할 권한을 받지 못했습니다.')).toBeTruthy();
+    expect(calls).toHaveLength(1);
+    expect(api.unlock).not.toHaveBeenCalled();
+  });
+
   it('분석 전에 무엇이 어디로 가는지 알린다(내장·외부)', async () => {
     setup({ files: [], decide: () => resolved('x') });
     expect(await screen.findByText(/내장 AI는 앞 두 쪽의 글을 읽고/)).toBeTruthy();

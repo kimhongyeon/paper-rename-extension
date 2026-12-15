@@ -418,6 +418,40 @@ describe('보고서 다운로드 이름 결정', () => {
     expect(background._state.pendingContexts).toEqual([]);
   });
 
+  it('최종 시간 제한이 복원 응답보다 먼저 끝나면 늦은 서지로 파일명을 바꾸지 않는다', () => {
+    vi.useFakeTimers();
+    const timers = vi.spyOn(globalThis, 'setTimeout');
+    let finishSession!: (items: Record<string, unknown>) => void;
+    const session = {
+      get: vi.fn((_key: unknown, callback: (items: Record<string, unknown>) => void) => (finishSession = callback)),
+      set: vi.fn(),
+    };
+    vi.stubGlobal('chrome', {
+      runtime: {},
+      storage: { sync: { get: (_keys: unknown, callback: (items: object) => void) => callback({}) }, session },
+    });
+    try {
+      const background = createReportBackground();
+      const decide = vi.fn();
+      background.decideReportFilename({ url: 'https://www.khs.go.kr/report.pdf', tabId: 3 }, decide);
+      expect(finishSession).toBeTypeOf('function');
+      const watchdog = timers.mock.calls.find(([, delay]) => delay === 3300)?.[0];
+      expect(watchdog).toBeTypeOf('function');
+      // 저장소 내부 제한보다 최종 제한이 먼저 통지되는 경합을 재현한다.
+      (watchdog as () => void)();
+      expect(decide).toHaveBeenCalledExactlyOnceWith(undefined);
+      finishSession({
+        archReportDownloadState: {
+          pendingContexts: [{ tabId: 3, context: { reportTitle: '늦은 보고서', capturedAt: Date.now() } }],
+        },
+      });
+      vi.runAllTimers();
+      expect(decide).toHaveBeenCalledExactlyOnceWith(undefined);
+    } finally {
+      timers.mockRestore();
+    }
+  });
+
   it('설정 조회가 즉시 실패해도 다운로드 판단을 한 번 완료한다', () => {
     const get = vi.fn(() => {
       throw new Error('storage unavailable');

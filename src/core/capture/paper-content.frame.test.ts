@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { PAPER_MESSAGES } from '../messaging/messages';
+import * as paperDocument from '../extract/paper-document';
 import { startPaperContent } from './paper-content';
 
 afterEach(() => {
@@ -48,6 +49,26 @@ it('서지가 있는 프레임이 하나일 때만 읽고 여러 논문이면 �
     }),
     expect.any(Function),
   );
+  // 잘못된 PDF 주소는 수집에서 제외하지만 나머지 서지는 그대로 전달한다.
+  child.querySelector('meta[name="citation_pdf_url"]')!.setAttribute('content', 'http://[');
+  sendMessage.mockClear();
+  listener({ type: PAPER_MESSAGES.GET_PAGE_INFO }, {}, reply);
+  expect(reply).toHaveBeenLastCalledWith(
+    expect.objectContaining({ success: true, metadata: expect.objectContaining({ titleMain: '백제 토기 연구' }) }),
+  );
+  expect(sendMessage).toHaveBeenCalledWith(
+    expect.objectContaining({ context: expect.objectContaining({ downloadUrl: '' }) }),
+    expect.any(Function),
+  );
+  // 프레임을 읽는 도중 오류가 나면 팝업에 오류를 응답하고 실패한 맥락은 보내지 않는다.
+  const extraction = vi.spyOn(paperDocument, 'extractPaperMetadata').mockImplementation(() => {
+    throw new Error('frame unavailable');
+  });
+  sendMessage.mockClear();
+  listener({ type: PAPER_MESSAGES.GET_PAGE_INFO }, {}, reply);
+  expect(reply).toHaveBeenLastCalledWith({ success: false, error: 'frame unavailable' });
+  expect(sendMessage).not.toHaveBeenCalled();
+  extraction.mockRestore();
   const second = document.createElement('iframe');
   Object.defineProperty(second, 'contentDocument', { value: child });
   frames.push(second);

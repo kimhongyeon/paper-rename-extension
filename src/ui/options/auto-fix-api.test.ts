@@ -29,13 +29,9 @@ describe('다운로드 후 자동 보정 저장소', () => {
     expect((await browser.storage.local.get(AUTO_FIX_STORAGE_KEY))[AUTO_FIX_STORAGE_KEY]).toEqual({ enabled: false });
   });
 
-  it('동기화 저장소 오류에는 기본 설정으로 복구한다', async () => {
+  it('동기화 저장소 오류를 기본 설정으로 오인하지 않고 알린다', async () => {
     vi.spyOn(browser.storage.sync, 'get').mockRejectedValue(new Error('storage unavailable'));
-    expect(await createBrowserAutoFixApi().load()).toMatchObject({
-      enabled: false,
-      downloadFolder: '',
-      external: null,
-    });
+    await expect(createBrowserAutoFixApi().load()).rejects.toThrow('storage unavailable');
   });
 
   it('관련 로컬 변경과 모든 동기화 변경만 알리고 구독 해제한다', () => {

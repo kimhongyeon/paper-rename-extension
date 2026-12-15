@@ -35,13 +35,9 @@ export function createBrowserAutoFixApi(): AutoFixApi {
     async load() {
       const [local, config] = await Promise.all([
         browser.storage.local.get([AUTO_FIX_STORAGE_KEY, AUTO_FIX_LOG_KEY, LLM_CONFIG_STORAGE_KEY]),
-        new Promise<Parameters<Parameters<typeof loadRuntimeConfig>[1]>[0]>((resolve) =>
+        new Promise<Parameters<Parameters<typeof loadRuntimeConfig>[1]>[0]>((resolve, reject) =>
           loadRuntimeConfig(
-            (keys, callback) =>
-              void browser.storage.sync.get(keys).then(
-                (items) => callback(items),
-                () => callback(undefined),
-              ),
+            (keys, callback) => void browser.storage.sync.get(keys).then((items) => callback(items), reject),
             resolve,
           ),
         ),

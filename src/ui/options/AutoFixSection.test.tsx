@@ -230,6 +230,27 @@ describe('다운로드 후 자동 보정(6.9)', () => {
     expect(screen.queryByText('저장하지 못했습니다.')).toBeNull();
   });
 
+  it('이미 표시한 설정을 다시 읽지 못하면 읽기 오류를 알리고 변경을 막는다', async () => {
+    const { api, push } = fakeApi();
+    const normalLoad = api.load;
+    api.load = vi
+      .fn()
+      .mockImplementationOnce(normalLoad)
+      .mockRejectedValueOnce(new Error('storage unavailable'))
+      .mockImplementation(normalLoad);
+    render(<AutoFixSection folder={FOLDER} status="persistent" api={api} />);
+    const box = (await toggle()) as HTMLInputElement;
+    act(() => push({}));
+    expect(await screen.findByText('자동 보정 설정을 읽지 못했습니다.')).toBeTruthy();
+    expect(screen.queryByText('저장하지 못했습니다.')).toBeNull();
+    expect(box.disabled).toBe(true);
+    await userEvent.click(box);
+    expect(api.save).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: '다시 불러오기' }));
+    await waitFor(() => expect(box.disabled).toBe(false));
+    expect(screen.queryByText('자동 보정 설정을 읽지 못했습니다.')).toBeNull();
+  });
+
   it('화면을 닫은 후 늦게 끝난 설정 조회는 반영하지 않는다', async () => {
     const pending = Promise.withResolvers<AutoFixState>();
     const { api } = fakeApi({}, { load: vi.fn(() => pending.promise) });

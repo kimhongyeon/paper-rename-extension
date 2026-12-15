@@ -5,6 +5,7 @@ import { autoFixReadiness, type AutoFixLogEntry, type AutoFixSkip } from '../../
 import type { FolderStatus } from '../../core/library/folder-status';
 import type { StoredFolder } from '../../core/library/folder-store';
 import type { VaultProvider } from '../../core/vault/vault';
+import { Button } from '../components/Button';
 import { t } from '../i18n';
 import { formatTime } from '../llm/usage';
 import { createBrowserAutoFixApi, type AutoFixApi, type AutoFixState } from './auto-fix-api';
@@ -52,7 +53,8 @@ export function AutoFixSection({
 }) {
   const [lib] = useState(() => api ?? (defaultApi ??= createBrowserAutoFixApi()));
   const [state, setState] = useState<AutoFixState | null>(null);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<'read' | 'save' | null>(null);
+  const [reloadVersion, setReloadVersion] = useState(0);
   const requestSequence = useRef(0);
 
   useEffect(() => {
@@ -64,10 +66,10 @@ export function AutoFixSection({
         (next) => {
           if (active && request === sequence.current) {
             setState(next);
-            setError(false);
+            setError(null);
           }
         },
-        () => active && request === sequence.current && setError(true),
+        () => active && request === sequence.current && setError('read'),
       );
     };
     load();
@@ -77,17 +79,25 @@ export function AutoFixSection({
       sequence.current++;
       stop();
     };
-  }, [lib]);
+  }, [lib, reloadVersion]);
 
-  if (!state) return error ? <p className="text-sm text-danger">{t('options.library.autoFix.readFailed')}</p> : null;
+  const readError = (
+    <div role="alert" className="flex items-center gap-2 text-sm text-danger">
+      {t('options.library.autoFix.readFailed')}
+      <Button size="sm" onClick={() => setReloadVersion((version) => version + 1)}>
+        {t('popup.paper.retryRead')}
+      </Button>
+    </div>
+  );
+  if (!state) return error === 'read' ? readError : null;
   const readiness = autoFixReadiness(state.downloadFolder, folder);
   const ready = readiness === 'ready';
   const toggle = (enabled: boolean) => {
     const request = ++requestSequence.current;
-    setError(false);
+    setError(null);
     void lib.save(enabled).then(
       () => request === requestSequence.current && setState((prev) => (prev ? { ...prev, enabled } : prev)),
-      () => request === requestSequence.current && setError(true),
+      () => request === requestSequence.current && setError('save'),
     );
   };
 
@@ -114,7 +124,7 @@ export function AutoFixSection({
           data-autofix-toggle
           checked={state.enabled}
           // 켤 수 없을 때도 끄기는 된다
-          disabled={!ready && !state.enabled}
+          disabled={error === 'read' || (!ready && !state.enabled)}
           onChange={(event) => toggle(event.target.checked)}
         />
         {t('options.library.autoFix.toggle')}
@@ -146,7 +156,11 @@ export function AutoFixSection({
           <p className="text-xs text-text-muted">{t('options.library.autoFix.undoHint')}</p>
         </div>
       ) : null}
-      {error && state ? <p className="text-sm text-danger">{t('options.library.autoFix.saveFailed')}</p> : null}
+      {error === 'read' ? (
+        readError
+      ) : error === 'save' ? (
+        <p className="text-sm text-danger">{t('options.library.autoFix.saveFailed')}</p>
+      ) : null}
     </section>
   );
 }

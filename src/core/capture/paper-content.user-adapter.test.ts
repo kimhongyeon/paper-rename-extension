@@ -63,6 +63,19 @@ describe('콘텐츠 스크립트의 학습한 어댑터(5.5)', () => {
     });
   });
 
+  it('추출 규칙이 변경되면 다시 받아 현재 페이지 정보를 새로 보낸다', () => {
+    const messages = run(LEARNED);
+    const count = (type: string) => messages.filter((message) => message.type === type).length;
+    const previousContexts = count('paper-rename-download-context');
+    expect(listener?.({ type: 'paper-rename-user-adapter-changed' }, {}, vi.fn())).toBe(false);
+    vi.advanceTimersByTime(20);
+    expect(count('paper-rename-get-user-adapter')).toBe(2);
+    expect(count('paper-rename-download-context')).toBe(previousContexts + 1);
+    expect(
+      messages.filter((message) => message.type === 'paper-rename-download-context').at(-1)?.context.metadata,
+    ).toMatchObject({ titleMain: '고려 시대 사찰 기와의 편년 연구', authors: ['박지훈'] });
+  });
+
   it('어댑터가 없으면 허용 사이트의 근거 없는 페이지는 담지 않는다(2.10 그대로)', () => {
     const messages = run(null);
     expect(messages.filter((m) => m.type === 'paper-rename-download-context')).toEqual([]);

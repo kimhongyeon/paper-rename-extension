@@ -40,8 +40,25 @@ it('원문 뷰어에서 부모 문서 접근이 막히면 안전하게 넘기고
     startPaperContent();
     const respond = vi.fn();
     listener({ type: PAPER_MESSAGES.GET_PAGE_INFO }, {}, respond);
-    expect(respond).toHaveBeenLastCalledWith(expect.objectContaining({ success: true }));
+    expect(respond).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        success: true,
+        metadata: expect.not.objectContaining({ titleMain: '백제 토기 연구' }),
+      }),
+    );
     inaccessible = false;
+    opener.closed = true;
+    listener({ type: PAPER_MESSAGES.GET_PAGE_INFO }, {}, respond);
+    expect(respond).toHaveBeenLastCalledWith(
+      expect.objectContaining({ metadata: expect.not.objectContaining({ titleMain: '백제 토기 연구' }) }),
+    );
+    opener.closed = false;
+    opener.location.href = 'https://www.khs.go.kr/report/detail';
+    listener({ type: PAPER_MESSAGES.GET_PAGE_INFO }, {}, respond);
+    expect(respond).toHaveBeenLastCalledWith(
+      expect.objectContaining({ metadata: expect.not.objectContaining({ titleMain: '백제 토기 연구' }) }),
+    );
+    opener.location.href = 'https://www.riss.kr/search/detail/DetailView.do?control_no=A1';
     listener({ type: PAPER_MESSAGES.GET_PAGE_INFO }, {}, respond);
     expect(respond).toHaveBeenLastCalledWith(
       expect.objectContaining({

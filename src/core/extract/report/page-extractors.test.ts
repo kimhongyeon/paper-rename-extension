@@ -87,6 +87,25 @@ it('접근할 수 없는 보고서 문서는 빈 결과로 처리한다', () => 
   expect(extractEminwonContextsFromDocument(undefined)).toEqual([]);
 });
 
+it('제목과 첨부 정보가 모두 없는 상세는 보고서로 추정하지 않는다', () => {
+  const empty = documentOf('<table><tr><th>조사기관</th><td>국립문화유산연구원</td></tr></table>');
+  expect(extractEminwonContextFromDocument(empty)).toBeNull();
+  expect(extractEminwonContextsFromDocument(empty)).toEqual([]);
+  expect(deriveReportTitleFromUploadedFiles([{ fileTitle: '' }])).toBe('');
+});
+
+it('보고서명은 있지만 첨부가 없을 때 빈 파일명과 순번으로 상세 정보를 보존한다', () => {
+  const doc = documentOf('<table><tr><th>보고서명</th><td>왕궁리 발굴조사 보고서</td></tr></table>');
+  expect(extractEminwonContextFromDocument(doc)).toMatchObject({
+    reportTitle: '왕궁리 발굴조사 보고서',
+    fileTitle: '',
+    originalFilename: '',
+  });
+  expect(extractEminwonContextsFromDocument(doc)).toMatchObject([
+    { reportTitle: '왕궁리 발굴조사 보고서', fileTitle: '', originalFilename: '', sequenceNumber: '' },
+  ]);
+});
+
 it('e-minwon 선택 목록은 범위를 벗어난 번호와 중복을 제거한다', () => {
   expect(chooseEminwonDownloadTargetIndexes(3, [2, 2, -1, 8, 1], 'download')).toEqual([2, 1]);
   expect(chooseEminwonDownloadTargetIndexes(3, [1], 'download')).toEqual([]);

@@ -1,4 +1,4 @@
-// 콜백식 chrome 모의 워커(tests/legacy/helpers/worker.ts)를 쓴다.
+// 콜백식 chrome 모의 워커(tests/helpers/worker.ts)를 쓴다.
 // 2.12(PLAN.md S11): 브라우징 데이터를 필요한 만큼만, 브라우저를 닫으면 사라지는 곳에만 둔다.
 import assert from 'node:assert/strict';
 import { afterEach, it, vi } from 'vitest';

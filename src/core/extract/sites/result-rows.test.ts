@@ -1,0 +1,186 @@
+import assert from 'node:assert/strict';
+import { it } from 'vitest';
+import { parseResultText, parseScholarResultRow } from './result-rows';
+
+const htmlDoc = (html: string) => new DOMParser().parseFromString(html, 'text/html');
+it('RISS search result text yields thesis metadata for original-view clicks', () => {
+  const actual = parseResultText(
+    `
+    학위논문 1
+    백제 한성기 몽촌토성의 축조 목적과 기능
+    이차원 | 서울시립대학교 일반대학원 | 2025 | 국내석사
+    원문보기 목차검색조회 음성듣기
+  `,
+    'RISS',
+    'https://www.riss.kr/search/Search.do?query=몽촌토성',
+  );
+
+  assert.deepEqual(actual.authors, ['이차원']);
+  assert.equal(actual.titleMain, '백제 한성기 몽촌토성의 축조 목적과 기능');
+  assert.equal(actual.publisher, '서울시립대학교 일반대학원');
+  assert.equal(actual.year, '2025');
+});
+
+it('RISS search result text without pipes still avoids page-title fallback', () => {
+  const actual = parseResultText(
+    `
+    RISS 검색 — 통합검색
+    학위논문 1
+    백제 한성기 몽촌토성의 축조 목적과 기능
+    이차원 서울시립대학교 일반대학원 2025 국내석사
+    원문보기 목차검색조회 음성듣기
+  `,
+    'RISS',
+    'https://www.riss.kr/search/Search.do?query=%EB%AA%BD%EC%B4%8C%ED%86%A0%EC%84%B1',
+  );
+
+  assert.deepEqual(actual.authors, ['이차원']);
+  assert.equal(actual.titleMain, '백제 한성기 몽촌토성의 축조 목적과 기능');
+  assert.equal(actual.publisher, '서울시립대학교 일반대학원');
+  assert.equal(actual.year, '2025');
+});
+
+it('dCollection search result row text yields the clicked paper metadata', () => {
+  const actual = parseResultText(
+    `
+    107  분산점칼만필터를 이용한 휴머노이드 로봇 SLAM 아키텍쳐
+    유정기 | 大田大學校 産業技術硏究所 | 2015 | 산업기술연구소 論文集 | Vol.26 No.2
+    원문보기
+    For a humanoid robot, its non-linear constraints have to be considered for developing a navigation architecture.
+  `,
+    'dCollection',
+    'https://uos.dcollection.net/search',
+  );
+
+  assert.deepEqual(actual.authors, ['유정기']);
+  assert.equal(actual.titleMain, '분산점칼만필터를 이용한 휴머노이드 로봇 SLAM 아키텍쳐');
+  assert.equal(actual.journalName, '산업기술연구소 論文集');
+  assert.equal(actual.volume, '26');
+  assert.equal(actual.issue, '2');
+  assert.equal(actual.year, '2015');
+});
+
+it('kci search rows ignore badges and pick the article title', () => {
+  const rowText = '[PDF] 백제 한성기 몽촌토성의 성격과 기능\n이차원\n백제학보 53 (2025) 5-60\nkci 피인용 12';
+  const meta = parseResultText(rowText, 'KCI', 'https://www.kci.go.kr/kciportal/ci/sereArticleSearch/ciSereSearch.kci');
+
+  assert.equal(meta.titleMain, '백제 한성기 몽촌토성의 성격과 기능');
+});
+
+it('kci unified search row parses authors, journal, publisher, and year', () => {
+  // 실제 KCI innerText는 파이프 없이 줄바꿈으로 필드가 분리된다.
+  const rowText = [
+    '4.',
+    'KCI 등재',
+    '충주 칠금동 제철유적의 조성과 운영 주체의 변천에 관한 고찰',
+    '정태영',
+    '정락현',
+    '백제학회',
+    '백제학보',
+    '(54)',
+    'pp.41~93',
+    '2025.11',
+    '한국고대사',
+    'KCI 피인용 횟수 : 0',
+    'KCI 원문',
+  ].join('\n');
+  const meta = parseResultText(rowText, 'KCI', 'https://www.kci.go.kr/kciportal/po/search/poTotalSearList.kci');
+
+  assert.equal(meta.titleMain, '충주 칠금동 제철유적의 조성과 운영 주체의 변천에 관한 고찰');
+  assert.deepEqual(meta.authors, ['정태영', '정락현']);
+  assert.equal(meta.journalName, '백제학보');
+  assert.equal(meta.publisher, '백제학회');
+  assert.equal(meta.year, '2025');
+  assert.equal(meta.pageFirst, '41');
+  assert.equal(meta.pageLast, '93');
+});
+
+it('kci unified search rows generalize across field variants', () => {
+  const rows = [
+    {
+      text: [
+        '1.',
+        'KCI 후보',
+        '강원지역 제철 유적의 특징- 10년 간의 조사 성과를 중심으로 -',
+        '심재연',
+        '강원문화연구소',
+        '강원문화연구',
+        '50()',
+        'pp.43~80',
+        '2024.12',
+        '기타인문학',
+        'KCI 피인용 횟수 : 0',
+      ].join('\n'),
+      expect: { authors: ['심재연'], journalName: '강원문화연구', publisher: '강원문화연구소', year: '2024' },
+    },
+    {
+      text: [
+        '2.',
+        'KCI 등재',
+        '전북 동부지역 제철유적에 대한 접근법',
+        '김상민',
+        '영남고고학회',
+        '영남고고학',
+        '(93)',
+        'pp.29~52',
+        '2022.05',
+        '역사학',
+        'KCI 피인용 횟수 : 4',
+      ].join('\n'),
+      expect: { authors: ['김상민'], journalName: '영남고고학', publisher: '영남고고학회', year: '2022' },
+    },
+    {
+      text: [
+        '3.',
+        'KCI 후보',
+        '무주군 제철유적의 현황과 그 의미',
+        '곽장근',
+        '한국학미래진흥원',
+        '전북학연구',
+        '13()',
+        'pp.1~26',
+        '2024.12',
+        '지역학',
+        'KCI 피인용 횟수 : 0 | KCI 원문',
+      ].join('\n'),
+      expect: { authors: ['곽장근'], journalName: '전북학연구', publisher: '한국학미래진흥원', year: '2024' },
+    },
+  ];
+
+  rows.forEach(({ text, expect }) => {
+    const meta = parseResultText(text, 'KCI', 'https://www.kci.go.kr/kciportal/po/search/poTotalSearList.kci');
+    assert.deepEqual(meta.authors, expect.authors, JSON.stringify(expect));
+    assert.equal(meta.journalName, expect.journalName, JSON.stringify(expect));
+    assert.equal(meta.publisher, expect.publisher, JSON.stringify(expect));
+    assert.equal(meta.year, expect.year, JSON.stringify(expect));
+  });
+});
+
+it('kci unified search row with merged number and badge line still finds the title', () => {
+  // 통합검색 결과는 행 번호("4.")와 배지("KCI 등재")가 한 줄로 렌더링된다.
+  const rowText =
+    '4. KCI 등재\n충주 칠금동 제철유적의 조성과 운영 주체의 변천에 관한 고찰\n정태영 | 정락현 | 백제학회 | 백제학보 | (54) | pp.41~93 | 2025.11 | 한국고대사\nKCI 피인용 횟수 : 0\nKCI 원문';
+  const meta = parseResultText(rowText, 'KCI', 'https://www.kci.go.kr/kciportal/po/search/poTotalSearList.kci');
+
+  assert.equal(meta.titleMain, '충주 칠금동 제철유적의 조성과 운영 주체의 변천에 관한 고찰');
+  assert.deepEqual(meta.authors, ['정태영', '정락현']);
+  assert.equal(meta.year, '2025');
+
+  const rowText2 =
+    '2 . KCI 등재\n전북 동부지역 제철유적에 대한 접근법\n김상민 | 영남고고학회 | 영남고고학 | (93) | pp.29~52 | 2022.05 | 역사학';
+  const meta2 = parseResultText(rowText2, 'KCI', 'https://www.kci.go.kr/kciportal/po/search/poTotalSearList.kci');
+  assert.equal(meta2.titleMain, '전북 동부지역 제철유적에 대한 접근법');
+});
+
+it('Google Scholar result rows yield title, authors, journal and year', () => {
+  const document = htmlDoc(`<div class="gs_r gs_or gs_scl"><div class="gs_ri">
+    <h3 class="gs_rt"><span class="gs_ctg2">[PDF]</span> <a href="#">백제 한성기 토기의 편년</a></h3>
+    <div class="gs_a">김철수, 이영희 - 백제학보, 2024 - kci.go.kr</div></div></div>`);
+  const actual = parseScholarResultRow(document.querySelector('.gs_r'), 'https://scholar.google.co.kr/scholar?q=x');
+  assert.equal(actual.titleMain, '백제 한성기 토기의 편년');
+  assert.deepEqual(actual.authors, ['김철수', '이영희']);
+  assert.equal(actual.journalName, '백제학보');
+  assert.equal(actual.year, '2024');
+});
+
+// ── 0.2.1: 다인 공저, 뷰어 재사용, JSON-LD @graph, 학위논문 BibTeX 정합성 ──

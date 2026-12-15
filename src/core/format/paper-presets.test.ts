@@ -1,8 +1,8 @@
 // B1(PLAN.md 8절): 내장 프리셋 6개의 파일명 스냅샷. APA가 닫는 괄호를 잃던 문제를 고정한다.
 // 연속 구분자는 마지막 것만 남기되(빈 필드를 건너뛸 때), 괄호는 접지 않는다. 사이에 값이 없는 괄호 짝은 지운다.
 import { describe, expect, it } from 'vitest';
-import * as filename from '../../../tests/helpers/legacy-paper-filename';
-import { PRESETS } from '../../../tests/fixtures/legacy-paper-presets';
+import * as filename from '../../../tests/helpers/paper-filename-adapter';
+import { PRESETS } from '../../../tests/fixtures/paper-migration-presets';
 
 const meta = {
   authors: ['김영희', '박철수'],

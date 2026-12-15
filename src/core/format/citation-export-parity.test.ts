@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { renderPaperBibtex, renderPaperRis } from './paper-export';
 import { renderReportCitation } from './render';
-import { renderFullCitation } from '../../../tests/helpers/legacy-paper-citation';
+import { renderFullCitation } from '../../../tests/helpers/paper-citation-adapter';
 import { extractPaperMetadata } from '../extract/paper-document';
 
 type Meta = Record<string, unknown>;

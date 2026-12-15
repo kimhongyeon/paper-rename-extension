@@ -1,4 +1,4 @@
-// 콜백식 chrome 모의 워커(tests/legacy/helpers/worker.ts)를 쓴다.
+// 콜백식 chrome 모의 워커(tests/helpers/worker.ts)를 쓴다.
 // 2.10b(PLAN.md S8.4): tabs·webNavigation 권한 없이 탭 관계를 추적한다. 권한이 없으면 등록·허용 사이트가 아닌
 // 페이지의 주소는 탭 정보(tab.url)와 onUpdated(changeInfo.url)에 나오지 않는다. 이 파일은 그 상태를 흉내 낸다:
 // 주소가 보이지 않는 페이지는 onUpdated가 { status: 'complete' }만, 탭 정보는 { id }만 준다.

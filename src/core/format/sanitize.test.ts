@@ -7,8 +7,8 @@ import {
   sanitizeFilenameBase,
   truncateToUnits,
 } from './sanitize';
-import * as paperFilename from '../../../tests/helpers/legacy-paper-filename';
-import * as reportFilename from '../../../tests/helpers/legacy-report-filename';
+import * as paperFilename from '../../../tests/helpers/paper-filename-adapter';
+import * as reportFilename from '../../../tests/helpers/report-filename-adapter';
 
 const base = (value: string) => sanitizeFilenameBase(value, { maxChars: 180 });
 const EMOJI = '\u{1F4D6}'; // 서로게이트 페어 하나(UTF-16 2단위, UTF-8 4바이트)
@@ -33,7 +33,6 @@ describe('cleanFilenameText', () => {
 
   it('NFD로 분해된 한글을 NFC로 합친다', () => {
     const nfd = '\u1112\u1161\u11AB\u1100\u1173\u11AF'; // "한글"을 자모로 분해
-    expect(base(nfd)).toBe('한글');
     expect(base(nfd)).toBe('한글');
   });
 

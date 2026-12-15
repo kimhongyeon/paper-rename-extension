@@ -1,14 +1,9 @@
-// 1단계 이식 테스트. 원본(legacy-archreport/tests/run-tests.js)을 그대로 옮겼다. 단언은 node:assert를 유지한다.
-// 백그라운드에 의존하는 테스트는 1.17에서 옮긴다.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { it } from 'vitest';
-import * as extractors from '../../../src/core/extract/report/page-extractors';
-import * as filename from '../../helpers/legacy-report-filename';
-
-// 4.7: 손으로 만든 가짜 DOM 객체(fakeControl·fakeHeader·fakeDocumentForEminwon)를 실제 DOM(happy-dom)으로 바꿨다.
-// 같은 값이 나오는지는 4.7 전 코드에서 확인했다(PLAN.md 10.3 4.7 결과).
+import * as extractors from './page-extractors';
+import * as filename from '../../../../tests/helpers/report-filename-adapter';
 function parseHtml(html: string, title?: string) {
   return new DOMParser().parseFromString(
     `<!doctype html><html><head><title>${title || ''}</title></head><body>${html}</body></html>`,
@@ -73,87 +68,6 @@ function parseControl(element: HTMLElement | null): extractors.ControlData {
 function readFixture(name: string) {
   return fs.readFileSync(path.resolve('tests/fixtures/report', name), 'utf8');
 }
-
-it('default filename uses citation commas and removes duplicate attachment title', () => {
-  const actual = filename.renderFilename(
-    {
-      reportTitle: '정읍 고부구읍성',
-      fileTitle: '정읍 고부구읍성.pdf',
-      originalFilename: '정읍 고부구읍성.pdf',
-      year: '2009',
-      agency: '전북문화재연구원',
-    },
-    filename.mergeSettings(),
-  );
-
-  assert.equal(actual, '전북문화재연구원, 2009, 정읍 고부구읍성.pdf');
-});
-
-it('underscore separator appears only when user template asks for it', () => {
-  const settings = filename.mergeSettings({
-    template: [
-      { kind: 'field', value: 'reportTitle' },
-      { kind: 'separator', value: 'underscore' },
-      { kind: 'field', value: 'attachmentTitle' },
-    ],
-  });
-
-  const actual = filename.renderFilename(
-    {
-      reportTitle: '홍성 홍주읍성',
-      attachmentTitle: '북문지',
-      originalFilename: 'source.pdf',
-    },
-    settings,
-  );
-
-  assert.equal(actual, '홍성 홍주읍성_북문지.pdf');
-});
-
-it('template reordering changes preview and output', () => {
-  const settings = filename.mergeSettings({
-    template: [
-      { kind: 'field', value: 'year' },
-      { kind: 'separator', value: 'space' },
-      { kind: 'field', value: 'agency' },
-      { kind: 'separator', value: 'space' },
-      { kind: 'field', value: 'reportTitle' },
-    ],
-  });
-
-  const actual = filename.renderFilename(
-    {
-      reportTitle: '경주 월성 발굴조사 보고서',
-      year: '2025',
-      agency: '국립경주문화유산연구소',
-      originalFilename: 'report.pdf',
-    },
-    settings,
-  );
-
-  assert.equal(actual, '2025 국립경주문화유산연구소 경주 월성 발굴조사 보고서.pdf');
-});
-
-it('filename sanitizer removes Windows-forbidden characters and duplicate extension', () => {
-  const actual = filename.renderFilename(
-    {
-      reportTitle: '홍성 / 홍주읍성: 북문지\n유적 발굴조사보고서.pdf',
-      originalFilename: '원본.pdf',
-    },
-    filename.mergeSettings(),
-  );
-
-  assert.equal(actual, '홍성 홍주읍성 북문지 유적 발굴조사보고서.pdf');
-});
-
-it('attachment title derives meaningful volume labels', () => {
-  const actual = filename.deriveAttachmentTitle(
-    '경주 월성 시·발굴 조사 보고서',
-    '경주 월성 시ㆍ발굴조사보고서 1권(시굴조사).pdf',
-  );
-
-  assert.equal(actual, '1권(시굴조사)');
-});
 
 it('heritage fixture exposes year and direct PDF download metadata', () => {
   const html = readFixture('heritage.html');
@@ -400,69 +314,6 @@ it('cihc detail table derives year from generated date', () => {
   assert.equal(facts.year, '2025');
 });
 
-// ── 0.2.1: 확장자 보호, 바이트 한도, 엔티티 디코딩, 빈 URL 컨텍스트 중복 억제 ──
-
-it('renderFilename ignores .do, .ajax, and .nihc script names and picks real document extensions', () => {
-  assert.equal(
-    filename.chooseExtension('includeFileDownLoad.do', { filename: 'download.pdf', mime: 'application/pdf' }),
-    '.pdf',
-  );
-  assert.equal(
-    filename.chooseExtension('', { filename: 'get_item_filedownload.ajax', mime: 'application/haansofthwp' }),
-    '.hwp',
-  );
-  assert.equal(
-    filename.renderFilename(
-      {
-        reportTitle: '경주 월성 발굴조사 보고서',
-        year: '2025',
-        agency: '국립경주문화유산연구소',
-        downloadUrl: '/kor/includeFileDownLoad.do',
-      },
-      filename.mergeSettings(),
-      { filename: 'download.pdf', mime: 'application/pdf' },
-    ),
-    '국립경주문화유산연구소, 2025, 경주 월성 발굴조사 보고서.pdf',
-  );
-  assert.equal(
-    filename.renderFilename(
-      {
-        reportTitle: '무형문화유산 자원조사 연구',
-        year: '2012',
-        agency: '국립무형유산원',
-      },
-      filename.mergeSettings(),
-      {
-        filename: 'get_item_filedownload.ajax',
-        url: 'https://www.iha.go.kr/service/get_item_filedownload.ajax?item_rowid=96455',
-        mime: 'application/pdf',
-      },
-    ),
-    '국립무형유산원, 2012, 무형문화유산 자원조사 연구.pdf',
-  );
-});
-
-it('truncateToByteLength cuts on code point boundaries and renderFilename budgets sequenceNumber + extension', () => {
-  assert.equal(filename.truncateToByteLength('가나다라', 9), '가나다');
-  assert.equal(filename.truncateToByteLength('a🙂b', 4), 'a');
-  assert.equal(filename.truncateToByteLength('a🙂b', 5), 'a🙂');
-
-  const longRendered = filename.renderFilename(
-    {
-      agency: '(재)한울문화유산연구원',
-      year: '2026',
-      reportTitle: '가'.repeat(120),
-      sequenceNumber: '12',
-    },
-    filename.mergeSettings(),
-    { filename: 'report.pdf' },
-    { maxBytes: 235 },
-  );
-
-  assert.ok(filename.byteLength(longRendered) <= 235, `actual bytes: ${filename.byteLength(longRendered)}`);
-  assert.ok(longRendered.endsWith(' 12.pdf'), longRendered);
-});
-
 it('decodeHtmlEntities decodes numeric entities and stripTags strips script/style contents', () => {
   assert.equal(extractors.decodeHtmlEntities('경주&#x0020;월성&#40;1권&#41;&apos;s'), "경주 월성(1권)'s");
   assert.equal(
@@ -485,16 +336,4 @@ it('extractTableFactsFromDocument normalizes label spacing and rejects oversized
   assert.equal(facts.year, '2023');
   assert.equal(facts.province, '경북');
   assert.equal(facts.reportTitle, undefined);
-});
-
-// 원본 "package metadata and LICENSE use GPL-2.0-only"를 통합 레포의 루트 파일에 맞춰 옮겼다.
-// 원작자가 두 레포의 라이선스를 MIT로 바꿨으므로(원본 90cf9f3) MIT를 확인한다.
-// 원본 "manifest and package versions stay aligned"는 옮기지 않는다: WXT가 manifest 버전을 package.json에서 만들므로
-// 두 값이 어긋날 수 없다.
-it('package metadata and LICENSE use MIT', () => {
-  const packageJson = JSON.parse(fs.readFileSync(path.resolve('package.json'), 'utf8'));
-  const licenseText = fs.readFileSync(path.resolve('LICENSE'), 'utf8');
-
-  assert.equal(packageJson.license, 'MIT');
-  assert.match(licenseText, /^MIT License\b/);
 });

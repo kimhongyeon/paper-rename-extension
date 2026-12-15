@@ -1,15 +1,8 @@
-// 1단계 이식 테스트. 원본(legacy-archreport/tests/run-tests.js)의 백그라운드 테스트를 그대로 옮겼다.
-// 원본은 모듈 하나를 공유하며 _state.reset()으로 초기화했다. 같은 방식으로 팩토리를 한 번 만들어 공유한다.
-// 원본 테스트는 chrome 전역이 없는 상태(또는 테스트가 직접 넣은 모의 객체)로 돌았다.
-// Vitest에서는 chrome이 가짜 브라우저이므로 테스트마다 없앤다.
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, it, vi } from 'vitest';
-import { runDecisionWithCallback } from '../../../src/core/download/run-decision';
-import { createReportBackground } from '../../../src/core/background/report-background';
-import * as extractors from '../../../src/core/extract/report/page-extractors';
-import type { Loose } from '../../helpers/worker';
-
-void extractors;
+import { runDecisionWithCallback } from '../../src/core/download/run-decision';
+import { createReportBackground } from '../../src/core/background/report-background';
+import type { Loose } from '../helpers/worker';
 
 const background = createReportBackground();
 // 원본 테스트는 chrome 전역에 테스트마다 다른 모양의 모의 객체를 넣었다.
@@ -700,5 +693,3 @@ it('background renames e-minwon queue downloads even when another extension rena
     delete g.chrome;
   }
 });
-
-// ── 0.2.1: 확장자 보호, 바이트 한도, 엔티티 디코딩, 빈 URL 컨텍스트 중복 억제 ──

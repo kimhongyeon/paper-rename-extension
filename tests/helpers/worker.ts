@@ -3,7 +3,6 @@
 // 원본과 다른 점:
 // - vm·importScripts 대신 globalThis.chrome을 모의 객체로 바꾸고 src/core/background/start.ts로 배선한다
 // - storage의 sync·local·session을 서로 다른 저장소로 둔다(원본은 하나였다). data 시드는 키 이름으로 영역을 고른다
-// - 확장 간 메시지(공존 프로토콜)는 없어졌으므로 runtime.sendMessage(외부)를 기록만 한다
 // - 타이머는 전역 setTimeout을 잠시 바꿔 추적하고 dispose에서 모두 지운다
 import { vi } from 'vitest';
 import { createActionState, startBackground } from '../../src/core/background/start';
@@ -97,7 +96,6 @@ export function createWorker(options: WorkerOptions = {}) {
   for (const [key, value] of Object.entries(structuredClone(seed))) stores[areaFor(key)][key] = value;
   const warnings: Loose[][] = [];
   const badges: string[] = [];
-  const external: Loose[][] = [];
   const timers = new Set<ReturnType<typeof setTimeout>>();
   // storage.set 호출마다 쓴 키 목록(2.12 디바운스 확인용)
   const setCalls: string[][] = [];
@@ -142,11 +140,8 @@ export function createWorker(options: WorkerOptions = {}) {
       onInstalled: event(),
       onStartup: event(),
       onMessage: event(),
-      onMessageExternal: event(),
       openOptionsPage() {},
-      sendMessage(...args: Loose[]) {
-        external.push(args);
-      },
+      sendMessage() {},
     },
     alarms: {
       create(name: string, info: Loose) {
@@ -333,7 +328,6 @@ export function createWorker(options: WorkerOptions = {}) {
     accessLevelCalls,
     alarms,
     fireAlarm: (name: string) => alarmListeners.forEach((fn) => fn({ name })),
-    external,
     paper,
     report,
     message,

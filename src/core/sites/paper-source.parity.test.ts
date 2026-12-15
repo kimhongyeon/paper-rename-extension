@@ -1,5 +1,5 @@
 // 4.6(PLAN.md 10.3): 국내 사이트를 어댑터로 옮기는 동안 사이트 판정이 4.6 전과 같은가.
-// 기준은 4.6 시작 전에 얼려 둔 사본(tests/helpers/legacy-site-rules). 살아 있는 함수(legacy metadata)는 어댑터를 부른다.
+// 기준은 4.6 시작 전에 얼려 둔 사본(tests/helpers/frozen-site-rules). 살아 있는 함수(legacy metadata)는 어댑터를 부른다.
 // - 첫 화면(isAcademicMainPage)·목록 화면(isAcademicListPage): 사이트마다 첫 화면·목록·상세 경로를 바로·프록시 호스트·프록시 경로로,
 //   그리고 모르는 호스트의 공통 첫 화면 경로와 불투명 프록시의 KCI 목록 경로.
 // - 출처 판정(detectSource)
@@ -9,7 +9,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { extractTitle } from '../extract/heuristic/fallback';
 import { detectSource, isAcademicListPage, isAcademicMainPage } from './paper-source';
-import { frozen } from '../../../tests/helpers/legacy-site-rules';
+import { frozen } from '../../../tests/helpers/frozen-site-rules';
 
 const HOST_PATHS: Record<string, [string, string[]]> = {
   riss: [

@@ -1,16 +1,12 @@
-// 1단계 이식 테스트. 원본(legacy-paper/tests/run-tests.js)의 백그라운드 테스트를 그대로 옮겼다.
-// 원본은 모듈 하나를 공유하며 _state.reset()으로 초기화했다. 같은 방식으로 팩토리를 한 번 만들어 공유한다.
-// 원본 테스트는 chrome 전역이 없는 상태로 돌았다. Vitest에서는 chrome이 가짜 브라우저이므로 테스트마다 없앤다.
+import { fullMeta } from '../fixtures/paper/full-metadata';
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, it, vi } from 'vitest';
-import { createPaperBackground } from '../../../src/core/background/paper-background';
-import * as citation from '../../helpers/legacy-paper-citation';
-import { CONTEXT_TTL_MS } from '../../../src/core/config/timing';
-import * as filename from '../../helpers/legacy-paper-filename';
-import { blankMetadata } from '../../../src/core/extract/paper-metadata';
-import { renderPaperBibtex, renderPaperRis } from '../../../src/core/format/paper-export';
-
-void citation;
+import { createPaperBackground } from '../../src/core/background/paper-background';
+import * as citation from '../helpers/paper-citation-adapter';
+import { CONTEXT_TTL_MS } from '../../src/core/config/timing';
+import * as filename from '../helpers/paper-filename-adapter';
+import { blankMetadata } from '../../src/core/extract/paper-metadata';
+import { renderPaperBibtex, renderPaperRis } from '../../src/core/format/paper-export';
 
 const background = createPaperBackground();
 // 원본처럼 capturedAt 없는 컨텍스트 모양도 넘긴다.
@@ -23,22 +19,6 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllGlobals();
 });
-
-const fullMeta = {
-  authors: ['김영희', '박철수'],
-  titleMain: '근대 문학의 매체성과 독자',
-  titleSub: '잡지 문화를 중심으로',
-  journalName: '한국문학연구',
-  volume: '42',
-  issue: '3',
-  publisher: '한국문학회',
-  year: '2025',
-  pageFirst: '15',
-  pageLast: '42',
-  originalFilename: 'article.pdf',
-  source: 'RISS',
-  pageUrl: 'https://example.test',
-};
 
 it('RISS 서지 내보내기는 Excel과 텍스트도 원래 이름을 유지한다', () => {
   const url = 'https://www.riss.kr/ExportApply.do';
@@ -390,7 +370,7 @@ it('download diagnostics are opt-in and record matching reasons', () => {
 });
 
 // 2.4(PLAN.md S3): 서비스 워커는 더 이상 dCollection 상세 페이지를 가져오지 않는다(콘텐츠 스크립트가 미리 한다:
-// tests/legacy/content-runtime.test.ts). 컨텍스트가 없으면 제안하지 않는다.
+// tests/integration/content-runtime.test.ts). 컨텍스트가 없으면 제안하지 않는다.
 it('background never fetches dCollection detail pages for a direct public resource PDF', () =>
   new Promise<void>((resolve, reject) => {
     background._state.reset();
@@ -838,10 +818,6 @@ it('background sanitizes contexts whose title is site UI text', () => {
   assert.equal(background._state.pendingContexts[2]?.context.metadata?.titleMain, '백제 한성기 몽촌토성의 성격과 기능');
 });
 
-// ── 파일명 바이트 길이 상한 (macOS/리눅스 255바이트 제한) ──
-
-// ── 포커스된 창 / 활성 탭 게이트 (창 간 오염 방지) ──
-
 it('low-confidence fallback rejects a context from a non-active tab', () => {
   background._state.reset();
   const now = Date.now();
@@ -956,8 +932,6 @@ it('same-tab match still wins regardless of focus info', () => {
   assert.ok(entry, '같은 탭에서 시작한 다운로드는 포커스와 무관하게 매칭된다');
 });
 
-// ── 닫힌 탭 컨텍스트 정리 ──
-
 it("forgetTabContexts drops only the closed tab's contexts", () => {
   background._state.reset();
   const now = Date.now();
@@ -986,12 +960,6 @@ it("forgetTabContexts drops only the closed tab's contexts", () => {
   background.forgetTabContexts(-1);
   assert.equal(background._state.pendingContexts.length, 1, '잘못된 탭 ID는 무시한다');
 });
-
-// ── BibTeX / RIS 파싱 (사이트가 제공하는 정규 서지) ──
-
-// ── DOI ──
-
-// ── Crossref ──
 
 it('crossref only fills blanks and never overwrites site values', () => {
   // 국내 논문은 Crossref에 영문 제목만 있는 경우가 많아, 사이트가 준
@@ -1037,10 +1005,6 @@ it('crossref lookup is skipped without a doi or when nothing is missing', () => 
   assert.equal(background.contextNeedsCrossref({ doi: '10.1/x', journalName: '' }), true);
 });
 
-// ── 하위 폴더 저장 ──
-
-// ── 서지 내보내기 생성 ──
-
 it('crossref does not re-query the same doi in a short window', () => {
   const now = Date.now();
   const doi = `10.1234/guard-${now}`;
@@ -1075,8 +1039,6 @@ it('our own .bib/.ris exports are never renamed', () => {
     delete (globalThis as Record<string, unknown>).chrome;
   }
 });
-
-// ── 0.2.0: 접근 경로와 무관한 매칭 ──
 
 it("the download's tab is found without a tabId (Chrome's DownloadItem has none)", () => {
   background._state.reset();
@@ -1185,8 +1147,6 @@ it('same tab moved to an unrelated site: its downloads keep their own names', ()
     true,
   );
 });
-
-// ── 0.2.1: 다인 공저, 뷰어 재사용, JSON-LD @graph, 학위논문 BibTeX 정합성 ──
 
 it('many co-authors pass validation and abbreviate to et al. in Korean while exports keep all authors', () => {
   const twelveAuthors = [

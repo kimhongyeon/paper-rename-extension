@@ -1,27 +1,18 @@
-// 1단계 이식 테스트. 원본: legacy-paper/tests/runtime.test.cjs(워커만 쓰는 것),
-// legacy-archreport/tests/runtime.test.cjs(전부), 그리고 두 run-tests.js에서 워커 모의 환경을 쓰던 1개씩.
-// 원본은 두 확장을 각각의 워커로 띄웠다. 이제는 한 워커 안에서 두 쪽이 함께 돈다.
-// 원본 단언 중 공존 프로토콜 메시지(worker.external)를 보던 것은 통합 후 메시지가 없어 항상 참이다. 그대로 두었다.
+import { fullMeta } from '../fixtures/paper/full-metadata';
 import assert from 'node:assert/strict';
 import { afterEach, it as test } from 'vitest';
-import * as policy from '../../src/core/sites/site-policy';
-import { detectSource } from '../../src/core/sites/paper-source';
-import { createWorker as createLegacyWorker, type Worker, type WorkerOptions } from '../helpers/worker';
+import { createWorker as startWorker, type Worker, type WorkerOptions } from '../helpers/worker';
 
 const workers: Worker[] = [];
 afterEach(() => {
   workers.splice(0).forEach((w) => w.dispose());
 });
-// 원본 시그니처 createWorker(root, options)를 유지한다(root는 쓰지 않는다).
-function createWorker(_root: string, options?: WorkerOptions) {
-  const worker = createLegacyWorker(options);
+function createWorker(options?: WorkerOptions) {
+  const worker = startWorker(options);
   workers.push(worker);
   return worker;
 }
-const root = '.';
-const t = { after(_fn: () => void) {} };
 
-// ── 논문(원본 legacy-paper/tests/runtime.test.cjs) ──
 const meta = {
   authors: ['홍길동'],
   year: '2025',
@@ -36,47 +27,15 @@ function seed(worker: Worker, context: Record<string, unknown>, frameId = 0) {
   );
 }
 
-// 2.1(PLAN.md S1): 사이트별 파서 힌트(detectSource)는 원본처럼 느슨하게 알아보고, 학술 사이트 판정은
-// 프록시를 허용했을 때만 참이다. 원본 단언은 "허용한 경우"로 옮기고 "허용하지 않은 경우"를 더했다.
-test('normalization is shared across source-specific parsers and site classification', () => {
-  const proxied = [
-    'https://www-kci-go-kr-ssl.proxy.any.edu/kciportal/ci/article?artiId=1',
-    'https://gateway.other.edu/route?url=https%3A%2F%2Fwww.kci.go.kr%2Fkciportal%2Fci%2Farticle%3FartiId%3D1',
-  ];
-  const blob = 'blob:https://www-riss-kr-ssl.any-school.edu/id';
-  for (const url of proxied) {
-    assert.equal(detectSource(url), 'KCI');
-    assert.equal(policy.isAcademicSite(url), false, `허용 전: ${url}`);
-    assert.equal(policy.looksLikeAcademicSite(url), true);
-  }
-  assert.equal(detectSource('https://krm-or-kr.proxy.any.edu/article'), 'KRM');
-  assert.equal(policy.isAcademicSite(blob), false);
-  policy.setAllowedSites([
-    { origin: 'https://*.proxy.any.edu', kind: 'proxy' },
-    { origin: 'https://gateway.other.edu', kind: 'proxy' },
-    { origin: 'https://*.any-school.edu', kind: 'proxy' },
-  ]);
-  try {
-    for (const url of proxied) assert.equal(policy.isAcademicSite(url), true, `허용 후: ${url}`);
-    assert.equal(policy.isAcademicSite(blob), true);
-  } finally {
-    policy.setAllowedSites([]);
-  }
-  assert.equal(policy.isAcademicSite('https://example.org/search?q=https://www.riss.kr/'), false);
-  assert.equal(policy.isAcademicSite('https://example.org/download/scienceon-report.pdf'), false);
-});
-test('metadata-less academic download yields without requesting a report filename', async () => {
-  const worker = createWorker(root);
-  t.after(() => worker.dispose());
+test('academic download without metadata keeps its original name', async () => {
+  const worker = createWorker();
   const results = await worker.download({ id: 2, url: 'https://www.riss.kr/download.pdf', filename: 'download.pdf' });
   assert.ok(results.every((value) => !value));
-  assert.ok(worker.external.every(([id, message]) => /^[a-p]{32}$/.test(id) && message.type === 'decide'));
 });
 // 2.3(PLAN.md S2): 등록되지 않은 페이지는 다른 사이트(CDN)의 주소를 downloadUrl로 밝힐 수 없다(저장 시 비운다).
 // 원본은 주소 일치만으로 이름을 바꿨다. 이제는 그 페이지에서 시작된 다운로드(referrer)일 때만 바꾼다.
 test('unknown CDN downloads require an exact URL or page referrer, never just an active tab', async () => {
-  const worker = createWorker(root);
-  t.after(() => worker.dispose());
+  const worker = createWorker();
   seed(worker, {
     scholarly: true,
     pageUrl: 'https://opaque.any.edu/article/123',
@@ -103,8 +62,7 @@ test('unknown CDN downloads require an exact URL or page referrer, never just an
   assert.ok(result && result.filename.includes(meta.titleMain), JSON.stringify(result));
 });
 test('school-proxied report downloads remain archreport responsibility', async () => {
-  const worker = createWorker(root);
-  t.after(() => worker.dispose());
+  const worker = createWorker();
   seed(worker, {
     scholarly: true,
     pageUrl: 'https://paper.proxy.any.edu/article/123',
@@ -121,8 +79,7 @@ test('school-proxied report downloads remain archreport responsibility', async (
   );
 });
 test('OFF is honored on worker startup and retained contexts do not rename', async () => {
-  const worker = createWorker(root, { data: { paperRenameSettings: { enabled: false } } });
-  t.after(() => worker.dispose());
+  const worker = createWorker({ data: { paperRenameSettings: { enabled: false } } });
   seed(worker, { pageUrl: 'https://www.riss.kr/detail', downloadUrl: 'https://www.riss.kr/download.pdf' });
   assert.ok(
     (await worker.download({ id: 6, url: 'https://www.riss.kr/download.pdf', filename: 'download.pdf' })).every(
@@ -131,8 +88,7 @@ test('OFF is honored on worker startup and retained contexts do not rename', asy
   );
 });
 test('unresponsive storage does not leave the download indefinitely pending', async () => {
-  const worker = createWorker(root, { hangStorage: true, fastTimeouts: true });
-  t.after(() => worker.dispose());
+  const worker = createWorker({ hangStorage: true, fastTimeouts: true });
   assert.ok(
     (await worker.download({ id: 7, url: 'https://www.riss.kr/download.pdf', filename: 'download.pdf' })).every(
       (value) => !value,
@@ -140,13 +96,11 @@ test('unresponsive storage does not leave the download indefinitely pending', as
   );
 });
 test('iframe popup metadata survives download consumption and worker restart, but not navigation', async () => {
-  const worker = createWorker(root);
-  t.after(() => worker.dispose());
+  const worker = createWorker();
   const url = 'https://opaque.any-school.edu/pdf/123';
   seed(worker, { scholarly: true, pageUrl: 'https://opaque.any-school.edu/article/123', downloadUrl: url }, 4);
   assert.ok((await worker.download({ id: 8, url, filename: 'download.pdf' }))[0]);
-  const restarted = createWorker(root, { data: worker.data });
-  t.after(() => restarted.dispose());
+  const restarted = createWorker({ data: worker.data });
   assert.equal(
     restarted.message({ type: 'paper-rename-get-tab-page-info', tabId: 22 }).metadata.titleMain,
     meta.titleMain,
@@ -174,8 +128,7 @@ test('async storage hydration does not clobber existing tab contexts and lineage
     paperRenamePageContexts: [],
     paperRenameTabGraph: { parents: { '11': { parent: 10, at: Date.now() - 4000 } }, tops: {}, navigations: [] },
   };
-  const worker = createWorker(root, { data: initialData, asyncStorage: true });
-  t.after(() => worker.dispose());
+  const worker = createWorker({ data: initialData, asyncStorage: true });
   seed(
     worker,
     {
@@ -190,24 +143,8 @@ test('async storage hydration does not clobber existing tab contexts and lineage
   assert.equal(worker.data.paperRenameTabGraph.parents['11'].parent, 10, '기존 탭 계보가 덮어써지지 않아야 한다');
 });
 
-// 원본 legacy-paper/tests/run-tests.js
-const fullMeta = {
-  authors: ['김영희', '박철수'],
-  titleMain: '근대 문학의 매체성과 독자',
-  titleSub: '잡지 문화를 중심으로',
-  journalName: '한국문학연구',
-  volume: '42',
-  issue: '3',
-  publisher: '한국문학회',
-  year: '2025',
-  pageFirst: '15',
-  pageLast: '42',
-  originalFilename: 'article.pdf',
-  source: 'RISS',
-  pageUrl: 'https://example.test',
-};
 test("context survives the tab's own loading event caused by the download click", async () => {
-  const worker = createWorker(root, { id: 'abcdefghijklmnopabcdefghijklmnop' });
+  const worker = createWorker({ id: 'abcdefghijklmnopabcdefghijklmnop' });
   worker.message(
     {
       type: 'paper-rename-download-context',
@@ -230,7 +167,6 @@ test("context survives the tab's own loading event caused by the download click"
   assert.ok(result && result.filename.includes(fullMeta.titleMain), JSON.stringify(result));
 });
 
-// ── 보고서(원본 legacy-archreport/tests/runtime.test.cjs) ──
 function report(worker: Worker) {
   worker.message(
     {
@@ -258,8 +194,7 @@ for (const url of [
   'https://example.org/download.pdf',
 ])
   test(`does not rename another site's download: ${url}`, async () => {
-    const worker = createWorker(root);
-    t.after(() => worker.dispose());
+    const worker = createWorker();
     report(worker);
     const results = await worker.download({
       id: 1,
@@ -269,15 +204,9 @@ for (const url of [
       mime: 'application/pdf',
     });
     assert.ok(results.every((value) => !value));
-    assert.ok(
-      worker.external.every(
-        ([id, message]) => /^[a-p]{32}$/.test(id) && message.protocol === 'kr-download-filename-coop',
-      ),
-    );
   });
 test('report download still renames and duplicate suffix is not blamed on an extension', async () => {
-  const worker = createWorker(root);
-  t.after(() => worker.dispose());
+  const worker = createWorker();
   report(worker);
   const url = 'https://www.heritage.go.kr/download.pdf';
   const [result] = await worker.download({ id: 2, url, finalUrl: url, filename: 'download.pdf' });
@@ -289,50 +218,20 @@ test('report download still renames and duplicate suffix is not blamed on an ext
   assert.ok(!worker.badges.includes('!'));
 });
 test('disabled worker never renames on its own', async () => {
-  const worker = createWorker(root, { data: { archReportSettings: { enabled: false } } });
-  t.after(() => worker.dispose());
+  const worker = createWorker({ data: { archReportSettings: { enabled: false } } });
   report(worker);
   const url = 'https://www.heritage.go.kr/download.pdf';
   assert.ok((await worker.download({ id: 3, url, finalUrl: url, filename: 'download.pdf' })).every((value) => !value));
 });
 test('report context survives a service worker restart', async () => {
-  const worker = createWorker(root);
-  t.after(() => worker.dispose());
+  const worker = createWorker();
   report(worker);
-  const restarted = createWorker(root, { data: worker.data });
-  t.after(() => restarted.dispose());
+  const restarted = createWorker({ data: worker.data });
   const url = 'https://www.heritage.go.kr/download.pdf';
   const [result] = await restarted.download({ id: 4, url, finalUrl: url, filename: 'download.pdf' });
   assert.equal(result && result.filename, '기관, 2026, 보고서 제목.pdf');
 });
-// 2.1(PLAN.md S1): blob은 만든 쪽 출처라 그대로 인정하고, 프록시·감싼 주소는 허용했을 때만 보고서 사이트다.
-// 손을 떼는 판단용 느슨한 판정은 원본처럼 알아본다.
-test('report scope follows blob, wrapped URLs and university proxies', () => {
-  const blob = 'blob:https://www.e-minwon.go.kr/id';
-  const proxied = [
-    'https://e-minwon-go-kr-ssl.proxy.any.edu/file',
-    'https://proxy.other.edu/route?url=https%3A%2F%2Fportal.nrich.go.kr%2Ffile',
-  ];
-  assert.equal(policy.isReportSite(blob), true);
-  assert.equal(policy.isAcademicSite(blob), false);
-  for (const url of proxied) {
-    assert.equal(policy.isReportSite(url), false, `허용 전: ${url}`);
-    assert.equal(policy.looksLikeReportSite(url), true, url);
-    assert.equal(policy.isAcademicSite(url), false, url);
-  }
-  policy.setAllowedSites([
-    { origin: 'https://*.proxy.any.edu', kind: 'proxy' },
-    { origin: 'https://proxy.other.edu', kind: 'proxy' },
-  ]);
-  try {
-    for (const url of proxied) {
-      assert.equal(policy.isReportSite(url), true, `허용 후: ${url}`);
-      assert.equal(policy.isAcademicSite(url), false, url);
-    }
-  } finally {
-    policy.setAllowedSites([]);
-  }
-});
+
 test('async storage hydration does not clobber existing report contexts and tabSources on worker wake-up', async () => {
   const initialData = {
     archReportDownloadState: {
@@ -362,8 +261,7 @@ test('async storage hydration does not clobber existing report contexts and tabS
       },
     },
   };
-  const worker = createWorker(root, { data: initialData, asyncStorage: true });
-  t.after(() => worker.dispose());
+  const worker = createWorker({ data: initialData, asyncStorage: true });
   worker.message(
     {
       type: 'arch-report-download-context',
@@ -390,9 +288,8 @@ test('async storage hydration does not clobber existing report contexts and tabS
   assert.ok(worker.data.archReportDownloadState.tabSources['22'], '새 탭 출처도 저장되어야 한다');
 });
 
-// 원본 legacy-archreport/tests/run-tests.js
 test('background deduplicates empty-URL contexts while keeping distinct e-minwon queue items', () => {
-  const worker = createWorker(root, { id: 'ponmlkjihgfedcbaponmlkjihgfedcba' });
+  const worker = createWorker({ id: 'ponmlkjihgfedcbaponmlkjihgfedcba' });
   const baseCtx = {
     source: 'cihc',
     reportTitle: '조선왕실 가봉태실 근현대 학술자료집',

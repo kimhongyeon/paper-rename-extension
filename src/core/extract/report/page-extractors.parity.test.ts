@@ -1,5 +1,5 @@
 // 4.7(PLAN.md 10.3): 보고서 사이트 판정이 4.7 전 legacy와 같은가.
-// 기준은 tests/helpers/legacy-report-rules(얼려 둔 사본)다. 살아 있는 함수가 어댑터를 부르게 된 뒤에도 legacy와 견준다.
+// 기준은 tests/helpers/frozen-report-rules(얼려 둔 사본)다. 살아 있는 함수가 어댑터를 부르게 된 뒤에도 legacy와 견준다.
 // 컨트롤은 실제 DOM(happy-dom)으로 만들고, 호스트는 인수로 넘긴다(DOMParser 문서에는 호스트가 없다).
 import { describe, expect, it } from 'vitest';
 import { isDownloadControl, parseDownloadControl, reportSourceForHost } from './page-extractors';
@@ -7,7 +7,7 @@ import {
   legacyIsDownloadControl,
   legacyParseDownloadControl,
   legacySourceName,
-} from '../../../../tests/helpers/legacy-report-rules';
+} from '../../../../tests/helpers/frozen-report-rules';
 
 const HOSTS = [
   'heritage.go.kr',

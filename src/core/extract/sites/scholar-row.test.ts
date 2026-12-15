@@ -1,12 +1,12 @@
 // 4.8(PLAN.md 10.4): 구글 스칼라 결과 행 읽기.
 // 픽스처(tests/fixtures/list/google-scholar-results.html)는 실제 결과 화면의 모양(V29)을 따라 손으로 만든 것이다.
-// 기준은 tests/helpers/legacy-scholar-rules(4.8 전 행 읽기를 얼려 둔 사본)다.
+// 기준은 tests/helpers/frozen-scholar-rules(4.8 전 행 읽기를 얼려 둔 사본)다.
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parseScholarResultRow } from './result-rows';
 import { scholarListRowFor } from './scholar-row';
-import { legacyIsGoogleScholarHost, legacyParseScholarResultRow } from '../../../../tests/helpers/legacy-scholar-rules';
+import { legacyIsGoogleScholarHost, legacyParseScholarResultRow } from '../../../../tests/helpers/frozen-scholar-rules';
 
 const PAGE_URL = 'https://scholar.google.com/scholar?hl=ko&q=x';
 const doc = new DOMParser().parseFromString(

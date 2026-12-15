@@ -10,7 +10,7 @@ import {
 import { DEFAULT_SETTINGS, readSettings } from './settings';
 import { renderTemplate } from '../format/template';
 import { listUserPresets } from '../storage/user-presets';
-import { PRESETS } from '../../../tests/fixtures/legacy-paper-presets';
+import { PRESETS } from '../../../tests/fixtures/paper-migration-presets';
 
 const fld = (value: string) => ({ kind: 'field', value });
 const sep = (value: string) => ({ kind: 'separator', value });

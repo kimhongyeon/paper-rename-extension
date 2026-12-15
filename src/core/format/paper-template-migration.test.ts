@@ -1,6 +1,6 @@
 // B9(PLAN.md 8절): 옛 기본 템플릿은 한 번만 새 기본값으로 바꾼다. 그 뒤 사용자가 같은 순서를 고르면 지킨다.
 import { describe, expect, it } from 'vitest';
-import * as filename from '../../../tests/helpers/legacy-paper-filename';
+import * as filename from '../../../tests/helpers/paper-filename-adapter';
 
 const f = (value: string) => ({ kind: 'field', value });
 const sep = (value: string) => ({ kind: 'separator', value });

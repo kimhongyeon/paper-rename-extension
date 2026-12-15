@@ -1,24 +1,12 @@
-// 1단계 이식 테스트. 원본: legacy-paper/tests/thesis.test.cjs. 단언은 node:assert를 유지한다.
 import assert from 'node:assert/strict';
-import { it as test } from 'vitest';
-import * as citation from '../../helpers/legacy-paper-citation';
-import * as filename from '../../helpers/legacy-paper-filename';
-import { extractPaperMetadata } from '../../../src/core/extract/paper-document';
-import { normalizeMetadata } from '../../../src/core/extract/paper-metadata';
-import { renderPaperBibtex, renderPaperRis } from '../../../src/core/format/paper-export';
+import { it } from 'vitest';
+import * as citation from '../../../tests/helpers/paper-citation-adapter';
+import * as filename from '../../../tests/helpers/paper-filename-adapter';
+import { extractPaperMetadata } from '../extract/paper-document';
+import { normalizeMetadata } from '../extract/paper-metadata';
+import { renderPaperBibtex, renderPaperRis } from './paper-export';
 
-// 4.14: legacy metadata 모듈을 지웠다. 옮겨 온 테스트가 쓰던 이름을 그대로 둔다.
-const metadata = {
-  extractFromDocumentPipeline: extractPaperMetadata,
-  normalizeMetadata,
-};
-
-// 원본은 linkedom의 parseHTML을 썼다. happy-dom의 DOMParser로 같은 모양을 돌려준다.
-function parseHTML(html: string) {
-  const document = new DOMParser().parseFromString(html, 'text/html');
-  return { document, window: document.defaultView };
-}
-
+const htmlDoc = (html: string) => new DOMParser().parseFromString(html, 'text/html');
 const notice = '원하는 DB만 선택하여 검색하실 수 있습니다.';
 const contaminated = {
   authors: ['홍길동'],
@@ -30,7 +18,7 @@ const contaminated = {
   publisher: '한국대학교 석사학위논문',
 };
 
-test('cached thesis metadata omits journal and issue in filename and copied citation', () => {
+it('cached thesis metadata omits journal and issue in filename and copied citation', () => {
   const expected = '홍길동, 2025, 『학위논문 제목』, 한국대학교 석사학위논문';
   assert.equal(
     filename.renderFilename(contaminated, filename.safeSettings(), { filename: 'thesis.pdf' }),
@@ -41,18 +29,18 @@ test('cached thesis metadata omits journal and issue in filename and copied cita
 });
 
 for (const degree of ['석사', '박사'])
-  test(`structured ${degree} metadata is a thesis without a degree in publisher`, () => {
+  it(`structured ${degree} metadata is a thesis without a degree in publisher`, () => {
     const data = { ...contaminated, publisher: '한국대학교', thesisInstitution: '한국대학교', thesisDegree: degree };
     assert.equal(citation.journalText(data), '');
     assert.equal(citation.volumeIssueText(data), '');
     assert.equal(citation.titleText(data, { thesisTitleBracketMode: 'single' }), '「학위논문 제목」');
-    const normalized = metadata.normalizeMetadata(data);
+    const normalized = normalizeMetadata(data);
     assert.equal(normalized.journalName, '');
     assert.equal(normalized.volume, '');
     assert.equal(normalized.issue, '');
   });
 
-test('custom filename templates cannot reintroduce the thesis journal section', () => {
+it('custom filename templates cannot reintroduce the thesis journal section', () => {
   const settings = filename.safeSettings({
     template: [
       { kind: 'field', value: 'journal' },
@@ -65,8 +53,8 @@ test('custom filename templates cannot reintroduce the thesis journal section', 
   assert.equal(filename.renderFilename(contaminated, settings, { filename: 'thesis.pdf' }), '『학위논문 제목』.pdf');
 });
 
-test('RISS thesis DOM normalizes away UI text mistakenly collected as the journal', () => {
-  const { document } = parseHTML(`<html><head><title>학위논문 제목</title>
+it('RISS thesis DOM normalizes away UI text mistakenly collected as the journal', () => {
+  const document = htmlDoc(`<html><head><title>학위논문 제목</title>
     <meta property="og:site_name" content="${notice}">
     <meta name="citation_journal_title" content="${notice}"></head><body>
     <section id="thesisInfoDiv"><h3 class="title">학위논문 제목</h3><ul>
@@ -74,7 +62,7 @@ test('RISS thesis DOM normalizes away UI text mistakenly collected as the journa
     <li><span class="strong">학위논문사항</span> 한국대학교 일반대학원, 고고학과, 국내석사, 2025</li>
     <li><span class="strong">발행년도</span> 2025</li>
     </ul></section></body></html>`);
-  const data = metadata.extractFromDocumentPipeline(
+  const data = extractPaperMetadata(
     document,
     'https://www-riss-kr.proxy.example.edu/search/detail/DetailView.do?p_mat_type=be54d9b8bc7cdb09',
   );
@@ -86,7 +74,7 @@ test('RISS thesis DOM normalizes away UI text mistakenly collected as the journa
   );
 });
 
-test('thesis exports also exclude journal and issue from stale metadata', () => {
+it('thesis exports also exclude journal and issue from stale metadata', () => {
   assert.ok(!renderPaperBibtex(contaminated).includes(notice));
   assert.ok(renderPaperBibtex(contaminated).startsWith('@mastersthesis{'));
   assert.ok(!/\b(?:journal|volume|number)\s*=/.test(renderPaperBibtex(contaminated)));
@@ -94,7 +82,7 @@ test('thesis exports also exclude journal and issue from stale metadata', () => 
   assert.ok(!/^(?:T2|VL|IS) {2}-/m.test(renderPaperRis(contaminated)));
 });
 
-test('ordinary journal articles retain journal brackets even with a university publisher', () => {
+it('ordinary journal articles retain journal brackets even with a university publisher', () => {
   const article = {
     ...contaminated,
     titleMain: '학위논문의 연구 동향',
@@ -104,5 +92,5 @@ test('ordinary journal articles retain journal brackets even with a university p
   assert.equal(citation.journalText(article), '『고고학연구』');
   assert.equal(citation.volumeIssueText(article), '12(3)');
   assert.equal(citation.titleText(article), '「학위논문의 연구 동향」');
-  assert.equal(metadata.normalizeMetadata(article).journalName, '고고학연구');
+  assert.equal(normalizeMetadata(article).journalName, '고고학연구');
 });

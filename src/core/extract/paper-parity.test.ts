@@ -1,13 +1,13 @@
 // 4.3(PLAN.md 10.1): legacy extractFromDocument("정해진 순서로 덮어쓰기")와 추출 파이프라인(extractFromDocumentPipeline, 출처 순위 병합)을
 // 모든 논문 픽스처에서 정리까지 마친 legacy 메타데이터 전체(모든 칸)로 견준다. 사이트 픽스처는 사이트 주소와 모르는 사이트 주소 두 번 돌린다.
 // 달라지는 곳은 EXPECTED에 판정과 함께 적는다. 새로 달라지는 곳이 생기면 이 테스트가 실패한다.
-// 4.14: legacy 함수를 지우며 그 결과를 tests/fixtures/legacy-extract-oracle.json에 얼려 두었다(지우기 직전 코드로 같은 픽스처·주소를 돌린 값).
+// 4.14: legacy 함수를 지우며 그 결과를 tests/fixtures/paper-extraction-baseline.json에 얼려 두었다(지우기 직전 코드로 같은 픽스처·주소를 돌린 값).
 // 픽스처를 더하면 그 경우는 얼린 값이 없어 이 테스트가 실패한다. 그때는 판정을 새로 적거나 골든으로만 지킨다.
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { extractPaperMetadata } from './paper-document';
-import oracle from '../../../tests/fixtures/legacy-extract-oracle.json';
+import oracle from '../../../tests/fixtures/paper-extraction-baseline.json';
 
 type Meta = Record<string, unknown>;
 const frozen = oracle as Record<string, Meta>;

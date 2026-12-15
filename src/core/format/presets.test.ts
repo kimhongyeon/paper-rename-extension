@@ -11,10 +11,10 @@ import {
   DEFAULT_PRESET_IDS,
 } from './presets';
 import { renderTemplate } from './template';
-import * as paperFilename from '../../../tests/helpers/legacy-paper-filename';
+import * as paperFilename from '../../../tests/helpers/paper-filename-adapter';
 
-import { PRESETS } from '../../../tests/fixtures/legacy-paper-presets';
-import * as reportFilename from '../../../tests/helpers/legacy-report-filename';
+import { PRESETS } from '../../../tests/fixtures/paper-migration-presets';
+import * as reportFilename from '../../../tests/helpers/report-filename-adapter';
 import { extractPaperMetadata } from '../extract/paper-document';
 
 const sep = (value: string) => ({ kind: 'separator', value });

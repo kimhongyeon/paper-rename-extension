@@ -1,7 +1,3 @@
-// 1단계 이식 테스트. 원본: legacy-paper/tests/runtime.test.cjs 중 콘텐츠 스크립트를 쓰는 6개.
-// 원본은 linkedom 문서와 vm 컨텍스트에 manifest의 스크립트들을 차례로 실행했다.
-// 여기서는 happy-dom 전역 문서를 바꾸고 startPaperContent()를 부른다. 타이머는 가짜 타이머로 원본처럼
-// "예약된 것을 한 번씩" 실행한다.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { afterEach, it as test, vi } from 'vitest';
@@ -9,7 +5,7 @@ import { registeredMatchPatterns } from '../../src/core/sites/registry';
 import { isAcademicSite, isKnownAcademicSite, setAllowedSites } from '../../src/core/sites/site-policy';
 import contentScript from '../../src/entrypoints/content';
 import { startPaperContent } from '../../src/core/capture/paper-content';
-import { createWorker as createLegacyWorker, type Loose, type Worker, type WorkerOptions } from '../helpers/worker';
+import { createWorker as startWorker, type Loose, type Worker, type WorkerOptions } from '../helpers/worker';
 
 const workers: Worker[] = [];
 afterEach(() => {
@@ -18,13 +14,11 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
-function createWorker(_root: string, options?: WorkerOptions) {
-  const worker = createLegacyWorker(options);
+function createWorker(options?: WorkerOptions) {
+  const worker = startWorker(options);
   workers.push(worker);
   return worker;
 }
-const root = '.';
-const t = { after(_fn: () => void) {} };
 
 function parseHTML(html: string) {
   const document = new DOMParser().parseFromString(html, 'text/html');
@@ -91,8 +85,7 @@ test('opaque university proxy with scholarly meta tags publishes usable download
   assert.equal(captured.scholarly, true);
   assert.equal(captured.metadata.titleMain, meta.titleMain);
   assert.equal(captured.downloadUrl, 'https://opaque.proxy.any-school.edu/pdf/123');
-  const worker = createWorker(root);
-  t.after(() => worker.dispose());
+  const worker = createWorker();
   seed(worker, captured, 7);
   const [result] = await worker.download({
     id: 1,
@@ -101,17 +94,11 @@ test('opaque university proxy with scholarly meta tags publishes usable download
     mime: 'application/pdf',
   });
   assert.ok(result.filename.includes(meta.titleMain));
-  assert.ok(
-    worker.external.every(
-      ([id, message]) => /^[a-p]{32}$/.test(id) && message.protocol === 'kr-download-filename-coop',
-    ),
-  );
 });
 test('unknown publisher in HTTP iframe can be read by popup through its tab cache', () => {
   const page = content(html, 'http://journal.proxy.different-college.edu/article/123');
   assert.equal(page.messages.length, 1);
-  const worker = createWorker(root);
-  t.after(() => worker.dispose());
+  const worker = createWorker();
   seed(worker, page.messages[0].context, 4);
   const info = worker.message({ type: 'paper-rename-get-tab-page-info', tabId: 22 });
   assert.equal(info.academic, true);
@@ -171,7 +158,6 @@ test('non-scholarly pages never start the soft-navigation polling interval', () 
   assert.equal(intervals.mock.calls.length, 0);
 });
 
-// ── 2.4(PLAN.md S3, S10): 상세 페이지는 콘텐츠 스크립트가 같은 출처로만 가져와 DOMParser로 읽는다 ──
 const DCOLLECTION_DETAIL = fs.readFileSync('e2e/fixtures/dcollection.html', 'utf8');
 function startOn(html: string, url: string) {
   loadDocument(html, url);
@@ -252,7 +238,6 @@ test('detail pages on another origin are never fetched, and oversized responses 
   assert.ok(!messages.some((m) => m.context && String(m.context.pageUrl).includes('/srch/srchDetail/')));
 });
 
-// ── 2.11(PLAN.md S10): 쿠키를 싣는 상세 페이지 요청을 더 좁힌다 ──
 function rissRow(detailHref: string) {
   return `<html><head><title>RISS 검색</title></head><body><div class="srchResultListW"><ul><li>
       <p class="title"><a href="${detailHref}">백제 토기 연구</a></p>
@@ -302,7 +287,6 @@ test('detail responses that redirected elsewhere or are not HTML are ignored', a
   }
 });
 
-// ── 2.10 리뷰: 사용자가 허용한 일반 사이트도 서지 근거가 있어야 논문 페이지다 ──
 test('allowed generic site needs scholarly metadata; allowing does not make title-only pages papers', () => {
   setAllowedSites([{ origin: 'https://viewer.publisher.example', kind: 'site' }]);
   const titleOnly =

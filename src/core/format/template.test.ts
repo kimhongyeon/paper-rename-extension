@@ -6,8 +6,8 @@ import { fromPaperMetadata, fromReportContext } from '../model/convert';
 import { fromLegacyPaperSettings, fromLegacyReportSettings } from './legacy-template';
 import { renderTemplate, renderTokens, type Template, type Token } from './template';
 
-import { PRESETS } from '../../../tests/fixtures/legacy-paper-presets';
-import * as reportFilename from '../../../tests/helpers/legacy-report-filename';
+import { PRESETS } from '../../../tests/fixtures/paper-migration-presets';
+import * as reportFilename from '../../../tests/helpers/report-filename-adapter';
 import { extractPaperMetadata } from '../extract/paper-document';
 
 const f = (field: string, options?: object): Token =>

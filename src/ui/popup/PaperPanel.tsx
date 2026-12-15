@@ -250,7 +250,7 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
     if (!info) return;
     const generation = infoGeneration.current;
     setEstimating(true);
-    const result = await api.estimateBib(tab, prefer);
+    const result = await api.estimateBib(tab, prefer).catch(() => ({ ok: false as const, reason: 'error' as const }));
     if (generation !== infoGeneration.current) return;
     setEstimating(false);
     await applyEstimate(result, prefer);
@@ -325,14 +325,13 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
   };
 
   const copy = async (text: string, what: string) => {
-    showStatus((await api.copyText(text)) ? t('common.copied', { what }) : t('common.copyFailed'));
+    showStatus((await api.copyText(text).catch(() => false)) ? t('common.copied', { what }) : t('common.copyFailed'));
   };
 
   const saveFile = async (format: 'bibtex' | 'ris') => {
-    const ok = await api.saveTextFile(
-      exportFilename(meta, preset, settings, format, reportPreset),
-      paperExport(meta, format),
-    );
+    const ok = await api
+      .saveTextFile(exportFilename(meta, preset, settings, format, reportPreset), paperExport(meta, format))
+      .catch(() => false);
     showStatus(ok ? t('common.saved', { what: format === 'ris' ? '.ris' : '.bib' }) : t('common.saveFailed'));
   };
 
@@ -555,7 +554,7 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
           onClick={async () => {
             if (!info.pdfViewer) return;
             setSavingPdf(true);
-            const started = await api.saveViewerPdf(info.pdfViewer, preview);
+            const started = await api.saveViewerPdf(info.pdfViewer, preview).catch(() => false);
             setSavingPdf(false);
             showStatus(started ? t('popup.paper.pdfStarted') : t('common.saveFailed'));
           }}

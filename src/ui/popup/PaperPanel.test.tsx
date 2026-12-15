@@ -210,9 +210,54 @@ describe('논문 내보내기', () => {
     expect(api.saveViewerPdf).toHaveBeenCalledWith(viewer, expect.any(String));
     expect(await screen.findByText('PDF 다운로드를 시작했습니다.')).toBeTruthy();
   });
+
+  it('PDF 다운로드가 예외로 실패해도 오류를 알리고 다시 받을 수 있다', async () => {
+    const viewer = { id: 45, url: 'https://www.riss.kr/original.pdf' };
+    const api = fakeApi({
+      paperInfo: async () => ({
+        ...structuredClone(NO_TITLE),
+        original: { ...NO_TITLE.original, titleMain: '백제 고고학 연구' },
+        pdfViewer: viewer,
+      }),
+      saveViewerPdf: vi.fn().mockRejectedValueOnce(new Error('download unavailable')).mockResolvedValue(true),
+    });
+    renderPaper(api);
+    const button = await screen.findByRole('button', { name: '이 이름으로 PDF 받기' });
+    await userEvent.click(button);
+    expect(await screen.findByText('저장하지 못했습니다')).toBeTruthy();
+    expect(button).not.toHaveProperty('disabled', true);
+    await userEvent.click(button);
+    expect(await screen.findByText('PDF 다운로드를 시작했습니다.')).toBeTruthy();
+    expect(api.saveViewerPdf).toHaveBeenCalledTimes(2);
+  });
+
+  it('복사와 내보내기가 예외로 실패하면 실패를 알린다', async () => {
+    const api = fakeApi({
+      copyText: vi.fn().mockRejectedValue(new Error('clipboard unavailable')),
+      saveTextFile: vi.fn().mockRejectedValue(new Error('download unavailable')),
+    });
+    renderPaper(api);
+    await userEvent.click(await screen.findByRole('button', { name: 'RIS 복사' }));
+    expect(await screen.findByText('복사하지 못했습니다')).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: '.bib 저장' }));
+    expect(await screen.findByText('저장하지 못했습니다')).toBeTruthy();
+  });
 });
 
 describe('AI로 서지 추정(5.4)', () => {
+  it('AI 추정 요청이 예외로 실패하면 알리고 다시 추정할 수 있다', async () => {
+    const api = fakeApi();
+    vi.mocked(api.estimateBib).mockRejectedValueOnce(new Error('worker unavailable'));
+    renderPaper(api);
+    const button = await screen.findByRole('button', { name: 'AI로 서지 추정' });
+    await userEvent.click(button);
+    expect(await screen.findByText(/AI 모델이 오류를 냈습니다/)).toBeTruthy();
+    expect(api.saveEstimate).not.toHaveBeenCalled();
+    expect(button).not.toHaveProperty('disabled', true);
+    await userEvent.click(button);
+    expect(await screen.findByDisplayValue('AI 제목')).toBeTruthy();
+  });
+
   it('다른 논문으로 전환한 뒤 이전 논문의 늦은 AI 응답을 현재 화면에 적용하지 않는다', async () => {
     const nextTab: ActiveTab = { id: 23, url: 'https://www.kci.go.kr/detail/second' };
     const pending = Promise.withResolvers<Awaited<ReturnType<PopupApi['estimateBib']>>>();

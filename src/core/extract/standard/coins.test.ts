@@ -46,6 +46,7 @@ describe('COinS 서지 추출', () => {
   it('빈 메타데이터와 파서 오류는 결과 없이 안전하게 처리한다', () => {
     const empty = coins([]);
     expect(parseCoins(empty)).toEqual({});
+    expect(parseCoins(coins([['ctx_ver', 'Z39.88-2004']]))).toEqual({});
     const doc = coins([['rft.title', 'Archaeological study']]);
     vi.stubGlobal(
       'URLSearchParams',

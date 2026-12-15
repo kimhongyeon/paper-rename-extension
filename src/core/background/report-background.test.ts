@@ -789,6 +789,15 @@ describe('보고서 다운로드의 출처 확인', () => {
     expect(background.resolveDownloadTabId({ referrer: 'https://unknown.example/' })).toBe(-1);
   });
 
+  it('손상된 탭 출처가 있어도 다른 정상 출처로 다운로드 탭을 찾는다', () => {
+    const background = createReportBackground();
+    background._state.reset();
+    background.rememberTabSource(5, 'heritage', 'https://www.khs.go.kr/report/1', 0);
+    (background._state.tabSources as Record<string, unknown>)['4'] = null;
+    expect(background.resolveDownloadTabId({ referrer: 'https://www.khs.go.kr/report/1' })).toBe(5);
+    expect(background.resolveDownloadTabId({ referrer: 'https://unrelated.example/report/1' })).toBe(-1);
+  });
+
   it('탭 출처가 없으면 가장 최근에 수집된 보고서의 탭을 찾는다', () => {
     const background = createReportBackground();
     background._state.reset();

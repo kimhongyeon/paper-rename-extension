@@ -187,6 +187,7 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
   let llmEstimates: LlmEstimatesMap | null = null;
   const userEditsWaiters: Array<(ok: boolean) => void> = [];
   const writeQueue: Array<(done: () => void) => void> = [];
+  const committedReadWaiters: Array<(ok: boolean) => void> = [];
 
   // 각 기록은 전체 맵을 쓰므로 저장이 끝난 다음 요청이 최신 맵에서 시작해야 한다.
   function queueWrite(write: (done: () => void) => void) {
@@ -194,7 +195,10 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
     if (writeQueue.length !== 1) return;
     const next = () => {
       const current = writeQueue[0];
-      if (!current) return;
+      if (!current) {
+        committedReadWaiters.splice(0).forEach(loadCommittedEdits);
+        return;
+      }
       current(() => {
         writeQueue.shift();
         next();
@@ -233,6 +237,14 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
     } catch (_error) {
       fail();
     }
+  }
+
+  function loadCommittedEdits(callback: (ok: boolean) => void) {
+    if (writeQueue.length) {
+      committedReadWaiters.push(callback);
+      return;
+    }
+    loadUserEdits(callback);
   }
 
   function editsFor(context: StoredContext | null | undefined): UserEdits | undefined {
@@ -327,7 +339,7 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
   }
 
   function hasLlmEstimate(key: string, callback: (has: boolean) => void) {
-    loadUserEdits((loaded) => callback(!loaded || Boolean(llmEstimates && llmEstimates[key])));
+    loadCommittedEdits((loaded) => callback(!loaded || Boolean(llmEstimates && llmEstimates[key])));
   }
 
   // 팝업은 탭 정보에서 받은 열쇠(paperKey)를 그대로 돌려준다. 백그라운드에 정보가 없던 페이지(콘텐츠 스크립트에 직접
@@ -1185,7 +1197,7 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
           return;
         }
         // 3.10: 고친 값을 얹은 서지와 함께 원래 값·고친 값·필드별 출처·논문 열쇠를 준다(팝업이 출처를 보이고 되돌린다).
-        loadUserEdits((loaded) => {
+        loadCommittedEdits((loaded) => {
           if (!loaded) {
             sendResponse({ success: false, reason: 'storage-unavailable' });
             return;
@@ -1234,7 +1246,7 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
         sendResponse({ success: false });
         return false;
       }
-      loadUserEdits((loaded) =>
+      loadCommittedEdits((loaded) =>
         sendResponse(
           loaded
             ? {
@@ -1335,7 +1347,7 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
                   return;
                 }
                 // B11(3.10): 팝업에서 고친 서지를 읽은 뒤 짓는다(session, 깨어난 직후에도 남아 있다).
-                loadUserEdits((loaded) => {
+                loadCommittedEdits((loaded) => {
                   if (finished) return;
                   if (!loaded) {
                     done();

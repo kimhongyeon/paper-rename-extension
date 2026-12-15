@@ -279,6 +279,38 @@ describe('논문 백그라운드 메시지', () => {
     expect(has).toHaveBeenCalledExactlyOnceWith(false);
   });
 
+  it.each([true, false])('추정 저장이 끝난 뒤에만 확정된 값을 조회한다 (성공: %s)', (success) => {
+    const runtime = { lastError: undefined as { message: string } | undefined };
+    let finish!: () => void;
+    const session = {
+      get: vi.fn((_keys: unknown, callback: (value: unknown) => void) => callback({})),
+      set: vi.fn((_items: unknown, callback: () => void) => {
+        finish = callback;
+      }),
+    };
+    vi.stubGlobal('chrome', { runtime, storage: { session } });
+    const background = createPaperBackground();
+    const saved = vi.fn();
+    const found = vi.fn();
+    const response = vi.fn();
+    const target = { pageUrl: 'https://example.org/paper' };
+    background.saveLlmEstimate('url:https://example.org/paper', { titleMain: '추정 제목' }, saved, 'builtin');
+    background.hasLlmEstimate('url:https://example.org/paper', found);
+    background.onMessage({ type: PAPER_MESSAGES.GET_LLM_ESTIMATE, target }, null, response);
+    expect(found).not.toHaveBeenCalled();
+    expect(response).not.toHaveBeenCalled();
+    if (!success) runtime.lastError = { message: 'write failed' };
+    finish();
+    runtime.lastError = undefined;
+    expect(saved).toHaveBeenCalledWith(success);
+    expect(found).toHaveBeenCalledWith(success);
+    expect(response).toHaveBeenCalledWith(
+      success
+        ? { success: true, fields: { titleMain: '추정 제목' }, provider: 'builtin' }
+        : { success: true, fields: {} },
+    );
+  });
+
   it('서로 다른 논문의 수정 저장이 겹치면 앞선 저장이 끝난 다음 두 값을 함께 저장한다', () => {
     const writes: Array<{ items: Record<string, unknown>; finish: () => void }> = [];
     const session = {
@@ -310,6 +342,76 @@ describe('논문 백그라운드 메시지', () => {
     });
     writes[1]!.finish();
     expect(second).toHaveBeenCalledWith(expect.objectContaining({ success: true }));
+  });
+
+  it('수정값 저장 중 열린 팝업은 저장이 끝난 뒤 그 값을 읽는다', () => {
+    let finish!: () => void;
+    const session = {
+      get: vi.fn((_keys: unknown, callback: (value: unknown) => void) => callback({})),
+      set: vi.fn((items: Record<string, unknown>, callback?: () => void) => {
+        if ('paperRenameUserEdits' in items) finish = callback!;
+        else callback?.();
+      }),
+    };
+    vi.stubGlobal('chrome', { runtime: {}, storage: { session } });
+    const background = createPaperBackground();
+    background.rememberContext(
+      {
+        pageUrl: 'https://www.riss.kr/search/detail/DetailView.do?control_no=A1',
+        capturedAt: Date.now(),
+        metadata: { titleMain: '원래 제목', authors: ['저자'], doi: '10.1234/example' },
+      },
+      { tab: { id: 7 } },
+    );
+    const saved = vi.fn();
+    const response = vi.fn();
+    background.onMessage(
+      { type: PAPER_MESSAGES.SET_USER_EDITS, target: { paperKey: 'doi:10.1234/example' }, edits: { year: '2024' } },
+      null,
+      saved,
+    );
+    background.onMessage({ type: PAPER_MESSAGES.GET_TAB_PAGE_INFO, tabId: 7 }, null, response);
+    expect(response).not.toHaveBeenCalled();
+    finish();
+    expect(saved).toHaveBeenCalledWith(expect.objectContaining({ success: true }));
+    expect(response).toHaveBeenCalledWith(expect.objectContaining({ success: true, edits: { year: '2024' } }));
+  });
+
+  it('수정값 저장 중 다운로드가 시작되면 저장 완료 후 고친 값을 파일명에 반영한다', () => {
+    let finish!: () => void;
+    const session = {
+      get: vi.fn((_keys: unknown, callback: (value: unknown) => void) => callback({})),
+      set: vi.fn((items: Record<string, unknown>, callback?: () => void) => {
+        if ('paperRenameUserEdits' in items) finish = callback!;
+        else callback?.();
+      }),
+    };
+    vi.stubGlobal('chrome', { runtime: {}, storage: { session } });
+    const background = createPaperBackground();
+    background.rememberContext(
+      {
+        pageUrl: 'https://www.riss.kr/search/detail/DetailView.do?control_no=A1',
+        capturedAt: Date.now(),
+        metadata: { titleMain: '원래 제목', authors: ['저자'], doi: '10.1234/example' },
+      },
+      { tab: { id: 7 } },
+    );
+    background.onMessage(
+      {
+        type: PAPER_MESSAGES.SET_USER_EDITS,
+        target: { paperKey: 'doi:10.1234/example' },
+        edits: { titleMain: '고친 제목' },
+      },
+      null,
+      vi.fn(),
+    );
+    const decide = vi.fn();
+    background.decidePaperFilename({ url: 'https://www.riss.kr/paper.pdf', tabId: 7 }, decide);
+    expect(decide).not.toHaveBeenCalled();
+    finish();
+    expect(decide).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ filename: expect.stringContaining('고친 제목') }),
+    );
   });
 
   it('앞선 수정 저장이 실패하면 실패한 값을 섞지 않고 다음 논문의 저장을 진행한다', () => {

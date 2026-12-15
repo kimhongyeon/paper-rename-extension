@@ -4,9 +4,10 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { storage } from 'wxt/utils/storage';
 import { DEFAULT_SETTINGS, readSettings, type Settings } from '../../core/config/settings';
+import * as migration from '../../core/config/migrate-legacy';
 import type { Template } from '../../core/format/template';
 import type { ActiveTab, PaperInfo, PopupApi } from './api';
-import { App } from './App';
+import { App, ensureSettings } from './App';
 import { PaperPanel } from './PaperPanel';
 import { ReportPanel } from './ReportPanel';
 import * as sitePanel from './SitePanel';
@@ -373,6 +374,22 @@ describe('보고서 화면', () => {
 });
 
 describe('팝업 전체', () => {
+  it('이전 설정 변환이 실패해도 기존 값을 보존하고 다음 시도에서 다시 변환한다', async () => {
+    await storage.setItem('sync:paperRenameSettings', { enabled: false });
+    const migrate = vi
+      .spyOn(migration, 'migrateLegacySettings')
+      .mockRejectedValueOnce(new Error('storage unavailable'));
+    try {
+      await expect(ensureSettings()).resolves.toBeUndefined();
+      expect(await storage.getItem('sync:paperRenameSettings')).toEqual({ enabled: false });
+      await ensureSettings();
+      expect((await readSettings()).enabled.paper).toBe(false);
+      expect(migrate).toHaveBeenCalledTimes(2);
+    } finally {
+      migrate.mockRestore();
+    }
+  });
+
   it('사이트 상태 조회가 실패해도 논문 탭은 사용할 수 있다', async () => {
     const read = vi.spyOn(sitePanel, 'readSiteState').mockRejectedValueOnce(new Error('storage unavailable'));
     try {
@@ -426,6 +443,18 @@ describe('팝업 전체', () => {
     render(<App api={api} />);
     await userEvent.click(screen.getByRole('button', { name: '설정' }));
     expect(api.openOptions).toHaveBeenCalled();
+  });
+
+  it('현재 탭을 다시 눌러도 스크롤은 유지하고 다른 탭으로 바꾸면 위로 이동한다', async () => {
+    const view = render(<App api={fakeApi()} />);
+    const paper = await screen.findByRole('tab', { name: '논문' });
+    const viewport = view.container.querySelector<HTMLElement>('.popup-shell');
+    if (!viewport) throw new Error('popup viewport missing');
+    viewport.scrollTop = 100;
+    await userEvent.click(paper);
+    expect(viewport.scrollTop).toBe(100);
+    await userEvent.click(screen.getByRole('tab', { name: '보고서' }));
+    expect(viewport.scrollTop).toBe(0);
   });
 
   it('자동 보정 권한 알림(6.9 D18): 맨 위에 건너뛴 수와 폴더 정리 탭 열기', async () => {

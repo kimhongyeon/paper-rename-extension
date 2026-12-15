@@ -227,6 +227,45 @@ describe('양식 편집기', () => {
     await userEvent.upload(input, new File(['{"x":1}'], 'bad.json', { type: 'application/json' }));
     expect((await screen.findByRole('alert')).textContent).toContain('내보낸 양식 파일이 아닙니다');
   });
+
+  it('손상되거나 너무 큰 양식 파일을 거절하고 저장된 양식은 유지한다', async () => {
+    await saveUserPreset(mine);
+    renderEditor();
+    const input = (await screen.findByLabelText('양식 파일 가져오기')) as HTMLInputElement;
+    await userEvent.upload(input, new File(['{broken'], 'broken.json', { type: 'application/json' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('JSON 파일이 아닙니다');
+    await userEvent.upload(input, new File(['x'.repeat(1_048_577)], 'large.json', { type: 'application/json' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('파일이 너무 큽니다');
+    expect(await listUserPresets()).toHaveLength(1);
+  });
+
+  it('가져온 양식 중 잘못된 항목을 건너뛰고 위치를 알린다', async () => {
+    await saveUserPreset(mine);
+    const { downloadFile } = renderEditor();
+    await userEvent.click(await screen.findByRole('button', { name: '내보내기' }));
+    const original = JSON.parse(downloadFile.mock.lastCall![1] as string);
+    original.presets.push({ name: '잘못된 양식' });
+    await userEvent.upload(
+      screen.getByLabelText('양식 파일 가져오기'),
+      new File([JSON.stringify(original)], 'mixed.json', { type: 'application/json' }),
+    );
+    expect(await screen.findByText(/맞지 않는 1개는 건너뛰었습니다\(2번째\)/)).toBeTruthy();
+    expect(await listUserPresets()).toHaveLength(2);
+  });
+
+  it('양식 활성화와 삭제를 취소하면 설정과 저장된 양식이 유지된다', async () => {
+    const saved = await saveUserPreset(mine);
+    if (!saved.ok) throw new Error('save failed');
+    const { onSettingsChange } = renderEditor();
+    await userEvent.click(await screen.findByRole('button', { name: /APA 인용 양식/ }));
+    await userEvent.click(screen.getByRole('switch', { name: '활성', checked: false }));
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '취소' }));
+    expect(onSettingsChange).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: /연도 먼저/ }));
+    await userEvent.click(screen.getByRole('button', { name: '지우기' }));
+    await userEvent.click(within(screen.getByText('정말 지울까요?')).getByRole('button', { name: '취소' }));
+    expect(await listUserPresets()).toHaveLength(1);
+  });
 });
 
 describe('일반 설정', () => {

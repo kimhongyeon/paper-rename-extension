@@ -126,7 +126,7 @@ export function LearnSite({ api, tab, missing, onChanged, showStatus }: LearnSit
 
   const forget = async () => {
     const current = generation.current;
-    const ok = await api.saveLearned(tab, null);
+    const ok = await api.saveLearned(tab, null).catch(() => false);
     if (current !== generation.current) return;
     showStatus(ok ? t('popup.learn.forgotten') : t('popup.learn.saveFailed'));
     if (!ok) return;

@@ -153,6 +153,38 @@ describe('AI로 추출 규칙 만들기(5.5)', () => {
     expect(api.paperInfo).toHaveBeenCalledTimes(1);
   });
 
+  it('규칙 삭제 중 저장소 오류가 나면 기존 규칙을 유지하고 실패를 알린다', async () => {
+    const api = fakeApi({
+      learnState: vi.fn(async () => ({ access: 'learnable' as const, learned: true })),
+      saveLearned: vi.fn().mockRejectedValue(new Error('storage unavailable')),
+    });
+    renderPaper(api);
+    await userEvent.click(await screen.findByRole('button', { name: '추출 규칙 삭제' }));
+    expect(await screen.findByText('추출 규칙을 저장하지 못했습니다.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: '추출 규칙 삭제' })).toBeTruthy();
+    expect(api.paperInfo).toHaveBeenCalledTimes(1);
+  });
+
+  it('규칙 삭제 중 사이트를 전환하면 이전 사이트의 결과를 새 사이트에 표시하지 않는다', async () => {
+    const nextTab: ActiveTab = { id: 23, url: 'https://other.example.org/article' };
+    const pending = Promise.withResolvers<boolean>();
+    const api = fakeApi({
+      learnState: vi.fn(async () => ({ access: 'learnable' as const, learned: true })),
+      saveLearned: vi.fn(() => pending.promise),
+    });
+    const onChanged = vi.fn();
+    const showStatus = vi.fn();
+    const props = { api, missing: true, onChanged, showStatus };
+    const view = render(<LearnSite {...props} tab={TAB} />);
+    await userEvent.click(await screen.findByRole('button', { name: '추출 규칙 삭제' }));
+    view.rerender(<LearnSite {...props} tab={nextTab} />);
+    await waitFor(() => expect(api.learnState).toHaveBeenCalledWith(nextTab));
+    await act(async () => pending.resolve(true));
+    expect(showStatus).not.toHaveBeenCalled();
+    expect(onChanged).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: '추출 규칙 삭제' })).toBeTruthy();
+  });
+
   it.each([
     ['no-outline', '이 페이지를 읽을 수 없습니다. 페이지를 새로 고친 뒤 다시 해 보세요.'],
     ['stale', '페이지가 바뀌었습니다. 다시 해 보세요.'],

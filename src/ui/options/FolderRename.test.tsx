@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { NamingConfig } from '../../core/library/analyze';
+import * as folderScan from '../../core/library/scan';
 import type { StoredFolder } from '../../core/library/folder-store';
 import type { JournalEntry } from '../../core/library/rename-journal';
 import type { CrossrefConsent, ResolveOutcome, TaskResponse } from '../../core/pdf/resolve-bib';
@@ -115,6 +116,22 @@ function setup(options: {
 const row = (id: string) => document.querySelector(`[data-row="${CSS.escape(id)}"]`) as HTMLElement;
 
 describe('폴더 정리: 이름 바꾸기(6.5)', () => {
+  it('스캔 파일 수가 제한되면 미리보기에서 처리 범위를 알린다', async () => {
+    const originalScan = folderScan.scanFolder;
+    const scan = vi.spyOn(folderScan, 'scanFolder').mockImplementation(async (...args) => ({
+      ...(await originalScan(...args)),
+      truncated: true,
+    }));
+    try {
+      setup({ files: ['limit.pdf'], decide: () => resolved('백제 토기') });
+      await userEvent.click(await screen.findByRole('button', { name: 'PDF 찾고 분석하기' }));
+      expect(await screen.findByText('파일이 많아 앞의 1개만 다룹니다.')).toBeTruthy();
+      expect(scan).toHaveBeenCalledOnce();
+    } finally {
+      scan.mockRestore();
+    }
+  });
+
   it('폴더 읽기에 실패하면 안내하고 다시 시작할 수 있다', async () => {
     const { fake } = setup({ files: ['read-failure.pdf'], decide: () => resolved('제목') });
     const entries = fake.root.entries.bind(fake.root);

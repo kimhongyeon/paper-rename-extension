@@ -3,6 +3,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { browser } from 'wxt/browser';
 import { DEFAULT_SETTINGS } from '../../core/config/settings';
 import type { ActiveTab, PaperInfo, PopupApi } from './api';
 import { PaperPanel } from './PaperPanel';
@@ -110,6 +111,27 @@ describe('논문 내보내기', () => {
 });
 
 describe('AI로 서지 추정(5.4)', () => {
+  it('내장 모델 작업이 재개되면 사용자 수정을 보존하고 추정을 중복 저장하지 않는다', async () => {
+    const api = fakeApi({
+      paperInfo: async () => ({ ...structuredClone(NO_TITLE), edits: { titleMain: '사용자가 고친 제목' } }),
+    });
+    renderPaper(api);
+    await screen.findByDisplayValue('사용자가 고친 제목');
+    const key = `builtinResult:estimate:${TAB.id}`;
+    await act(async () => {
+      await browser.storage.session.set({
+        [key]: {
+          url: TAB.url,
+          at: Date.now(),
+          result: { ok: true, fields: { titleMain: '내장 모델 제목' }, provider: 'builtin' },
+        },
+      });
+    });
+    expect(await screen.findByText('AI가 추정한 값을 빈 칸에 채웠습니다. 맞는지 확인해 주세요.')).toBeTruthy();
+    expect((screen.getByLabelText('제목') as HTMLInputElement).value).toBe('사용자가 고친 제목');
+    expect(api.saveEstimate).not.toHaveBeenCalled();
+    await waitFor(async () => expect((await browser.storage.session.get(key))[key]).toBeUndefined());
+  });
   it('페이지 글을 읽지 못하면 안내하고 추정값을 저장하지 않는다', async () => {
     const api = fakeApi({ estimateBib: vi.fn(async () => ({ ok: false as const, reason: 'no-text' as const })) });
     renderPaper(api);

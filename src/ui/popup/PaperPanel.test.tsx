@@ -665,6 +665,35 @@ describe('AI로 서지 추정(5.4)', () => {
     expect(screen.queryByLabelText('잠금 암호')).toBeNull();
   });
 
+  it('외부 재시도 요청 직후 보관소가 잠기면 잠금 해제를 제안하고 다시 시도한다', async () => {
+    const llmStatus = vi
+      .fn()
+      .mockResolvedValueOnce({ available: true, externalAvailable: true })
+      .mockResolvedValueOnce({ available: true, externalAvailable: true })
+      .mockResolvedValue({ available: true, externalLocked: true, externalAvailable: true });
+    const estimateBib = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: false, reason: 'locked' })
+      .mockResolvedValue({ ok: true, fields: { titleMain: '외부 제목' }, provider: 'external' });
+    const api = fakeApi({
+      llmStatus,
+      estimateBib,
+      paperInfo: async () => ({
+        ...NO_TITLE,
+        original: { ...NO_TITLE.original, titleMain: '내장 제목' },
+        sources: { ...NO_TITLE.sources, titleMain: 'llm' },
+        estimateProvider: 'builtin',
+      }),
+    });
+    renderPaper(api);
+    await userEvent.click(await screen.findByRole('button', { name: '외부 모델로 다시 시도' }));
+    expect(await screen.findByLabelText('잠금 암호')).toBeTruthy();
+    expect(estimateBib).toHaveBeenCalledExactlyOnceWith(TAB, 'external');
+    await userEvent.type(screen.getByLabelText('잠금 암호'), 'password{Enter}');
+    await waitFor(() => expect((screen.getByLabelText('제목') as HTMLInputElement).value).toBe('외부 제목'));
+    expect(estimateBib).toHaveBeenCalledTimes(2);
+  });
+
   it('제목이 비면 단추가 보이고, 누르면 빈 칸만 채워 "AI 추정"으로 보이며 백그라운드에 저장한다', async () => {
     const api = fakeApi();
     renderPaper(api);

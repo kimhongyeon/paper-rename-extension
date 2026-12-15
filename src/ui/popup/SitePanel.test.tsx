@@ -205,7 +205,7 @@ it('다른 탭의 권한을 읽는 동안 이전 사이트의 조작 버튼을 �
   expect(await screen.findByRole('button', { name: '이 사이트에서 자동으로 이름 바꾸기' })).toBeTruthy();
 });
 
-it('이전 탭의 느린 조회가 새 탭의 상태나 접근 알림을 덮지 않는다', async () => {
+it.each(['success', 'failure'])('이전 탭의 느린 조회 %s가 새 탭의 상태를 덮지 않는다', async (outcome) => {
   const pending = Promise.withResolvers<Record<string, unknown>>();
   vi.spyOn(browser.storage.sync, 'get').mockImplementationOnce(
     (() => pending.promise) as typeof browser.storage.sync.get,
@@ -215,9 +215,13 @@ it('이전 탭의 느린 조회가 새 탭의 상태나 접근 알림을 덮지 
   view.rerender(<SitePanel tab={{ id: 2, url: 'https://second.example.org/article' }} onAccess={onAccess} />);
   expect(await screen.findByText('second.example.org')).toBeTruthy();
   expect(onAccess).toHaveBeenCalledTimes(1);
-  await act(async () => pending.resolve({}));
+  await act(async () => {
+    if (outcome === 'success') pending.resolve({});
+    else pending.reject(new Error('late storage failure'));
+  });
   expect(screen.getByText('second.example.org')).toBeTruthy();
   expect(screen.queryByText('first.example.org')).toBeNull();
+  expect(screen.queryByText('사이트 설정을 읽지 못했습니다.')).toBeNull();
   expect(onAccess).toHaveBeenCalledTimes(1);
 });
 
@@ -304,8 +308,7 @@ it('브라우저 권한 제거가 실패해도 허용 목록에서 제거하고 
 
 it('저장소와 권한 조회가 실패하면 접근을 허용된 것으로 보지 않는다', async () => {
   const get = vi.spyOn(browser.storage.sync, 'get').mockRejectedValueOnce(new Error('storage'));
-  const first = await readSiteState({ id: 1, url: 'https://journal.example.org/article' });
-  expect(first.access.state).toBe('not-allowed');
+  await expect(readSiteState({ id: 1, url: 'https://journal.example.org/article' })).rejects.toThrow('storage');
   get.mockRestore();
   await browser.storage.sync.set({ [ALLOWED_SITES_KEY]: [{ origin: 'https://journal.example.org', kind: 'site' }] });
   const contains = vi.spyOn(browser.permissions, 'contains').mockRejectedValueOnce(new Error('permission'));
@@ -315,3 +318,24 @@ it('저장소와 권한 조회가 실패하면 접근을 허용된 것으로 보
   expect(siteNeedsAttention(null)).toBe(false);
   contains.mockRestore();
 });
+
+it.each(['popup', 'options'] as const)(
+  '사이트 설정 읽기가 실패하면 %s 화면에서 조작을 막고 복구 후 기존 허용을 표시한다',
+  async (mode) => {
+    const origin = 'https://journal.example.org';
+    await browser.storage.sync.set({ [ALLOWED_SITES_KEY]: [{ origin, kind: 'site' }] });
+    vi.spyOn(browser.storage.sync, 'get').mockRejectedValueOnce(new Error('storage'));
+    const request = vi.spyOn(browser.permissions, 'request');
+    const remove = vi.spyOn(browser.permissions, 'remove');
+    render(<SitePanel tab={{ id: 1, url: `${origin}/article` }} mode={mode} />);
+    expect(await screen.findByText('사이트 설정을 읽지 못했습니다.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: '이 사이트에서 자동으로 이름 바꾸기' })).toBeNull();
+    expect(screen.queryByRole('button', { name: '허용 해제' })).toBeNull();
+    expect(request).not.toHaveBeenCalled();
+    expect(remove).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: '다시 불러오기' }));
+    if (mode === 'popup') expect(await screen.findByText(/다른 기기에서 허용한 사이트입니다/)).toBeTruthy();
+    else expect(await screen.findByText('journal.example.org')).toBeTruthy();
+    expect(await stored()).toEqual([{ origin, kind: 'site' }]);
+  },
+);

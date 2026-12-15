@@ -74,7 +74,9 @@ function Ready({ api, tab, onTabChange }: { api: PopupApi; tab: ActiveTab; onTab
       .then((state) => {
         if (active) setSiteAccess(state.access);
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (active) setSiteAccess(null);
+      });
     return () => {
       active = false;
     };

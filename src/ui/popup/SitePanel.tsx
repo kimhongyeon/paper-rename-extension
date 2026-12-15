@@ -31,9 +31,7 @@ interface SiteState {
 }
 
 export async function readSiteState(tab: ActiveTab): Promise<SiteState> {
-  const items = await browser.storage.sync
-    .get([ALLOWED_SITES_KEY, DISABLED_SITES_KEY])
-    .catch(() => ({}) as Record<string, unknown>);
+  const items = await browser.storage.sync.get([ALLOWED_SITES_KEY, DISABLED_SITES_KEY]);
   const sites = normalizeAllowedSites((items as Record<string, unknown>)[ALLOWED_SITES_KEY]);
   const entries = await Promise.all(
     sites.map(
@@ -89,16 +87,25 @@ export function SitePanel({
   }, []);
   const pageKey = `${tab.id ?? ''}:${tab.url ?? ''}`;
   const [loaded, setLoaded] = useState<{ pageKey: string; state: SiteState } | null>(null);
+  const [errorPage, setErrorPage] = useState<string | null>(null);
   const state = loaded?.pageKey === pageKey ? loaded.state : null;
   const refresh = () => setVersion((value) => value + 1);
 
   useEffect(() => {
     let active = true;
-    void readSiteState(tab).then((next) => {
-      if (!active) return;
-      setLoaded({ pageKey, state: next });
-      onAccess?.(next.access);
-    });
+    void readSiteState(tab).then(
+      (next) => {
+        if (!active) return;
+        setErrorPage(null);
+        setLoaded({ pageKey, state: next });
+        onAccess?.(next.access);
+      },
+      () => {
+        if (!active) return;
+        setLoaded(null);
+        setErrorPage(pageKey);
+      },
+    );
     return () => {
       active = false;
     };
@@ -130,6 +137,15 @@ export function SitePanel({
     }
   };
 
+  if (!state && errorPage === pageKey)
+    return (
+      <div role="alert" className="flex items-center gap-2 text-sm text-danger">
+        {t('popup.site.readFailed')}
+        <Button size="sm" onClick={refresh}>
+          {t('popup.paper.retryRead')}
+        </Button>
+      </div>
+    );
   if (!state) return <p className="text-sm text-text-muted">{t('popup.site.checking')}</p>;
   const { access, sites, granted } = state;
   const host = hostOf(tab.url);

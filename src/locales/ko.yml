@@ -138,6 +138,7 @@ popup:
     kindSite: 사이트
     kindProxy: 학교 프록시
     checking: 확인하는 중…
+    readFailed: 사이트 설정을 읽지 못했습니다.
     currentTab: 현재 탭
     unsupported: 웹 페이지가 아니라 이 탭에서는 쓸 수 없습니다.
     registered: '기본 지원 사이트입니다. 논문이나 보고서 탭에서도 자동 변경을 켜세요.'

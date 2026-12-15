@@ -133,6 +133,7 @@ popup:
     kindSite: site
     kindProxy: school proxy
     checking: Checking…
+    readFailed: Could not read site settings.
     currentTab: Current tab
     unsupported: This is not a web page, so it can't be used in this tab.
     registered: 'Supported site. Enable renaming for the document type as well.'

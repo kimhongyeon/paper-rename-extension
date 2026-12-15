@@ -103,7 +103,7 @@ it('e-minwon 보고서 iframe을 담은 바깥 페이지는 팝업 제목 요청
   document.body.replaceChildren(heading);
   const query = document.querySelector.bind(document);
   vi.spyOn(document, 'querySelector').mockImplementation(((selector: string) =>
-    selector === 'iframe[src*=\"e-minwon.go.kr/ge/ee/getListEcexmRptp.do\"]'
+    selector === 'iframe[src*="e-minwon.go.kr/ge/ee/getListEcexmRptp.do"]'
       ? iframe
       : query(selector)) as typeof document.querySelector);
   type Listener = (message: unknown, sender: unknown, respond: (value: unknown) => void) => void;

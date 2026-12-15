@@ -655,6 +655,35 @@ describe('논문 백그라운드 메시지', () => {
     expect(decide).toHaveBeenNthCalledWith(2, undefined);
   });
 
+  it.each(['missing', 'throws'])('운영체제 정보가 %s여도 안전한 길이로 파일명을 만든다', (condition) => {
+    vi.stubGlobal('chrome', {});
+    vi.stubGlobal(
+      'navigator',
+      condition === 'missing'
+        ? undefined
+        : {
+            get userAgentData() {
+              throw new Error('platform unavailable');
+            },
+          },
+    );
+    const background = createPaperBackground();
+    background.rememberContext(
+      {
+        pageUrl: 'https://www.riss.kr/detail/1',
+        capturedAt: Date.now(),
+        metadata: { titleMain: '고고학'.repeat(55), authors: ['홍길동'] },
+      },
+      { tab: { id: 7 } },
+    );
+    const decide = vi.fn();
+    background.decidePaperFilename({ url: 'https://www.riss.kr/paper.pdf', tabId: 7 }, decide);
+    expect(decide).toHaveBeenCalledOnce();
+    const filename = (decide.mock.calls[0]?.[0] as { filename: string }).filename;
+    expect(filename).toContain('고고학');
+    expect(new TextEncoder().encode(filename).length).toBeLessThanOrEqual(235);
+  });
+
   it('사이트별로 자동 변경을 끄면 해당 사이트만 원래 파일명을 유지한다', () => {
     vi.stubGlobal('chrome', {});
     const siteDisabled = vi.fn((url: unknown) => String(url).includes('www.riss.kr'));

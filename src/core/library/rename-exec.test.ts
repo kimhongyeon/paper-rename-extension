@@ -217,6 +217,38 @@ function memoryJournal(failAt?: 'begin' | 'finish') {
 }
 
 describe('파일 시스템 오류 복구', () => {
+  it.each(['read', 'create'] as const)(
+    '복사본을 만들기 전 %s 오류가 나면 기존 파일과 원본을 보존한다',
+    async (step) => {
+      const { fake, root } = fs({ noMove: true });
+      fake.put('a.pdf', '원본');
+      fake.put('b.pdf', '기존');
+      const entries = root.entries.bind(root);
+      if (step === 'read') {
+        root.entries = async function* () {
+          for await (const [name, handle] of entries()) {
+            if (name === 'a.pdf' && handle.kind === 'file') {
+              handle.getFile = async () => {
+                throw domError('NotAllowedError');
+              };
+            }
+            yield [name, handle];
+          }
+        };
+      } else {
+        const getFileHandle = root.getFileHandle.bind(root);
+        root.getFileHandle = async (name, options) => {
+          if (options?.create) throw domError('NotAllowedError');
+          return getFileHandle(name, options);
+        };
+      }
+      expect(await renameEntry(root, 'a.pdf', 'b.pdf', LIMITS)).toEqual({ ok: false, reason: 'permission' });
+      expect(fake.list()).toEqual(['a.pdf', 'b.pdf']);
+      expect(fake.read('a.pdf')).toBe('원본');
+      expect(fake.read('b.pdf')).toBe('기존');
+    },
+  );
+
   it.each([false, true])(
     '이동 후 대상이 목록에 보이지 않으면 성공으로 기록하지 않는다(move 없음: %s)',
     async (noMove) => {

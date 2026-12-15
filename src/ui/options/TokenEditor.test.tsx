@@ -165,6 +165,19 @@ describe('인용 양식 항목 편집', () => {
     ]);
   });
 
+  it('빈 묶음 안내 문구 위에 끌어 놓아도 묶음 안에 항목을 넣는다', () => {
+    const changed = setup([{ kind: 'group', prefix: '(', suffix: ')', tokens: [] }]);
+    const palette = screen.getByRole('button', { name: '연도 넣기' });
+    const placeholder = screen.getByText('묶음이 비었습니다');
+    const dataTransfer = { effectAllowed: '', setData: vi.fn() };
+    fireEvent.dragStart(palette, { dataTransfer });
+    fireEvent.dragOver(placeholder, { dataTransfer });
+    fireEvent.drop(placeholder, { dataTransfer });
+    expect(changed).toHaveBeenLastCalledWith([
+      { kind: 'group', prefix: '(', suffix: ')', tokens: [{ kind: 'field', field: 'year' }] },
+    ]);
+  });
+
   it('앞뒤 글자가 없는 묶음은 빈 칸으로 표시하고 수정할 수 있다', async () => {
     const changed = setup([{ kind: 'group', tokens: [{ kind: 'field', field: 'year' }] }]);
     await userEvent.click(screen.getByRole('button', { name: '… (1번째)' }));

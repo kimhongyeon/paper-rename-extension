@@ -135,7 +135,7 @@ export function TokenEditor({ tokens, onChange, side }: TokenEditorProps) {
     event.preventDefault();
     event.stopPropagation();
     if (!drag.current) return;
-    if (event.target === event.currentTarget) setDropAt({ container, index: length });
+    setDropAt({ container, index: length });
   };
   const drop = (event: DragEvent) => {
     event.preventDefault();

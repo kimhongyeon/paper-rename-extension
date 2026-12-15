@@ -47,6 +47,34 @@ function setup(options: { ready?: boolean | (() => boolean); minutes?: number } 
 }
 
 describe('키 보관소', () => {
+  it('키 삭제 중 잠기면 늦은 세션 갱신을 지우고 다른 키도 잠금 상태로 둔다', async () => {
+    const { vault, session } = setup();
+    await vault.setup(PASSWORD);
+    await vault.setKey('openai', KEY);
+    await vault.setKey('anthropic', 'sk-ant-OTHER-123456789');
+    const pending = Promise.withResolvers<void>();
+    const started = Promise.withResolvers<void>();
+    const write = session.set.bind(session);
+    vi.spyOn(session, 'set').mockImplementationOnce(async (items) => {
+      started.resolve();
+      await pending.promise;
+      await write(items);
+    });
+    const removing = vault.removeKey('openai');
+    await started.promise;
+    await vault.lock();
+    pending.resolve();
+    expect(await removing).toEqual({ ok: true });
+    expect(session.data[VAULT_SESSION_KEY]).toBeUndefined();
+    expect(await vault.getKey('anthropic', 'https://api.anthropic.com/')).toEqual({ ok: false, reason: 'locked' });
+    await vault.unlock(PASSWORD);
+    expect(await vault.getKey('openai', 'https://api.openai.com/')).toEqual({ ok: false, reason: 'no-key' });
+    expect(await vault.getKey('anthropic', 'https://api.anthropic.com/')).toEqual({
+      ok: true,
+      key: 'sk-ant-OTHER-123456789',
+    });
+  });
+
   it('키 저장 중 잠기면 늦은 세션 기록을 지우고 다시 열기 전에는 키를 사용할 수 없다', async () => {
     const { vault, session } = setup();
     await vault.setup(PASSWORD);

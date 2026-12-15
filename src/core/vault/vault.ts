@@ -274,6 +274,7 @@ export function createVault(deps: VaultDeps) {
   }
 
   async function removeKey(provider: VaultProvider): Promise<VaultResult> {
+    const generation = lockGeneration;
     const vault = await readVault();
     if (!vault) return { ok: false, reason: 'no-vault' };
     const items = { ...vault.items };
@@ -284,6 +285,7 @@ export function createVault(deps: VaultDeps) {
       const open = { ...unlocked.items };
       delete open[provider];
       await deps.session.set({ [VAULT_SESSION_KEY]: { ...unlocked, items: open } });
+      if (generation !== lockGeneration) await lock();
     }
     return { ok: true };
   }

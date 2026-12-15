@@ -16,16 +16,23 @@ it('RISS 검색 결과의 원문 다운로드는 상세 페이지의 서지로 �
   const parsed = new DOMParser().parseFromString(
     `<div class="item"><a href="/search/detail/DetailView.do?control_no=A1">백제 문화의 연구</a>
      <span>김연구, 백제학보 2022 한국 고고학 연구 논문 자료입니다</span>
-     <a id="download" href="/download/paper.pdf">원문 다운로드</a></div>`,
+     <a id="download" href="/download/paper.pdf">원문 다운로드</a></div>
+     <div class="item"><a href="/search/detail/DetailView.do?control_no=B2">신라 고분의 연구</a>
+     <span>이연구, 신라학보 2023 한국 고고학 연구 논문 자료입니다</span>
+     <a id="second" href="/download/second.pdf">원문 다운로드</a></div>`,
     'text/html',
   );
   document.body.replaceChildren(...Array.from(parsed.body.childNodes, (node) => document.importNode(node, true)));
+  document
+    .querySelectorAll('#download, #second')
+    .forEach((link) => link.addEventListener('click', (event) => event.preventDefault()));
   const sendMessage = vi.fn((_message: unknown, callback?: () => void) => callback?.());
-  const fetch = vi.fn(async () =>
-    new Response(
-      '<html><head><meta name="citation_title" content="백제 문화의 연구"><meta name="citation_author" content="김연구"><meta name="citation_publication_date" content="2022"></head></html>',
-      { headers: { 'content-type': 'text/html' } },
-    ),
+  const fetch = vi.fn(
+    async () =>
+      new Response(
+        '<html><head><meta name="citation_title" content="백제 문화의 연구"><meta name="citation_author" content="김연구"><meta name="citation_publication_date" content="2022"></head></html>',
+        { headers: { 'content-type': 'text/html' } },
+      ),
   );
   vi.stubGlobal('fetch', fetch);
   vi.stubGlobal('chrome', { runtime: { id: 'extension', sendMessage, onMessage: { addListener() {} } } });
@@ -45,4 +52,19 @@ it('RISS 검색 결과의 원문 다운로드는 상세 페이지의 서지로 �
       }),
     }),
   );
+  fetch.mockRejectedValueOnce(new Error('network unavailable'));
+  sendMessage.mockClear();
+  document.querySelector('#second')!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+  await vi.advanceTimersByTimeAsync(20);
+  expect(fetch).toHaveBeenLastCalledWith(
+    'https://www.riss.kr/search/detail/DetailView.do?control_no=B2',
+    expect.objectContaining({ credentials: 'same-origin' }),
+  );
+  const secondMessages = sendMessage.mock.calls.map(
+    ([message]) => message as { type: string; context?: { metadata?: { titleMain?: string } } },
+  );
+  const contexts = secondMessages.filter((message) => message.type === PAPER_MESSAGES.DOWNLOAD_CONTEXT);
+  expect(contexts.length).toBeGreaterThan(0);
+  expect(contexts.every((message) => message.context?.metadata?.titleMain !== '백제 문화의 연구')).toBe(true);
+  expect(contexts.at(-1)?.context?.metadata?.titleMain).toContain('신라');
 });

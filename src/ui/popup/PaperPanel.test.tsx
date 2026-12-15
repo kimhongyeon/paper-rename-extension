@@ -51,7 +51,56 @@ function fakeApi(overrides: Partial<PopupApi> = {}) {
 const renderPaper = (api: PopupApi) =>
   render(<PaperPanel api={api} tab={TAB} settings={DEFAULT_SETTINGS} onSettingsChange={vi.fn()} userPresets={[]} />);
 
+describe('논문 내보내기', () => {
+  it('RIS와 BibTeX를 복사하고 파일 저장 실패를 알린다', async () => {
+    const api = fakeApi({ copyText: vi.fn(async () => false), saveTextFile: vi.fn(async () => false) });
+    renderPaper(api);
+    await userEvent.click(await screen.findByRole('button', { name: 'RIS 복사' }));
+    expect(api.copyText).toHaveBeenCalledWith(expect.stringContaining('TY  -'));
+    expect(await screen.findByText('복사하지 못했습니다')).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: '.bib 저장' }));
+    expect(api.saveTextFile).toHaveBeenCalledWith(expect.stringMatching(/\.bib$/), expect.stringContaining('@'));
+    expect(await screen.findByText('저장하지 못했습니다')).toBeTruthy();
+  });
+
+  it('PDF 뷰어에서 이름을 붙여 직접 저장하고 결과를 알린다', async () => {
+    const viewer = { id: 45, url: 'https://www.riss.kr/original.pdf' };
+    const api = fakeApi({
+      paperInfo: async () => ({
+        ...structuredClone(NO_TITLE),
+        original: { ...NO_TITLE.original, titleMain: '백제 고고학 연구' },
+        pdfViewer: viewer,
+      }),
+    });
+    renderPaper(api);
+    await userEvent.click(await screen.findByRole('button', { name: '이 이름으로 PDF 받기' }));
+    expect(api.saveViewerPdf).toHaveBeenCalledWith(viewer, expect.any(String));
+    expect(await screen.findByText('PDF 다운로드를 시작했습니다.')).toBeTruthy();
+  });
+});
+
 describe('AI로 서지 추정(5.4)', () => {
+  it('페이지 글을 읽지 못하면 안내하고 추정값을 저장하지 않는다', async () => {
+    const api = fakeApi({ estimateBib: vi.fn(async () => ({ ok: false as const, reason: 'no-text' as const })) });
+    renderPaper(api);
+    await userEvent.click(await screen.findByRole('button', { name: 'AI로 서지 추정' }));
+    expect(await screen.findByText('이 페이지의 글을 읽을 수 없습니다.')).toBeTruthy();
+    expect(api.saveEstimate).not.toHaveBeenCalled();
+  });
+
+  it('모델이 기존 값만 돌려주면 저장하지 않고 빈 칸이 없다고 안내한다', async () => {
+    const api = fakeApi({
+      estimateBib: vi.fn(async () => ({
+        ok: true as const,
+        fields: { authors: ['홍길동'] },
+        provider: 'builtin' as const,
+      })),
+    });
+    renderPaper(api);
+    await userEvent.click(await screen.findByRole('button', { name: 'AI로 서지 추정' }));
+    expect(await screen.findByText('AI가 채울 수 있는 빈 칸을 찾지 못했습니다.')).toBeTruthy();
+    expect(api.saveEstimate).not.toHaveBeenCalled();
+  });
   it.each([
     ['auth-failed', '만료되거나 폐기'],
     ['connection-failed', '서버 주소와 포트'],

@@ -82,6 +82,34 @@ describe('보고서 다운로드 이름 결정', () => {
     expect(saved.reportMetadata_8).toEqual(otherPage);
     expect(set).toHaveBeenCalledTimes(2);
   });
+
+  it('설정과 임시 저장소가 응답하지 않아도 다운로드 판단을 끝내고 늦은 복원은 무시한다', () => {
+    vi.useFakeTimers();
+    let finishSettings: ((items: Record<string, unknown>) => void) | undefined;
+    let finishSession: ((items: Record<string, unknown>) => void) | undefined;
+    const syncGet = vi.fn((_keys: unknown, callback: (items: Record<string, unknown>) => void) => {
+      finishSettings = callback;
+    });
+    const sessionGet = vi.fn((_keys: unknown, callback: (items: Record<string, unknown>) => void) => {
+      finishSession = callback;
+    });
+    vi.stubGlobal('chrome', {
+      runtime: {},
+      storage: { sync: { get: syncGet }, session: { get: sessionGet, set: vi.fn() } },
+    });
+    const background = createReportBackground();
+    const decide = vi.fn();
+    background.decideReportFilename({ url: 'https://www.khs.go.kr/report.pdf', tabId: 3 }, decide);
+    expect(syncGet).toHaveBeenCalledOnce();
+    vi.advanceTimersByTime(1500);
+    expect(sessionGet).toHaveBeenCalledOnce();
+    vi.advanceTimersByTime(1500);
+    expect(decide).toHaveBeenCalledExactlyOnceWith(undefined);
+    finishSession?.({});
+    finishSettings?.({});
+    vi.runAllTimers();
+    expect(decide).toHaveBeenCalledOnce();
+  });
 });
 
 describe('보고서 다운로드의 출처 확인', () => {

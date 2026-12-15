@@ -82,16 +82,14 @@ export function TokenEditor({ tokens, onChange, side }: TokenEditorProps) {
     apply(next, [...container, index]);
   };
 
-  const nudge = (delta: -1 | 1) => {
-    if (!selected) return;
+  const nudge = (selected: TokenPath, delta: -1 | 1) => {
     const index = selected[selected.length - 1] as number;
     const list = listAt(tokens, selected.slice(0, -1));
     if (!list || index + delta < 0 || index + delta >= list.length) return;
     apply(nudgeToken(tokens, selected, delta), [...selected.slice(0, -1), index + delta]);
   };
 
-  const remove = () => {
-    if (!selected) return;
+  const remove = (selected: TokenPath) => {
     apply(removeToken(tokens, selected), null);
   };
 
@@ -209,8 +207,8 @@ export function TokenEditor({ tokens, onChange, side }: TokenEditorProps) {
           key={selected.join('.')}
           token={selectedToken}
           onChange={(token) => apply(replaceToken(tokens, selected, token))}
-          onNudge={nudge}
-          onRemove={remove}
+          onNudge={(delta) => nudge(selected, delta)}
+          onRemove={() => remove(selected)}
         />
       ) : null}
     </div>

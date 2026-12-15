@@ -39,6 +39,7 @@ describe('논문 페이지 다운로드 링크', () => {
     link.dataset.url = '/files/b.pdf';
     expect(downloadUrlFromControl(link)).toBe('https://www.riss.kr/files/b.pdf');
     expect(downloadUrlFromControl(null)).toBe('');
+    expect(downloadUrlFromControl(document.createElement('button'))).toBe('');
   });
 
   it('안전하지 않은 선택자나 빈 주소는 무시한다', () => {
@@ -47,6 +48,8 @@ describe('논문 페이지 다운로드 링크', () => {
     expect(safeClosest(null, 'a')).toBeNull();
     expect(absolutizeUrl('javascript:alert(1)')).toBe('');
     expect(absolutizeUrl('#')).toBe('');
+    expect(absolutizeUrl(null)).toBe('');
+    expect(firstUrlFromJs(undefined)).toBe('');
     expect(absolutizeUrl('http://[')).toBe('http://[');
     expect(isRissDetailUrl('http://[')).toBe(false);
     expect(isRissDetailUrl('/other?x=DetailView.do')).toBe(false);
@@ -82,6 +85,10 @@ describe('논문 페이지 다운로드 링크', () => {
     expect(reader.isLikelyDownloadControl(null)).toBe(false);
     expect(reader.controlText(null)).toBe('');
     expect(reader.sourceText(null)).toBe('');
+    expect(reader.controlText({ querySelectorAll: () => [{}] })).toBe('');
+    expect(reader.isLikelyDownloadControl({ getAttribute: (key) => (key === 'href' ? '/download' : null) })).toBe(
+      false,
+    );
     const button = document.createElement('button');
     const icon = document.createElement('img');
     icon.alt = 'PDF 다운로드';

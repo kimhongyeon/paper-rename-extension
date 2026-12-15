@@ -109,6 +109,7 @@ popup:
     saved: Saved the rules for this site.
     forgotten: Deleted extraction rules.
     saveFailed: Could not save the rules.
+    readFailed: Could not read saved extraction rules.
     noOutline: This page can't be read. Reload the page and try again.
     nothingFound: Couldn't find where the title or authors are. Try on a paper detail page.
     stale: The page changed. Try again.

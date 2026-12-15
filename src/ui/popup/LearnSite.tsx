@@ -44,6 +44,7 @@ export interface LearnSiteProps {
 export function LearnSite({ api, tab, missing, onChanged, showStatus }: LearnSiteProps) {
   const [state, setState] = useState<LearnState | null>(null);
   const [loadedPage, setLoadedPage] = useState('');
+  const [reloadVersion, setReloadVersion] = useState(0);
   const pageKey = `${tab.id ?? ''}:${tab.url ?? ''}`;
   const generation = useRef(0);
   const [llm, setLlm] = useState<LlmAvailability | null>(null);
@@ -75,7 +76,7 @@ export function LearnSite({ api, tab, missing, onChanged, showStatus }: LearnSit
       active = false;
       current.current++;
     };
-  }, [api, tab, pageKey]);
+  }, [api, tab, pageKey, reloadVersion]);
 
   function applyDraft(result: LearnResult) {
     if (!result.ok) {
@@ -87,16 +88,30 @@ export function LearnSite({ api, tab, missing, onChanged, showStatus }: LearnSit
     setDraft({ automatic: !!result.automatic, adapter: result.adapter, preview: result.preview });
   }
 
-  useResumedResult('learn', tab, loadedPage === pageKey && state?.access === 'learnable', (result) => {
-    const current = generation.current;
-    void api.llmStatus().then((status) => {
-      if (current === generation.current) setLlm(status);
-    });
-    applyDraft(result);
-  });
+  useResumedResult(
+    'learn',
+    tab,
+    loadedPage === pageKey && state?.access === 'learnable' && !state.readError,
+    (result) => {
+      const current = generation.current;
+      void api.llmStatus().then((status) => {
+        if (current === generation.current) setLlm(status);
+      });
+      applyDraft(result);
+    },
+  );
   if (loadedPage !== pageKey || !state || state.access === 'unsupported') return null;
   if (state.access === 'not-allowed')
     return missing ? <p className="text-xs text-text-muted">{t('popup.learn.allowFirst')}</p> : null;
+  if (state.readError)
+    return (
+      <div role="alert" className="flex flex-wrap items-center gap-2 text-xs text-danger">
+        {t('popup.learn.readFailed')}
+        <Button size="sm" onClick={() => setReloadVersion((version) => version + 1)}>
+          {t('popup.paper.retryRead')}
+        </Button>
+      </div>
+    );
 
   const learn = async () => {
     const current = generation.current;

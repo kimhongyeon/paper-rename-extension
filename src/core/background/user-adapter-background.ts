@@ -29,10 +29,16 @@ function localArea(): LocalArea | null {
   return typeof chrome !== 'undefined' && chrome.storage?.local ? chrome.storage.local : null;
 }
 
-function load(callback: (map: UserAdapterMap) => void): void {
+function load(callback: (map: UserAdapterMap | null) => void): void {
   const area = localArea();
-  if (!area) return callback(parseUserAdapterMap(undefined));
-  area.get(USER_ADAPTERS_STORAGE_KEY, (items) => callback(parseUserAdapterMap(items?.[USER_ADAPTERS_STORAGE_KEY])));
+  if (!area) return callback(null);
+  try {
+    area.get(USER_ADAPTERS_STORAGE_KEY, (items) =>
+      callback(chrome.runtime?.lastError ? null : parseUserAdapterMap(items?.[USER_ADAPTERS_STORAGE_KEY])),
+    );
+  } catch {
+    callback(null);
+  }
 }
 
 function save(map: UserAdapterMap, callback: (ok: boolean) => void): void {
@@ -56,6 +62,7 @@ export function handleUserAdapterMessage(message: Record<string, unknown>, sendR
         return false;
       }
       load((map) => {
+        if (!map) return sendResponse({ success: false, errors: ['storage'] });
         const entry = map[host];
         sendResponse({ success: true, host, adapter: entry ? learnedOf(entry) : null });
       });
@@ -63,12 +70,16 @@ export function handleUserAdapterMessage(message: Record<string, unknown>, sendR
     }
     case PAPER_MESSAGES.LIST_USER_ADAPTERS:
       load((map) =>
-        sendResponse({
-          success: true,
-          adapters: Object.values(map)
-            .sort((a, b) => b.at - a.at)
-            .map((entry) => ({ host: entry.host, at: entry.at, ...learnedOf(entry) })),
-        }),
+        sendResponse(
+          map
+            ? {
+                success: true,
+                adapters: Object.values(map)
+                  .sort((a, b) => b.at - a.at)
+                  .map((entry) => ({ host: entry.host, at: entry.at, ...learnedOf(entry) })),
+              }
+            : { success: false, errors: ['storage'] },
+        ),
       );
       return true;
     case PAPER_MESSAGES.SET_USER_ADAPTER: {
@@ -93,6 +104,7 @@ export function handleUserAdapterMessage(message: Record<string, unknown>, sendR
         adapter = checked.adapter;
       }
       load((map) => {
+        if (!map) return sendResponse({ success: false, errors: ['storage'] });
         // 옵션 화면(주소 없이 호스트로): 이미 있는 것만 고치거나 지운다
         if (!fromPage && !map[host]) return sendResponse({ success: false, errors: ['unknown-host'] });
         save(putUserAdapter(map, host, adapter, Date.now()), (ok) => sendResponse({ success: ok, host }));

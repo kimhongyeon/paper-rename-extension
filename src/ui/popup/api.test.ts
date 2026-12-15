@@ -236,13 +236,17 @@ it('등록 사이트와 사용자가 허용한 사이트에서만 학습 규칙�
   expect((await api.learnState({})).access).toBe('unsupported');
   expect((await api.learnState(tab)).access).toBe('not-allowed');
   m.send.mockRejectedValueOnce(failure);
-  expect(await api.learnState({ url: 'https://www.riss.kr/' })).toEqual({ access: 'learnable', learned: false });
+  expect(await api.learnState({ url: 'https://www.riss.kr/' })).toEqual({
+    access: 'learnable',
+    learned: false,
+    readError: true,
+  });
   m.sync.mockResolvedValue({ [ALLOWED_SITES_KEY]: [{ origin: 'https://journal.example', kind: 'site' }] });
   m.contains.mockRejectedValueOnce(failure).mockResolvedValue(true);
   expect((await api.learnState(tab)).access).toBe('not-allowed');
   m.send.mockResolvedValueOnce({ adapters: [{ host: 'journal.example' }] });
   expect(await api.learnState(tab)).toEqual({ access: 'learnable', learned: true });
-  expect((await api.learnState(tab)).learned).toBe(false);
+  expect(await api.learnState(tab)).toEqual({ access: 'learnable', learned: false, readError: true });
 });
 it('학습 해제에 성공하면 대상 탭에 알린다', async () => {
   expect(await api.saveLearned({}, null)).toBe(false);

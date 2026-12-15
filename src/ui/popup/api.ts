@@ -84,6 +84,7 @@ export interface LlmAvailability {
 export interface LearnState {
   access: 'learnable' | 'not-allowed' | 'unsupported';
   learned: boolean;
+  readError?: boolean;
 }
 
 export interface PopupApi {
@@ -356,11 +357,14 @@ async function learnState(tab: ActiveTab): Promise<LearnState> {
   if (state === 'learnable') {
     try {
       const response = (await browser.runtime.sendMessage({ type: PAPER_MESSAGES.LIST_USER_ADAPTERS })) as {
+        success?: boolean;
         adapters?: Array<{ host?: string }>;
       } | null;
+      if (!response || response.success === false || !Array.isArray(response.adapters))
+        return { access: state, learned: false, readError: true };
       learned = Boolean(response?.adapters?.some((entry) => entry.host === host));
     } catch {
-      learned = false;
+      return { access: state, learned: false, readError: true };
     }
   }
   return { access: state, learned };

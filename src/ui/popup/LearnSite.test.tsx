@@ -54,6 +54,21 @@ const renderPaper = (api: PopupApi) =>
   render(<PaperPanel api={api} tab={TAB} settings={DEFAULT_SETTINGS} onSettingsChange={vi.fn()} userPresets={[]} />);
 
 describe('AI로 추출 규칙 만들기(5.5)', () => {
+  it('저장된 규칙을 읽지 못하면 생성과 저장을 막고 다시 읽은 뒤 기존 규칙을 표시한다', async () => {
+    const learnState = vi
+      .fn()
+      .mockResolvedValueOnce({ access: 'learnable', learned: false, readError: true })
+      .mockResolvedValue({ access: 'learnable', learned: true });
+    const api = fakeApi({ learnState });
+    render(<LearnSite api={api} tab={TAB} missing onChanged={vi.fn()} showStatus={vi.fn()} />);
+    expect(await screen.findByText('저장된 추출 규칙을 읽지 못했습니다.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'AI로 추출 규칙 만들기' })).toBeNull();
+    expect(api.saveLearned).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: '다시 불러오기' }));
+    expect(await screen.findByRole('button', { name: '추출 규칙 삭제' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: '추출 규칙 다시 만들기' })).toBeTruthy();
+  });
+
   it('사이트 전환 뒤 이전 페이지의 늦은 추출 규칙을 표시하거나 저장하지 않는다', async () => {
     const nextTab: ActiveTab = { id: 23, url: 'https://other.example.org/article' };
     const pending = Promise.withResolvers<Awaited<ReturnType<PopupApi['learnSite']>>>();

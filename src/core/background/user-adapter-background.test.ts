@@ -26,18 +26,44 @@ it('유효하지 않거나 허용되지 않은 주소의 학습 규칙은 저장
   expect(set).not.toHaveBeenCalled();
 });
 
-it('저장소가 없으면 목록은 비고 새 규칙 저장은 실패한다', () => {
+it('저장소가 없으면 목록 조회와 새 규칙 저장 모두 실패한다', () => {
   vi.stubGlobal('chrome', {});
   const reply = vi.fn();
   expect(handleUserAdapterMessage({ type: PAPER_MESSAGES.LIST_USER_ADAPTERS }, reply)).toBe(true);
-  expect(reply).toHaveBeenLastCalledWith({ success: true, adapters: [] });
+  expect(reply).toHaveBeenLastCalledWith({ success: false, errors: ['storage'] });
   expect(
     handleUserAdapterMessage(
       { type: PAPER_MESSAGES.SET_USER_ADAPTER, pageUrl: 'https://www.kci.go.kr/a', adapter: null },
       reply,
     ),
   ).toBe(true);
-  expect(reply).toHaveBeenLastCalledWith({ success: false, host: 'www.kci.go.kr' });
+  expect(reply).toHaveBeenLastCalledWith({ success: false, errors: ['storage'] });
+});
+
+it('기존 규칙 조회가 실패하면 빈 목록으로 처리하거나 기존 규칙을 덮어쓰지 않는다', () => {
+  const runtime: { lastError?: unknown } = {};
+  const set = vi.fn();
+  const get = vi.fn((_key: string, callback: (items: unknown) => void) => {
+    runtime.lastError = new Error('storage unavailable');
+    callback(undefined);
+    runtime.lastError = undefined;
+  });
+  vi.stubGlobal('chrome', { runtime, storage: { local: { get, set } } });
+  const reply = vi.fn();
+  for (const message of [
+    { type: PAPER_MESSAGES.GET_USER_ADAPTER, pageUrl: 'https://www.kci.go.kr/a' },
+    { type: PAPER_MESSAGES.LIST_USER_ADAPTERS },
+    { type: PAPER_MESSAGES.SET_USER_ADAPTER, pageUrl: 'https://www.kci.go.kr/a', adapter: null },
+  ]) {
+    handleUserAdapterMessage(message, reply);
+    expect(reply).toHaveBeenLastCalledWith({ success: false, errors: ['storage'] });
+  }
+  expect(set).not.toHaveBeenCalled();
+  get.mockImplementationOnce(() => {
+    throw new Error('storage unavailable');
+  });
+  handleUserAdapterMessage({ type: PAPER_MESSAGES.LIST_USER_ADAPTERS }, reply);
+  expect(reply).toHaveBeenLastCalledWith({ success: false, errors: ['storage'] });
 });
 
 it('저장된 규칙 목록은 최근 순으로 반환하고 저장소 오류를 성공으로 표시하지 않는다', () => {

@@ -2,12 +2,38 @@ import { describe, expect, it, vi } from 'vitest';
 import { createLlmBackground } from './llm-background';
 import { createLlmClient } from '../llm/client';
 import { DEFAULT_USAGE_SETTINGS } from '../llm/usage/limits';
+import { LLM_TASKS } from '../llm/tasks';
 
 function ask(background: ReturnType<typeof createLlmBackground>, message: unknown): Promise<unknown> {
   return new Promise((resolve) => background.onMessage(message, {}, resolve));
 }
 
 describe('AI 메시지 오류 응답', () => {
+  it('같은 실행 ID를 다시 쓰면 앞선 작업을 중단하고 새 작업 취소는 유지한다', async () => {
+    const client = createLlmClient({ providers: {} });
+    const first = Promise.withResolvers<{ ok: false; reason: 'aborted' }>();
+    const second = Promise.withResolvers<{ ok: false; reason: 'aborted' }>();
+    const signals: AbortSignal[] = [];
+    const generate = vi.spyOn(client, 'generateObject').mockImplementation((request) => {
+      signals.push(request.signal!);
+      return signals.length === 1 ? first.promise : second.promise;
+    });
+    const background = createLlmBackground({ client, tasks: LLM_TASKS });
+    const run = () => ask(background, { type: 'llm-run', task: 'extract-bib', input: { text: '본문' }, runId: 'same' });
+    const previous = run();
+    await vi.waitFor(() => expect(generate).toHaveBeenCalledTimes(1));
+    const current = run();
+    await vi.waitFor(() => expect(generate).toHaveBeenCalledTimes(2));
+    expect(signals[0]!.aborted).toBe(true);
+    expect(signals[1]!.aborted).toBe(false);
+    first.resolve({ ok: false, reason: 'aborted' });
+    expect(await previous).toEqual({ ok: false, reason: 'aborted' });
+    expect(await ask(background, { type: 'llm-cancel', runId: 'same' })).toEqual({ ok: true, cancelled: true });
+    expect(signals[1]!.aborted).toBe(true);
+    second.resolve({ ok: false, reason: 'aborted' });
+    expect(await current).toEqual({ ok: false, reason: 'aborted' });
+    expect(await ask(background, { type: 'llm-cancel', runId: 'same' })).toEqual({ ok: true, cancelled: false });
+  });
   it('상태와 연결 시험에 실패하면 오류를 응답한다', async () => {
     const client = createLlmClient({ providers: {} });
     vi.spyOn(client, 'status').mockRejectedValue(new Error('unavailable'));

@@ -138,6 +138,23 @@ describe('AI로 추출 규칙 만들기(5.5)', () => {
     expect(showStatus).not.toHaveBeenCalled();
     expect(screen.queryByRole('button', { name: '추출 규칙 삭제' })).toBeNull();
   });
+
+  it('추출 규칙 저장 중에는 중복 저장이나 취소를 할 수 없다', async () => {
+    const pending = Promise.withResolvers<boolean>();
+    const api = fakeApi({ saveLearned: vi.fn(() => pending.promise) });
+    const onChanged = vi.fn();
+    render(<LearnSite api={api} tab={TAB} missing onChanged={onChanged} showStatus={vi.fn()} />);
+    await userEvent.click(await screen.findByRole('button', { name: 'AI로 추출 규칙 만들기' }));
+    const save = await screen.findByRole('button', { name: '추출 규칙 저장' });
+    await userEvent.click(save);
+    expect(save).toHaveProperty('disabled', true);
+    expect(screen.getByRole('button', { name: '취소' })).toHaveProperty('disabled', true);
+    await userEvent.click(save);
+    expect(api.saveLearned).toHaveBeenCalledOnce();
+    await act(async () => pending.resolve(true));
+    expect(onChanged).toHaveBeenCalledOnce();
+  });
+
   it('학습하면 이 페이지에서 읽은 값을 보이고, 저장하면 규칙을 저장하고 페이지 정보를 다시 읽는다', async () => {
     const api = fakeApi();
     renderPaper(api);

@@ -402,7 +402,7 @@ describe('팝업 전체', () => {
     }
   });
 
-  it('팝업을 닫은 뒤 사이트 상태가 도착해도 화면을 다시 열지 않는다', async () => {
+  it.each(['success', 'failure'])('팝업을 닫은 뒤 사이트 상태 조회의 %s 응답은 무시한다', async (outcome) => {
     const state = await sitePanel.readSiteState(TAB);
     const pending = Promise.withResolvers<typeof state>();
     const read = vi.spyOn(sitePanel, 'readSiteState').mockReturnValueOnce(pending.promise);
@@ -410,7 +410,10 @@ describe('팝업 전체', () => {
       const view = render(<App api={fakeApi()} />);
       await screen.findByRole('tab', { name: '논문' });
       view.unmount();
-      await act(async () => pending.resolve(state));
+      await act(async () => {
+        if (outcome === 'failure') pending.reject(new Error('storage unavailable'));
+        else pending.resolve(state);
+      });
       expect(screen.queryByRole('tab', { name: '논문' })).toBeNull();
       expect(read).toHaveBeenCalledOnce();
     } finally {

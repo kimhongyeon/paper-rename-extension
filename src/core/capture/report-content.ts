@@ -723,7 +723,7 @@ export function startReportContent() {
   }
 
   function captureDownloadIntent(event: Event) {
-    if (!extensionEnabled) {
+    if (!extensionEnabled || !hasChromeApi(['runtime', 'sendMessage'])) {
       return;
     }
 
@@ -809,7 +809,7 @@ export function startReportContent() {
   }
 
   function handleDownloadIntercept(event: Event) {
-    if (!extensionEnabled) {
+    if (!extensionEnabled || !hasChromeApi(['runtime', 'sendMessage'])) {
       return;
     }
 

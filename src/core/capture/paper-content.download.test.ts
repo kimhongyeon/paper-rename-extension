@@ -60,4 +60,15 @@ it('다운로드 조작은 논문 맥락을 보내고 중복 이벤트는 합치
   link.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true }));
   expect(contexts()).toHaveLength(4);
   expect(contexts()[3]?.context?.downloadUrl).toBe('https://www.kci.go.kr/b.pdf');
+
+  // 버튼 주변에 저자처럼 보이는 글만 있으면 상세 페이지의 검증된 서지를 유지한다.
+  const container = document.createElement('div');
+  container.className = 'item';
+  container.append(document.createTextNode('저자 김다른 | 한국학회 | 한국고고학연구소 | 제42권 | 2024년\n'), link);
+  document.body.append(container);
+  vi.advanceTimersByTime(301);
+  link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+  expect(contexts()[4]?.context).toMatchObject({
+    metadata: expect.objectContaining({ titleMain: '백제 문화 연구', authors: ['김연구'] }),
+  });
 });

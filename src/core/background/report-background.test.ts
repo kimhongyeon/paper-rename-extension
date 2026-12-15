@@ -1151,6 +1151,9 @@ describe('보고서 다운로드의 출처 확인', () => {
     background._state.reset();
     background.rememberTabSource(3, 'e-minwon', 'https://www.e-minwon.go.kr/detail', 2);
     background.rememberTabSource(3, 'other', 'https://other.example/', 4);
+    background.rememberTabSource(3, 'e-minwon', 'not a url', 5);
+    background.rememberTabSource(3, 'e-minwon', 'http://www.e-minwon.go.kr/detail', 6);
+    background.rememberTabSource(3, 'e-minwon', 'https://www.e-minwon.go.kr:8443/detail', 7);
     const reply = vi.fn();
     expect(background.relayEminwonContexts(3, 1, reply)).toBe(true);
     expect(sendMessage).toHaveBeenCalledTimes(1);

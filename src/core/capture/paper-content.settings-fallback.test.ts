@@ -58,3 +58,28 @@ it('사용자 추출 규칙 요청이 실패해도 표준 논문 서지를 수�
     expect.any(Function),
   );
 });
+
+it('팝업 메시지 리스너를 등록하지 못해도 논문 다운로드 정보를 수집한다', () => {
+  vi.useFakeTimers();
+  (window as unknown as { happyDOM: { setURL(url: string): void } }).happyDOM.setURL('https://www.riss.kr/detail/3');
+  const title = document.createElement('meta');
+  title.name = 'citation_title';
+  title.content = '가야 문화 연구';
+  document.head.replaceChildren(title);
+  document.body.replaceChildren();
+  const sendMessage = vi.fn((_message: unknown, callback?: () => void) => callback?.());
+  const addListener = vi.fn(() => {
+    throw new Error('listener temporarily unavailable');
+  });
+  vi.stubGlobal('chrome', { runtime: { id: 'extension', sendMessage, onMessage: { addListener } } });
+  expect(() => startPaperContent()).not.toThrow();
+  vi.advanceTimersByTime(500);
+  expect(addListener).toHaveBeenCalledOnce();
+  expect(sendMessage).toHaveBeenCalledWith(
+    expect.objectContaining({
+      type: PAPER_MESSAGES.DOWNLOAD_CONTEXT,
+      context: expect.objectContaining({ metadata: expect.objectContaining({ titleMain: '가야 문화 연구' }) }),
+    }),
+    expect.any(Function),
+  );
+});

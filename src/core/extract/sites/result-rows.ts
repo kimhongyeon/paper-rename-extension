@@ -83,9 +83,7 @@ export function parseResultText(text: unknown, source?: string, pageUrl?: string
         out.authors = splitAuthors(authorParts.join(';'));
         // 발행기관/학술지명은 위치로 구분한다 (기관명 다음이 학술지명).
         if (fieldIndex >= 0) {
-          if (!out.publisher) {
-            out.publisher = parts[fieldIndex] ?? '';
-          }
+          out.publisher = parts[fieldIndex] as string;
           const journalCandidate = parts
             .slice(fieldIndex + 1)
             .find((part) => !/^\(?\d+\)?$|pp\.|\d{4}|[~-]/.test(part));
@@ -104,18 +102,18 @@ export function parseResultText(text: unknown, source?: string, pageUrl?: string
         ? lines.slice(lines.indexOf(title) + 1).join(' | ')
         : joined;
     parts = shortText.split('|').map(cleanValue).filter(Boolean);
-    if (parts.length && !(source === PAPER_SOURCES.KCI && KCI_INSTITUTION.test(parts[0] ?? ''))) {
+    if (parts.length && !(source === PAPER_SOURCES.KCI && KCI_INSTITUTION.test(parts[0] as string))) {
       out.authors = splitAuthors(parts[0]);
     }
   }
-  if (source === PAPER_SOURCES.RISS && (!out.authors.length || !out.year || !out.publisher)) {
+  if (source === PAPER_SOURCES.RISS) {
     const titleIndex = title ? lines.indexOf(title) : -1;
     const metadataLine =
       lines
         .slice(titleIndex >= 0 ? titleIndex + 1 : 0)
         .find((line) => parseYear(line) && /[\uac00-\ud7a3]/.test(line)) || '';
     const year = parseYear(metadataLine);
-    const beforeYear = (year ? metadataLine.split(year)[0] : metadataLine) ?? '';
+    const beforeYear = year ? (metadataLine.split(year)[0] as string) : metadataLine;
     const tokens = beforeYear
       .split(/\s+/)
       .map(cleanValue)
@@ -217,7 +215,7 @@ export function parseResultText(text: unknown, source?: string, pageUrl?: string
       out.publisher = parts.find((part) => /학회|대학교|대학원|연구소|박물관|기관/.test(part)) || '';
     }
   } else if (parts.length >= 2 && !out.publisher && source !== PAPER_SOURCES.KCI) {
-    out.publisher = parts[1] ?? '';
+    out.publisher = parts[1] as string;
   }
   return normalizeMetadata(out);
 }

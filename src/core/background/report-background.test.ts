@@ -72,6 +72,26 @@ describe('보고서 다운로드 이름 결정', () => {
     expect(() => background.updateActionState({ enabled: false })).not.toThrow();
   });
 
+  it.each([null, {}, { enabled: 'false' }])('부분 설정 %j에 유효한 켜짐 값이 없으면 기본 설정을 유지한다', (value) => {
+    vi.stubGlobal('chrome', { runtime: { id: 'our-extension' } });
+    const background = createReportBackground();
+    background._state.setSettings(value);
+    const url = 'https://www.khs.go.kr/report.pdf';
+    background.onMessage(
+      {
+        type: REPORT_MESSAGES.DOWNLOAD_CONTEXT,
+        context: { pageUrl: url, downloadUrl: url, reportTitle: '왕궁리 보고서' },
+      },
+      { tab: { id: 3 }, frameId: 0 },
+      vi.fn(),
+    );
+    const decide = vi.fn();
+    background.decideReportFilename({ url, filename: 'report.pdf', tabId: 3 }, decide);
+    expect(decide).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ filename: expect.stringContaining('왕궁리 보고서') }),
+    );
+  });
+
   it('같은 첨부의 최신 정보를 사용하고 다른 확장과 학술 논문은 건드리지 않는다', () => {
     vi.stubGlobal('chrome', { runtime: { id: 'our-extension' } });
     const background = createReportBackground();

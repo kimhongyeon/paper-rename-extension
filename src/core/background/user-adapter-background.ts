@@ -44,7 +44,30 @@ function load(callback: (map: UserAdapterMap | null) => void): void {
 function save(map: UserAdapterMap, callback: (ok: boolean) => void): void {
   const area = localArea();
   if (!area) return callback(false);
-  area.set({ [USER_ADAPTERS_STORAGE_KEY]: map }, () => callback(!chrome.runtime?.lastError));
+  try {
+    area.set({ [USER_ADAPTERS_STORAGE_KEY]: map }, () => callback(!chrome.runtime?.lastError));
+  } catch {
+    callback(false);
+  }
+}
+
+// 저장소의 전체 맵을 읽고 다시 쓰므로 변경은 한 번에 하나씩 처리한다.
+const pendingWrites: Array<(done: () => void) => void> = [];
+let writing = false;
+function enqueueWrite(task: (done: () => void) => void): void {
+  pendingWrites.push(task);
+  const next = () => {
+    if (writing) return;
+    const queued = pendingWrites.shift();
+    if (!queued) return;
+    writing = true;
+    queued(() => {
+      writing = false;
+      // Chrome의 lastError가 이전 콜백에서만 유효하므로 다음 읽기는 콜백 종료 뒤 시작한다.
+      queueMicrotask(next);
+    });
+  };
+  next();
 }
 
 const learnedOf = (entry: UserAdapterMap[string]) => ({
@@ -103,11 +126,20 @@ export function handleUserAdapterMessage(message: Record<string, unknown>, sendR
         }
         adapter = checked.adapter;
       }
-      load((map) => {
-        if (!map) return sendResponse({ success: false, errors: ['storage'] });
-        // 옵션 화면(주소 없이 호스트로): 이미 있는 것만 고치거나 지운다
-        if (!fromPage && !map[host]) return sendResponse({ success: false, errors: ['unknown-host'] });
-        save(putUserAdapter(map, host, adapter, Date.now()), (ok) => sendResponse({ success: ok, host }));
+      enqueueWrite((done) => {
+        const respond = (response: unknown) => {
+          try {
+            sendResponse(response);
+          } finally {
+            done();
+          }
+        };
+        load((map) => {
+          if (!map) return respond({ success: false, errors: ['storage'] });
+          // 옵션 화면(주소 없이 호스트로): 이미 있는 것만 고치거나 지운다
+          if (!fromPage && !map[host]) return respond({ success: false, errors: ['unknown-host'] });
+          save(putUserAdapter(map, host, adapter, Date.now()), (ok) => respond({ success: ok, host }));
+        });
       });
       return true;
     }

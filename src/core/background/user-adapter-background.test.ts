@@ -130,3 +130,70 @@ it('새 규칙을 검증해 등록 사이트에 저장하고 없는 호스트의
   expect(reply).toHaveBeenLastCalledWith(expect.objectContaining({ success: false }));
   expect(set).toHaveBeenCalledOnce();
 });
+
+it('동시에 서로 다른 사이트의 규칙을 저장해도 두 규칙이 모두 남는다', async () => {
+  const values: Record<string, unknown> = {};
+  const writes: Array<() => void> = [];
+  const get = vi.fn((key: string, callback: (items: Record<string, unknown>) => void) =>
+    callback({ [key]: structuredClone(values[key]) }),
+  );
+  const set = vi.fn((items: Record<string, unknown>, callback: () => void) => {
+    writes.push(() => {
+      Object.assign(values, items);
+      callback();
+    });
+  });
+  vi.stubGlobal('chrome', { runtime: {}, storage: { local: { get, set } } });
+  const first = vi.fn();
+  const second = vi.fn();
+  const adapter = { fields: { title: [{ selector: 'h1' }] } };
+  handleUserAdapterMessage(
+    { type: PAPER_MESSAGES.SET_USER_ADAPTER, pageUrl: 'https://www.kci.go.kr/a', adapter },
+    first,
+  );
+  handleUserAdapterMessage(
+    { type: PAPER_MESSAGES.SET_USER_ADAPTER, pageUrl: 'https://www.riss.kr/a', adapter },
+    second,
+  );
+  expect(get).toHaveBeenCalledTimes(1);
+  expect(second).not.toHaveBeenCalled();
+  writes.shift()!();
+  await Promise.resolve();
+  expect(first).toHaveBeenCalledWith({ success: true, host: 'www.kci.go.kr' });
+  expect(get).toHaveBeenCalledTimes(2);
+  writes.shift()!();
+  expect(second).toHaveBeenCalledWith({ success: true, host: 'www.riss.kr' });
+  expect(Object.keys(values[USER_ADAPTERS_STORAGE_KEY] as object).sort()).toEqual(['www.kci.go.kr', 'www.riss.kr']);
+});
+
+it('저장소 쓰기가 즉시 실패해도 다음 규칙 저장은 진행한다', async () => {
+  const values: Record<string, unknown> = {};
+  const get = vi.fn((key: string, callback: (items: Record<string, unknown>) => void) =>
+    callback({ [key]: values[key] }),
+  );
+  const set = vi
+    .fn()
+    .mockImplementationOnce(() => {
+      throw new Error('storage unavailable');
+    })
+    .mockImplementation((items: Record<string, unknown>, callback: () => void) => {
+      Object.assign(values, items);
+      callback();
+    });
+  vi.stubGlobal('chrome', { runtime: {}, storage: { local: { get, set } } });
+  const first = vi.fn();
+  const second = vi.fn();
+  const adapter = { fields: { title: [{ selector: 'h1' }] } };
+  handleUserAdapterMessage(
+    { type: PAPER_MESSAGES.SET_USER_ADAPTER, pageUrl: 'https://www.kci.go.kr/a', adapter },
+    first,
+  );
+  handleUserAdapterMessage(
+    { type: PAPER_MESSAGES.SET_USER_ADAPTER, pageUrl: 'https://www.riss.kr/a', adapter },
+    second,
+  );
+  await Promise.resolve();
+  expect(first).toHaveBeenCalledWith({ success: false, host: 'www.kci.go.kr' });
+  expect(second).toHaveBeenCalledWith({ success: true, host: 'www.riss.kr' });
+  expect(Object.keys(values[USER_ADAPTERS_STORAGE_KEY] as object)).toEqual(['www.riss.kr']);
+});

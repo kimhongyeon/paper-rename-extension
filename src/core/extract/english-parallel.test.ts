@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { englishParallel, englishTail } from './english-parallel';
 import { extractPaperMetadata } from './paper-document';
+import { PAPER_SOURCES } from '../config/sources';
 
 // ko-romanized-authors는 5.7에 더한 픽스처라 tests/fixtures/english에 둔다(4.14에 얼린 legacy 결과와 견주는 폴더 밖).
 const page = (name: string) => {
@@ -12,6 +13,25 @@ const page = (name: string) => {
 const URL = 'https://journal.example.org/article/1';
 
 describe('englishParallel', () => {
+  it('KCI 영문란에 한글만 있으면 제목으로 쓰지 않고, 로마자 이외의 공동 저자는 빈칸으로 둔다', () => {
+    const doc = new DOMParser().parseFromString(
+      '<strong id="artiTitle">한국어 제목</strong><small class="eng">잘못된 제목</small>' +
+        '<div class="author"><a>김민수 / Kim Minsu</a></div>',
+      'text/html',
+    );
+    expect(
+      englishParallel(doc, { source: PAPER_SOURCES.KCI, titleMain: '한국어 제목', authors: ['김민수', 'Иван'] }),
+    ).toEqual({
+      authorsEn: ['Kim Minsu', ''],
+    });
+  });
+
+  it('제목이나 저자 정보가 빠진 입력도 안전하게 처리한다', () => {
+    const doc = new DOMParser().parseFromString('<title>한국어 제목</title>', 'text/html');
+    expect(englishParallel(doc, {})).toEqual({});
+    expect(englishParallel(doc, { titleMain: '한국어 제목' })).toEqual({});
+  });
+
   it('KCI 상세의 영문 제목과 저자별 링크에서 각주 번호 없이 로마자 이름을 읽는다', () => {
     const doc = new DOMParser().parseFromString(
       `<meta name="citation_title" content="백제 한성기 몽촌토성의 성격과 기능">

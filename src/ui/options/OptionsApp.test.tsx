@@ -59,6 +59,15 @@ describe('양식 편집기', () => {
     expect(within(screen.getByRole('navigation', { name: '양식 목록' })).getByText('기본 확장 양식 사본')).toBeTruthy();
   });
 
+  it('기본 양식의 학위논문 배열은 미리 볼 수 있지만 직접 고칠 수 없다', async () => {
+    renderEditor();
+    await screen.findByText('읽기 전용');
+    await userEvent.click(screen.getByRole('tab', { name: '학위논문' }));
+    expect(screen.getByText(/학위논문은 기본 배열을 따르고/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: '학위논문만 따로 고치기' })).toBeNull();
+    expect(preview('학위논문')).toBeTruthy();
+  });
+
   it('팔레트로 넣고 고른 칩의 옵션을 바꾸면 미리보기가 따라간다', async () => {
     renderEditor();
     await userEvent.click(await screen.findByRole('button', { name: '새 양식' }));

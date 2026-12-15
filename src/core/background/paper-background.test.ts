@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createPaperBackground } from './paper-background';
+import { PAPER_MESSAGES } from '../messaging/messages';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -77,5 +78,67 @@ describe('논문 백그라운드의 서지와 다운로드 검증', () => {
     background.clearDownloadDiagnostics(done);
     expect(done).toHaveBeenCalledOnce();
     expect(background._state.recentDiagnostics).toEqual([]);
+  });
+});
+
+describe('논문 백그라운드 메시지', () => {
+  it('AI 추정을 논문별로 보관하고 제공자와 함께 다시 읽는다', () => {
+    vi.stubGlobal('chrome', {});
+    const background = createPaperBackground();
+    const response = vi.fn();
+    const target = { pageUrl: 'https://example.org/paper/123' };
+    expect(background.onMessage({ type: PAPER_MESSAGES.GET_LLM_ESTIMATE, target }, null, response)).toBe(true);
+    expect(response).toHaveBeenLastCalledWith({ success: true, fields: {} });
+    expect(
+      background.onMessage(
+        { type: PAPER_MESSAGES.SET_LLM_ESTIMATE, target, fields: { titleMain: '추정 제목' }, provider: 'builtin' },
+        null,
+        response,
+      ),
+    ).toBe(true);
+    expect(response).toHaveBeenLastCalledWith({ success: true, paperKey: 'url:https://example.org/paper/123' });
+    background.onMessage({ type: PAPER_MESSAGES.GET_LLM_ESTIMATE, target }, null, response);
+    expect(response).toHaveBeenLastCalledWith({
+      success: true,
+      fields: { titleMain: '추정 제목' },
+      provider: 'builtin',
+    });
+    background.onMessage(
+      { type: PAPER_MESSAGES.GET_LLM_ESTIMATE, target: { pageUrl: 'https://example.org/other' } },
+      null,
+      response,
+    );
+    expect(response).toHaveBeenLastCalledWith({ success: true, fields: {} });
+  });
+
+  it('잘못된 대상과 서지는 저장하지 않고 실패를 응답한다', () => {
+    vi.stubGlobal('chrome', {});
+    const background = createPaperBackground();
+    const response = vi.fn();
+    expect(background.onMessage({ type: PAPER_MESSAGES.GET_LLM_ESTIMATE }, null, response)).toBe(false);
+    expect(response).toHaveBeenLastCalledWith({ success: false });
+    expect(background.onMessage({ type: PAPER_MESSAGES.SET_LLM_ESTIMATE }, null, response)).toBe(false);
+    expect(response).toHaveBeenLastCalledWith({ success: false });
+    expect(background.onMessage({ type: PAPER_MESSAGES.SET_USER_EDITS, edits: null }, null, response)).toBe(false);
+    expect(response).toHaveBeenLastCalledWith({ success: false });
+    background.onMessage({ type: PAPER_MESSAGES.SET_USER_EDITS, edits: { titleMain: '제목' } }, null, response);
+    expect(response).toHaveBeenLastCalledWith({ success: false });
+    const done = vi.fn();
+    background.saveLlmEstimate('invalid', { titleMain: '제목' }, done);
+    expect(done).toHaveBeenCalledExactlyOnceWith(false);
+  });
+
+  it('진단 기록을 켜고 조회한 다음 끄면 기록이 지워진다', () => {
+    vi.stubGlobal('chrome', {});
+    const background = createPaperBackground();
+    const response = vi.fn();
+    background.onMessage({ type: PAPER_MESSAGES.SET_DOWNLOAD_DIAGNOSTICS_ENABLED, enabled: true }, null, response);
+    expect(response).toHaveBeenLastCalledWith({ success: true, enabled: true });
+    background.recordDownloadDiagnostic({ status: 'skipped', reason: 'disabled' });
+    background.onMessage({ type: PAPER_MESSAGES.GET_DOWNLOAD_DIAGNOSTICS }, null, response);
+    expect(response).toHaveBeenLastCalledWith({ success: true, enabled: true, diagnostics: [expect.any(Object)] });
+    background.onMessage({ type: PAPER_MESSAGES.SET_DOWNLOAD_DIAGNOSTICS_ENABLED, enabled: false }, null, response);
+    background.onMessage({ type: PAPER_MESSAGES.GET_DOWNLOAD_DIAGNOSTICS }, null, response);
+    expect(response).toHaveBeenLastCalledWith({ success: true, enabled: false, diagnostics: [] });
   });
 });

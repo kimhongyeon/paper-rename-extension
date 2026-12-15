@@ -1,7 +1,7 @@
 // 5.10(PLAN.md 11.9): 옵션의 AI 탭. 첫 연결 순서(권한 요청이 맨 처음 → 잠금 암호 설정 → 키 저장 → 설정 저장),
 // 키 칸은 저장 뒤 비우고 화면에 키 문자열이 남지 않는다, 잠금 풀기, 초기화는 두 단계 확인, 호환 서버 주소 검사,
 // 이유 문구, 영어 화면.
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_LLM_CONFIG } from '../../core/llm/llm-config';
@@ -10,6 +10,7 @@ import { DEFAULT_USAGE_SETTINGS } from '../../core/llm/usage/limits';
 import type { VaultStatus } from '../../core/vault/vault';
 import type { AiApi, AiState } from './ai-api';
 import { AiPanel } from './AiPanel';
+import { UsageLimitsSection } from './UsageLimitsSection';
 import { formatTime } from '../llm/usage';
 import { useUiLanguage } from '../../../tests/helpers/fake-i18n';
 import { t } from '../i18n';
@@ -369,6 +370,45 @@ describe('사용 한도(6.6b)', () => {
     return found.closest('section') as HTMLElement;
   };
   const limit = (name: string) => screen.getByLabelText(name) as HTMLInputElement;
+
+  it('24시간 제한 없음은 빈 칸으로 표시하고 그대로 저장한다', async () => {
+    const usage = idleUsage();
+    usage.settings = structuredClone(usage.settings);
+    usage.settings.limits.input.day = null;
+    const { api } = fakeApi({}, { usageStatus: vi.fn(async () => usage) });
+    render(<AiPanel api={api} />);
+    await waitFor(() => expect(limit('최근 24시간 입력 토큰 한도').value).toBe(''));
+    await userEvent.click(screen.getByRole('button', { name: '한도 저장' }));
+    expect(api.saveUsage).toHaveBeenCalledWith(usage.settings);
+  });
+
+  it('사용 기록 삭제 확인을 취소하면 기록을 지우지 않는다', async () => {
+    const { api } = fakeApi();
+    render(<AiPanel api={api} />);
+    const box = await section();
+    await userEvent.click(await within(box).findByRole('button', { name: '사용 기록 지우기' }));
+    await userEvent.click(within(box).getByRole('button', { name: '취소' }));
+    expect(api.clearUsage).not.toHaveBeenCalled();
+    expect(within(box).queryByText(/한도를 처음부터 다시 셉니다/)).toBeNull();
+    expect(within(box).getByRole('button', { name: '사용 기록 지우기' })).toBeTruthy();
+  });
+
+  it('늦게 도착한 이전 사용량 조회가 최신 사용량을 덮지 않는다', async () => {
+    const old = Promise.withResolvers<UsageStatus | null>();
+    const recent = idleUsage();
+    recent.totals.hour.calls = 7;
+    const api = {
+      usageStatus: vi.fn().mockReturnValueOnce(old.promise).mockResolvedValue(recent),
+      saveUsage: vi.fn(),
+      clearUsage: vi.fn(),
+    };
+    const props = { api, providerLabel: (provider: string) => provider };
+    const view = render(<UsageLimitsSection {...props} revision={0} />);
+    view.rerender(<UsageLimitsSection {...props} revision={1} />);
+    await waitFor(() => expect(document.querySelector('[data-metric="calls"]')?.textContent).toContain('7 사용'));
+    await act(async () => old.resolve(idleUsage()));
+    expect(document.querySelector('[data-metric="calls"]')?.textContent).toContain('7 사용');
+  });
 
   it('호환 서버에 저장한 추론 끄기 설정을 읽고 해제할 수 있다', async () => {
     const { api } = fakeApi({ exists: true, unlocked: true });

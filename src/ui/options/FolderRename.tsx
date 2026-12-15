@@ -596,15 +596,16 @@ export function FolderRename({ folder, api }: { folder: StoredFolder; api?: Rena
     // 권한 요청을 맨 먼저(사용자 동작을 잃지 않게). 이미 허용이면 창 없이 granted
     const asking = folder.handle.requestPermission({ mode: 'readwrite' }).catch(() => 'denied' as const);
     const list = jobs;
+    const controller = new AbortController();
+    abort.current = controller;
     setPhase('permission');
     void asking.then(async (access) => {
+      if (controller.signal.aborted) return;
       if (access !== 'granted') {
         setMessage({ tone: 'error', text: t('options.library.rename.noPermission') });
         setPhase('ready');
         return;
       }
-      const controller = new AbortController();
-      abort.current = controller;
       setMessage(null);
       setPhase('renaming');
       setProgress({ done: 0, total: list.length });

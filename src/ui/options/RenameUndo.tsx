@@ -88,6 +88,7 @@ export function RenameUndo({
   const [runs, setRuns] = useState<UndoRun[]>([]);
   const [others, setOthers] = useState<JournalRecord[]>([]);
   const [running, setRunning] = useState(false);
+  const [permissionPending, setPermissionPending] = useState(false);
   const [progress, setProgress] = useState({ done: 0, total: 0 });
   const [result, setResult] = useState<{ outcomes: UndoOutcome[]; stopped: UndoStop | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -115,21 +116,25 @@ export function RenameUndo({
   const latest = runs[0];
 
   const undo = () => {
+    if (!latest) return;
     // 권한 요청을 맨 먼저(사용자 동작을 잃지 않게)
     const asking = folder.handle.requestPermission({ mode: 'readwrite' }).catch(() => 'denied' as const);
-    if (!latest) return;
     const run = latest;
+    const controller = new AbortController();
+    abort.current = controller;
+    setPermissionPending(true);
+    onBusy(true);
     void asking.then(async (access) => {
+      if (controller.signal.aborted) return;
+      setPermissionPending(false);
       setResult(null);
       setError(null);
       if (access !== 'granted') {
         setError(t('options.library.rename.undo.noPermission'));
+        onBusy(false);
         return;
       }
-      const controller = new AbortController();
-      abort.current = controller;
       setRunning(true);
-      onBusy(true);
       setProgress({ done: 0, total: run.records.length });
       try {
         const done = await undoRun(run, {
@@ -176,7 +181,7 @@ export function RenameUndo({
             <span className="text-sm text-text" data-undo-latest>
               {t('options.library.rename.undo.latest', { time: formatTime(latest.at), count: latest.records.length })}
             </span>
-            <Button disabled={disabled || running} onClick={undo}>
+            <Button disabled={disabled || running || permissionPending} onClick={undo}>
               {t('options.library.rename.undo.button')}
             </Button>
             {running ? (
@@ -221,7 +226,7 @@ export function RenameUndo({
           <span className="text-xs text-text-muted">
             {t('options.library.rename.undo.others', { count: others.length })}
           </span>
-          <Button disabled={disabled || running} onClick={() => void clearOthers()}>
+          <Button disabled={disabled || running || permissionPending} onClick={() => void clearOthers()}>
             {t('options.library.rename.undo.clearOthers')}
           </Button>
         </div>

@@ -268,6 +268,19 @@ describe('폴더 정리: 이름 바꾸기(6.5)', () => {
     expect(fake.list()).toEqual(['New.pdf']);
   });
 
+  it('권한을 기다리다 화면을 닫으면 나중에 허용돼도 이전 폴더를 변경하지 않는다', async () => {
+    const { fake, folder, journal } = setup({ files: ['a.pdf'], decide: () => resolved('New') });
+    const permission = Promise.withResolvers<PermissionState>();
+    vi.spyOn(folder.handle, 'requestPermission').mockReturnValue(permission.promise);
+    await userEvent.click(await screen.findByRole('button', { name: 'PDF 찾고 분석하기' }));
+    await userEvent.click(await screen.findByRole('button', { name: '고른 1개 바꾸기' }));
+    cleanup();
+    permission.resolve('granted');
+    await permission.promise;
+    expect(fake.list()).toEqual(['a.pdf']);
+    expect(journal.begin).not.toHaveBeenCalled();
+  });
+
   it('권한 요청이 예외로 끝나도 파일은 그대로 두고 안내한다', async () => {
     const { fake } = setup({ files: ['permission-reject.pdf'], decide: () => resolved('New') });
     fake.root.requestPermission = async () => {

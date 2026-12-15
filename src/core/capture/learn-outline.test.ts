@@ -18,6 +18,14 @@ function indexOf(outline: { elements: Element[] }, text: string): number {
 }
 
 describe('축약 개요', () => {
+  it('자식 글자는 별도 요소로 보고 동적으로 생성된 숫자 클래스는 개요에서 제외한다', () => {
+    const paper = doc('<h2 class="paper-title dynamic123">논문 제목 <span>부제</span></h2>');
+    const outline = buildOutline(paper);
+    expect(outline.text).toContain('h2.paper-title "논문 제목"');
+    expect(outline.text).toContain('span "부제"');
+    expect(outline.text).not.toContain('dynamic123');
+    expect(outline.elements).toHaveLength(2);
+  });
   it('숨김 탐색 영역은 제외하고 긴 글과 전체 항목 수를 제한한다', () => {
     const long = '가'.repeat(120);
     const paper = doc(`<div role="navigation"><p>숨길 탐색</p></div><p>${long}</p>`);

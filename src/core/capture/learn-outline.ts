@@ -62,14 +62,14 @@ export interface PageOutline {
 function ownText(element: Element): string {
   let text = '';
   element.childNodes.forEach((node) => {
-    if (node.nodeType === 3) text += node.textContent || '';
+    if (node.nodeType === 3) text += (node as Text).data;
   });
   return cleanValue(text);
 }
 
 /** 클래스 이름 중 다른 페이지에도 있을 만한 것(숫자가 이어지지 않고 짧은 것) */
 function stableClasses(element: Element): string[] {
-  return Array.from(element.classList || [])
+  return Array.from(element.classList)
     .filter((name) => /^[A-Za-z_-][\w-]{0,39}$/.test(name) && !/\d{3,}/.test(name))
     .slice(0, 3);
 }

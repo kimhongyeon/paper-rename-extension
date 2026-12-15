@@ -93,4 +93,28 @@ it('RISS 검색 결과의 원문 다운로드는 상세 페이지의 서지로 �
   expect(emptyDetailContexts).toHaveLength(1);
   expect(emptyDetailContexts[0]?.context?.metadata?.titleMain).toContain('신라');
   expect(emptyDetailContexts[0]?.context?.pageUrl).toBe('https://www.riss.kr/search/Search.do?query=archaeology');
+
+  // 상세 화면에 학술지만 있고 저자가 없으면 목록에서 읽은 저자를 지우지 않는다.
+  Object.defineProperty(document.querySelector('#second')!.closest('.item')!, 'innerText', {
+    configurable: true,
+    value: '신라 고분의 연구\n이연구 | 신라학보 | 2023\n원문 다운로드',
+  });
+  await vi.advanceTimersByTimeAsync(500);
+  fetch.mockResolvedValueOnce(
+    new Response('<html><head><meta name="citation_journal_title" content="신라학보"></head></html>', {
+      headers: { 'content-type': 'text/html' },
+    }),
+  );
+  sendMessage.mockClear();
+  document.querySelector('#second')!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+  await vi.advanceTimersByTimeAsync(20);
+  expect(fetch).toHaveBeenCalledTimes(4);
+  const supplemented = sendMessage.mock.calls
+    .map(([message]) => message as { type: string; context?: { pageUrl?: string; metadata?: unknown } })
+    .filter((message) => message.type === PAPER_MESSAGES.DOWNLOAD_CONTEXT);
+  expect(supplemented).toHaveLength(2);
+  expect(supplemented[1]?.context).toMatchObject({
+    pageUrl: 'https://www.riss.kr/search/detail/DetailView.do?control_no=B2',
+    metadata: { titleMain: '신라 고분의 연구', authors: ['이연구'], journalName: '신라학보' },
+  });
 });

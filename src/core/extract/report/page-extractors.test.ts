@@ -50,6 +50,10 @@ it('보고서 표와 정의 목록에서 정보를 읽고 날짜의 연도를 �
     submittedDate: '2024-03-01',
     year: '2024',
   });
+  expect(extractTableFactsFromDocument(doc, 'www.heritage.go.kr')).toMatchObject({
+    reportTitle: '왕궁리 발굴조사 보고서',
+    year: '2024',
+  });
   expect(extractTableFactsFromDocument(null)).toEqual({});
   expect(extractReportTitleFromDocument(doc)).toBe('왕궁리 발굴조사 보고서');
 });
@@ -161,7 +165,7 @@ it('문서 주소와 제목이 없어도 표의 보고서명은 읽고 없는 �
 });
 
 it('보고서명은 있지만 첨부가 없을 때 빈 파일명과 순번으로 상세 정보를 보존한다', () => {
-  const doc = documentOf('<table><tr><th>보고서명</th><td>왕궁리 발굴조사 보고서</td></tr></table>');
+  const doc = documentOf('<script></script><table><tr><th>보고서명</th><td>왕궁리 발굴조사 보고서</td></tr></table>');
   expect(extractEminwonContextFromDocument(doc)).toMatchObject({
     reportTitle: '왕궁리 발굴조사 보고서',
     fileTitle: '',

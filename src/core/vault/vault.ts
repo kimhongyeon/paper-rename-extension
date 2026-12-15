@@ -245,6 +245,7 @@ export function createVault(deps: VaultDeps) {
   }
 
   async function setKey(provider: VaultProvider, apiKey: string, baseUrl?: string): Promise<VaultResult> {
+    const generation = lockGeneration;
     if (!(await deps.storageReady())) return { ok: false, reason: 'storage-exposed' };
     const vault = await readVault();
     if (!vault) return { ok: false, reason: 'no-vault' };
@@ -265,6 +266,10 @@ export function createVault(deps: VaultDeps) {
     await deps.session.set({
       [VAULT_SESSION_KEY]: { ...unlocked, items: { ...unlocked.items, [provider]: trimmed }, lastUsed: now() },
     });
+    if (generation !== lockGeneration) {
+      await lock();
+      return { ok: false, reason: 'locked' };
+    }
     return { ok: true };
   }
 

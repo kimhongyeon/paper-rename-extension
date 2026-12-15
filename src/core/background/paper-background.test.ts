@@ -397,6 +397,41 @@ describe('논문 백그라운드 메시지', () => {
     );
   });
 
+  it('AI 추정 조회가 실패하면 빈 결과로 위장하지 않고 복구 뒤 저장된 값을 돌려준다', () => {
+    const runtime = { lastError: undefined as { message: string } | undefined };
+    let fail = true;
+    const session = {
+      get: vi.fn((_keys: unknown, callback: (items: unknown) => void) => {
+        if (fail) {
+          runtime.lastError = { message: 'read failed' };
+          callback(undefined);
+          runtime.lastError = undefined;
+        } else {
+          callback({
+            paperRenameLlmEstimates: {
+              'url:https://example.org/paper': { fields: { titleMain: '기존 추정' }, provider: 'builtin', at: Date.now() },
+            },
+          });
+        }
+      }),
+      set: vi.fn(),
+    };
+    vi.stubGlobal('chrome', { runtime, storage: { session } });
+    const background = createPaperBackground();
+    const response = vi.fn();
+    const message = { type: PAPER_MESSAGES.GET_LLM_ESTIMATE, target: { pageUrl: 'https://example.org/paper' } };
+    background.onMessage(message, null, response);
+    expect(response).toHaveBeenLastCalledWith({ success: false });
+    fail = false;
+    background.onMessage(message, null, response);
+    expect(response).toHaveBeenLastCalledWith({
+      success: true,
+      fields: { titleMain: '기존 추정' },
+      provider: 'builtin',
+    });
+    expect(session.set).not.toHaveBeenCalled();
+  });
+
   it('저장소 쓰기 오류는 추정 저장 실패로 돌려준다', () => {
     const runtime = { lastError: undefined as { message: string } | undefined };
     const get = vi.fn((_keys: unknown, callback: (value: unknown) => void) => callback({}));
@@ -1007,6 +1042,23 @@ describe('논문 백그라운드 메시지', () => {
     expect(decide).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ filename: expect.stringContaining('백제 토기 연구') }),
     );
+  });
+
+  it('주소가 보이지 않는 새 페이지가 열리면 시각이 없어도 이전 일회성 서지는 지운다', () => {
+    vi.stubGlobal('chrome', {});
+    const background = createPaperBackground();
+    background.rememberContext(
+      {
+        pageUrl: 'https://www.riss.kr/detail/1',
+        capturedAt: Date.now(),
+        trust: 'one-shot',
+        metadata: { titleMain: '이전 논문', authors: ['저자'] },
+      },
+      { tab: { id: 7 } },
+    );
+    expect(background._state.pendingContexts).toHaveLength(1);
+    background.recordHiddenTop(7);
+    expect(background._state.pendingContexts).toHaveLength(0);
   });
 
   it('사이트별로 자동 변경을 끄면 해당 사이트만 원래 파일명을 유지한다', () => {

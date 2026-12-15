@@ -53,6 +53,16 @@ it('e-minwon 대기열은 파일 정보와 다운로드 버튼이 갖춰질 때�
     unsolicitedAck,
   );
   expect(unsolicitedAck).toHaveBeenCalledExactlyOnceWith({ received: false });
+  // 번호뿐인 첨부명은 보고서 제목으로 사용할 수 없다.
+  const unnamedRow = document.createElement('label');
+  const unnamedBox = document.createElement('input');
+  unnamedBox.type = 'checkbox';
+  unnamedRow.append(unnamedBox, document.createTextNode('-1.pdf'));
+  document.body.append(unnamedRow);
+  const unnamedReply = vi.fn();
+  listener!({ type: 'arch-report-eminwon-get-contexts' }, {}, unnamedReply);
+  expect(unnamedReply).toHaveBeenCalledWith({ contexts: [] });
+  unnamedRow.remove();
   const script = document.createElement('script');
   script.textContent = `RAONKUPLOAD.AddUploadedFile('1', "왕궁리 조사 1권.pdf", "id1", "1");
     RAONKUPLOAD.AddUploadedFile('2', "왕궁리 조사 2권.pdf", "id2", "1");`;

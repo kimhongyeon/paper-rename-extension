@@ -110,6 +110,17 @@ it('서지 추출 중 오류가 나면 마지막 정상 결과를 유지한다',
     }),
   );
   expect(warning).toHaveBeenCalledWith('[paper-rename] metadata extraction failed', expect.any(Error));
+  const originalConsole = console;
+  vi.stubGlobal('console', { ...originalConsole, warn: undefined });
+  const withoutWarning = vi.fn();
+  try {
+    listener!({ type: 'paper-rename-get-page-info' }, {}, withoutWarning);
+  } finally {
+    vi.stubGlobal('console', originalConsole);
+  }
+  expect(withoutWarning).toHaveBeenCalledWith(
+    expect.objectContaining({ success: true, metadata: expect.objectContaining({ titleMain: '백제 고고학 연구' }) }),
+  );
   failure.mockRestore();
   warning.mockRestore();
 });

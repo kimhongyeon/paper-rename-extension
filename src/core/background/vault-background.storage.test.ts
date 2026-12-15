@@ -1,5 +1,8 @@
-import { describe, expect, it, vi } from 'vitest';
-import { promiseArea, restrictLocalStorage } from './vault-background';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { LLM_MESSAGES } from '../messaging/messages';
+import { createVaultBackground, promiseArea, restrictLocalStorage } from './vault-background';
+
+afterEach(() => vi.unstubAllGlobals());
 
 describe('키 보관소 저장소 연결', () => {
   it('콜백형 저장소의 읽기, 쓰기, 삭제를 기다린다', async () => {
@@ -36,6 +39,44 @@ describe('키 보관소 저장소 연결', () => {
     expect(await area.get('key')).toEqual({ key: 'value' });
     await expect(area.set({ key: 1 })).rejects.toBe(failure);
     await expect(area.remove('key')).rejects.toBe(failure);
+  });
+
+  it('콜백형 저장소가 lastError를 보고하면 읽기·쓰기·삭제를 성공으로 취급하지 않는다', async () => {
+    const runtime: { lastError?: { message: string } } = {};
+    vi.stubGlobal('chrome', { runtime });
+    const fail = (callback?: (...args: never[]) => void) => {
+      runtime.lastError = { message: 'private storage error' };
+      callback?.();
+      runtime.lastError = undefined;
+    };
+    const area = promiseArea({
+      get: (_key, callback) => fail(callback as (() => void) | undefined),
+      set: (_items, callback) => fail(callback),
+      remove: (_key, callback) => fail(callback),
+    });
+    await expect(area.get('key')).rejects.toThrow();
+    await expect(area.set({ key: 1 })).rejects.toThrow();
+    await expect(area.remove('key')).rejects.toThrow();
+  });
+
+  it('AI 설정 저장이 실패하면 상세 오류를 숨기고 실패 응답을 반환한다', async () => {
+    const runtime: { lastError?: { message: string } } = {};
+    vi.stubGlobal('chrome', { runtime });
+    const local = {
+      get: (_key: string, callback?: (items: Record<string, unknown>) => void) => callback?.({}),
+      set: (_items: Record<string, unknown>, callback?: () => void) => {
+        runtime.lastError = { message: 'private storage error' };
+        callback?.();
+        runtime.lastError = undefined;
+      },
+      remove: (_key: string, callback?: () => void) => callback?.(),
+      setAccessLevel: async () => undefined,
+    };
+    const background = createVaultBackground({ storage: { local, session: local } }, { iterations: 1000 });
+    const response = await new Promise((resolve) => {
+      background.onMessage({ type: LLM_MESSAGES.SAVE_CONFIG, preferExternal: true }, resolve);
+    });
+    expect(response).toEqual({ ok: false, reason: 'error' });
   });
 
   it('콜백과 Promise가 함께 완료돼도 먼저 받은 결과만 사용한다', async () => {

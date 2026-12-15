@@ -40,15 +40,25 @@ export function promiseArea(area: RawArea): Area {
   const call = <T>(fn: (done: (value: T) => void) => unknown): Promise<T> =>
     new Promise((resolve, reject) => {
       let settled = false;
-      const done = (value: T) => {
+      const resolveOnce = (value: T) => {
         if (!settled) {
           settled = true;
           resolve(value);
         }
       };
+      const done = (value: T) => {
+        // Chrome 콜백 API는 실패해도 콜백을 호출하고 그 안에서만 lastError를 노출한다.
+        const error = (globalThis as { chrome?: { runtime?: { lastError?: unknown } } }).chrome?.runtime?.lastError;
+        if (error && !settled) {
+          settled = true;
+          reject(new Error('storage operation failed'));
+          return;
+        }
+        resolveOnce(value);
+      };
       try {
         const result = fn(done);
-        if (isThenable(result)) result.then((value) => done(value as T), reject);
+        if (isThenable(result)) result.then((value) => resolveOnce(value as T), reject);
       } catch (error) {
         reject(error);
       }

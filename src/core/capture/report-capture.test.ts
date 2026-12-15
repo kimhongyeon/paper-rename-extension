@@ -75,4 +75,29 @@ describe('보고서 일괄 다운로드 대상', () => {
     boxes[0]!.parentElement!.append(extra);
     expect(findBulkDownloadTargets(bulk, doc, deps)).toEqual([links[0]]);
   });
+
+  it('선택한 체크박스가 보고서 행 밖에 있으면 다른 행의 파일을 대신 받지 않는다', () => {
+    const { doc, bulk, boxes } = page('선택 다운로드');
+    boxes.forEach((box) => (box.checked = false));
+    const orphan = doc.createElement('input');
+    orphan.type = 'checkbox';
+    orphan.checked = true;
+    doc.body.append(orphan);
+    expect(findBulkDownloadTargets(bulk, doc, deps)).toEqual([]);
+  });
+
+  it('선택되지 않은 행 밖 체크박스는 건너뛰고 전체 다운로드 대상을 찾는다', () => {
+    const { doc, bulk, links } = page('전체 다운로드');
+    const orphan = doc.createElement('input');
+    orphan.type = 'checkbox';
+    doc.body.append(orphan);
+    expect(findBulkDownloadTargets(bulk, doc, deps)).toEqual(links);
+  });
+
+  it('선택한 행에 다운로드가 없으면 선택하지 않은 보고서는 받지 않는다', () => {
+    const { doc, bulk, boxes, links } = page('선택 다운로드');
+    boxes[0]!.checked = true;
+    links[0]!.remove();
+    expect(findBulkDownloadTargets(bulk, doc, deps)).toEqual([]);
+  });
 });

@@ -10,6 +10,7 @@ import {
   autoFixAlert,
   autoFixDownload,
   autoFixReadiness,
+  baseName,
   isPdfDownload,
   parseAutoFixLog,
   parseAutoFixSettings,
@@ -378,4 +379,12 @@ describe('autoFixAlert(D18)', () => {
     expect(autoFixAlert({ enabled: false, hasFolder: true, access: 'prompt', log })).toBeNull();
     expect(autoFixAlert({ enabled: true, hasFolder: false, access: 'prompt', log })).toBeNull();
   });
+});
+
+it('경로의 마지막 조각은 빈 경로와 맥·윈도우 구분자에서도 그대로 판정한다', () => {
+  expect(baseName('')).toBe('');
+  expect(baseName('논문.pdf')).toBe('논문.pdf');
+  expect(baseName('/tmp/논문.pdf')).toBe('논문.pdf');
+  expect(baseName('C:\\Downloads\\논문.pdf')).toBe('논문.pdf');
+  expect(baseName('/tmp/')).toBe('');
 });

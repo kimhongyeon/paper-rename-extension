@@ -62,7 +62,7 @@ export interface DownloadLike {
 }
 
 /** 경로의 마지막 조각(윈도우·맥 구분자 모두) */
-export const baseName = (path: string) => path.split(/[\\/]/).pop() ?? '';
+export const baseName = (path: string) => path.slice(Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\')) + 1);
 
 export function isPdfDownload(item: DownloadLike): boolean {
   if (String(item.mime || '').toLowerCase() === 'application/pdf') return true;

@@ -71,6 +71,24 @@ describe('논문 내보내기', () => {
     );
   });
 
+  it('사용자가 수정한 제목을 되돌리면 원래 제목과 저장된 수정값을 복구한다', async () => {
+    const api = fakeApi({
+      paperInfo: async () => ({
+        ...structuredClone(NO_TITLE),
+        original: { ...NO_TITLE.original, titleMain: '원래 제목' },
+        edits: { titleMain: '수정한 제목', year: '2024' },
+      }),
+    });
+    renderPaper(api);
+    expect(((await screen.findByLabelText('제목')) as HTMLInputElement).value).toBe('수정한 제목');
+    await userEvent.click(screen.getByRole('button', { name: '제목 원래 값으로' }));
+    expect((screen.getByLabelText('제목') as HTMLInputElement).value).toBe('원래 제목');
+    await waitFor(() =>
+      expect(api.saveEdits).toHaveBeenLastCalledWith(expect.objectContaining({ pageUrl: TAB.url }), { year: '2024' }),
+    );
+    expect(screen.queryByRole('button', { name: '제목 원래 값으로' })).toBeNull();
+  });
+
   it('BibTeX 파일 저장에 성공하면 파일 형식과 저장 완료를 알린다', async () => {
     const api = fakeApi();
     renderPaper(api);

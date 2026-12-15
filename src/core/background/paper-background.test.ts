@@ -446,6 +446,43 @@ it('탭의 로딩은 서지를 유지하고 실제 이동이나 종료는 이전
   expect(reply).toHaveBeenLastCalledWith({ success: false });
 });
 
+it('저장된 논문 정보를 복원하는 동안 닫힌 탭은 되살리지 않고 다른 탭은 유지한다', () => {
+  let finish!: (items: Record<string, unknown>) => void;
+  let stored: Record<string, unknown> | undefined;
+  const session = {
+    get: vi.fn((_keys: string[], callback: typeof finish) => (stored ? callback(stored) : (finish = callback))),
+    set: vi.fn((items: Record<string, unknown>, callback?: () => void) => {
+      stored = items;
+      callback?.();
+    }),
+  };
+  vi.stubGlobal('chrome', { runtime: {}, storage: { session } });
+  const background = createPaperBackground();
+  const now = Date.now();
+  const entry = (tabId: number) => ({
+    tabId,
+    frameId: 0,
+    context: {
+      capturedAt: now,
+      pageUrl: `https://www.riss.kr/detail/${tabId}`,
+      metadata: { titleMain: `논문 ${tabId}`, authors: ['저자'] },
+    },
+  });
+  const closed = entry(3);
+  const open = entry(4);
+  const restored = vi.fn();
+  background.restoreContexts(restored);
+  background.forgetTabContexts(3);
+  finish({ paperRenameRecentContexts: [closed, open], paperRenamePageContexts: [closed, open] });
+  expect(restored).toHaveBeenCalledOnce();
+  expect(background._state.pendingContexts.map((item) => item.tabId)).toEqual([4]);
+  const reply = vi.fn();
+  background.onMessage({ type: PAPER_MESSAGES.GET_TAB_PAGE_INFO, tabId: 3 }, null, reply);
+  expect(reply).toHaveBeenLastCalledWith({ success: false });
+  background.onMessage({ type: PAPER_MESSAGES.GET_TAB_PAGE_INFO, tabId: 4 }, null, reply);
+  expect(reply).toHaveBeenLastCalledWith(expect.objectContaining({ success: true, pageUrl: open.context.pageUrl }));
+});
+
 it('진단 기록은 저장소에 유지되고 지우기 요청으로 삭제된다', () => {
   const values: Record<string, unknown> = {};
   const local = {

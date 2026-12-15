@@ -18,11 +18,12 @@ it('dCollection 목록의 원문 다운로드는 같은 출처 상세에서 서�
   link.textContent = '원문 다운로드';
   document.body.replaceChildren(link);
   const sendMessage = vi.fn((_message: unknown, callback?: () => void) => callback?.());
-  const fetch = vi.fn(async () =>
-    new Response(
-      '<html><head><meta name="citation_title" content="상세 페이지 제목"><meta name="citation_author" content="김연구"></head></html>',
-      { headers: { 'content-type': 'text/html' } },
-    ),
+  const fetch = vi.fn(
+    async () =>
+      new Response(
+        '<html><head><meta name="citation_title" content="상세 페이지 제목"><meta name="citation_author" content="김연구"></head></html>',
+        { headers: { 'content-type': 'text/html' } },
+      ),
   );
   vi.stubGlobal('fetch', fetch);
   vi.stubGlobal('chrome', { runtime: { id: 'extension', sendMessage, onMessage: { addListener() {} } } });
@@ -43,4 +44,40 @@ it('dCollection 목록의 원문 다운로드는 같은 출처 상세에서 서�
       }),
     }),
   );
+
+  // 다른 항목의 상세 조회가 실패하면 이전 항목의 서지를 재사용하지 않는다.
+  fetch.mockRejectedValueOnce(new Error('network unavailable'));
+  link.href = 'https://univ.dcollection.net/common/orgView/DEF456';
+  sendMessage.mockClear();
+  await vi.advanceTimersByTimeAsync(301);
+  link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+  await vi.advanceTimersByTimeAsync(20);
+  expect(fetch).toHaveBeenLastCalledWith(
+    'https://univ.dcollection.net/srch/srchDetail/DEF456',
+    expect.objectContaining({ credentials: 'same-origin' }),
+  );
+  expect(
+    sendMessage.mock.calls
+      .map(([message]) => message as { type: string })
+      .filter((message) => message.type === PAPER_MESSAGES.DOWNLOAD_CONTEXT),
+  ).toEqual([]);
+
+  // 상세 페이지가 열려도 서지가 없으면 빈 정보나 이전 논문을 전송하지 않는다.
+  fetch.mockResolvedValueOnce(
+    new Response('<html><body>점검 중</body></html>', { headers: { 'content-type': 'text/html' } }),
+  );
+  link.href = 'https://univ.dcollection.net/common/orgView/GHI789';
+  sendMessage.mockClear();
+  await vi.advanceTimersByTimeAsync(301);
+  link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+  await vi.advanceTimersByTimeAsync(20);
+  expect(fetch).toHaveBeenLastCalledWith(
+    'https://univ.dcollection.net/srch/srchDetail/GHI789',
+    expect.objectContaining({ credentials: 'same-origin' }),
+  );
+  expect(
+    sendMessage.mock.calls
+      .map(([message]) => message as { type: string })
+      .filter((message) => message.type === PAPER_MESSAGES.DOWNLOAD_CONTEXT),
+  ).toEqual([]);
 });

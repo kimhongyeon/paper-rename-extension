@@ -347,6 +347,43 @@ describe('AI로 서지 추정(5.4)', () => {
     expect(screen.queryByLabelText('잠금 암호')).toBeNull();
     expect(api.saveEstimate).not.toHaveBeenCalled();
   });
+
+  it.each(['locked', 'no-permission'] as const)(
+    '추정의 %s 응답 뒤 상태를 읽는 사이 논문이 바뀌면 이전 안내를 표시하지 않는다',
+    async (reason) => {
+      const nextTab: ActiveTab = { id: 23, url: 'https://www.kci.go.kr/detail/second' };
+      const pending = Promise.withResolvers<Awaited<ReturnType<PopupApi['llmStatus']>>>();
+      const llmStatus = vi
+        .fn()
+        .mockResolvedValueOnce({ available: true })
+        .mockResolvedValueOnce({ available: true })
+        .mockReturnValue(pending.promise);
+      const api = fakeApi({
+        llmStatus,
+        estimateBib: vi.fn(async () => ({ ok: false as const, reason })),
+        paperInfo: vi.fn(async (tab) =>
+          tab.id === TAB.id
+            ? structuredClone(NO_TITLE)
+            : {
+                ...structuredClone(NO_TITLE),
+                pageUrl: nextTab.url!,
+                original: { authors: ['저자'], titleMain: '두 번째 논문' },
+              },
+        ),
+      });
+      const props = { api, settings: DEFAULT_SETTINGS, onSettingsChange: vi.fn(), userPresets: [] };
+      const view = render(<PaperPanel {...props} tab={TAB} />);
+      await userEvent.click(await screen.findByRole('button', { name: 'AI로 서지 추정' }));
+      await waitFor(() => expect(llmStatus).toHaveBeenCalledTimes(3));
+      view.rerender(<PaperPanel {...props} tab={nextTab} />);
+      await waitFor(() => expect((screen.getByLabelText('제목') as HTMLInputElement).value).toBe('두 번째 논문'));
+      await act(async () => pending.resolve({ available: false, externalLocked: true }));
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(screen.queryByLabelText('잠금 암호')).toBeNull();
+      expect(api.estimateBib).toHaveBeenCalledOnce();
+      expect(api.saveEstimate).not.toHaveBeenCalled();
+    },
+  );
   it('내장 모델 작업이 재개되면 사용자 수정을 보존하고 추정을 중복 저장하지 않는다', async () => {
     const api = fakeApi({
       paperInfo: async () => ({ ...structuredClone(NO_TITLE), edits: { titleMain: '사용자가 고친 제목' } }),

@@ -286,4 +286,35 @@ describe('논문 백그라운드 메시지', () => {
     vi.runAllTimers();
     expect(decide).toHaveBeenCalledOnce();
   });
+
+  it('활성 탭 조회가 멈추거나 늦게 응답해도 파일명 결정은 한 번만 한다', () => {
+    vi.useFakeTimers();
+    let finish: ((tabs: unknown[]) => void) | undefined;
+    const query = vi.fn((_query: unknown, callback: (tabs: unknown[]) => void) => {
+      finish = callback;
+    });
+    vi.stubGlobal('chrome', { runtime: {}, tabs: { query } });
+    const background = createPaperBackground();
+    const decide = vi.fn();
+    background.rememberContext(
+      {
+        pageUrl: 'https://www.riss.kr/search/detail/DetailView.do?control_no=A1',
+        capturedAt: Date.now(),
+        source: 'RISS',
+        metadata: { titleMain: '자료 제목', authors: ['저자'] },
+      },
+      { tab: { id: 7 } },
+    );
+    background.decidePaperFilename({ url: 'https://www.riss.kr/paper.pdf', tabId: 7 }, decide);
+    expect(query).toHaveBeenCalledOnce();
+    vi.advanceTimersByTime(699);
+    expect(decide).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(decide).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ filename: expect.stringContaining('자료 제목') }),
+    );
+    finish?.([{ id: 7 }]);
+    vi.runAllTimers();
+    expect(decide).toHaveBeenCalledOnce();
+  });
 });

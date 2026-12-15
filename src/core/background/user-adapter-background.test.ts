@@ -1,0 +1,69 @@
+import { afterEach, expect, it, vi } from 'vitest';
+import { PAPER_MESSAGES } from '../messaging/messages';
+import { handleUserAdapterMessage, USER_ADAPTERS_STORAGE_KEY } from './user-adapter-background';
+
+afterEach(() => vi.unstubAllGlobals());
+
+it('유효하지 않거나 허용되지 않은 주소의 학습 규칙은 저장하지 않는다', () => {
+  const set = vi.fn();
+  vi.stubGlobal('chrome', { runtime: {}, storage: { local: { get: vi.fn(), set } } });
+  const reply = vi.fn();
+  expect(handleUserAdapterMessage({ type: PAPER_MESSAGES.GET_USER_ADAPTER, pageUrl: 'file:///tmp/a' }, reply)).toBe(
+    false,
+  );
+  expect(reply).toHaveBeenLastCalledWith({ success: true, host: '', adapter: null });
+  expect(
+    handleUserAdapterMessage({ type: PAPER_MESSAGES.SET_USER_ADAPTER, host: 'bad host', adapter: null }, reply),
+  ).toBe(false);
+  expect(reply).toHaveBeenLastCalledWith({ success: false, errors: ['host'] });
+  expect(
+    handleUserAdapterMessage(
+      { type: PAPER_MESSAGES.SET_USER_ADAPTER, pageUrl: 'https://example.org', adapter: null },
+      reply,
+    ),
+  ).toBe(false);
+  expect(reply).toHaveBeenLastCalledWith({ success: false, errors: ['not-allowed-site'] });
+  expect(set).not.toHaveBeenCalled();
+});
+
+it('저장소가 없으면 목록은 비고 새 규칙 저장은 실패한다', () => {
+  vi.stubGlobal('chrome', {});
+  const reply = vi.fn();
+  expect(handleUserAdapterMessage({ type: PAPER_MESSAGES.LIST_USER_ADAPTERS }, reply)).toBe(true);
+  expect(reply).toHaveBeenLastCalledWith({ success: true, adapters: [] });
+  expect(
+    handleUserAdapterMessage(
+      { type: PAPER_MESSAGES.SET_USER_ADAPTER, pageUrl: 'https://www.kci.go.kr/a', adapter: null },
+      reply,
+    ),
+  ).toBe(true);
+  expect(reply).toHaveBeenLastCalledWith({ success: false, host: 'www.kci.go.kr' });
+});
+
+it('저장된 규칙 목록은 최근 순으로 반환하고 저장소 오류를 성공으로 표시하지 않는다', () => {
+  const rules = {
+    'www.kci.go.kr': { host: 'www.kci.go.kr', at: 1, fields: { title: [{ selector: 'h1' }] } },
+    'www.riss.kr': { host: 'www.riss.kr', at: 2, labels: { 저자: 'author' } },
+  };
+  const runtime: { lastError?: unknown } = {};
+  const get = vi.fn((_key: string, callback: (value: unknown) => void) =>
+    callback({ [USER_ADAPTERS_STORAGE_KEY]: rules }),
+  );
+  const set = vi.fn((_items: unknown, callback: () => void) => {
+    runtime.lastError = new Error('storage');
+    callback();
+    runtime.lastError = undefined;
+  });
+  vi.stubGlobal('chrome', { runtime, storage: { local: { get, set } } });
+  const reply = vi.fn();
+  handleUserAdapterMessage({ type: PAPER_MESSAGES.LIST_USER_ADAPTERS }, reply);
+  expect(reply).toHaveBeenLastCalledWith({
+    success: true,
+    adapters: [
+      expect.objectContaining({ host: 'www.riss.kr', at: 2 }),
+      expect.objectContaining({ host: 'www.kci.go.kr', at: 1 }),
+    ],
+  });
+  handleUserAdapterMessage({ type: PAPER_MESSAGES.SET_USER_ADAPTER, host: 'www.kci.go.kr', adapter: null }, reply);
+  expect(reply).toHaveBeenLastCalledWith({ success: false, host: 'www.kci.go.kr' });
+});

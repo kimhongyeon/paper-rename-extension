@@ -37,9 +37,21 @@ it('e-minwon 첨부 프레임의 키보드 다운로드도 선택한 파일 정�
       throw new DOMException('Blocked a cross-origin frame', 'SecurityError');
     },
   });
+  // 연결이 끊긴 문서는 수신기를 설치하지 않고 정상 프레임만 처리한다.
+  const detachedDocument = new DOMParser().parseFromString(
+    '<button id="button_download">다운로드</button>',
+    'text/html',
+  );
+  Object.defineProperty(detachedDocument, 'defaultView', { value: null });
+  const detachedListener = vi.spyOn(detachedDocument, 'addEventListener');
+  const detached = document.createElement('iframe');
+  Object.defineProperty(detached, 'contentWindow', { value: window });
+  Object.defineProperty(detached, 'contentDocument', { value: detachedDocument });
   const query = document.querySelectorAll.bind(document);
   vi.spyOn(document, 'querySelectorAll').mockImplementation(((selector: string) =>
-    selector === 'iframe, frame' ? [inaccessible, frame] : query(selector)) as typeof document.querySelectorAll);
+    selector === 'iframe, frame'
+      ? [inaccessible, detached, frame]
+      : query(selector)) as typeof document.querySelectorAll);
   const sendMessage = vi.fn((_message: unknown, callback?: () => void) => callback?.());
   type Listener = (message: unknown, sender: unknown, respond: (value: unknown) => void) => void;
   let listener!: Listener;
@@ -53,6 +65,7 @@ it('e-minwon 첨부 프레임의 키보드 다운로드도 선택한 파일 정�
   startReportContent();
   document.dispatchEvent(new Event('DOMContentLoaded'));
   vi.advanceTimersByTime(0);
+  expect(detachedListener).not.toHaveBeenCalled();
   sendMessage.mockClear();
   const button = child.querySelector('button')!;
   button.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));

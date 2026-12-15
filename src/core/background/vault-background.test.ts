@@ -30,6 +30,15 @@ function setup() {
   return { background, local, session, alarms, send, fire: (name: string) => onAlarm({ name }) };
 }
 
+it.each([{}, { type: null }])('메시지 종류가 없는 요청은 보관소 명령으로 처리하지 않는다: %j', (message) => {
+  const { background, local, session } = setup();
+  const respond = vi.fn();
+  expect(background.onMessage(message, respond)).toBeNull();
+  expect(respond).not.toHaveBeenCalled();
+  expect(local.set).not.toHaveBeenCalled();
+  expect(session.set).not.toHaveBeenCalled();
+});
+
 it('외부 모델 설정을 검증해 저장하고 잘못된 모델이나 주소는 거부한다', async () => {
   const { background, local, send } = setup();
   expect(background.onMessage({ type: 'other' }, vi.fn())).toBeNull();

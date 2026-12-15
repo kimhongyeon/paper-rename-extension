@@ -93,6 +93,7 @@ export function startReportContent() {
   let eminwonQueueWaiter: QueueWaiter | null = null;
   let bridgedEminwonContexts: ReportPageContext[] = [];
   let extensionEnabled = true;
+  let runtimeInvalidated = false;
   let enabledRevision = 0;
   let lastCapturedControl: Element | null = null;
   let lastCapturedAt = 0;
@@ -130,6 +131,22 @@ export function startReportContent() {
   // 런타임이 없는 문서에서는 다운로드를 가로채지 않고 사이트의 원래 동작을 둔다.
   if (!hasChromeApi(['runtime', 'onMessage', 'addListener'])) {
     return;
+  }
+
+  function canSendMessage(): boolean {
+    return !runtimeInvalidated && hasChromeApi(['runtime', 'sendMessage']);
+  }
+
+  function sendReportMessage(message: unknown, callback?: (response: unknown) => void) {
+    if (!canSendMessage()) return;
+    try {
+      chrome.runtime.sendMessage(message, (response) => {
+        if (hasChromeApi(['runtime'])) void chrome.runtime.lastError;
+        callback?.(response);
+      });
+    } catch (error) {
+      if (/extension context invalidated/i.test(String(error))) runtimeInvalidated = true;
+    }
   }
 
   // 3.10: 통합 설정의 enabled.report(없으면 옛 키)를 본다(core/config/enabled-gate).
@@ -336,32 +353,21 @@ export function startReportContent() {
   }
 
   function sendContext(context: ReportPageContext | null | undefined) {
-    if (!extensionEnabled || !context || !chrome.runtime || !chrome.runtime.sendMessage) {
+    if (!extensionEnabled || !context || !canSendMessage()) {
       return;
     }
-    chrome.runtime.sendMessage(
-      {
-        type: MESSAGE_TYPE,
-        context,
-      },
-      function ignoreResponse() {
-        void chrome.runtime.lastError;
-      },
-    );
+    sendReportMessage({ type: MESSAGE_TYPE, context });
   }
 
   function reportPageReady() {
-    if (!extensionEnabled || !chrome.runtime || !chrome.runtime.sendMessage) {
+    if (!extensionEnabled || !canSendMessage()) {
       return;
     }
-    chrome.runtime.sendMessage(
+    sendReportMessage(
       {
         type: PAGE_READY_TYPE,
         source: isEminwonContextFrame() ? REPORT_SOURCES.EMINWON : sourceName(),
         pageUrl: (bridgedEminwonContexts[0] && bridgedEminwonContexts[0].pageUrl) || location.href,
-      },
-      function ignoreResponse() {
-        void chrome.runtime.lastError;
       },
     );
   }
@@ -390,12 +396,11 @@ export function startReportContent() {
     if (!extensionEnabled || usesEminwonQueue() || !window.parent || window.parent === window) {
       return;
     }
-    if (!chrome.runtime || !chrome.runtime.sendMessage) {
+    if (!canSendMessage()) {
       return;
     }
     const revision = enabledRevision;
-    chrome.runtime.sendMessage({ type: EMINWON_CONTEXT_REQUEST_TYPE }, (response) => {
-      void chrome.runtime.lastError;
+    sendReportMessage({ type: EMINWON_CONTEXT_REQUEST_TYPE }, (response) => {
       if (extensionEnabled && revision === enabledRevision && response) {
         storeBridgedEminwonContexts((response as { contexts?: unknown }).contexts);
       }
@@ -723,7 +728,7 @@ export function startReportContent() {
   }
 
   function captureDownloadIntent(event: Event) {
-    if (!extensionEnabled || !hasChromeApi(['runtime', 'sendMessage'])) {
+    if (!extensionEnabled || !canSendMessage()) {
       return;
     }
 
@@ -809,7 +814,7 @@ export function startReportContent() {
   }
 
   function handleDownloadIntercept(event: Event) {
-    if (!extensionEnabled || !hasChromeApi(['runtime', 'sendMessage'])) {
+    if (!extensionEnabled || !canSendMessage()) {
       return;
     }
 
@@ -970,20 +975,17 @@ export function startReportContent() {
   });
 
   function extractAndReportMetadata() {
-    if (!extensionEnabled || !chrome.runtime || !chrome.runtime.sendMessage || hostsEminwonReports()) {
+    if (!extensionEnabled || !canSendMessage() || hostsEminwonReports()) {
       return;
     }
 
     if (isEminwonContextFrame()) {
       const metadata = eminwonMetadataFromContext(buildEminwonContexts()[0]);
       if (metadata) {
-        chrome.runtime.sendMessage(
+        sendReportMessage(
           {
             type: REPORT_METADATA_EXTRACTED_TYPE,
             metadata,
-          },
-          () => {
-            void chrome.runtime.lastError;
           },
         );
       }
@@ -1004,7 +1006,7 @@ export function startReportContent() {
       const year = tableFacts.year || extractors.extractYearFromText(visibleText);
       const agency = extractors.reportAgency(location.hostname, tableFacts.agency, visibleText);
 
-      chrome.runtime.sendMessage(
+      sendReportMessage(
         {
           type: REPORT_METADATA_EXTRACTED_TYPE,
           metadata: {
@@ -1019,9 +1021,6 @@ export function startReportContent() {
             isTableExtract,
             url: location.href,
           },
-        },
-        () => {
-          void chrome.runtime.lastError;
         },
       );
     }

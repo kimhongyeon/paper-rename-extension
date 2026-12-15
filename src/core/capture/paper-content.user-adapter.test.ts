@@ -43,19 +43,37 @@ function run(
         messages.push(message);
         if (message.type === 'llm-auto-rule' && failAutoRule) throw new Error('temporary messaging failure');
         if (message.type === 'paper-rename-get-user-adapter')
-          setTimeout(() => cb?.({ success: true, host: HOST, adapter }), 10);
+          setTimeout(() => cb?.({ success: true, host: HOST, adapter: typeof adapter === 'function' ? adapter() : adapter }), 10);
         else cb?.();
       },
       onMessage: { addListener: (fn: typeof listener) => (listener = fn) },
     },
   });
-  vi.useFakeTimers();
+  if (!vi.isFakeTimers()) vi.useFakeTimers();
   startPaperContent();
   vi.advanceTimersByTime(5000);
   return messages;
 }
 
 describe('콘텐츠 스크립트의 학습한 어댑터(5.5)', () => {
+  it('자동 규칙 제안 뒤 저장된 규칙이 적용돼도 페이지 감시는 한 번만 설치한다', () => {
+    vi.useFakeTimers();
+    const interval = vi.spyOn(globalThis, 'setInterval');
+    try {
+      let adapter: unknown = null;
+      const messages = run(() => adapter);
+      expect(messages.filter((message) => message.type === 'llm-auto-rule')).toHaveLength(1);
+      expect(interval).toHaveBeenCalledTimes(1);
+      adapter = LEARNED;
+      listener?.({ type: 'paper-rename-user-adapter-changed' }, {}, vi.fn());
+      vi.advanceTimersByTime(20);
+      expect(messages.filter((message) => message.type === 'paper-rename-download-context').at(-1)?.context.metadata)
+        .toMatchObject({ titleMain: '고려 시대 사찰 기와의 편년 연구', authors: ['박지훈'] });
+      expect(interval).toHaveBeenCalledTimes(1);
+    } finally {
+      interval.mockRestore();
+    }
+  });
   it('받은 어댑터로 읽은 서지를 담는다', () => {
     const messages = run(LEARNED);
     expect(messages[0]).toEqual({ type: 'paper-rename-get-user-adapter' });

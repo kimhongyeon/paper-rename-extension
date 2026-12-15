@@ -87,20 +87,22 @@ export function SitePanel({
     browser.storage.onChanged.addListener(changed);
     return () => browser.storage.onChanged.removeListener(changed);
   }, []);
-  const [state, setState] = useState<SiteState | null>(null);
+  const pageKey = `${tab.id ?? ''}:${tab.url ?? ''}`;
+  const [loaded, setLoaded] = useState<{ pageKey: string; state: SiteState } | null>(null);
+  const state = loaded?.pageKey === pageKey ? loaded.state : null;
   const refresh = () => setVersion((value) => value + 1);
 
   useEffect(() => {
     let active = true;
     void readSiteState(tab).then((next) => {
       if (!active) return;
-      setState(next);
+      setLoaded({ pageKey, state: next });
       onAccess?.(next.access);
     });
     return () => {
       active = false;
     };
-  }, [tab, onAccess, version]);
+  }, [tab, onAccess, version, pageKey]);
 
   // 허용 창이 뜨면 팝업이 닫힐 수 있어, 목록·등록·주입은 백그라운드가 permissions.onAdded에서 의도를 보고 한다.
   const requestAllow = (origin: string, kind: AllowedSiteKind) => {

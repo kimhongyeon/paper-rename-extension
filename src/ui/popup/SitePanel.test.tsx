@@ -1,6 +1,6 @@
 // 4.13(PLAN.md 10.6): 학교 프록시를 거친 주소의 허용. 프록시 주소는 kind 'proxy'로 허용해야 이름이 바뀐다(사이트로 허용하면
 // 주소를 풀지 않는다). 경로·주소 파라미터에 원래 주소를 담는 프록시는 그 호스트 하나, 하이픈 호스트는 도메인 전체를 권한다.
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { browser } from 'wxt/browser';
@@ -175,6 +175,24 @@ it('웹 페이지가 아닌 탭에서는 지원하지 않는다고 안내한다'
   render(<SitePanel tab={{ id: 2, url: 'chrome://settings' }} />);
   expect(await screen.findByText('현재 탭')).toBeTruthy();
   expect(screen.getByText('웹 페이지가 아니라 이 탭에서는 쓸 수 없습니다.')).toBeTruthy();
+});
+
+it('다른 탭의 권한을 읽는 동안 이전 사이트의 조작 버튼을 보여 주지 않는다', async () => {
+  const first = { id: 1, url: 'https://first.example.org/article' };
+  const second = { id: 2, url: 'https://journal.example.org/article' };
+  const firstOrigin = 'https://first.example.org';
+  await browser.storage.sync.set({ [ALLOWED_SITES_KEY]: [{ origin: firstOrigin, kind: 'site' }] });
+  fakePermissions().grant(allowedSitePatterns(firstOrigin));
+  const view = render(<SitePanel tab={first} />);
+  expect(await screen.findByRole('button', { name: '허용 해제' })).toBeTruthy();
+  const pending = Promise.withResolvers<Record<string, unknown>>();
+  vi.spyOn(browser.storage.sync, 'get').mockImplementationOnce(
+    (() => pending.promise) as typeof browser.storage.sync.get,
+  );
+  view.rerender(<SitePanel tab={second} />);
+  expect(screen.queryByRole('button', { name: '허용 해제' })).toBeNull();
+  await act(async () => pending.resolve({}));
+  expect(await screen.findByRole('button', { name: '이 사이트에서 자동으로 이름 바꾸기' })).toBeTruthy();
 });
 
 it('다른 기기에서 동기화된 사이트는 이 기기의 권한을 받은 뒤 활성화한다', async () => {

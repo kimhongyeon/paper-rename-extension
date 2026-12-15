@@ -70,6 +70,16 @@ it('학위사항의 학교와 학과가 한 칸에 붙어 있어도 학과에 �
     department: '문화재학과',
     degree: '박사학위논문',
   });
+  assert.deepEqual(parseThesisDetails('서울대학교 고고학과, 석사'), {
+    institution: '서울대학교',
+    department: '고고학과',
+    degree: '석사학위논문',
+  });
+  assert.deepEqual(parseThesisDetails('서울대학교 대학원 고고학과 석사학위논문'), {
+    institution: '서울대학교',
+    department: '고고학과',
+    degree: '석사학위논문',
+  });
   const metadata = applyFactsToMetadata(null, { 학위논문사항: '서울대학교 대학원 고고학과, 석사, 2024' });
   assert.equal(metadata.thesisInstitution, '서울대학교');
   assert.equal(metadata.thesisDept, '고고학과');

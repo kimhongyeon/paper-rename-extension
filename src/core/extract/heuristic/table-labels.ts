@@ -168,7 +168,8 @@ export function parseThesisDetails(value: unknown): { institution: string; depar
   if (
     institutionParts.length >= 2 &&
     /\ub300\ud559\uad50$/.test(institutionParts[0] as string) &&
-    /\ub300\ud559\uc6d0$/.test(institutionParts[1] as string)
+    (/\ub300\ud559\uc6d0$/.test(institutionParts[1] as string) ||
+      /(?:학과|전공|학부|계열)/.test(institutionParts.slice(1).join(' ')))
   ) {
     institution = institutionParts[0] as string;
   }
@@ -185,6 +186,7 @@ export function parseThesisDetails(value: unknown): { institution: string; depar
       .replace(/^\s*[^\s]*대학원\s*/, '')
       .trim();
   }
+  department = department.replace(/\s+(?:석사|박사)(?:학위\s*논문)?\s*$/, '').trim();
   const degreeSource = parts.find((part) => /(?:\uc11d\uc0ac|\ubc15\uc0ac|\ud559\uc704\ub17c\ubb38)/.test(part)) || '';
   let degree = '';
   if (/\ubc15\uc0ac/.test(degreeSource)) {

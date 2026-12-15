@@ -65,6 +65,13 @@ it('원문 뷰어에서 부모 문서 접근이 막히면 안전하게 넘기고
     expect(respond).toHaveBeenLastCalledWith(
       expect.objectContaining({ metadata: expect.not.objectContaining({ titleMain: '일반 페이지' }) }),
     );
+    // 논문 사이트라도 제목이 없는 부모 자료는 뷰어의 서지로 채택하지 않는다.
+    parent = new DOMParser().parseFromString('<meta name="citation_author" content="다른 저자">', 'text/html');
+    opener.location.href = 'https://www.riss.kr/search/detail/DetailView.do?control_no=A1';
+    listener({ type: PAPER_MESSAGES.GET_PAGE_INFO }, {}, respond);
+    expect(respond).toHaveBeenLastCalledWith(
+      expect.objectContaining({ metadata: expect.not.objectContaining({ authors: ['다른 저자'] }) }),
+    );
     parent = paper;
     opener.location.href = 'https://www.khs.go.kr/report/detail';
     listener({ type: PAPER_MESSAGES.GET_PAGE_INFO }, {}, respond);

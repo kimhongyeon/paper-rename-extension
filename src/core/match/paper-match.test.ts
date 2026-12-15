@@ -1,9 +1,54 @@
 // 4.9(PLAN.md 10.4): 리서치게이트 논문 번호. 한 화면에 다른 논문의 "Download" 링크가 여럿 있어서(V12),
 // 다운로드 주소와 화면의 논문 번호가 다르면 그 화면의 서지를 쓰지 않는다(conflictingPaperIds).
 import { describe, expect, it } from 'vitest';
-import { conflictingPaperIds, extractPaperId } from './paper-match';
+import {
+  conflictingPaperIds,
+  downloadUrlMatches,
+  downloadValues,
+  extractDcollectionId,
+  extractPaperId,
+  hostnameOf,
+  isDocumentDownload,
+  isLikelyViewerDownload,
+  normalizeUrl,
+  siteKey,
+} from './paper-match';
 
 const id = (url: string) => extractPaperId(url, () => '');
+
+describe('다운로드 주소와 파일 판정', () => {
+  it('같은 출처의 구체적인 다운로드 경로만 부분 일치를 허용한다', () => {
+    expect(downloadUrlMatches('https://example.org/a.pdf', 'https://example.org/a.pdf?download=1')).toBe(true);
+    expect(downloadUrlMatches('https://example.org/', 'https://example.org/other.pdf')).toBe(false);
+    expect(downloadUrlMatches('https://example.org/a.pdf', 'https://other.example/a.pdf')).toBe(false);
+    expect(downloadUrlMatches('bad', 'bad-url')).toBe(false);
+  });
+  it('파일명과 MIME으로 문서와 뷰어를 판별한다', () => {
+    expect(isDocumentDownload(null)).toBe(false);
+    expect(isDocumentDownload({ mime: 'application/pdf' })).toBe(true);
+    expect(isDocumentDownload({ filename: '보고서.hwpx' })).toBe(true);
+    expect(isDocumentDownload({ url: 'https://example.org/file.zip?x=1' })).toBe(true);
+    expect(isDocumentDownload({ filename: 'image.png' })).toBe(false);
+    expect(isLikelyViewerDownload({ referrer: 'https://example.org/viewer' })).toBe(true);
+    expect(downloadValues(null)).toEqual([]);
+  });
+  it('손상된 인코딩과 주소를 안전하게 처리한다', () => {
+    expect(normalizeUrl('%broken')).toBe('%broken');
+    expect(hostnameOf('invalid')).toBe('');
+    expect(siteKey('https://lib.example.ac.kr/path')).toBe('example.ac.kr');
+    expect(siteKey('not-a-url')).toBe('');
+  });
+  it('dCollection 항목 번호와 다른 종류의 번호를 구분한다', () => {
+    expect(extractDcollectionId('https://uos.dcollection.net/search/detail/123456')).toBe('123456');
+    expect(extractDcollectionId('https://example.org/search/detail/123456')).toBe('');
+    expect(extractDcollectionId("javascript:orgView('123456')")).toBe('123456');
+    expect(extractPaperId('https://www.riss.kr/detail?control_no=ABC123', () => '')).toBe('control_no:ABC123');
+    expect(extractPaperId('broken?artiId=ART123', () => '')).toBe('ART123');
+    expect(conflictingPaperIds('control_no:A', 'control_no:B')).toBe(true);
+    expect(conflictingPaperIds('dcollection:A', 'dcollection:B')).toBe(false);
+    expect(conflictingPaperIds('control_no:A', 'artiId:B')).toBe(false);
+  });
+});
 
 describe('리서치게이트 논문 번호', () => {
   it('상세 화면과 전문 링크에서 같은 번호를 읽는다', () => {

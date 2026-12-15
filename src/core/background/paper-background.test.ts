@@ -775,6 +775,26 @@ describe('논문 백그라운드 메시지', () => {
     expect(siteDisabled).toHaveBeenCalledTimes(2);
   });
 
+  it('사이트 설정 확인이 실패하면 다운로드를 막거나 임의의 이름을 제안하지 않는다', () => {
+    vi.stubGlobal('chrome', {});
+    const siteDisabled = vi.fn(() => {
+      throw new Error('site settings unavailable');
+    });
+    const background = createPaperBackground({ siteDisabled });
+    background.rememberContext(
+      {
+        pageUrl: 'https://www.riss.kr/detail/1',
+        capturedAt: Date.now(),
+        metadata: { titleMain: '고고학 연구', authors: ['저자'] },
+      },
+      { tab: { id: 7 } },
+    );
+    const decide = vi.fn();
+    background.decidePaperFilename({ url: 'https://www.riss.kr/paper.pdf', tabId: 7 }, decide);
+    expect(siteDisabled).toHaveBeenCalledOnce();
+    expect(decide).toHaveBeenCalledExactlyOnceWith(undefined);
+  });
+
   it('설정 저장소가 응답하지 않아도 다운로드는 시간 제한 후 진행한다', () => {
     vi.useFakeTimers();
     let finish: ((items: Record<string, unknown>) => void) | undefined;

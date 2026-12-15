@@ -137,6 +137,17 @@ const REQUEST: ProviderRequest = {
 };
 
 describe('외부 제공자(AI SDK, 5.9)', () => {
+  it.each([
+    ['locked', 'locked'],
+    ['no-key', 'not-configured'],
+    ['origin-mismatch', 'not-configured'],
+  ] as const)('상태 확인 뒤 키 보관소가 %s을 반환하면 네트워크 호출 없이 중단한다', async (vaultReason, reason) => {
+    const { external, vault, calls } = await setup('openai');
+    vi.spyOn(vault, 'getKey').mockResolvedValueOnce({ ok: false, reason: vaultReason });
+    await expect(external.generate(REQUEST)).rejects.toMatchObject({ reason });
+    expect(calls).toHaveLength(0);
+  });
+
   it('보관소에서 키를 제거하거나 서버 주소가 유효하지 않으면 호출하지 않는다', async () => {
     const { external, vault, calls } = await setup('openai');
     await vault.removeKey('openai');

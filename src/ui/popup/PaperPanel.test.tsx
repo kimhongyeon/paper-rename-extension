@@ -151,7 +151,7 @@ describe('논문 내보내기', () => {
       }),
     });
     renderPaper(api);
-    expect(((await screen.findByLabelText('제목')) as HTMLInputElement).value).toBe('수정한 제목');
+    await waitFor(() => expect((screen.getByLabelText('제목') as HTMLInputElement).value).toBe('수정한 제목'));
     await userEvent.click(screen.getByRole('button', { name: '제목 원래 값으로' }));
     expect((screen.getByLabelText('제목') as HTMLInputElement).value).toBe('원래 제목');
     await waitFor(() =>

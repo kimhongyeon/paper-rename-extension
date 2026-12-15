@@ -1,6 +1,66 @@
 import assert from 'node:assert/strict';
 import { it } from 'vitest';
-import { parseBibtex, parseCitationExport, parseRis } from './citation-export';
+import {
+  parseBibtex,
+  parseCitationExport,
+  parseRis,
+  findCitationExportText,
+  sliceBibtexEntry,
+  stripLatex,
+} from './citation-export';
+
+it('BibTeX 값을 중첩 중괄호, 따옴표, 숫자 형태로 읽는다', () => {
+  assert.deepEqual(
+    parseBibtex(
+      '@mastersthesis{x, title={유적 {조사} 연구}, author={Smith, Jane}, issue=2, year=2020, school="서울대학교"}',
+    ),
+    {
+      titleMain: '유적 조사 연구',
+      titleSub: '',
+      authors: ['Jane Smith'],
+      issue: '2',
+      year: '2020',
+      publisher: '서울대학교',
+      thesisInstitution: '서울대학교',
+      thesisDegree: '석사',
+    },
+  );
+  assert.equal(parseBibtex('@article{x,title="닫히지 않은 제목').titleMain, '닫히지 않은 제목');
+  assert.equal(parseBibtex('@article{x,year=2020').year, '2020');
+  assert.deepEqual(parseBibtex('wrong'), {});
+  assert.equal(stripLatex(String.raw`A \textbackslash{} B \& C`), 'A \\ B & C');
+});
+
+it('RIS를 직접 감지하고 영문 저자와 쪽 정보를 읽는다', () => {
+  const ris = 'TY  - JOUR\nAU  - Smith, Jane\nTI  - Archaeological Survey\nSP  - p.12\nEP  - p.20\nPY  - 2020\nER  -';
+  assert.deepEqual(parseCitationExport(ris), {
+    authors: ['Jane Smith'],
+    titleMain: 'Archaeological Survey',
+    titleSub: '',
+    pageFirst: '12',
+    pageLast: '20',
+    year: '2020',
+  });
+  assert.deepEqual(parseRis('invalid'), {});
+});
+
+it('페이지에서 내보내기 텍스트를 찾아 크기와 개수 상한을 적용한다', () => {
+  const doc = new DOMParser().parseFromString('<textarea></textarea><pre>TY  - JOUR\nTI  - Survey</pre>', 'text/html');
+  assert.equal(findCitationExportText(doc), 'TY  - JOUR\nTI  - Survey');
+  const large = new DOMParser().parseFromString('<textarea>' + 'x'.repeat(20001) + '</textarea>', 'text/html');
+  assert.equal(findCitationExportText(large), '');
+  const many = new DOMParser().parseFromString(
+    '<textarea></textarea>'.repeat(42) + '<pre>@article{x}</pre>',
+    'text/html',
+  );
+  assert.equal(findCitationExportText(many), '');
+});
+
+it('중첩된 BibTeX 엔트리만 잘라내고 닫히지 않은 항목은 버린다', () => {
+  assert.equal(sliceBibtexEntry('앞 @article{x,title={유적}} 뒤', 2), '@article{x,title={유적}}');
+  assert.equal(sliceBibtexEntry('@article{x,title={유적}', 0), '');
+  assert.equal(sliceBibtexEntry('no braces', 0), '');
+});
 
 it('parseBibtex reads a Korean journal entry', () => {
   const bib = [

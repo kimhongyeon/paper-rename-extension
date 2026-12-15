@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createReportBackground } from './report-background';
 import { REPORT_MESSAGES } from '../messaging/messages';
+import * as filename from '../format/filename';
 
 afterEach(() => {
   vi.useRealTimers();
@@ -90,6 +91,37 @@ describe('보고서 다운로드 이름 결정', () => {
     expect(decide).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ filename: expect.stringContaining('왕궁리 보고서') }),
     );
+  });
+
+  it.each(['empty', 'error'] as const)('보고서 파일명 생성 결과가 %s일 때 원래 다운로드 이름을 유지한다', (failure) => {
+    vi.stubGlobal('chrome', { runtime: {} });
+    const render = vi.spyOn(filename, 'renderReportFilename');
+    if (failure === 'empty') render.mockReturnValue('');
+    else
+      render.mockImplementation(() => {
+        throw new Error('invalid template');
+      });
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const background = createReportBackground();
+      const url = 'https://www.khs.go.kr/files/report.pdf';
+      background.onMessage(
+        { type: REPORT_MESSAGES.DOWNLOAD_CONTEXT, context: { pageUrl: url, downloadUrl: url, reportTitle: '보고서' } },
+        { tab: { id: 3 }, frameId: 0 },
+        vi.fn(),
+      );
+      const decide = vi.fn();
+      background.decideReportFilename({ id: 17, url, filename: 'original.pdf', tabId: 3 }, decide);
+      expect(render).toHaveBeenCalledOnce();
+      expect(decide).toHaveBeenCalledExactlyOnceWith(undefined);
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringContaining(failure === 'empty' ? 'rendered filename is empty' : 'filename handler error'),
+        expect.objectContaining({ downloadId: 17 }),
+      );
+    } finally {
+      render.mockRestore();
+      warn.mockRestore();
+    }
   });
 
   it('같은 첨부의 최신 정보를 사용하고 다른 확장과 학술 논문은 건드리지 않는다', () => {
@@ -710,7 +742,10 @@ it('보고서 다운로드 상태 저장이 실패해도 메모리 출처를 유
   record(4);
   expect(session.set).toHaveBeenCalledTimes(2);
   expect(saved.archReportDownloadState).toMatchObject({
-    tabSources: { '3': { pageUrl: 'https://www.khs.go.kr/report/3' }, '4': { pageUrl: 'https://www.khs.go.kr/report/4' } },
+    tabSources: {
+      '3': { pageUrl: 'https://www.khs.go.kr/report/3' },
+      '4': { pageUrl: 'https://www.khs.go.kr/report/4' },
+    },
   });
 });
 

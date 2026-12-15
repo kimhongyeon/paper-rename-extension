@@ -53,6 +53,21 @@ it('e-minwon 대기열은 파일 정보와 다운로드 버튼이 갖춰질 때�
     unsolicitedAck,
   );
   expect(unsolicitedAck).toHaveBeenCalledExactlyOnceWith({ received: false });
+  const script = document.createElement('script');
+  script.textContent = `RAONKUPLOAD.AddUploadedFile('1', "왕궁리 조사 1권.pdf", "id1", "1");
+    RAONKUPLOAD.AddUploadedFile('2', "왕궁리 조사 2권.pdf", "id2", "1");`;
+  const unreadyButton = document.createElement('button');
+  unreadyButton.id = 'button_download';
+  unreadyButton.textContent = '다운로드';
+  const unreadyClick = vi.fn();
+  unreadyButton.addEventListener('click', unreadyClick);
+  document.body.append(script, unreadyButton);
+  sent.mockClear();
+  expect(ask()).toMatchObject({ started: false, reason: 'no-file-checkboxes' });
+  expect(unreadyClick).not.toHaveBeenCalled();
+  expect(sent).not.toHaveBeenCalled();
+  script.remove();
+  unreadyButton.remove();
   const table = document.createElement('table');
   for (const index of [1]) {
     const row = document.createElement('tr');

@@ -1,7 +1,7 @@
 // 4.6(PLAN.md 10.3): 사이트 어댑터의 선언형 필드 규칙(fields)을 읽어 site-adapter 출처로 낸다.
 import { describe, expect, it } from 'vitest';
 import { extractPaper } from '../paper';
-import { readAdapterFields } from './adapter-fields';
+import { readAdapterFields, readAdapterValue, valueForLabel } from './adapter-fields';
 import { genericTextRules } from '../text-rules';
 import type { SiteAdapter } from '../../sites/adapter';
 import { koTextRules } from '../../locale/ko/rules';
@@ -57,5 +57,53 @@ describe('readAdapterFields', () => {
     const result = extractPaper({ document: withMeta, url: new URL('https://example.org/a'), adapter }, 'unknown');
     expect(result.item.title).toBe('Screen Title');
     expect(result.sourced.title?.source).toBe('site-adapter');
+  });
+});
+
+describe('사이트별 필드와 표 라벨', () => {
+  it('정규식의 전체 일치와 캡처가 없는 결과를 처리한다', () => {
+    const rule: SiteAdapter = {
+      ...adapter,
+      fields: { title: [{ selector: 'h1', pattern: '유적 조사 연구' }], year: [{ selector: 'h1', pattern: '없는값' }] },
+    };
+    const document = doc('<h1>유적 조사 연구</h1>');
+    expect(readAdapterValue(document, rule, 'title')).toBe('유적 조사 연구');
+    expect(readAdapterValue(document, rule, 'year')).toBe('');
+  });
+
+  it('선언된 값이 없으면 스크립트와 스타일을 건너뛰어 라벨 값을 읽는다', () => {
+    const document = doc('<dl><dt>학과</dt><script></script><style></style><dd>고고학과</dd><dt>빈항목</dt></dl>');
+    const rule: SiteAdapter = { ...adapter, fields: {}, labels: { 학과: 'department', 빈항목: 'genre' } };
+    expect(valueForLabel(document, '학과')).toBe('고고학과');
+    expect(valueForLabel(document, '빈항목')).toBe('');
+    expect(readAdapterFields(document, rule, koTextRules, true)).toEqual({ thesisDept: '고고학과' });
+    expect(readAdapterFields(document, rule, koTextRules, false)).toEqual({});
+  });
+
+  it('권호와 학위 서지의 개별 칸을 보존한다', () => {
+    const document = doc(
+      '<h1>백제 고고학 연구</h1><b class="sub">부제목</b><i class="vol">제12권 제3호</i><i class="issue">제4호</i><span class="dept">고고학과</span><span class="degree">박사학위논문</span>',
+    );
+    const fields: SiteAdapter['fields'] = {
+      title: [{ selector: 'h1' }],
+      subtitle: [{ selector: '.sub' }],
+      volume: [{ selector: '.vol' }],
+      issue: [{ selector: '.issue' }],
+      department: [{ selector: '.dept' }],
+      genre: [{ selector: '.degree' }],
+    };
+    expect(readAdapterFields(document, { ...adapter, fields }, koTextRules)).toMatchObject({
+      titleMain: '백제 고고학 연구',
+      titleSub: '부제목',
+      volume: '12',
+      issue: '4',
+      thesisDept: '고고학과',
+      thesisDegree: '박사학위논문',
+    });
+    delete fields.issue;
+    expect(readAdapterFields(document, { ...adapter, fields }, koTextRules)).toMatchObject({
+      volume: '12',
+      issue: '3',
+    });
   });
 });

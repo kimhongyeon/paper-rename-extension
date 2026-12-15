@@ -60,6 +60,8 @@ it('외부 모델 설정을 검증해 저장하고 잘못된 모델이나 주소
     preferExternal: true,
     autoEnrichExternal: false,
   });
+  expect(await send({ type: LLM_MESSAGES.SAVE_CONFIG, autoEnrichExternal: true })).toEqual({ ok: true });
+  expect(local.values[LLM_CONFIG_STORAGE_KEY]).toMatchObject({ preferExternal: true, autoEnrichExternal: true });
 });
 
 it('자동 잠금 시간은 범위를 검증하고 잠금 상태에 맞게 알람을 관리한다', async () => {
@@ -102,6 +104,37 @@ it('암호나 키가 빠진 요청은 보관소를 열거나 키를 저장하지
   await send({ type: LLM_MESSAGES.VAULT_LOCK });
   expect(await send({ type: LLM_MESSAGES.VAULT_UNLOCK })).toEqual({ ok: false, reason: 'wrong-password' });
   expect((await background.vault.status()).unlocked).toBe(false);
+});
+
+it('암호 변경 요청에 기존 암호나 새 암호가 빠지면 저장된 키를 보존한다', async () => {
+  const { send, background } = setup();
+  const password = 'Correct-Horse-9-Battery';
+  expect(await send({ type: LLM_MESSAGES.VAULT_SETUP, password })).toEqual({ ok: true });
+  expect(await send({ type: LLM_MESSAGES.VAULT_SET_KEY, provider: 'openai', apiKey: 'sk-test-secret-123' })).toEqual({
+    ok: true,
+  });
+  expect(await send({ type: LLM_MESSAGES.VAULT_CHANGE_PASSWORD, oldPassword: password })).toEqual({
+    ok: false,
+    reason: 'weak-password',
+  });
+  expect(await send({ type: LLM_MESSAGES.VAULT_CHANGE_PASSWORD, newPassword: 'Another-Strong-9-Password' })).toEqual({
+    ok: false,
+    reason: 'wrong-password',
+  });
+  await send({ type: LLM_MESSAGES.VAULT_LOCK });
+  expect(await send({ type: LLM_MESSAGES.VAULT_UNLOCK, password })).toEqual({ ok: true });
+  expect(await background.vault.getKey('openai', 'https://api.openai.com/')).toEqual({
+    ok: true,
+    key: 'sk-test-secret-123',
+  });
+});
+
+it('반복 횟수를 지정하지 않은 보관소도 설정 상태를 읽는다', async () => {
+  const background = createVaultBackground({ storage: { local: memory(), session: memory() } });
+  const response = await new Promise<unknown>((resolve) => {
+    background.onMessage({ type: LLM_MESSAGES.VAULT_STATUS }, resolve);
+  });
+  expect(response).toMatchObject({ ok: true, status: { exists: false, unlocked: false } });
 });
 
 it('잠금 알람을 지우지 못해도 보관소는 잠기고 오류 상세는 응답하지 않는다', async () => {

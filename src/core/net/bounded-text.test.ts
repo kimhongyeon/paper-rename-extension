@@ -62,3 +62,16 @@ describe('response checks', () => {
     expect(redirectedToOtherOrigin({ url: 'https://login.example/sso' }, 'https://www.riss.kr')).toBe(true);
   });
 });
+
+it('깨진 리다이렉트 주소와 취소가 실패한 초과 응답을 거부한다', async () => {
+  expect(redirectedToOtherOrigin({ url: 'invalid' }, 'https://example.org')).toBe(true);
+  const body = new ReadableStream<Uint8Array>({
+    start(c) {
+      c.enqueue(new Uint8Array(2));
+    },
+    cancel() {
+      throw new Error('closed');
+    },
+  });
+  expect(await readBoundedText({ body, text: vi.fn() }, 1)).toBeNull();
+});

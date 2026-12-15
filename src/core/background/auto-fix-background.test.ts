@@ -274,3 +274,59 @@ it.each([false, true])('모델 준비 후 같은 파일만 재분석한다 (같�
   expect(deps.resumeTask).toHaveBeenCalledTimes(changed ? 0 : 1);
   expect(fake.list()).toEqual([changed ? 'download.pdf' : 'Recovered.pdf']);
 });
+
+it('저장소 오류 후에도 다음 다운로드를 맡을 수 있다', async () => {
+  const { deps, session } = setup();
+  const fix = createAutoFixBackground({ ...deps, now: undefined });
+  vi.spyOn(session, 'set').mockRejectedValueOnce(new Error());
+  expect(await fix.route(ITEM, undefined)).toBeUndefined();
+  expect(await fix.route(ITEM, undefined)).toMatchObject({ filename: 'papers/논문/download.pdf' });
+  vi.spyOn(session, 'get').mockRejectedValueOnce(new Error());
+  await expect(fix.onChanged({ id: 5, state: { current: 'complete' } })).resolves.toBeUndefined();
+});
+it('사라지거나 변경된 다운로드를 재개하지 않고 정리 실패 뒤에도 큐를 계속 처리한다', async () => {
+  const { fix, deps, pdf } = setup();
+  const job = {
+    kind: 'pdf',
+    id: 5,
+    filename: '/d/download.pdf',
+    fileSize: 4,
+    pickedAt: 4,
+    lastModified: 10,
+    scan: false,
+  } as const;
+  const valid = { filename: job.filename, fileSize: 4, state: 'complete' };
+  const search = vi
+    .fn()
+    .mockRejectedValueOnce(new Error())
+    .mockResolvedValueOnce({})
+    .mockResolvedValueOnce({ filename: 'x' })
+    .mockResolvedValueOnce({ ...valid, fileSize: -1 })
+    .mockResolvedValueOnce(valid)
+    .mockResolvedValueOnce({ ...valid, state: 'interrupted' })
+    .mockResolvedValueOnce({ ...valid, filename: 'other' })
+    .mockResolvedValueOnce({ ...valid, fileSize: 2 });
+  deps.searchDownload = search;
+  pdf.release.mockRejectedValueOnce(new Error());
+  for (let i = 0; i < 5; i++) await fix.resume(job);
+  deps.resumeTask = vi.fn();
+  for (let i = 0; i < 3; i++) await fix.resume(job);
+  expect(pdf.release).toHaveBeenCalledTimes(8);
+  expect(pdf.read).not.toHaveBeenCalled();
+});
+it.each([true, false])('이미지 지원 확인이 실패하면 렌더링을 건너뛴다 (지원 %s)', async (supported) => {
+  const { fake, fix, downloads, pdf, deps, local } = setup({ useCrossref: false });
+  deps.canReadImage = supported
+    ? async () => true
+    : async () => {
+        throw new Error();
+      };
+  pdf.read.mockResolvedValueOnce({ ...TEXT_READ, textStatus: 'scanned', pages: [] } as never);
+  await fix.route(ITEM, undefined);
+  fake.put('download.pdf', 'PDF!');
+  downloads.set(5, { filename: '/d/download.pdf', fileSize: 4 });
+  vi.spyOn(local, 'set').mockRejectedValueOnce(new Error());
+  await fix.onChanged({ id: 5, state: { current: 'complete' } });
+  expect(pdf.render).toHaveBeenCalledTimes(supported ? 1 : 0);
+  expect(pdf.release).toHaveBeenCalledOnce();
+});

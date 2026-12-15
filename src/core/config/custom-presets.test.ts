@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CUSTOM_PRESETS_MAX, checkPresetName, sanitizeCustomPresets } from './custom-presets';
+import { CUSTOM_PRESETS_MAX, checkPresetName, sanitizeCustomPresets, sanitizeCustomPreset } from './custom-presets';
 
 const BUILTINS = ['basic', 'apa', 'compact'];
 const preset = { template: [{ kind: 'field', value: 'title' }], includePages: false };
@@ -60,4 +60,8 @@ describe('sanitizeCustomPresets', () => {
     expect(Object.keys(sanitizeCustomPresets(null, BUILTINS))).toEqual([]);
     expect(Object.keys(sanitizeCustomPresets([preset], BUILTINS))).toEqual([]);
   });
+});
+
+it('빈 프리셋 항목은 건너뛴다', () => {
+  expect(sanitizeCustomPreset(null)).toBeNull();
 });

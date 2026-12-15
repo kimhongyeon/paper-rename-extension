@@ -75,3 +75,37 @@ it('사용자가 모델을 받기 전에는 알람을 만들지 않고 시작을
   await worker().check();
   expect(run).toHaveBeenCalledExactlyOnceWith(page);
 });
+
+it('저장소 실패 후에도 다음 작업이 진행되고 실행 중 취소된 작업을 다시 지우지 않는다', async () => {
+  const { worker, run, ready, watch } = setup();
+  const queue = worker();
+  watch.mockRejectedValueOnce(new Error('storage'));
+  await expect(queue.add(page)).rejects.toThrow('storage');
+  ready.add(false);
+  run.mockImplementationOnce(async () => {
+    await queue.cancel();
+  });
+  await queue.check();
+  await queue.check();
+  expect(run).toHaveBeenCalledOnce();
+});
+it('모델 준비 여부를 기다리는 사이 취소하면 실행하지 않는다', async () => {
+  let data = {};
+  const run = vi.fn();
+  const queue = createModelResume({
+    session: {
+      get: async () => structuredClone(data),
+      set: async (items) => {
+        data = structuredClone(items);
+      },
+    },
+    watch: async () => {},
+    run,
+    availability: async () => {
+      await queue.cancel();
+      return 'available';
+    },
+  });
+  await queue.add(page);
+  expect(run).not.toHaveBeenCalled();
+});

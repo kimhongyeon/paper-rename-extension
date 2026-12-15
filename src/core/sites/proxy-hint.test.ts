@@ -58,3 +58,12 @@ describe('프록시 알아보기', () => {
     expect(isKnownAcademicSite(SHAPES[0]![0])).toBe(false);
   });
 });
+
+it('등록 도메인이 없는 파일 서버는 식별자를 대신 표시한다', () => {
+  expect(proxyAllowHint(undefined)).toBeNull();
+  expect(
+    proxyAllowHint(
+      'https://gateway.example.edu/route?url=' + encodeURIComponent('http://116.67.83.213/NEW_PDF/file.pdf'),
+    ),
+  ).toMatchObject({ target: 'heritage-files', targetDomain: 'heritage-files' });
+});

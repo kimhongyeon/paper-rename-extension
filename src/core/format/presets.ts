@@ -3,17 +3,10 @@
 // 출력은 옮기기 전 엔진과 같다(src/core/format/presets.test.ts가 legacy 정의와 비교하고 스냅숏으로 고정한다).
 // legacy 팝업·옵션은 3.10·3.11까지 legacy 형식의 프리셋을 쓴다. 두 정의가 어긋나지 않게 테스트가 같은 결과를 확인한다.
 import { thesisPublisherGroup } from './legacy-template';
-import type { FieldKey, FieldOptions, Template, Token } from './template';
+import type { FieldKey, Template, Token } from './template';
 
-const f = (field: FieldKey, options?: FieldOptions): Token =>
-  options ? { kind: 'field', field, options } : { kind: 'field', field };
+const f = (field: FieldKey): Token => ({ kind: 'field', field });
 const t = (text: string): Token => ({ kind: 'text', text });
-const group = (prefix: string, suffix: string, tokens: Token[]): Token => ({
-  kind: 'group',
-  ...(prefix ? { prefix } : {}),
-  ...(suffix ? { suffix } : {}),
-  tokens,
-});
 
 /** 학위논문용: 발행기관 필드를 "기관 학위" 그룹으로 바꾼다. 3.11: 편집기가 기본 배열에서 학위논문 배열을 다시 만들 때도 쓴다. */
 export function thesisVariant(tokens: Token[]): Token[] {
@@ -71,7 +64,7 @@ export const BUILTIN_PAPER_PRESETS: readonly Template[] = [
   paper('apa', 'APA 인용 양식', [
     f('authors'),
     t(' '),
-    group('(', ')', [f('year')]),
+    { kind: 'group', prefix: '(', suffix: ')', tokens: [f('year')] },
     t(', '),
     f('title'),
     t(', '),

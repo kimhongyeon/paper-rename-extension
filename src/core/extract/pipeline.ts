@@ -23,19 +23,19 @@ export function runExtractors(input: ExtractInput, extractors: readonly Extracto
   const ids = extractors.map((extractor) => extractor.id);
   const duplicate = ids.find((id, index) => ids.indexOf(id) !== index);
   if (duplicate) throw new Error(`같은 출처의 추출기가 둘 이상이다: ${duplicate}`);
-  const outputs: Array<{ id: Extractor['id']; item: SourcedBibItem }> = [];
+  const outputs = new Map<Extractor['id'], SourcedBibItem>();
   const runs: ExtractorRun[] = [];
   for (const extractor of extractors) {
     try {
       const item = extractor.extract(input) || {};
-      outputs.push({ id: extractor.id, item });
+      outputs.set(extractor.id, item);
       runs.push({ id: extractor.id, fields: Object.keys(item).filter((key) => item[key as keyof SourcedBibItem]) });
     } catch (error) {
       runs.push({ id: extractor.id, fields: [], error: errorMessage(error) });
     }
   }
   // 같은 순위·확신도일 때의 결과가 목록 순서에 기대지 않도록 출처 이름 순으로 합친다(mergeSourced는 먼저 있던 값을 남긴다).
-  const ordered = [...outputs].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-  const sourced = mergeSourced(...ordered.map((output) => output.item));
+  const ordered = [...outputs.keys()].sort();
+  const sourced = mergeSourced(...ordered.map((id) => outputs.get(id)));
   return { sourced, item: fromSourced(sourced), runs };
 }

@@ -1,6 +1,6 @@
 // 5.4(PLAN.md 11.6의 1): AI 추정 서지는 빈 칸만 채우고, 고친 값이 그 위에 얹힌다. 출처는 'llm'(팝업의 "AI 추정").
 import { describe, expect, it } from 'vitest';
-import { applyLlmEstimates, parseLlmEstimates, putLlmEstimate } from './llm-estimates';
+import { applyLlmEstimates, parseLlmEstimates, putLlmEstimate, parseLlmEstimatesMap } from './llm-estimates';
 import { applyUserEdits, fieldSources } from './user-edits';
 
 const page = { titleMain: '', authors: ['김영희'], journalName: '한국고고학보', year: '', publisher: '' };
@@ -46,4 +46,11 @@ describe('applyLlmEstimates', () => {
     const map = putLlmEstimate({}, 'url:https://a.example/1', { titleMain: '제목' }, 1);
     expect(map['url:https://a.example/1']).toEqual({ fields: { titleMain: '제목' }, at: 1 });
   });
+});
+
+it('비어 있는 필드에 추정값을 채우고 저장 후에도 공급자를 보존한다', () => {
+  const key = 'url:https://a.example/1';
+  const map = putLlmEstimate({}, key, { year: '2025' }, 1, 'builtin');
+  expect(parseLlmEstimatesMap(map)[key]?.provider).toBe('builtin');
+  expect(applyLlmEstimates({ year: null }, map[key]!.fields).filled).toEqual(['year']);
 });

@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   bibtexExtractor,
+  sourcedFromFields,
   coinsExtractor,
   dublinCoreExtractor,
   extractStandard,
@@ -188,4 +189,8 @@ it('접근 가능한 논문 프레임이 하나일 때만 그 문서를 고른�
   expect(singleScholarlyFrame(root)).toBe(article);
   frames.push(frames[2]!);
   expect(singleScholarlyFrame(root)).toBeNull();
+});
+
+it('기관을 알 수 없는 학위명만으로 발행기관을 만들지 않는다', () => {
+  expect(sourcedFromFields({ thesisDegree: '석사' }, 'bibtex')?.publisher).toBeUndefined();
 });

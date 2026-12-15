@@ -96,3 +96,16 @@ it('팝업이 열리지 않았거나 표시 전에 닫히면 다음 기회에 �
   await third;
   expect(local.set).toHaveBeenCalledTimes(1);
 });
+
+it('대기 요청이 없거나 다른 팝업이 연결된 동안에는 새 연결에 작업을 보내지 않는다', async () => {
+  const access = createAutoAccess(async () => {});
+  const other = connection(),
+    first = connection();
+  access.connect(other.port);
+  const task = access.request('page');
+  access.connect(first.port);
+  access.connect(other.port);
+  expect(other.port.postMessage).not.toHaveBeenCalled();
+  first.reply('continue');
+  expect(await task).toBe(true);
+});

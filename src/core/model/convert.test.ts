@@ -1,7 +1,15 @@
 // 3.2(PLAN.md 9.1): 기존 두 메타데이터 → BibItem. 입력은 실제 추출기가 e2e 픽스처에서 만든 값을 쓴다.
 import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { fromPaperMetadata, fromReportContext, issuedFrom, namesFrom, pageFrom, toPaperMetadata } from './convert';
+import {
+  fromPaperMetadata,
+  fromReportContext,
+  issuedFrom,
+  namesFrom,
+  pageFrom,
+  toPaperMetadata,
+  thesisGenre,
+} from './convert';
 
 import * as extractors from '../extract/report/page-extractors';
 import { extractPaperMetadata } from '../extract/paper-document';
@@ -171,4 +179,12 @@ describe('toPaperMetadata (4.3)', () => {
     expect(toPaperMetadata(item).language).toBe('en');
     expect(fromPaperMetadata(toPaperMetadata(item))).toEqual(item);
   });
+});
+
+it('학위 이름을 보존하고 누락된 서지를 만들어 내지 않는다', () => {
+  expect(namesFrom('Kim')).toEqual([{ literal: 'Kim' }]);
+  expect(namesFrom(null)).toEqual([]);
+  expect(thesisGenre('석사')).toBe('석사학위논문');
+  expect(thesisGenre('PhD')).toBe('PhD');
+  expect(fromReportContext(null)).toEqual({ type: 'report' });
 });

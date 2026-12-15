@@ -162,3 +162,11 @@ describe('planNames', () => {
     });
   });
 });
+
+it('Windows에서 잘못된 길이는 기본 문자 상한으로 대체한다', () => {
+  expect(normalizeNewName('가'.repeat(200), { maxChars: NaN, maxBytes: 0 })).toBe('가'.repeat(176) + '.pdf');
+});
+it('모든 순번이 사용 중이면 이름을 덮어쓰지 않고 중단한다', () => {
+  const taken = new Set(['a.pdf', ...Array.from({ length: 9998 }, (_, i) => 'a (' + (i + 2) + ').pdf')]);
+  expect(() => uniqueName('a.pdf', taken, LIMITS)).toThrow('no free name');
+});

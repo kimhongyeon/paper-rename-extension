@@ -112,3 +112,40 @@ describe('createBrowserBibResolver', () => {
     expect(Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))).toEqual(bytes);
   });
 });
+
+it('취소 전달 시 워커가 닫혀도 호출은 중단된다', async () => {
+  const control = new AbortController();
+  const send = vi
+    .fn()
+    .mockReturnValueOnce(new Promise(() => {}))
+    .mockRejectedValueOnce(new Error('closed'));
+  const result = messageRunTask(send, () => 'job')('pdf-bib', {}, control.signal);
+  control.abort();
+  expect(await result).toEqual({ ok: false, reason: 'aborted' });
+  expect(send).toHaveBeenLastCalledWith({ type: 'llm-cancel', runId: 'job' });
+});
+it('기본 Crossref와 모델 메시지 경로를 거치고 표지를 읽지 못하면 전송하지 않는다', async () => {
+  const { browser } = await import('wxt/browser');
+  const send = vi.spyOn(browser.runtime, 'sendMessage').mockResolvedValue(undefined);
+  const fetch = vi.fn().mockResolvedValue(new Response(null, { status: 404 }));
+  vi.stubGlobal('fetch', fetch);
+  try {
+    const read = async (): Promise<PdfReadResult> => ({
+      ...SCANNED,
+      doiCandidates: [{ doi: '10.1234/abc', source: 'xmp', labelled: true }],
+    });
+    const renderFirstPage = vi
+      .fn()
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(new Blob(['test']));
+    const resolver = createBrowserBibResolver({ reader: { read, renderFirstPage }, crossrefConsent: 'granted' });
+    expect(await resolver.resolve(new Uint8Array([1]))).toEqual({ status: 'unresolved', reason: 'render-failed' });
+    expect(send).not.toHaveBeenCalled();
+    await resolver.resolve(new Uint8Array([2]));
+    expect(fetch).toHaveBeenCalledOnce();
+    expect(send).toHaveBeenCalledWith(expect.objectContaining({ task: 'ocr-bib', runId: expect.any(String) }));
+  } finally {
+    send.mockRestore();
+    vi.unstubAllGlobals();
+  }
+});

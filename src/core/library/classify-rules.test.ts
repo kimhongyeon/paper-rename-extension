@@ -152,3 +152,9 @@ describe('classifyByRules', () => {
     });
   });
 });
+
+it('잘못된 연도 아래 있으면 최상위 폴더에 새 연도를 제안한다', () => {
+  expect(classifyByRules(tree('2022'), { dirPath: ['2022'], year: '2024' }, { createYearFolders: true })).toMatchObject(
+    { status: 'create', name: '2024', parentKey: '' },
+  );
+});

@@ -228,3 +228,16 @@ describe('설정', () => {
     expect(toUsageSettings('x')).toBeNull();
   });
 });
+
+it('여러 칸의 한도를 영구 초과하면 첫 원인을 유지하고 일시 초과보다 우선한다', () => {
+  const limits = only({ input: { hour: 10, day: 20 }, output: { hour: OUTPUT_RESERVE, day: null } });
+  expect(checkQuota([entry(10, { output: 10 })], limits, call(100), NOW)).toMatchObject({
+    retryAt: null,
+    metric: 'input',
+    window: 'hour',
+  });
+});
+it('먼저 걸린 호출 한도가 더 늦게 해제되면 뒤의 한도가 덮지 않는다', () => {
+  const limits = only({ calls: { hour: null, day: 1 }, input: { hour: 100, day: null } });
+  expect(checkQuota([entry(1, { input: 2 })], limits, call(), NOW)).toMatchObject({ metric: 'calls', window: 'day' });
+});

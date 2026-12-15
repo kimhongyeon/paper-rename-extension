@@ -201,7 +201,7 @@ export function checkQuota(
 ): QuotaBlock | null {
   const totals = usageTotals(entries, now);
   let block: QuotaBlock | null = null;
-  let never = false;
+  let latest = now;
   for (const metric of USAGE_METRICS)
     for (const window of USAGE_WINDOWS) {
       const limit = limits[metric][window];
@@ -209,10 +209,12 @@ export function checkQuota(
       const at = earliestPass(entries, metric, window, limit, add[metric], now);
       if (at === now) continue;
       const candidate: QuotaBlock = { metric, window, limit, used: totals[window][metric], retryAt: at };
-      if (at === null) {
-        if (!never) block = candidate;
-        never = true;
-      } else if (!never && (!block || (block.retryAt ?? 0) < at)) block = candidate;
+      // 한 번의 요청만으로 초과하면 어떤 기록이 만료돼도 통과할 수 없다.
+      if (at === null) return candidate;
+      if (at > latest) {
+        block = candidate;
+        latest = at;
+      }
     }
   return block;
 }

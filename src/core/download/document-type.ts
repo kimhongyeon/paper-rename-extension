@@ -58,7 +58,7 @@ function baseMime(mime: unknown): string {
 /** 경로의 마지막 조각에서 확장자(.xxx, 소문자)를 꺼낸다. 없으면 ''. */
 export function extensionOf(filename: unknown): string {
   const [path = ''] = String(filename ?? '').split(/[?#]/);
-  const last = path.split(/[\\/]/).pop() ?? '';
+  const last = path.slice(Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\')) + 1);
   const ext = last.match(/\.([A-Za-z0-9]{1,8})$/)?.[1];
   return ext ? `.${ext.toLowerCase()}` : '';
 }

@@ -223,3 +223,16 @@ describe('combineDecision', () => {
     expect(isTopicMove(quiet)).toBe(false);
   });
 });
+
+it('부제는 300자로 제한하고 설명과 분류 항목이 없는 응답도 처리한다', async () => {
+  const folders = [folder('백제')],
+    files = [file('a', { subtitle: '가'.repeat(350) })];
+  const runTask = vi
+    .fn()
+    .mockResolvedValueOnce({ ok: true, value: { items: [{ file: 'f1', folder: 'd1' }] } })
+    .mockResolvedValueOnce({ ok: true, value: null });
+  const result = await classifyTopics({ folders, files, runTask });
+  expect(runTask.mock.calls[0]![1].files[0].subtitle).toBe('가'.repeat(300));
+  expect(result.picks.get('a')).toEqual({ key: '백제', reason: '' });
+  expect((await classifyTopics({ folders, files, runTask })).picks.get('a')).toBeNull();
+});

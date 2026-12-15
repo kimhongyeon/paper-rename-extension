@@ -34,6 +34,10 @@ function fallbackPreset(side: 'paper' | 'report'): Template {
   return builtinFor(side, DEFAULT_PRESET_IDS[side]) as Template;
 }
 
+function resolveBuiltin(side: 'paper' | 'report', id: string): Template {
+  return builtinFor(side, id) ?? fallbackPreset(side);
+}
+
 function userPresetKey(id: string): string | null {
   return /^user:[\w-]{1,80}$/.test(id) ? `${RUNTIME_KEYS.presetPrefix}${id.slice('user:'.length)}` : null;
 }
@@ -65,9 +69,8 @@ export function loadRuntimeConfig(get: SyncGet, callback: (config: RuntimeConfig
       callback({
         settings: plan.settings,
         presets: {
-          paper: imported('paper') ?? builtinFor('paper', plan.settings.activePreset.paper) ?? fallbackPreset('paper'),
-          report:
-            imported('report') ?? builtinFor('report', plan.settings.activePreset.report) ?? fallbackPreset('report'),
+          paper: imported('paper') ?? resolveBuiltin('paper', plan.settings.activePreset.paper),
+          report: imported('report') ?? resolveBuiltin('report', plan.settings.activePreset.report),
         },
       });
       return;
@@ -79,7 +82,7 @@ export function loadRuntimeConfig(get: SyncGet, callback: (config: RuntimeConfig
         const id = unified.activePreset[side];
         const key = userKeys[index];
         if (key) return parseTemplate(users[key]) ?? fallbackPreset(side);
-        return builtinFor(side, id) ?? fallbackPreset(side);
+        return resolveBuiltin(side, id);
       };
       callback({ settings: unified, presets: { paper: resolve('paper', 0), report: resolve('report', 1) } });
     };

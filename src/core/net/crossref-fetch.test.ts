@@ -1,5 +1,5 @@
 // 6.4: Crossref 조회 하나로 모은 것(다운로드 쪽 보강과 PDF 서지 사슬이 같이 쓴다).
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { CROSSREF_RESPONSE_MAX_BYTES, fetchCrossrefWork } from './crossref-fetch';
 
 const respond = (status: number, body = '{}') => new Response(body, { status });
@@ -61,4 +61,21 @@ describe('fetchCrossrefWork', () => {
       reason: 'aborted',
     });
   });
+});
+
+it('fetch가 없거나 네트워크가 끊기면 일반 오류를 반환한다', async () => {
+  const doi = '10.1111/doc';
+  vi.stubGlobal('fetch', undefined);
+  try {
+    expect(await fetchCrossrefWork(doi)).toEqual({ ok: false, reason: 'error' });
+  } finally {
+    vi.unstubAllGlobals();
+  }
+  expect(
+    await fetchCrossrefWork(doi, {
+      fetch: async () => {
+        throw new Error('offline');
+      },
+    }),
+  ).toEqual({ ok: false, reason: 'error' });
 });

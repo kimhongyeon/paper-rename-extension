@@ -100,3 +100,49 @@ it('자동 안내는 누르기 전에는 받지 않고 스캔본은 이미지 �
   await userEvent.click(await screen.findByRole('button', { name: '닫기' }));
   expect(dismiss).toHaveBeenCalledOnce();
 });
+
+it('상태 조회 오류와 다운로드 중의 오류를 구분한다', async () => {
+  const api = fakeApi(['downloadable'], async () => {
+    throw new Error('offline');
+  });
+  const offer = { scan: false, start: vi.fn(), dismiss: vi.fn() };
+  const view = render(<BuiltinModelSection api={() => api} offer={offer} />);
+  await userEvent.click(await screen.findByRole('button', { name: '모델 내려받기' }));
+  expect(offer.start).toHaveBeenCalledOnce();
+  expect(await screen.findByRole('alert')).toBeTruthy();
+  view.unmount();
+  vi.mocked(api.availability).mockRejectedValueOnce(new Error());
+  render(<BuiltinModelSection api={() => api} />);
+  const { t } = await import('../i18n');
+  expect(await screen.findByText(t('options.general.aiCheckFailed'))).toBeTruthy();
+});
+it('버튼을 누르기 전에 API가 사라지면 모델 생성을 시도하지 않는다', async () => {
+  const api = fakeApi(['downloadable']);
+  let current: LanguageModelApi | undefined = api;
+  render(<BuiltinModelSection api={() => current} />);
+  const button = await screen.findByRole('button', { name: '모델 내려받기' });
+  current = undefined;
+  await userEvent.click(button);
+  expect(api.create).not.toHaveBeenCalled();
+});
+it.each([false, true])('화면을 떠나면 늦은 모델 조회 응답을 무시한다 (주기 조회 %s)', async (polling) => {
+  vi.useFakeTimers();
+  try {
+    const api = fakeApi(['downloading']);
+    const pending = Promise.withResolvers<LanguageModelAvailability>();
+    if (polling) vi.mocked(api.availability).mockResolvedValueOnce('downloading');
+    vi.mocked(api.availability).mockReturnValueOnce(pending.promise);
+    const view = render(<BuiltinModelSection api={() => api} />);
+    await act(async () => {});
+    if (polling)
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(3000);
+      });
+    view.unmount();
+    await act(async () => pending.resolve('available'));
+    await vi.advanceTimersByTimeAsync(3001);
+    expect(api.availability).toHaveBeenCalledTimes(polling ? 2 : 1);
+  } finally {
+    vi.useRealTimers();
+  }
+});

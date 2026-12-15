@@ -56,3 +56,8 @@ describe('siteAccessFor', () => {
     expect(siteAccessFor('http://journal.example.org/a', [SITE], all).state).toBe('not-allowed');
   });
 });
+
+it('주소가 없거나 별도 포트가 있으면 프록시 범위를 제안하지 않는다', () => {
+  expect(proxyOriginFor(undefined)).toBeNull();
+  expect(proxyOriginFor('https://www.example.edu:8888/')).toBeNull();
+});

@@ -49,3 +49,7 @@ describe('institutionChanges', () => {
     expect(institutionChanges({ publisher: '', journalName: undefined })).toEqual([]);
   });
 });
+
+it('기관명 뒤에 붙은 법인 표시도 보존한다', () => {
+  expect(tidyInstitution('백제문화재단 (재)')).toBe('백제문화재단 (재)');
+});

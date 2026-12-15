@@ -113,3 +113,18 @@ it('isRuntimeSettingsKey: 통합 설정·옛 키·프리셋 항목', () => {
   expect(isRuntimeSettingsKey('presetIndex')).toBe(false);
   expect(isRuntimeSettingsKey('paperRenamePageContexts')).toBe(false);
 });
+
+it('동기화 도중 사용자 양식을 읽지 못하면 내장 양식을 쓴다', () => {
+  loadRuntimeConfig(
+    (keys, done) =>
+      done(
+        keys.includes('settings')
+          ? { settings: { ...DEFAULT_SETTINGS, activePreset: { paper: 'user:abc', report: 'user:def' } } }
+          : undefined,
+      ),
+    (config) => {
+      expect(config.presets.paper.id).toBe('builtin:default');
+      expect(config.presets.report.id).toBe('builtin:report-citation');
+    },
+  );
+});

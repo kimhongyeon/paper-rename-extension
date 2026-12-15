@@ -28,3 +28,9 @@ it('호환 서버는 추론 끄기가 기본이고 명시적으로 끈 선택은
   const config = parseLlmConfig({ compatibleDisableReasoning: false });
   expect(parseLlmConfig(config).compatibleDisableReasoning).toBe(false);
 });
+
+it('알 수 없는 제공자와 유효하지 않은 모델만 제외한다', () => {
+  expect(parseLlmConfig({ models: { unknown: 'model', openai: 'a..b', anthropic: 'model' } }).models).toEqual({
+    anthropic: 'model',
+  });
+});

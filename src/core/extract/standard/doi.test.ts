@@ -20,3 +20,7 @@ it('findDoi prefers the citation_doi meta tag', () => {
   const onlyLink = "<html><body><a href='https://doi.org/10.9999/body.2'>링크</a></body></html>";
   assert.equal(findDoi(htmlDoc(onlyLink)), '10.9999/body.2');
 });
+
+it('문서가 없으면 DOI를 추정하지 않는다', () => {
+  assert.equal(findDoi(null as unknown as Document), '');
+});

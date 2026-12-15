@@ -53,8 +53,6 @@ export const wantsTopic = (file: Pick<TopicFile, 'dirPath' | 'title'>) =>
 export const topicSignature = (folders: readonly TopicFolder[]) =>
   folders.map((folder) => `${folder.key}\u0000${folder.samples.join('\u0001')}`).join('\u0002');
 
-const cut = (value: string | undefined, max: number) => (value ? value.slice(0, max) : undefined);
-
 export interface TopicBatch {
   input: ClassifyTopicInput;
   /** 입력의 파일 ID → 화면의 파일 ID */
@@ -100,8 +98,8 @@ export function planTopicBatches(folders: readonly TopicFolder[], files: readonl
   for (const file of files) {
     const entry = {
       title: file.title.slice(0, 300),
-      ...(file.subtitle ? { subtitle: cut(file.subtitle, 300) } : {}),
-      ...(file.journal ? { journal: cut(file.journal, 300) } : {}),
+      ...(file.subtitle ? { subtitle: file.subtitle.slice(0, 300) } : {}),
+      ...(file.journal ? { journal: file.journal.slice(0, 300) } : {}),
       ...(file.year ? { year: file.year.slice(0, 10) } : {}),
     };
     const fits = (batch: TopicBatch) => {

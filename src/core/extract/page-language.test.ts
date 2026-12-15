@@ -96,3 +96,7 @@ describe('4.5: 파이프라인이 사이트 어댑터를 넘긴다', () => {
     expect(await pipeline('https://scholar.google.com/x')).toMatchObject({ language: 'en' });
   });
 });
+
+it.each(['eng', 'English'])('언어 이름 %s를 en으로 정규화한다', (lang) => {
+  expect(detectPageLanguage(doc(`<html lang="${lang}"><title>History</title></html>`))).toBe('en');
+});

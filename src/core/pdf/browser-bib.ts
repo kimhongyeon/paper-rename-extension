@@ -51,7 +51,7 @@ export function messageRunTask(send: Send, newRunId: () => string): MessageRunTa
   return async (task, input, signal) => {
     if (signal?.aborted) return { ok: false, reason: 'aborted' };
     const runId = newRunId();
-    let onAbort: () => void = () => undefined;
+    let onAbort!: () => void;
     const stopped = new Promise<TaskResponse>((resolve) => {
       onAbort = () => {
         void send({ type: LLM_MESSAGES.CANCEL, runId }).catch(() => undefined);

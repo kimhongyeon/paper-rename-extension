@@ -58,3 +58,7 @@ describe('learn-adapter', () => {
     expect(learnAdapter.output.safeParse({ ...none, title: 1.5 }).success).toBe(false);
   });
 });
+
+it('주소가 없는 개요에는 페이지 주소 줄을 넣지 않는다', () => {
+  expect(learnAdapter.buildPrompt({ outline: OUTLINE })).toMatch(/^Page outline:/);
+});

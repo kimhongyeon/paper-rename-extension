@@ -163,3 +163,23 @@ describe('contrast (WCAG AA 4.5:1)', () => {
     }
   }
 });
+
+it('고정 테마도 안전하게 구독을 해제하며 저장소 접근이 막혀도 적용된다', () => {
+  const stop = applyTheme('dark');
+  stop();
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  try {
+    Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: undefined });
+    expect(() => cacheTheme('dark')).not.toThrow();
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      get() {
+        throw new Error('blocked');
+      },
+    });
+    expect(() => cacheTheme('dark')).not.toThrow();
+  } finally {
+    if (original) Object.defineProperty(globalThis, 'localStorage', original);
+    else Reflect.deleteProperty(globalThis, 'localStorage');
+  }
+});

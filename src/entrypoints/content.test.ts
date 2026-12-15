@@ -25,3 +25,14 @@ describe('콘텐츠 스크립트 시작', () => {
     expect(startPaperContent).not.toHaveBeenCalled();
   });
 });
+
+it.each(['https://www.riss.kr/', 'https://unregistered.example/'])(
+  '논문 스크립트를 한 번 시작한다 (%s)',
+  async (url) => {
+    (window as unknown as { happyDOM: { setURL(url: string): void } }).happyDOM.setURL(url);
+    contentScript.main({} as never);
+    contentScript.main({} as never);
+    await vi.waitFor(() => expect(startPaperContent).toHaveBeenCalledOnce());
+    expect(startReportContent).not.toHaveBeenCalled();
+  },
+);

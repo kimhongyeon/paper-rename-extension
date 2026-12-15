@@ -116,3 +116,11 @@ describe('isFromExtensionPage', () => {
     expect(isFromExtensionPage({}, 'self')).toBe(false);
   });
 });
+
+it('실행 중인 확장의 ID를 모르면 확장 페이지도 신뢰하지 않는다', () => {
+  expect(isFromExtensionPage({ url: 'chrome-extension://abc/popup.html' }, undefined)).toBe(false);
+});
+
+it('도메인 구분점이 없는 로컬 호스트도 그대로 유지한다', () => {
+  expect(siteKeyOf('http://localhost/')).toBe('localhost');
+});

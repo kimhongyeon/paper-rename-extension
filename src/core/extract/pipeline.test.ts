@@ -161,3 +161,15 @@ describe('콘텐츠 스크립트에서 돌 수 있다', () => {
     }
   });
 });
+
+it('Error 객체가 아닌 예외도 추출 기록에 남긴다', () => {
+  const result = runExtractors(input(''), [
+    {
+      id: 'json-ld',
+      extract() {
+        throw 'malformed';
+      },
+    },
+  ]);
+  expect(result.runs[0]?.error).toBe('malformed');
+});

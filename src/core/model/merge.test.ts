@@ -124,3 +124,8 @@ describe('mergeSourced (PLAN.md 9.1)', () => {
     });
   });
 });
+
+it('없는 출처와 빈 후보는 이전 제목을 지우지 않는다', () => {
+  const item = toSourced({ type: 'unknown', title: '원제' }, 'highwire', 1);
+  expect(mergeSourced(null, item, undefined, { title: undefined })).toEqual(item);
+});

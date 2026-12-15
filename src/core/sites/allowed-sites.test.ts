@@ -85,3 +85,17 @@ describe('waitForAllowedSites', () => {
     vi.useRealTimers();
   });
 });
+
+it('콜백과 Promise 모두 응답해도 먼저 받은 허용 목록을 유지한다', async () => {
+  await loadAllowedSites({
+    storage: {
+      sync: {
+        get(_, done) {
+          done?.({ [ALLOWED_SITES_KEY]: [ENTRY] });
+          return Promise.resolve({});
+        },
+      },
+    },
+  });
+  expect(getAllowedSites()).toEqual([ENTRY]);
+});

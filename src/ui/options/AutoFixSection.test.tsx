@@ -184,6 +184,22 @@ describe('다운로드 후 자동 보정(6.9)', () => {
     expect(box.checked).toBe(true);
   });
 
+  it.each(['success', 'failure'])('저장 요청의 늦은 %s 응답은 뒤에 읽은 설정을 덮지 않는다', async (outcome) => {
+    const pending = Promise.withResolvers<void>();
+    const { api, push } = fakeApi({}, { save: vi.fn(() => pending.promise) });
+    render(<AutoFixSection folder={FOLDER} status="persistent" api={api} />);
+    const box = (await toggle()) as HTMLInputElement;
+    await userEvent.click(box);
+    act(() => push({ enabled: true }));
+    await waitFor(() => expect(box.checked).toBe(true));
+    await act(async () => {
+      if (outcome === 'failure') pending.reject(new Error('old save failed'));
+      else pending.resolve();
+    });
+    expect(box.checked).toBe(true);
+    expect(screen.queryByText('저장하지 못했습니다.')).toBeNull();
+  });
+
   it('결과의 이름이나 건너뛴 이유가 빠져도 최근 기록을 표시한다', async () => {
     const { api } = fakeApi({
       log: [

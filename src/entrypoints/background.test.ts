@@ -14,6 +14,7 @@ import { createAutoAccess, ACCESS_PORT } from '../core/background/auto-access';
 import { viewerKey } from '../core/download/viewer-pdf';
 import { createOffscreenPdfClient } from '../core/library/offscreen-pdf';
 import { createRulePopup } from '../core/background/rule-popup';
+import { createRuleSuggestion } from '../core/background/rule-suggestion';
 import { DEFAULT_SETTINGS } from '../core/config/settings';
 
 const m = vi.hoisted(() => ({
@@ -47,6 +48,7 @@ const m = vi.hoisted(() => ({
   status: vi.fn(),
   clear: vi.fn(),
   autoPage: vi.fn(),
+  takeSlot: vi.fn(),
   onAlarm: vi.fn(),
   onConnect: vi.fn(),
   onChanged: vi.fn(),
@@ -73,6 +75,10 @@ vi.mock('../core/background/site-badge', () => ({
 vi.mock('../core/background/rule-popup', async (original) => {
   const actual = await original<typeof import('../core/background/rule-popup')>();
   return { ...actual, createRulePopup: vi.fn(actual.createRulePopup) };
+});
+vi.mock('../core/background/rule-suggestion', async (original) => {
+  const actual = await original<typeof import('../core/background/rule-suggestion')>();
+  return { ...actual, createRuleSuggestion: vi.fn(actual.createRuleSuggestion) };
 });
 vi.mock('../core/background/paper-background', () => ({
   createPaperBackground: vi.fn(() => ({
@@ -112,7 +118,7 @@ vi.mock('../core/background/auto-fix-background', () => ({
   createAutoFixBackground: vi.fn(() => ({ route: m.route, resume: m.resume })),
 }));
 vi.mock('../core/background/llm-background', () => ({
-  createLlmBackground: vi.fn(() => ({ takeAutoSlot: () => true })),
+  createLlmBackground: vi.fn(() => ({ takeAutoSlot: m.takeSlot })),
   isAutoExtractPage: m.autoPage,
 }));
 vi.mock('../core/background/page-tasks', () => ({ estimateBib: m.estimate, learnSite: m.learn }));
@@ -167,6 +173,7 @@ beforeEach(() => {
   m.allowed.mockResolvedValue(true);
   m.tab.mockResolvedValue({ url });
   m.autoPage.mockReturnValue(true);
+  m.takeSlot.mockResolvedValue(true);
   m.request.mockResolvedValue(true);
   m.has.mockImplementation((_, done) => done(false));
   m.save.mockImplementation((_, _fields, done) => done(true));
@@ -219,6 +226,22 @@ it('추출 규칙 제안은 포커스된 창의 활성 탭과 사이트 설정�
   expect(await popup.enabled(url)).toBe(false);
   await popup.open(9);
   expect(m.open).toHaveBeenCalledWith({ windowId: 9 });
+});
+
+it('규칙 생성은 자동 실행 한도를 지키고 중단된 사이트 작업을 같은 경로로 재검사한다', async () => {
+  const deps = vi.mocked(createRuleSuggestion).mock.calls[0]![0];
+  const payload = { task: 'learn-site', input: { text: '제목' } };
+  m.takeSlot.mockResolvedValueOnce(false);
+  expect(await deps.run(payload)).toEqual({ ok: false, reason: 'error' });
+  expect(m.run).not.toHaveBeenCalled();
+  m.run.mockResolvedValueOnce({ ok: true, value: {}, provider: 'chrome-builtin' });
+  expect(await deps.run(payload)).toMatchObject({ ok: true });
+  expect(m.run).toHaveBeenCalledWith(undefined, expect.anything(), payload, undefined, 'auto', m.takeSlot);
+
+  m.autoPage.mockReturnValue(false);
+  await llm().suggestRule!(url, 1);
+  await resume().run({ kind: 'rule', url, tabId: 1, key: '' });
+  expect(m.learn).not.toHaveBeenCalled();
 });
 it('직접 받은 PDF의 예약 이름은 한 번만 소비한다', async () => {
   const item = { id: 1, url, byExtensionId: 'ext', mime: 'application/pdf' };

@@ -99,3 +99,17 @@ it('e-minwon 순서가 없으면 수집 시간이 빠른 순서대로 연결한�
   expect(chooseContextEntry({ url: 'https://e-minwon.go.kr/file' })).toBe(earlier);
   expect(chooseContextEntry({ url: 'https://e-minwon.go.kr/file' })).toBe(later);
 });
+
+it('동점인 오래된 보고서 정보가 뒤에 있어도 먼저 찾은 최신 정보를 유지한다', () => {
+  vi.useFakeTimers();
+  try {
+    vi.setSystemTime(now);
+    const recent = entry({ capturedAt: now - 8_000, downloadUrl: 'https://www.khs.go.kr/file.pdf' });
+    const old = entry({ capturedAt: now - 10_000, downloadUrl: 'https://www.khs.go.kr/file.pdf' });
+    const { chooseContextEntry, state } = setup([recent, old]);
+    expect(chooseContextEntry({ url: 'https://www.khs.go.kr/file.pdf' })).toBe(recent);
+    expect(state.pendingContexts).toEqual([old]);
+  } finally {
+    vi.useRealTimers();
+  }
+});

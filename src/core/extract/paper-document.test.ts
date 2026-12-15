@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { it } from 'vitest';
+import { it, vi } from 'vitest';
 import * as citation from '../../../tests/helpers/paper-citation-adapter';
 import * as sitePolicy from '../sites/site-policy';
 import * as filename from '../../../tests/helpers/paper-filename-adapter';
@@ -781,6 +781,17 @@ it('문서가 없으면 주소만 기록한 빈 서지를 반환한다', () => {
   assert.equal(metadata.pageUrl, 'https://example.org/article');
   assert.equal(metadata.titleMain, '');
   assert.deepEqual(metadata.authors, []);
+});
+
+it('주소를 지정하지 않으면 현재 문서 주소를 사용하고 주소가 없으면 빈 값으로 둔다', () => {
+  try {
+    vi.stubGlobal('location', { href: 'https://example.org/article' });
+    assert.equal(extractPaperMetadata(null).pageUrl, 'https://example.org/article');
+    vi.stubGlobal('location', undefined);
+    assert.equal(extractPaperMetadata(null).pageUrl, '');
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });
 
 it('잘못된 주소에서도 문서의 표준 서지는 추출한다', () => {

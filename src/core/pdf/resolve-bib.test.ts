@@ -299,6 +299,18 @@ describe('resolveBib: 모델', () => {
       reason: 'no-result',
     });
   });
+
+  it.each([null, '제목만 있는 문자열', 42, []])('모델의 비객체 결과 %j는 서지로 저장하지 않는다', async (value) => {
+    const { d } = deps({
+      crossrefConsent: 'denied',
+      runTask: vi.fn(async () => ({ ok: true, value, provider: 'x' }) as const),
+    });
+    expect(await resolveBib(read({ doiCandidates: [] }), d)).toEqual({ status: 'unresolved', reason: 'no-result' });
+    expect(await resolveBib(read({ doiCandidates: [], textStatus: 'scanned' }), d)).toEqual({
+      status: 'unresolved',
+      reason: 'no-result',
+    });
+  });
 });
 
 describe('resolveBib: 읽기 실패·취소', () => {

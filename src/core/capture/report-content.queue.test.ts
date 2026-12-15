@@ -46,6 +46,36 @@ it('e-minwon 대기열은 파일 정보와 다운로드 버튼이 갖춰질 때�
   expect(helpClick.defaultPrevented).toBe(false);
   expect(sent).not.toHaveBeenCalled();
   help.remove();
+  const unreadyAll = document.createElement('button');
+  unreadyAll.textContent = '전체 다운로드';
+  document.body.append(unreadyAll);
+  const nativeClick = vi.fn();
+  unreadyAll.addEventListener('click', nativeClick);
+  const originalConsole = globalThis.console;
+  vi.stubGlobal('console', { ...originalConsole, warn: undefined });
+  try {
+    const event = new MouseEvent('click', { bubbles: true, cancelable: true });
+    unreadyAll.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(false);
+    expect(nativeClick).toHaveBeenCalledOnce();
+  } finally {
+    vi.stubGlobal('console', originalConsole);
+  }
+  const stringify = vi.spyOn(JSON, 'stringify').mockImplementation(() => {
+    throw new Error('cannot serialize diagnostic');
+  });
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  try {
+    const event = new MouseEvent('click', { bubbles: true, cancelable: true });
+    unreadyAll.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(false);
+    expect(nativeClick).toHaveBeenCalledTimes(2);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('[object Object]'));
+  } finally {
+    stringify.mockRestore();
+    warn.mockRestore();
+  }
+  unreadyAll.remove();
   const ask = () => {
     const callback = vi.fn();
     listener!({ type: 'arch-report-start-eminwon-download-queue' }, {}, callback);

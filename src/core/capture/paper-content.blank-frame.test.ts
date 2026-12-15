@@ -70,3 +70,39 @@ it.each(['same-origin', 'blocked'] as const)('빈 프레임에서 부모 주소�
     expect.any(Function),
   );
 });
+
+it('빈 프레임에서 부모 주소와 referrer가 모두 없으면 프레임 주소를 출처로 사용한다', () => {
+  vi.useFakeTimers();
+  (window as unknown as { happyDOM: { setURL(url: string): void } }).happyDOM.setURL('about:blank');
+  vi.spyOn(document, 'referrer', 'get').mockReturnValue('');
+  vi.stubGlobal('parent', {
+    get location() {
+      throw new DOMException('cross-origin', 'SecurityError');
+    },
+  });
+  const title = document.createElement('meta');
+  title.name = 'citation_title';
+  title.content = '백제 토기 연구';
+  const author = document.createElement('meta');
+  author.name = 'citation_author';
+  author.content = '김연구';
+  const year = document.createElement('meta');
+  year.name = 'citation_publication_date';
+  year.content = '2024';
+  document.head.replaceChildren(title, author, year);
+  document.body.replaceChildren();
+  const sendMessage = vi.fn((_message: unknown, callback?: () => void) => callback?.());
+  vi.stubGlobal('chrome', { runtime: { id: 'extension', sendMessage, onMessage: { addListener() {} } } });
+  expect(() => startPaperContent()).not.toThrow();
+  vi.advanceTimersByTime(500);
+  expect(sendMessage).toHaveBeenCalledWith(
+    expect.objectContaining({
+      type: PAPER_MESSAGES.DOWNLOAD_CONTEXT,
+      context: expect.objectContaining({
+        pageUrl: 'about:blank',
+        metadata: expect.objectContaining({ titleMain: '백제 토기 연구', authors: ['김연구'] }),
+      }),
+    }),
+    expect.any(Function),
+  );
+});

@@ -137,6 +137,21 @@ describe('폴더 정리: 이름 바꾸기(6.5)', () => {
     expect(fake.list()).toEqual(['session-failure.pdf']);
   });
 
+  it.each(['naming', 'crossrefConsent', 'aiState'] as const)(
+    '분석 설정 %s를 읽지 못하면 파일을 건드리지 않고 다시 시도할 수 있다',
+    async (field) => {
+      const { fake, api } = setup({ files: ['settings-failure.pdf'], decide: () => resolved('제목') });
+      await screen.findByText(/내장 AI는 앞 두 쪽/);
+      vi.spyOn(api, field).mockRejectedValueOnce(new Error('settings unavailable'));
+      await userEvent.click(await screen.findByRole('button', { name: 'PDF 찾고 분석하기' }));
+      expect(await screen.findByText('분석을 시작하지 못했습니다.')).toBeTruthy();
+      expect(fake.list()).toEqual(['settings-failure.pdf']);
+      await userEvent.click(screen.getByRole('button', { name: 'PDF 찾고 분석하기' }));
+      expect(await screen.findByRole('button', { name: '고른 1개 바꾸기' })).toBeTruthy();
+      expect(fake.list()).toEqual(['settings-failure.pdf']);
+    },
+  );
+
   it('Crossref 사용을 거절하면 동의가 필요한 파일을 거절 상태로 다시 분석한다', async () => {
     const { calls } = setup({
       files: ['consent-denied.pdf'],

@@ -311,7 +311,16 @@ export function FolderRename({ folder, api }: { folder: StoredFolder; api?: Rena
     setPhase('analyzing');
     setProgress({ done: 0, total: 0 });
     // 전송 알림·잠금 안내가 지금 설정을 따르게 분석마다 다시 읽는다
-    const [config, answer, ai] = await Promise.all([lib.naming(), lib.crossrefConsent(), lib.aiState()]);
+    let config: NamingConfig;
+    let answer: CrossrefConsent;
+    let ai: Awaited<ReturnType<RenameApi['aiState']>>;
+    try {
+      [config, answer, ai] = await Promise.all([lib.naming(), lib.crossrefConsent(), lib.aiState()]);
+    } catch {
+      setMessage({ tone: 'error', text: t('options.library.rename.analyzeFailed') });
+      setPhase('idle');
+      return;
+    }
     applyAi(ai);
     setNaming(config);
     consent.current = answer;

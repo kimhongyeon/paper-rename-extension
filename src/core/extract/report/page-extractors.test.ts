@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import {
   chooseEminwonDownloadTargetIndexes,
   deriveReportTitleFromUploadedFiles,
@@ -8,10 +8,25 @@ import {
   extractReportTitleFromDocument,
   extractTableFactsFromDocument,
   inferSequenceNumberForDownload,
+  isDownloadControl,
   reportAgency,
 } from './page-extractors';
 
 const documentOf = (html: string) => new DOMParser().parseFromString(html, 'text/html');
+
+it('주소가 없는 문서의 다운로드 판정은 현재 호스트를 쓰고, 그것도 없으면 안전하게 건너뛴다', () => {
+  const doc = documentOf('<a href="#">선택된 자료 다운로드</a>');
+  Object.defineProperty(doc, 'location', { configurable: true, value: null });
+  const control = doc.querySelector('a')!;
+  try {
+    vi.stubGlobal('location', { hostname: 'www.cihc.or.kr' });
+    expect(isDownloadControl(control)).toBe(true);
+    vi.stubGlobal('location', undefined);
+    expect(isDownloadControl(control)).toBe(false);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
 
 it('보고서 표와 정의 목록에서 정보를 읽고 날짜의 연도를 보완한다', () => {
   const doc = documentOf(

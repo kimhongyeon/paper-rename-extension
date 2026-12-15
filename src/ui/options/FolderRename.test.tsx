@@ -816,6 +816,19 @@ describe('폴더 정리: 주제 폴더 분류(6.7)', () => {
     expect(fake.list()).toContain('topic-throw.pdf');
   });
 
+  it('주제 분류 한도 상태를 읽지 못해도 제한 안내를 표시한다', async () => {
+    const { api } = setup({
+      files: ['topic-quota-error.pdf', '역사/topic-quota-existing.pdf'],
+      decide: (path) => resolved(`문서 ${path}`),
+      runTask: async () => ({ ok: false, reason: 'quota' }),
+    });
+    vi.mocked(api.usageStatus).mockRejectedValue(new Error('storage'));
+    await analyzeAll(2);
+    await userEvent.click(screen.getByRole('button', { name: '주제 폴더로 분류(AI)' }));
+    expect(await screen.findByText(/사용 한도에 걸려 주제 분류를 멈췄습니다/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: '주제 폴더로 분류(AI)' })).toBeTruthy();
+  });
+
   it('권한 때문에 멈춘 주제 분류는 접근을 허용한 뒤 이어서 실행한다', async () => {
     const runTask = vi
       .fn<(task: string, input: unknown) => Promise<TaskResponse>>()

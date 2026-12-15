@@ -513,6 +513,29 @@ describe('논문 내보내기', () => {
 });
 
 describe('AI로 서지 추정(5.4)', () => {
+  it('이전 논문의 AI 상태 응답은 다른 논문을 거쳐 돌아왔을 때 재사용하지 않는다', async () => {
+    const pending = Promise.withResolvers<Awaited<ReturnType<PopupApi['llmStatus']>>>();
+    const nextTab: ActiveTab = { id: 23, url: 'https://www.kci.go.kr/detail/second' };
+    const llmStatus = vi.fn().mockReturnValueOnce(pending.promise).mockResolvedValue({ available: true });
+    const api = fakeApi({
+      llmStatus,
+      paperInfo: vi.fn(async (tab) =>
+        tab.id === TAB.id
+          ? structuredClone(NO_TITLE)
+          : { ...structuredClone(NO_TITLE), pageUrl: nextTab.url!, original: { titleMain: '두 번째', authors: ['저자'] } },
+      ),
+    });
+    const props = { api, settings: DEFAULT_SETTINGS, onSettingsChange: vi.fn(), userPresets: [] };
+    const view = render(<PaperPanel {...props} tab={TAB} />);
+    await waitFor(() => expect(llmStatus).toHaveBeenCalledOnce());
+    view.rerender(<PaperPanel {...props} tab={nextTab} />);
+    expect(await screen.findByDisplayValue('두 번째')).toBeTruthy();
+    await act(async () => pending.resolve({ available: false, reason: 'not-configured' }));
+    view.rerender(<PaperPanel {...props} tab={TAB} />);
+    const button = await screen.findByRole('button', { name: 'AI로 서지 추정' });
+    await waitFor(() => expect(button).not.toHaveProperty('disabled', true));
+    expect(llmStatus).toHaveBeenCalledTimes(2);
+  });
   it('AI 추정 요청이 예외로 실패하면 알리고 다시 추정할 수 있다', async () => {
     const api = fakeApi();
     vi.mocked(api.estimateBib).mockRejectedValueOnce(new Error('worker unavailable'));

@@ -91,6 +91,7 @@ export function AutoFixSection({
   );
   if (!state) return error === 'read' ? readError : null;
   const readiness = autoFixReadiness(state.downloadFolder, folder);
+  const folderName = folder?.name ?? '';
   const ready = readiness === 'ready';
   const toggle = (enabled: boolean) => {
     const request = ++requestSequence.current;
@@ -132,9 +133,9 @@ export function AutoFixSection({
       {!ready ? (
         <p className="text-xs text-danger" data-autofix-ready={readiness}>
           {readiness === 'mismatch'
-            ? t(READINESS_KEYS.mismatch, { name: folder?.name ?? '', folder: state.downloadFolder })
+            ? t(READINESS_KEYS.mismatch, { name: folderName, folder: state.downloadFolder })
             : readiness === 'no-download-folder'
-              ? t(READINESS_KEYS['no-download-folder'], { name: folder?.name ?? '' })
+              ? t(READINESS_KEYS['no-download-folder'], { name: folderName })
               : t(READINESS_KEYS[readiness])}
         </p>
       ) : null}

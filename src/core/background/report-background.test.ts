@@ -171,6 +171,31 @@ describe('보고서 다운로드 이름 결정', () => {
     }
   });
 
+  it('다운로드 결과 콜백에서 오류가 나더라도 같은 다운로드에 두 번 응답하지 않는다', () => {
+    vi.stubGlobal('chrome', { runtime: {} });
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const background = createReportBackground();
+      const url = 'https://www.khs.go.kr/files/report.pdf';
+      background.onMessage(
+        { type: REPORT_MESSAGES.DOWNLOAD_CONTEXT, context: { pageUrl: url, downloadUrl: url, reportTitle: '보고서' } },
+        { tab: { id: 3 }, frameId: 0 },
+        vi.fn(),
+      );
+      const decide = vi.fn(() => {
+        throw new Error('callback failed');
+      });
+      expect(() => background.decideReportFilename({ url, filename: 'report.pdf', tabId: 3 }, decide)).not.toThrow();
+      expect(decide).toHaveBeenCalledOnce();
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringContaining('filename handler error'),
+        expect.objectContaining({ message: 'callback failed' }),
+      );
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
   it.each([null, {}])('보고서 메시지 발신 탭이 %j여도 정확히 일치하는 첨부만 처리한다', (sender) => {
     vi.stubGlobal('chrome', { runtime: {} });
     const background = createReportBackground();
@@ -904,6 +929,36 @@ it('보고서 복원 응답 전에 확장 API가 사라져도 수집된 출처�
   expect(session.set).not.toHaveBeenCalled();
 });
 
+it('보고서 복원 콜백 뒤 저장소가 예외를 내도 완료된 복원을 취소하거나 중복 저장하지 않는다', () => {
+  const get = vi.fn((_key: unknown, callback: (value: unknown) => void) => {
+    callback({});
+    throw new Error('late storage exception');
+  });
+  const saved: Record<string, unknown> = {};
+  const set = vi.fn((items: Record<string, unknown>, callback: () => void) => {
+    Object.assign(saved, items);
+    callback();
+  });
+  vi.stubGlobal('chrome', { runtime: {}, storage: { session: { get, set } } });
+  const background = createReportBackground();
+  const page = (id: number) =>
+    background.onMessage(
+      { type: REPORT_MESSAGES.PAGE_READY, source: 'heritage', pageUrl: `https://www.khs.go.kr/report/${id}` },
+      { tab: { id }, frameId: 0 },
+      vi.fn(),
+    );
+  page(3);
+  page(4);
+  expect(get).toHaveBeenCalledOnce();
+  expect(set).toHaveBeenCalledTimes(2);
+  expect(saved.archReportDownloadState).toMatchObject({
+    tabSources: {
+      3: { pageUrl: 'https://www.khs.go.kr/report/3' },
+      4: { pageUrl: 'https://www.khs.go.kr/report/4' },
+    },
+  });
+});
+
 it('주소가 없는 프레임 알림은 기존 탭 주소를 지우지 않고 프레임에 빈 주소를 기록한다', () => {
   vi.stubGlobal('chrome', { runtime: {} });
   const background = createReportBackground();
@@ -1072,6 +1127,7 @@ it('관련 없는 저장소 변경이나 다운로드 변경은 설정 조회와
   expect(get).toHaveBeenCalledOnce();
   changed({ settings: {} }, 'local');
   changed({ unrelated: {} }, 'sync');
+  changed(null as unknown as Record<string, unknown>, 'sync');
   expect(get).toHaveBeenCalledOnce();
   changed({ settings: {} }, 'sync');
   expect(get).toHaveBeenCalledTimes(2);

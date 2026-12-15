@@ -83,6 +83,52 @@ describe('논문 내보내기', () => {
     expect(saveEdits).toHaveBeenLastCalledWith(expect.anything(), { titleMain: '최종 제목' });
     expect((title as HTMLInputElement).value).toBe('최종 제목');
   });
+
+  it('저장 요청이 예외로 실패해도 대기 중인 수정은 저장한다', async () => {
+    const pending = Promise.withResolvers<boolean>();
+    const saveEdits = vi.fn().mockReturnValueOnce(pending.promise).mockResolvedValue(true);
+    renderPaper(fakeApi({ saveEdits }));
+    const title = await screen.findByLabelText('제목');
+    fireEvent.change(title, { target: { value: '첫 제목' } });
+    fireEvent.change(title, { target: { value: '최종 제목' } });
+    await act(async () => pending.reject(new Error('storage failed')));
+    expect(await screen.findByText('고친 값을 저장하지 못했습니다')).toBeTruthy();
+    await waitFor(() => expect(saveEdits).toHaveBeenCalledTimes(2));
+    expect(saveEdits).toHaveBeenLastCalledWith(expect.anything(), { titleMain: '최종 제목' });
+  });
+
+  it('첫 논문 저장 중 다른 논문을 고쳐도 각 논문의 수정은 해당 논문에 저장한다', async () => {
+    const nextTab: ActiveTab = { id: 23, url: 'https://www.kci.go.kr/detail/second' };
+    const pending = Promise.withResolvers<boolean>();
+    const saveEdits = vi.fn().mockReturnValueOnce(pending.promise).mockResolvedValue(true);
+    const api = fakeApi({
+      saveEdits,
+      paperInfo: vi.fn(async (tab) =>
+        tab.id === TAB.id
+          ? structuredClone(NO_TITLE)
+          : {
+              ...structuredClone(NO_TITLE),
+              pageUrl: nextTab.url!,
+              paperKey: 'second',
+              original: { ...NO_TITLE.original, titleMain: '두 번째 논문' },
+            },
+      ),
+    });
+    const props = { api, settings: DEFAULT_SETTINGS, onSettingsChange: vi.fn(), userPresets: [] };
+    const view = render(<PaperPanel {...props} tab={TAB} />);
+    fireEvent.change(await screen.findByLabelText('제목'), { target: { value: '첫 논문 수정' } });
+    view.rerender(<PaperPanel {...props} tab={nextTab} />);
+    await waitFor(() => expect((screen.getByLabelText('제목') as HTMLInputElement).value).toBe('두 번째 논문'));
+    fireEvent.change(screen.getByLabelText('제목'), { target: { value: '두 번째 논문 수정' } });
+    await act(async () => pending.resolve(true));
+    await waitFor(() => expect(saveEdits).toHaveBeenCalledTimes(2));
+    expect(saveEdits).toHaveBeenNthCalledWith(1, expect.objectContaining({ pageUrl: TAB.url }), {
+      titleMain: '첫 논문 수정',
+    });
+    expect(saveEdits).toHaveBeenNthCalledWith(2, expect.objectContaining({ pageUrl: nextTab.url }), {
+      titleMain: '두 번째 논문 수정',
+    });
+  });
   it('RIS와 BibTeX를 복사하고 파일 저장 실패를 알린다', async () => {
     const api = fakeApi({ copyText: vi.fn(async () => false), saveTextFile: vi.fn(async () => false) });
     renderPaper(api);

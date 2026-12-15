@@ -58,29 +58,31 @@ function textsFrom(meta: PaperMeta): Record<EditablePaperField, string> {
 }
 
 /** 보낼 수정을 하나씩 차례로 보낸다. 보내는 중에 또 바뀌면 끝난 뒤 마지막 것만 보낸다. */
-function useEditSender(
-  api: PopupApi,
-  target: { pageUrl: string; doi?: string } | null,
-  onResult: (ok: boolean) => void,
-) {
+function useEditSender(api: PopupApi, target: EditTarget | null, onResult: (ok: boolean) => void) {
   const inFlight = useRef(false);
-  const pending = useRef<UserEdits | null>(null);
-  const send = (edits: UserEdits) => {
-    if (!target) return;
-    if (inFlight.current) {
-      pending.current = edits;
-      return;
-    }
+  const pending = useRef(new Map<string, { target: EditTarget; edits: UserEdits }>());
+  const flush = (item: { target: EditTarget; edits: UserEdits }) => {
     inFlight.current = true;
-    void api.saveEdits(target, edits).then((ok) => {
-      inFlight.current = false;
-      onResult(ok);
-      const next = pending.current;
-      pending.current = null;
-      if (next) send(next);
-    });
+    void api
+      .saveEdits(item.target, item.edits)
+      .catch(() => false)
+      .then((ok) => {
+        inFlight.current = false;
+        onResult(ok);
+        const next = pending.current.entries().next().value;
+        if (next) {
+          pending.current.delete(next[0]);
+          flush(next[1]);
+        }
+      });
   };
-  return send;
+  return (edits: UserEdits) => {
+    if (!target) return;
+    const item = { target, edits };
+    if (inFlight.current) {
+      pending.current.set(JSON.stringify([target.paperKey, target.pageUrl, target.doi, target.title]), item);
+    } else flush(item);
+  };
 }
 
 function editedMeta(info: PaperInfo, edits: UserEdits): PaperMeta {

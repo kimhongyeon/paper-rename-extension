@@ -1,7 +1,15 @@
 // 5.3(PLAN.md 11.6의 1, 11.2): 서지 추출 작업. 프롬프트(글 자르기·구분자), 입력 글과 대조, 후처리.
 import { describe, expect, it } from 'vitest';
 import { DOCUMENT_CLOSE, DOCUMENT_OPEN } from '../prompt';
-import { EXTRACT_BIB_MAX_CHARS, extractBib, groundExtraction, groundingForm, refineExtraction } from './extract-bib';
+import {
+  EXTRACT_BIB_MAX_CHARS,
+  estimateFieldsOf,
+  extractBib,
+  groundExtraction,
+  groundingForm,
+  refineExtraction,
+  refineSeries,
+} from './extract-bib';
 
 const PAGE = `한국고고학보 제128집 (2023년 9월), pp. 45–78
 백제 한성기 몽촌토성의 축조 목적과 기능 -출토 유물을 중심으로-
@@ -303,5 +311,69 @@ describe('보고서 머리말과 표제를 구분한다', () => {
     const text = value.title + '\n' + title + '\n' + publisher;
     expect(groundExtraction(value, text + ' 편')).toMatchObject({ title, authors: [publisher] });
     expect(groundExtraction({ ...value, title }, text)?.authors).toEqual([]);
+  });
+});
+
+describe('총서와 저자 보수적 판별', () => {
+  it('총서로 지정된 부제에 번호만 붙은 경우 중복 부제를 뺀다', () => {
+    const result = { title: '왕궁리 조사 보고서', subtitle: '문화재 조사총서 제5책', authors: [], ungrounded: [] };
+    refineSeries(result, ['총서: 문화재 조사총서 제5책'], true);
+    expect(result).toEqual({
+      title: '왕궁리 조사 보고서',
+      authors: [],
+      ungrounded: [],
+      containerTitle: '문화재 조사총서',
+    });
+  });
+
+  it('일반 자료명과 탐색 경로는 총서 후보로 사용하지 않는다', () => {
+    const result = { title: '왕궁리 조사 보고서', authors: [], ungrounded: [] };
+    refineSeries(result, ['총서: 조사보고서', '총서: 자료실 > 보고서', '총서: ' + '가'.repeat(301)], true);
+    expect(result).toEqual({ title: '왕궁리 조사 보고서', authors: [], ungrounded: [] });
+  });
+
+  it('발행기관 단독 표기는 저자로 바꾸지 않고 명시적 편자는 보존한다', () => {
+    const title = '왕궁리 조사 보고서';
+    const publisher = '한국문화유산연구원';
+    expect(
+      groundExtraction({ title, authors: [publisher], publisher }, title + '\n발행기관: ' + publisher)?.authors,
+    ).toEqual([]);
+    expect(
+      groundExtraction({ title, authors: [publisher], publisher }, title + '\n편자: ' + publisher)?.authors,
+    ).toEqual([publisher]);
+  });
+
+  it('학위 줄의 기관만 발행처로 옮기고 기존 발행처는 덮어쓰지 않는다', () => {
+    const value = {
+      title: '고고학 연구',
+      authors: [],
+      containerTitle: '서울대학교 대학원 고고학과 석사학위논문',
+      publisher: '기존 출판사',
+      ungrounded: [],
+    };
+    expect(refineExtraction(value)).toMatchObject({ title: value.title, publisher: '기존 출판사' });
+    expect(refineExtraction(value)?.containerTitle).toBeUndefined();
+    expect(refineExtraction({ ...value, publisher: undefined })?.publisher).toBe('서울대학교 대학원');
+  });
+
+  it('저장 필드는 값이 있는 서지 칸만 포함한다', () => {
+    expect(
+      estimateFieldsOf({
+        title: '백제 연구',
+        subtitle: '토기를 중심으로',
+        authors: ['홍길동'],
+        publisher: '문화재단',
+        year: '2024',
+        containerTitle: '고고학보',
+        ungrounded: ['ignored'],
+      }),
+    ).toEqual({
+      titleMain: '백제 연구',
+      titleSub: '토기를 중심으로',
+      authors: ['홍길동'],
+      publisher: '문화재단',
+      year: '2024',
+      journalName: '고고학보',
+    });
   });
 });

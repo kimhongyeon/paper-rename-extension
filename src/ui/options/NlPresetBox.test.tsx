@@ -6,7 +6,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_SETTINGS } from '../../core/config/settings';
 import type { NlPresetOutput } from '../../core/llm/tasks/nl-preset';
 import { listUserPresets } from '../../core/storage/user-presets';
-import type { NlPresetApi } from './NlPresetBox';
+import { NlPresetBox, type NlPresetApi } from './NlPresetBox';
+import { t } from '../i18n';
 import { PresetEditor } from './PresetEditor';
 
 afterEach(cleanup);
@@ -60,6 +61,18 @@ describe('문장으로 만들기(5.6, D16: 문장 읽기가 먼저)', () => {
     await waitFor(async () =>
       expect((await listUserPresets()).map((p) => p.name)).toEqual(['저자 연도 제목, 연도는 괄호']),
     );
+  });
+
+  it('보고서 양식 선택을 반영하고 모델 오류는 안내만 하며 초안을 만들지 않는다', async () => {
+    const api = fakeApi({ run: vi.fn(async () => ({ ok: false as const, reason: 'quota' as const })) });
+    const onDraft = vi.fn();
+    render(<NlPresetBox api={api} onDraft={onDraft} />);
+    await userEvent.selectOptions(screen.getByLabelText(t('options.nlPreset.side')), 'report');
+    await userEvent.type(screen.getByLabelText(t('options.nlPreset.label')), '알아서 정리해 줘');
+    await userEvent.click(screen.getByRole('button', { name: t('options.nlPreset.make') }));
+    expect(await screen.findByText(t('llm.reason.quota'))).toBeTruthy();
+    expect(api.run).toHaveBeenCalledWith('알아서 정리해 줘', 'report');
+    expect(onDraft).not.toHaveBeenCalled();
   });
 
   it('저장하지 않은 초안에서 다른 양식을 고르면 먼저 묻는다', async () => {

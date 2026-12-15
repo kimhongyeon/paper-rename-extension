@@ -1,0 +1,53 @@
+import { afterEach, expect, it, vi } from 'vitest';
+import { PAPER_MESSAGES } from '../messaging/messages';
+import { startPaperContent } from './paper-content';
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+it('다운로드 조작은 논문 맥락을 보내고 중복 이벤트는 합치되 바뀐 주소는 다시 보낸다', () => {
+  vi.useFakeTimers();
+  (window as unknown as { happyDOM: { setURL(url: string): void } }).happyDOM.setURL(
+    'https://www.kci.go.kr/kciportal/ci/sereArticleSearch/ciSereArtiView.kci?artiId=1',
+  );
+  const title = document.createElement('meta');
+  title.name = 'citation_title';
+  title.content = '백제 문화 연구';
+  const author = document.createElement('meta');
+  author.name = 'citation_author';
+  author.content = '김연구';
+  document.head.replaceChildren(title, author);
+  const link = document.createElement('a');
+  link.href = 'https://www.kci.go.kr/a.pdf';
+  link.textContent = 'PDF 다운로드';
+  document.body.replaceChildren(link);
+  const sendMessage = vi.fn((_message: unknown, callback?: () => void) => callback?.());
+  vi.stubGlobal('chrome', {
+    runtime: { id: 'extension', sendMessage, onMessage: { addListener() {} } },
+  });
+  startPaperContent();
+  vi.advanceTimersByTime(500);
+  sendMessage.mockClear();
+  const contexts = () =>
+    sendMessage.mock.calls
+      .map((call) => call[0] as { type: string; context?: { downloadUrl: string } })
+      .filter((message) => message.type === PAPER_MESSAGES.DOWNLOAD_CONTEXT);
+  link.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, cancelable: true }));
+  link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+  expect(contexts()).toHaveLength(1);
+  expect(contexts()[0]?.context).toMatchObject({
+    downloadUrl: 'https://www.kci.go.kr/a.pdf',
+    metadata: expect.objectContaining({ titleMain: '백제 문화 연구', authors: ['김연구'] }),
+  });
+  link.href = 'https://www.kci.go.kr/b.pdf';
+  link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+  expect(contexts()).toHaveLength(2);
+  expect(contexts()[1]?.context?.downloadUrl).toBe('https://www.kci.go.kr/b.pdf');
+  link.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  expect(contexts()).toHaveLength(2);
+  vi.advanceTimersByTime(301);
+  link.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+  expect(contexts()).toHaveLength(3);
+});

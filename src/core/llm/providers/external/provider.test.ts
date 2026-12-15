@@ -169,6 +169,20 @@ describe('외부 제공자(AI SDK, 5.9)', () => {
     expect(calls).toHaveLength(0);
   });
 
+  it('진행 중인 요청을 취소하면 한 번만 정산하고 응답 내용을 반환하지 않는다', async () => {
+    const reserve = vi.fn(UNLIMITED.reserve);
+    const settle = vi.fn(UNLIMITED.settle);
+    const { external, calls } = await setup('openai_compatible', { hang: true, usage: { reserve, settle } });
+    const controller = new AbortController();
+    const result = external.generate(REQUEST, controller.signal).catch((error: unknown) => error);
+    await vi.waitFor(() => expect(calls).toHaveLength(1));
+    controller.abort();
+    expect(await result).toMatchObject({ reason: 'error' });
+    expect(reserve).toHaveBeenCalledOnce();
+    expect(settle).toHaveBeenCalledExactlyOnceWith(expect.any(Object), null, false);
+    expect(JSON.stringify(await result)).not.toContain(KEY);
+  });
+
   it('제공자 ID는 연결된 모델 설정을 확인한 뒤 갱신한다', async () => {
     const { external } = await setup('anthropic');
     await external.status();

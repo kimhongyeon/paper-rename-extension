@@ -115,11 +115,9 @@ export function RenameUndo({
 
   const latest = runs[0];
 
-  const undo = () => {
-    if (!latest) return;
+  const undo = (run: UndoRun) => {
     // 권한 요청을 맨 먼저(사용자 동작을 잃지 않게)
     const asking = folder.handle.requestPermission({ mode: 'readwrite' }).catch(() => 'denied' as const);
-    const run = latest;
     const controller = new AbortController();
     abort.current = controller;
     setPermissionPending(true);
@@ -169,7 +167,7 @@ export function RenameUndo({
   };
 
   if (!latest && !others.length && !result && !error) return null;
-  const counts = (status: UndoStatus) => result?.outcomes.filter((o) => o.status === status).length ?? 0;
+  const counts = (outcomes: UndoOutcome[], status: UndoStatus) => outcomes.filter((o) => o.status === status).length;
 
   return (
     <section className="flex flex-col gap-2 rounded-md border border-border p-3" data-undo>
@@ -181,7 +179,7 @@ export function RenameUndo({
             <span className="text-sm text-text" data-undo-latest>
               {t('options.library.rename.undo.latest', { time: formatTime(latest.at), count: latest.records.length })}
             </span>
-            <Button disabled={disabled || running || permissionPending} onClick={undo}>
+            <Button disabled={disabled || running || permissionPending} onClick={() => undo(latest)}>
               {t('options.library.rename.undo.button')}
             </Button>
             {running ? (
@@ -205,9 +203,12 @@ export function RenameUndo({
         <div role="status" className="flex flex-col gap-1 text-sm text-text" data-undo-result>
           <p>
             {t('options.library.rename.undo.summary', {
-              restored: counts('restored'),
-              missing: counts('missing'),
-              failed: counts('failed') + counts('both') + counts('unusable'),
+              restored: counts(result.outcomes, 'restored'),
+              missing: counts(result.outcomes, 'missing'),
+              failed:
+                counts(result.outcomes, 'failed') +
+                counts(result.outcomes, 'both') +
+                counts(result.outcomes, 'unusable'),
             })}
           </p>
           {result.stopped ? <p className="text-danger">{t(STOPPED_KEYS[result.stopped])}</p> : null}

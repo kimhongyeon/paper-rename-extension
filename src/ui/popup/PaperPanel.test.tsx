@@ -53,6 +53,56 @@ const renderPaper = (api: PopupApi) =>
   render(<PaperPanel api={api} tab={TAB} settings={DEFAULT_SETTINGS} onSettingsChange={vi.fn()} userPresets={[]} />);
 
 describe('논문 내보내기', () => {
+  it('이전 논문의 잠금 상태 확인이 늦게 끝나도 현재 논문에 잠금 창을 열지 않는다', async () => {
+    const pending = Promise.withResolvers<{ available: boolean; externalLocked: boolean }>();
+    const nextTab: ActiveTab = { id: 23, url: 'https://www.kci.go.kr/detail/second' };
+    const llmStatus = vi.fn().mockResolvedValueOnce({ available: true }).mockResolvedValueOnce({ available: true }).mockReturnValueOnce(pending.promise);
+    const api = fakeApi({
+      llmStatus,
+      estimateBib: vi.fn(async () => ({ ok: false as const, reason: 'locked' as const })),
+      paperInfo: vi.fn(async (tab) =>
+        tab.id === TAB.id
+          ? structuredClone(NO_TITLE)
+          : { ...structuredClone(NO_TITLE), pageUrl: nextTab.url!, original: { titleMain: '현재 논문', authors: ['새 저자'] } },
+      ),
+    });
+    const props = { api, settings: DEFAULT_SETTINGS, onSettingsChange: vi.fn(), userPresets: [] };
+    const view = render(<PaperPanel {...props} tab={TAB} />);
+    const button = await screen.findByRole('button', { name: 'AI로 서지 추정' });
+    await waitFor(() => expect(button).not.toHaveProperty('disabled', true));
+    await userEvent.click(button);
+    await waitFor(() => expect(llmStatus).toHaveBeenCalledTimes(3));
+    view.rerender(<PaperPanel {...props} tab={nextTab} />);
+    expect(await screen.findByDisplayValue('현재 논문')).toBeTruthy();
+    await act(async () => pending.resolve({ available: true, externalLocked: true }));
+    expect(screen.queryByLabelText('잠금 암호')).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('이전 논문의 AI 추정 저장이 늦게 끝나도 현재 논문에 완료 알림을 표시하지 않는다', async () => {
+    const pending = Promise.withResolvers<boolean>();
+    const nextTab: ActiveTab = { id: 23, url: 'https://www.kci.go.kr/detail/second' };
+    const api = fakeApi({
+      saveEstimate: vi.fn(() => pending.promise),
+      paperInfo: vi.fn(async (tab) =>
+        tab.id === TAB.id
+          ? structuredClone(NO_TITLE)
+          : { ...structuredClone(NO_TITLE), pageUrl: nextTab.url!, original: { titleMain: '현재 논문', authors: ['새 저자'] } },
+      ),
+    });
+    const props = { api, settings: DEFAULT_SETTINGS, onSettingsChange: vi.fn(), userPresets: [] };
+    const view = render(<PaperPanel {...props} tab={TAB} />);
+    const button = await screen.findByRole('button', { name: 'AI로 서지 추정' });
+    await waitFor(() => expect(button).not.toHaveProperty('disabled', true));
+    await userEvent.click(button);
+    await waitFor(() => expect(api.saveEstimate).toHaveBeenCalledOnce());
+    view.rerender(<PaperPanel {...props} tab={nextTab} />);
+    expect(await screen.findByDisplayValue('현재 논문')).toBeTruthy();
+    await act(async () => pending.resolve(true));
+    expect((screen.getByLabelText('제목') as HTMLInputElement).value).toBe('현재 논문');
+    expect(screen.queryByText('AI가 추정한 값을 빈 칸에 채웠습니다. 맞는지 확인해 주세요.')).toBeNull();
+  });
+
   it('원래 제목이 없는 논문도 직접 입력한 제목을 저장한다', async () => {
     const api = fakeApi({
       paperInfo: async () => ({

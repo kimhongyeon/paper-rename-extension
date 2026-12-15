@@ -11,6 +11,8 @@ import {
   ClassifyTopicInput,
   ClassifyTopicOutput,
   TOPIC_REASON_MAX,
+  topicName,
+  topicPicks,
   type ClassifyTopicInput as Input,
 } from './classify-topic';
 import { fakeProvider } from '../../../../tests/helpers/fake-llm';
@@ -141,4 +143,14 @@ it('새 주제는 명시적으로 허용한 경우에만 안전한 한 단계 �
       value: { items: [{ folder: allowNew ? 'new:백제 토기' : 'none' }, { folder: 'none' }, { folder: 'none' }] },
     });
   }
+});
+
+it('새 폴더 접두사가 없는 직접 입력은 거절하고 모델의 일반 이름 응답은 정규화한다', () => {
+  expect(topicName('백제 토기')).toBeNull();
+  expect(
+    topicPicks(
+      { items: [{ file: 'f1', folder: '백제 토기', reason: '주제' }] },
+      { ...INPUT, folders: [], allowNew: true },
+    ).items[0],
+  ).toEqual({ file: 'f1', folder: 'new:백제 토기', reason: '' });
 });

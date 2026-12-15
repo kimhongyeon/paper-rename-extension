@@ -263,3 +263,25 @@ it('내장 모델이 지나치게 세분한 새 폴더는 공통 주제로 묶�
     '백제 성곽',
   ]);
 });
+
+it('공통 주제 뒤의 세부 이름이 없는 항목도 같은 폴더로 묶는다', async () => {
+  const result = await classifyTopics({
+    folders: [],
+    rootNames: [],
+    files: [file('1'), file('2')],
+    runTask: async () => ({
+      ok: true,
+      provider: 'chrome-builtin',
+      value: {
+        items: [
+          { file: 'f1', folder: 'new:신라 고분 금관', reason: '' },
+          { file: 'f2', folder: 'new:신라 고분', reason: '' },
+        ],
+      },
+    }),
+  });
+  expect([...result.picks.values()]).toEqual([
+    { key: '신라 고분', reason: '', create: true },
+    { key: '신라 고분', reason: '', create: true },
+  ]);
+});

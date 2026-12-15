@@ -59,7 +59,7 @@ export function valueForLabel(doc: ParentNodeLike, label: string): string {
   for (const element of qAll(doc, 'th, dt')) {
     if (cleanLabel(textOf(element)) !== label) continue;
     let sibling = element.nextElementSibling;
-    while (sibling && /^(script|style)$/i.test(sibling.tagName || '')) sibling = sibling.nextElementSibling;
+    while (sibling && /^(script|style)$/i.test(sibling.tagName)) sibling = sibling.nextElementSibling;
     const value = cleanValue(textOf(sibling));
     if (value) return value;
   }

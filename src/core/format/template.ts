@@ -146,7 +146,7 @@ export function fieldValue(
       const main = normalize(item.title);
       const sub = normalize(item.subtitle);
       if (main || sub) {
-        const text = stripPdf(sub ? `${main}: ${sub}` : main || sub);
+        const text = stripPdf(sub ? `${main}: ${sub}` : main);
         value = wrapText(text, options.wrap, out.titleWrap(item.type));
       }
       break;

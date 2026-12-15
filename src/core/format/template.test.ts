@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { BibItem } from '../model/bib-item';
 import { fromPaperMetadata, fromReportContext } from '../model/convert';
 import { fromLegacyPaperSettings, fromLegacyReportSettings } from './legacy-template';
-import { renderTemplate, renderTokens, type Template, type Token } from './template';
+import { renderTemplate, renderTemplateText, renderTokens, type Template, type Token } from './template';
 
 import { PRESETS } from '../../../tests/fixtures/paper-migration-presets';
 import * as reportFilename from '../../../tests/helpers/report-filename-adapter';
@@ -67,6 +67,11 @@ describe('render rules', () => {
     expect(renderTemplate(empty, { type: 'unknown' }, { originalFilename: 'scan.pdf' })).toBe('scan');
     expect(renderTemplate(empty, { type: 'unknown' })).toBe('논문');
     expect(renderTemplate(empty, { type: 'report' })).toBe('보고서');
+  });
+  it('자료 유형과 기본 양식이 모두 없으면 빈 텍스트로 처리한다', () => {
+    const template = tpl([], { byType: { thesis: [f('title')] } as unknown as Template['byType'] });
+    expect(renderTemplateText(template, item)).toBe('');
+    expect(renderTemplate(template, item)).toBe('제목');
   });
 });
 

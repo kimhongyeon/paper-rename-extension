@@ -30,6 +30,7 @@ describe('englishParallel', () => {
     const doc = new DOMParser().parseFromString('<title>한국어 제목</title>', 'text/html');
     expect(englishParallel(doc, {})).toEqual({});
     expect(englishParallel(doc, { titleMain: '한국어 제목' })).toEqual({});
+    expect(englishParallel({}, { titleMain: '한국어 제목', authors: ['김철수'] })).toEqual({});
   });
 
   it('KCI 상세의 영문 제목과 저자별 링크에서 각주 번호 없이 로마자 이름을 읽는다', () => {

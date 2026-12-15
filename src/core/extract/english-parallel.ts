@@ -32,7 +32,7 @@ function metaValues(doc: ParentNodeLike, names: readonly string[], lang?: string
 
 /** "한글 = English" 또는 "한글 (English …)"의 영어 부분. 사이트 이름 꼬리(" | 학회지")는 뗀다 */
 export function englishTail(value: string): string {
-  const text = cleanValue(value).split(/\s+[|·]\s+/)[0] ?? '';
+  const text = cleanValue(value).split(/\s+[|·]\s+/)[0] as string;
   const eq = text.match(/^(.*[가-힣].*?)\s*=\s*([A-Za-z].*)$/);
   if (eq && eq[2] && !HANGUL.test(eq[2]) && LATIN.test(eq[2])) return eq[2].trim();
   const paren = text.match(/^(.*[가-힣].*?)\s*\(([A-Za-z][^()]*)\)\s*$/);
@@ -96,7 +96,7 @@ function englishAuthors(doc: ParentNodeLike, authors: readonly string[], kci: bo
     // 따로 된 로마자 저자 값
     return raw.find((value) => !HANGUL.test(value) && isRomanizedDuplicate(author, value)) ?? '';
   });
-  return result.some((name, i) => name && HANGUL.test(authors[i] ?? '')) ? result : [];
+  return result.some((name, i) => name && HANGUL.test(authors[i] as string)) ? result : [];
 }
 
 /** 한국어 논문(제목에 한글)일 때만 영어 병기를 찾는다 */

@@ -99,8 +99,8 @@ export function hasReportEvidence(context: ReportContext, item: ReportItemLike |
 export function createReportMatcher(state: ReportMatchState, deps: ReportMatchDeps) {
   const normalizeUrl = normalizeReportUrl;
 
-  function basename(value: unknown): string {
-    return deps.filenameFromUrl(value || '');
+  function basename(value: string): string {
+    return deps.filenameFromUrl(value);
   }
 
   function urlScore(context: ReportContext, item: ReportItemLike | null | undefined): number {

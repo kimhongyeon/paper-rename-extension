@@ -49,11 +49,29 @@ it('e-minwon 대기열은 파일 정보와 다운로드 버튼이 갖춰질 때�
     table.append(row);
   }
   document.body.append(table);
+  const contextsReply = vi.fn();
+  listener!({ type: 'arch-report-eminwon-get-contexts' }, {}, contextsReply);
+  expect(contextsReply).toHaveBeenCalledWith({
+    contexts: expect.arrayContaining([
+      expect.objectContaining({ reportTitle: '왕궁리 조사 보고서', fileTitle: '왕궁리 조사 보고서 1권.pdf' }),
+      expect.objectContaining({ reportTitle: '왕궁리 조사 보고서', fileTitle: '왕궁리 조사 보고서 2권.pdf' }),
+    ]),
+  });
+  const titleReply = vi.fn();
+  listener!({ type: 'arch-report-get-title' }, {}, titleReply);
+  expect(titleReply).toHaveBeenCalledWith(expect.objectContaining({ reportTitle: '왕궁리 조사 보고서' }));
   expect(ask()).toMatchObject({ started: false, reason: 'download-button-not-found' });
   const button = document.createElement('button');
   button.id = 'button_download';
   button.textContent = '다운로드';
   document.body.append(button);
+  const firstBox = table.querySelector('input')!;
+  firstBox.checked = true;
+  sent.mockClear();
+  button.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, cancelable: true }));
+  expect(sent.mock.calls.some(([message]) => message.context?.fileTitle === '왕궁리 조사 보고서 1권.pdf')).toBe(true);
+  firstBox.checked = false;
+  sent.mockClear();
   expect(ask()).toMatchObject({ started: true, targetCount: 2 });
   expect(ask()).toMatchObject({ started: false, reason: 'queue-already-running' });
   const context = sent.mock.calls.map(([message]) => message.context).find((item) => item?.queueOrder === '1');

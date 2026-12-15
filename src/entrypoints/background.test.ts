@@ -13,11 +13,17 @@ import { startBackground } from '../core/background/start';
 import { createAutoAccess, ACCESS_PORT } from '../core/background/auto-access';
 import { viewerKey } from '../core/download/viewer-pdf';
 import { createOffscreenPdfClient } from '../core/library/offscreen-pdf';
+import { createRulePopup } from '../core/background/rule-popup';
+import { DEFAULT_SETTINGS } from '../core/config/settings';
 
 const m = vi.hoisted(() => ({
   report: vi.fn(),
   skip: vi.fn(),
   disabled: vi.fn(),
+  allowed: vi.fn(),
+  focused: vi.fn(),
+  activated: vi.fn(),
+  focusChanged: vi.fn(),
   connect: vi.fn(),
   request: vi.fn(),
   run: vi.fn(),
@@ -61,7 +67,13 @@ vi.mock('../core/background/start', () => ({
   createActionState: () => ({ report: m.report }),
   startBackground: vi.fn(),
 }));
-vi.mock('../core/background/site-badge', () => ({ startSiteControls: () => ({ skip: m.skip, disabled: m.disabled }) }));
+vi.mock('../core/background/site-badge', () => ({
+  startSiteControls: () => ({ skip: m.skip, disabled: m.disabled, allowed: m.allowed }),
+}));
+vi.mock('../core/background/rule-popup', async (original) => {
+  const actual = await original<typeof import('../core/background/rule-popup')>();
+  return { ...actual, createRulePopup: vi.fn(actual.createRulePopup) };
+});
 vi.mock('../core/background/paper-background', () => ({
   createPaperBackground: vi.fn(() => ({
     hasLlmEstimate: m.has,
@@ -138,8 +150,8 @@ vi.mock('wxt/browser', async (original) => {
       getContexts: m.contexts,
       sendMessage: m.send,
     },
-    tabs: { get: m.tab, query: m.query, onActivated: { addListener: vi.fn() } },
-    windows: { onFocusChanged: { addListener: vi.fn() } },
+    tabs: { get: m.tab, query: m.query, onActivated: { addListener: m.activated } },
+    windows: { getLastFocused: m.focused, onFocusChanged: { addListener: m.focusChanged } },
     permissions: { contains: m.contains },
     alarms: { onAlarm: { addListener: m.onAlarm }, get: m.alarm, create: m.schedule, clear: m.unschedule },
     action: { openPopup: m.open },
@@ -151,6 +163,8 @@ vi.mock('wxt/browser', async (original) => {
 beforeEach(() => {
   vi.resetAllMocks();
   m.query.mockResolvedValue([{ id: 1, url }]);
+  m.focused.mockResolvedValue({ id: 9, focused: true });
+  m.allowed.mockResolvedValue(true);
   m.tab.mockResolvedValue({ url });
   m.autoPage.mockReturnValue(true);
   m.request.mockResolvedValue(true);
@@ -184,6 +198,27 @@ it('스위치와 팝업 연결을 전달하고 다른 출처는 무시한다', a
   expect(m.connect.mock.calls).toEqual([[port]]);
   await vi.mocked(createAutoAccess).mock.calls[0]![0]();
   expect(m.open).toHaveBeenCalledOnce();
+});
+
+it('추출 규칙 제안은 포커스된 창의 활성 탭과 사이트 설정을 확인하고 그 창에 연다', async () => {
+  const popup = vi.mocked(createRulePopup).mock.calls[0]![0];
+  expect(m.activated).toHaveBeenCalledOnce();
+  expect(m.focusChanged).toHaveBeenCalledOnce();
+  expect(await popup.current()).toEqual({ id: 1, url });
+  expect(m.query).toHaveBeenCalledWith({ active: true, windowId: 9 });
+  m.focused.mockResolvedValueOnce({ id: 9, focused: false });
+  expect(await popup.current()).toBeUndefined();
+  m.focused.mockResolvedValueOnce({ focused: true });
+  expect(await popup.current()).toBeUndefined();
+  expect(await popup.enabled(url)).toBe(true);
+  m.allowed.mockResolvedValueOnce(false);
+  expect(await popup.enabled(url)).toBe(false);
+  m.disabled.mockReturnValueOnce(true);
+  expect(await popup.enabled(url)).toBe(false);
+  await browser.storage.sync.set({ settings: { ...DEFAULT_SETTINGS, enabled: { paper: false, report: true } } });
+  expect(await popup.enabled(url)).toBe(false);
+  await popup.open(9);
+  expect(m.open).toHaveBeenCalledWith({ windowId: 9 });
 });
 it('직접 받은 PDF의 예약 이름은 한 번만 소비한다', async () => {
   const item = { id: 1, url, byExtensionId: 'ext', mime: 'application/pdf' };

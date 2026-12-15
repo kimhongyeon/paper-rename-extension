@@ -41,6 +41,19 @@ export interface ContextEntry {
   diagnosticMatch?: { score?: number; reason?: string; itemId?: string; contextId?: string };
 }
 
+/** 저장본은 오래됐거나 손상될 수 있으므로 병합 전에 각 항목을 확인한다. */
+function validStoredEntry(value: unknown): value is ContextEntry {
+  if (!value || typeof value !== 'object') return false;
+  const entry = value as Partial<ContextEntry>;
+  return (
+    Number.isInteger(entry.tabId) &&
+    Number.isInteger(entry.frameId) &&
+    !!entry.context &&
+    typeof entry.context === 'object' &&
+    Number.isFinite(entry.context.capturedAt)
+  );
+}
+
 export interface ContextStore {
   ttlMs: number;
   pendingContexts: ContextEntry[];
@@ -214,7 +227,7 @@ export function restoreContexts(store: ContextStore, callback?: () => void): voi
     }
     const stored = (
       result && Array.isArray(result[RECENT_CONTEXTS_STORAGE_KEY]) ? result[RECENT_CONTEXTS_STORAGE_KEY] : []
-    ) as ContextEntry[];
+    ).filter(validStoredEntry);
     if (stored.length) {
       const key = (entry: ContextEntry) =>
         JSON.stringify([
@@ -230,7 +243,7 @@ export function restoreContexts(store: ContextStore, callback?: () => void): voi
     }
     const storedPages = (
       result && Array.isArray(result[PAGE_CONTEXTS_STORAGE_KEY]) ? result[PAGE_CONTEXTS_STORAGE_KEY] : []
-    ) as ContextEntry[];
+    ).filter(validStoredEntry);
     store.pageContexts = capContexts(
       Array.from(
         new Map(

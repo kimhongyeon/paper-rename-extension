@@ -1,6 +1,6 @@
 // 6.5(PLAN.md 12.4): 폴더 정리 탭의 이름 바꾸기. 가짜 폴더(APFS처럼 덮어쓰는 가짜)와 가짜 서지 결정으로
 // 찾기 → 분석(진행·취소) → 한 번만 묻기(Crossref·잠금·외부 모델) → 미리보기(고치기·빼기·번호) → 실행(권한 요청이 먼저) → 결과.
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { NamingConfig } from '../../core/library/analyze';
@@ -55,6 +55,7 @@ function setup(options: {
   missingOrigin?: string;
   usage?: UsageStatus | null;
   runTask?: (task: string, input: unknown) => Promise<TaskResponse>;
+  aiState?: RenameApi['aiState'];
   /** 이미 있는 실행 기록(열쇠 1부터) */
   seed?: JournalEntry[];
 }) {
@@ -84,12 +85,14 @@ function setup(options: {
   const api: RenameApi = {
     naming: async () => NAMING,
     crossrefConsent: async () => 'unknown',
-    aiState: async () =>
-      ({
-        vault: { exists: true, unlocked: !options.vaultLocked, items: {} },
-        config: { activeExternal: options.external ?? null },
-        permission: options.missingOrigin ? { origin: options.missingOrigin, granted: false } : undefined,
-      }) as never,
+    aiState:
+      options.aiState ??
+      (async () =>
+        ({
+          vault: { exists: true, unlocked: !options.vaultLocked, items: {} },
+          config: { activeExternal: options.external ?? null },
+          permission: options.missingOrigin ? { origin: options.missingOrigin, granted: false } : undefined,
+        }) as never),
     requestPermission: vi.fn(async () => true),
     unlock: vi.fn(async (password: string): Promise<AiResult> =>
       password === 'pw' ? { ok: true } : { ok: false, reason: 'wrong' },
@@ -177,6 +180,20 @@ describe('폴더 정리: 이름 바꾸기(6.5)', () => {
       expect(fake.list()).toEqual(['settings-failure.pdf']);
     },
   );
+
+  it('화면을 닫은 뒤 AI 상태가 도착해도 파일을 분석하거나 변경하지 않는다', async () => {
+    const pending = Promise.withResolvers<Awaited<ReturnType<RenameApi['aiState']>>>();
+    const { fake, api, calls } = setup({
+      files: ['later.pdf'],
+      decide: () => resolved('제목'),
+      aiState: () => pending.promise,
+    });
+    cleanup();
+    await act(async () => pending.resolve(null));
+    expect(calls).toEqual([]);
+    expect(api.runTask).not.toHaveBeenCalled();
+    expect(fake.list()).toEqual(['later.pdf']);
+  });
 
   it('Crossref 사용을 거절하면 동의가 필요한 파일을 거절 상태로 다시 분석한다', async () => {
     const { calls } = setup({

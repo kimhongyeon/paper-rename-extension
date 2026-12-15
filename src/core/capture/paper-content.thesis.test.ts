@@ -15,8 +15,11 @@ it('RISS 학위논문은 유일한 UCI 자료 번호와 상세 주소를 팝업�
   title.name = 'citation_title';
   title.content = '백제 토기 연구';
   document.head.replaceChildren(title);
-  document.body.innerHTML =
-    '<ul><li><span class="strong">UCI 식별코드</span><div>I804:11035-000000033819</div></li></ul>';
+  const parsed = new DOMParser().parseFromString(
+    '<ul><li><span class="strong">UCI 식별코드</span><div>I804:11035-000000033819</div></li></ul>',
+    'text/html',
+  );
+  document.body.replaceChildren(...Array.from(parsed.body.childNodes, (node) => document.importNode(node, true)));
   type Listener = (message: unknown, sender: unknown, respond: (value: unknown) => void) => void;
   let listener!: Listener;
   vi.stubGlobal('chrome', {

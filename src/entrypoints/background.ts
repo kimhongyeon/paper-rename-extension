@@ -9,6 +9,7 @@ import { createReportBackground } from '../core/background/report-background';
 import { startAllowedRegistration, type RegistrationApi } from '../core/sites/allowed-registration';
 import { migrateLegacySettings } from '../core/config/migrate-legacy';
 import { ACCESS_PORT, createAutoAccess, createDownloadOffer, type AccessTask } from '../core/background/auto-access';
+import { createRulePopup } from '../core/background/rule-popup';
 import { createRuleSuggestion } from '../core/background/rule-suggestion';
 import { estimateBib, learnSite } from '../core/background/page-tasks';
 import {
@@ -219,11 +220,24 @@ export default defineBackground(() => {
         (isAutoExtractPage(job.url) && (await runtimeConfig()).settings.enabled.paper))
     );
   }
+  const showRulePopup = createRulePopup({
+    session,
+    async current() {
+      const win = await browser.windows.getLastFocused();
+      if (!win.focused || win.id === undefined) return;
+      const [tab] = await browser.tabs.query({ active: true, windowId: win.id });
+      return tab;
+    },
+    enabled: async (url) =>
+      (await sites.allowed(url)) && (await runtimeConfig()).settings.enabled.paper && !sites.disabled(url),
+    open: async (windowId) => browser.action.openPopup({ windowId }),
+  });
+  browser.tabs.onActivated.addListener(showRulePopup);
+  browser.windows.onFocusChanged.addListener(showRulePopup);
   const suggestRule = createRuleSuggestion({
     session,
     valid: validPage,
-    active: currentPage,
-    open: async () => browser.action.openPopup(),
+    show: showRulePopup,
     defer,
     async run(payload) {
       if (!(await llm.takeAutoSlot())) return { ok: false, reason: 'error' };

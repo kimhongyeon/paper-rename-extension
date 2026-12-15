@@ -8,8 +8,7 @@ import type { LlmRunPayload, LlmRunResponse } from '../llm/run-task';
 export function createRuleSuggestion(deps: {
   session: Pick<Area, 'set' | 'get'>;
   valid(job: PageJob): Promise<boolean>;
-  active(url: string, tabId: number): Promise<boolean>;
-  open(): Promise<void>;
+  show(): void;
   run(payload: LlmRunPayload): Promise<LlmRunResponse>;
   defer(job: PageJob): Promise<void>;
 }) {
@@ -38,7 +37,7 @@ export function createRuleSuggestion(deps: {
         return;
       }
       await deps.session.set({ [key]: { url, at: Date.now(), result: { ...result, automatic: true } } });
-      if (await deps.active(url, tabId)) await deps.open().catch(() => undefined);
+      deps.show();
     } finally {
       running.delete(request);
     }

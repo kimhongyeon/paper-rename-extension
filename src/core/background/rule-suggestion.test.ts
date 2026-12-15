@@ -14,9 +14,8 @@ function setup() {
         Object.assign(data, items);
       }),
     },
-    active: vi.fn(async () => true),
     valid: vi.fn(async () => true),
-    open: vi.fn(async () => {}),
+    show: vi.fn(),
     defer: vi.fn(async () => {}),
     run: vi.fn().mockResolvedValue({ ok: true, provider: 'chrome-builtin', value: { title: 0, authors: [1] } }),
   };
@@ -41,7 +40,7 @@ it('내장 모델만 지정하고 미리보기만 세션에 남긴 뒤 활성 �
     url,
     result: { automatic: true, preview: { author: '홍길동' } },
   });
-  expect(d.open).toHaveBeenCalledOnce();
+  expect(d.show).toHaveBeenCalledOnce();
 });
 it('허용하지 않은 주소, 기본 사이트, 도중에 이동한 탭은 제안하지 않는다', async () => {
   const d = setup();
@@ -51,15 +50,14 @@ it('허용하지 않은 주소, 기본 사이트, 도중에 이동한 탭은 제
   d.valid.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
   await d.suggest(url, 7);
   expect(d.session.set).not.toHaveBeenCalled();
-  expect(d.open).not.toHaveBeenCalled();
+  expect(d.show).not.toHaveBeenCalled();
 });
-it('다운로드 후 재개하고 비활성 탭이면 다음 팝업까지 기다린다', async () => {
+it('다운로드 후 재개하고 제안 표시를 요청한다', async () => {
   const d = setup();
   d.run.mockResolvedValueOnce({ ok: false, reason: 'needs-download' });
   await d.suggest(url, 7);
   expect(d.defer).toHaveBeenCalledWith({ kind: 'rule', url, tabId: 7, key: '' });
-  d.active.mockResolvedValue(false);
   await d.suggest(url, 7, true);
   expect(d.session.set).toHaveBeenCalledOnce();
-  expect(d.open).not.toHaveBeenCalled();
+  expect(d.show).toHaveBeenCalledOnce();
 });

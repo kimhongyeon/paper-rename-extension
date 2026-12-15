@@ -89,6 +89,7 @@ export function startSiteControls() {
   browser.permissions.onRemoved.addListener(refresh);
   all();
   return {
+    allowed: async (url: string) => allowedEntryForUrl(url, await config.granted)?.kind === 'site',
     disabled: (url: unknown) => siteDisabled(url, items),
     async skip(item: { url?: string; finalUrl?: string; referrer?: string }) {
       const values = await config.settings;

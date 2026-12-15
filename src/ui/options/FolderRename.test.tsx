@@ -211,6 +211,18 @@ describe('폴더 정리: 이름 바꾸기(6.5)', () => {
     expect(calls.map((item) => item.consent)).toEqual(['unknown', 'denied']);
   });
 
+  it('이름 설정이 누락된 상태에서는 동의 응답으로 재분석을 시작하지 않는다', async () => {
+    const { fake, api, calls } = setup({
+      files: ['missing-naming.pdf'],
+      decide: () => ({ status: 'needs-crossref-consent', doi: '10.1234/example' }),
+    });
+    api.naming = async () => null as unknown as NamingConfig;
+    await userEvent.click(await screen.findByRole('button', { name: 'PDF 찾고 분석하기' }));
+    await userEvent.click(await screen.findByRole('button', { name: '쓰지 않기' }));
+    expect(calls).toHaveLength(1);
+    expect(fake.list()).toEqual(['missing-naming.pdf']);
+  });
+
   it('외부 제공자 권한을 거절하면 오류를 표시하고 파일을 다시 보내지 않는다', async () => {
     const { api, calls } = setup({
       files: ['permission-denied.pdf'],

@@ -396,6 +396,40 @@ describe('파일 시스템 오류 복구', () => {
     expect(fake.list()).toEqual(['a.pdf']);
   });
 
+  it.each(['NotAllowedError', 'UnknownError'])(
+    '대상 폴더 조회가 %s로 실패하면 기록을 만들지 않고 원본을 보존한다',
+    async (name) => {
+      const { fake, root } = fs();
+      fake.put('a.pdf', '원본');
+      root.entries = async function* () {
+        yield* [];
+        throw domError(name);
+      };
+      const { journal, rows } = memoryJournal();
+      const result = await runRenames(
+        [
+          {
+            id: 'a',
+            dir: root,
+            dirPath: [],
+            current: 'a.pdf',
+            desired: 'b.pdf',
+            createIn: { parent: root, parentPath: [], name: '2024' },
+          },
+        ],
+        { root, journal, runId: 'run', pickedAt: 1, limits: LIMITS },
+      );
+      const reason = name === 'NotAllowedError' ? 'permission' : 'error';
+      expect(result).toEqual({
+        outcomes: [{ id: 'a', ok: false, reason }],
+        stopped: reason === 'permission' ? 'permission' : null,
+      });
+      expect(rows.size).toBe(0);
+      expect(fake.read('a.pdf')).toBe('원본');
+      expect(fake.list()).toEqual(['a.pdf']);
+    },
+  );
+
   it('폴더 생성 기록을 완료하지 못하면 파일 이동을 중단한다', async () => {
     const { fake, root } = fs();
     fake.put('a.pdf', '원본');

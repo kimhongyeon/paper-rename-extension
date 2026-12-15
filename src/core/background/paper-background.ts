@@ -300,8 +300,9 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
           }
           return;
         }
+        // loadUserEdits가 성공하면 수정값과 AI 추정 맵을 함께 초기화한다.
         const next = putLlmEstimate(
-          llmEstimates || {},
+          llmEstimates!,
           key,
           estimate,
           Date.now(),
@@ -365,7 +366,8 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
           }
           return;
         }
-        const next = putUserEdits(userEdits || {}, key, edits, Date.now());
+        // loaded가 참이면 loadUserEdits가 수정값 맵을 초기화한 상태다.
+        const next = putUserEdits(userEdits!, key, edits, Date.now());
         const area = contextArea();
         let settled = false;
         const finish = (ok: boolean) => {

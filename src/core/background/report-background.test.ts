@@ -1028,3 +1028,45 @@ describe('보고서 다운로드의 출처 확인', () => {
     expect(reply).toHaveBeenCalledExactlyOnceWith({ contexts: [{ reportTitle: '복구된 보고서' }] });
   });
 });
+
+it('확장 설치 시 옛 보고서 사본만 지우고 다른 로컬 설정은 보존한다', () => {
+  let installed!: () => void;
+  const event = { addListener: vi.fn() };
+  const remove = vi.fn((_keys: string[], callback: () => void) => callback());
+  const local = {
+    get: vi
+      .fn()
+      .mockImplementationOnce((_keys: unknown, callback: (items: unknown) => void) =>
+        callback({ reportMetadata_3: { reportTitle: '이전 사본' }, settings: { enabled: true } }),
+      )
+      .mockImplementationOnce((_keys: unknown, callback: (items: unknown) => void) => callback(undefined)),
+    remove,
+  };
+  vi.stubGlobal('chrome', {
+    runtime: { onInstalled: { addListener: (fn: typeof installed) => (installed = fn) }, onStartup: event },
+    storage: { local, onChanged: event },
+    downloads: { onCreated: event, onChanged: event },
+    tabs: { onRemoved: event, onUpdated: event },
+  });
+  createReportBackground().registerListeners();
+  installed();
+  installed(); // 조회 결과가 비어 있어도 다른 항목은 지우지 않는다.
+  expect(remove).toHaveBeenCalledExactlyOnceWith(['reportMetadata_3'], expect.any(Function));
+});
+
+it('확장 설치 시 로컬 저장소를 읽을 수 없어도 기본 설정으로 계속한다', () => {
+  let installed!: () => void;
+  const event = { addListener: vi.fn() };
+  vi.stubGlobal('chrome', {
+    runtime: { onInstalled: { addListener: (fn: typeof installed) => (installed = fn) }, onStartup: event },
+    storage: { onChanged: event },
+    downloads: { onCreated: event, onChanged: event },
+    tabs: { onRemoved: event, onUpdated: event },
+  });
+  const background = createReportBackground();
+  background.registerListeners();
+  expect(installed).not.toThrow();
+  const decide = vi.fn();
+  background.decideReportFilename({ url: 'https://www.khs.go.kr/report.pdf', tabId: 1 }, decide);
+  expect(decide).toHaveBeenCalledExactlyOnceWith(undefined);
+});

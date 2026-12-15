@@ -322,6 +322,18 @@ describe('양식 편집기', () => {
     expect((await screen.findByRole('alert')).textContent).toContain('내보낸 양식 파일이 아닙니다');
   });
 
+  it('가져오기 버튼은 파일 선택을 열고 선택을 취소하면 저장된 양식을 유지한다', async () => {
+    await saveUserPreset(mine);
+    renderEditor();
+    const input = await screen.findByLabelText('양식 파일 가져오기');
+    const click = vi.spyOn(input, 'click').mockImplementation(() => {});
+    await userEvent.click(screen.getByRole('button', { name: '가져오기' }));
+    expect(click).toHaveBeenCalledOnce();
+    fireEvent.change(input, { target: { files: [] } });
+    expect((await listUserPresets()).map((preset) => preset.name)).toEqual(['연도 먼저']);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('실제 내보내기는 JSON 다운로드를 시작하고 사용한 임시 주소를 해제한다', async () => {
     await saveUserPreset(mine);
     const create = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:presets-test');

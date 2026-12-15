@@ -116,6 +116,16 @@ it('공통 제목이 있는 첨부는 공통 부분을 쓰고 없으면 첫 제�
   );
 });
 
+it('빈 첨부 제목은 보고서 제목 후보에서 빼고 남은 제목을 사용한다', () => {
+  expect(
+    deriveReportTitleFromUploadedFiles([
+      { fileTitle: '' },
+      { fileTitle: '  ' },
+      { fileTitle: '왕궁리 발굴조사 보고서 1권.pdf' },
+    ]),
+  ).toBe('왕궁리 발굴조사 보고서');
+});
+
 it('접근할 수 없는 보고서 문서는 빈 결과로 처리한다', () => {
   expect(extractEminwonContextFromDocument(null)).toBeNull();
   expect(extractEminwonContextFromDocument(undefined)).toBeNull();
@@ -158,6 +168,10 @@ it('같은 첨부의 중복 컨트롤은 하나로 세고 다른 출처는 제�
   expect(inferSequenceNumberForDownload(second, [first, first, other, second])).toBe('2');
   expect(inferSequenceNumberForDownload(first, [first, first])).toBe('');
   expect(inferSequenceNumberForDownload(null, [])).toBe('');
+  expect(inferSequenceNumberForDownload({ ...second, sequenceNumber: ' 12 ' }, [first, second])).toBe('12');
+  expect(inferSequenceNumberForDownload({ sourceKind: 'heritage', downloadUrl: '/missing.pdf' }, [first, second])).toBe(
+    '',
+  );
 });
 
 it('무형유산지식새김 도서 상세에서는 전체목록 대신 책 제목을 읽는다', () => {

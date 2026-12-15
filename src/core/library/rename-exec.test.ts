@@ -238,6 +238,21 @@ describe('파일 시스템 오류 복구', () => {
     expect(fake.read('b.pdf')).toBe('원본');
   });
 
+  it('사용 중 오류 뒤 이동 결과를 확인하지 못해도 복사하지 않고 원본을 보존한다', async () => {
+    const { fake, root } = fs({ moveError: () => domError('NoModificationAllowedError') });
+    fake.put('a.pdf', '원본');
+    const entries = root.entries.bind(root);
+    let reads = 0;
+    root.entries = async function* () {
+      reads++;
+      if (reads === 2) throw domError('UnknownError');
+      yield* entries();
+    };
+    expect(await renameEntry(root, 'a.pdf', 'b.pdf', LIMITS)).toEqual({ ok: false, reason: 'busy' });
+    expect(fake.list()).toEqual(['a.pdf']);
+    expect(fake.read('a.pdf')).toBe('원본');
+  });
+
   it('복사 후 원본 제거 권한이 사라지면 사본을 지우고 원본을 보존한다', async () => {
     const { fake, root } = fs({
       noMove: true,
@@ -444,6 +459,25 @@ describe('runRenames', () => {
     pickedAt: 5,
     limits: LIMITS,
     now: () => 9,
+  });
+
+  it('미리 목적지 이름을 읽지 못해도 실행 직전에 충돌을 확인한다', async () => {
+    const { fake, root } = fs();
+    fake.put('a.pdf', '원본');
+    fake.put('b.pdf', '기존');
+    const entries = root.entries.bind(root);
+    let reads = 0;
+    root.entries = async function* () {
+      reads++;
+      if (reads === 1) throw domError('UnknownError');
+      yield* entries();
+    };
+    const { journal, rows } = memoryJournal();
+    const result = await runRenames(jobsFor(root, [['a.pdf', 'b.pdf']]), base(root, journal));
+    expect(result.outcomes).toMatchObject([{ ok: true, to: 'b (2).pdf', counter: true }]);
+    expect(fake.read('b.pdf')).toBe('기존');
+    expect(fake.read('b (2).pdf')).toBe('원본');
+    expect([...rows.values()]).toMatchObject([{ state: 'done', to: 'b (2).pdf' }]);
   });
 
   it('바꾼 것은 done(디스크 이름), 못 바꾼 것은 기록을 지우고 다음 파일로 간다', async () => {

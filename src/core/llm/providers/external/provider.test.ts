@@ -159,6 +159,16 @@ describe('외부 제공자(AI SDK, 5.9)', () => {
     expect(invalid.calls).toHaveLength(0);
   });
 
+  it('연결 시험 중 보관소 상태 조회가 실패하면 내부 오류를 노출하거나 외부에 요청하지 않는다', async () => {
+    const { external, vault, calls } = await setup('openai');
+    vi.spyOn(vault, 'status').mockRejectedValueOnce(new Error(`storage failed: ${KEY}`));
+    const result = await external.ping();
+    expect(result).toEqual({ ok: false, reason: 'error' });
+    expect(JSON.stringify(result)).not.toContain(KEY);
+    expect(calls).toHaveLength(0);
+    expect((await external.status()).available).toBe(true);
+  });
+
   it('호출하기 전에 중단하면 사용량을 예약하지 않는다', async () => {
     const reserve = vi.fn(UNLIMITED.reserve);
     const { external, calls } = await setup('openai', { usage: { reserve, settle: UNLIMITED.settle } });

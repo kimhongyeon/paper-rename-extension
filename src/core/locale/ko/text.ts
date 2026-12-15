@@ -74,7 +74,7 @@ export function splitAuthors(value: unknown): string[] {
     .replace(/\s+\d+\s*\uba85/g, '')
     .replace(/\s*\/\s*/g, ';')
     .replace(/\s+and\s+/gi, ';')
-    .replace(/[\u00b7\u318d;]+/g, ';');
+    .replace(/[\u00b7\u318d;；]+/g, ';');
   const robustPieces = robustText
     .split(/;|,|\n|\r/)
     .map(cleanAuthorName)

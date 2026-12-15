@@ -19,6 +19,10 @@ it('구분자만 있거나 저작권 문구뿐인 값은 저자를 만들지 않
   assert.deepEqual(splitAuthors('홍길동, 김연구'), ['홍길동', '김연구']);
 });
 
+it('전각 세미콜론으로 구분된 공동 저자를 모두 보존한다', () => {
+  assert.deepEqual(splitAuthors('홍길동；김영희；John Smith'), ['홍길동', '김영희', 'John Smith']);
+});
+
 it('splitTitle removes brackets paper prefixes like [논문]', () => {
   const parsed = splitTitle('[논문]장기간 조위관측자료 분석과 GPS 수준측량 수준원점 성과 재정의');
   assert.equal(parsed.titleMain, '장기간 조위관측자료 분석과 GPS 수준측량 수준원점 성과 재정의');

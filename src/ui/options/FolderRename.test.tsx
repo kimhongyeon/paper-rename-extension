@@ -15,6 +15,8 @@ import type { VaultProvider } from '../../core/vault/vault';
 import type { UsageStatus } from '../../core/llm/usage/ledger';
 import { DEFAULT_USAGE_SETTINGS } from '../../core/llm/usage/limits';
 import { formatTime } from '../llm/usage';
+import { TOPIC_MAX_FOLDERS } from '../../core/llm/tasks/classify-topic';
+import { t } from '../i18n';
 
 afterEach(cleanup);
 
@@ -1235,6 +1237,48 @@ describe('폴더 정리 방식 선택', () => {
         },
       };
     });
+  it('주제 분류에 서지 부제와 학술지, 연도를 정리해 전달한다', async () => {
+    const runTask = run();
+    setup({
+      files: ['topic.pdf'],
+      decide: () =>
+        resolved('백제 토기', {
+          fields: { titleMain: ' 백제 토기 ', titleSub: ' 제작 기술 ', journalName: ' 한국고고학보 ', year: ' 2024 ' },
+        }),
+      runTask,
+    });
+    await choose('fresh');
+    await analyze();
+    await classify();
+    expect(runTask).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        files: [
+          expect.objectContaining({ title: '백제 토기', subtitle: '제작 기술', journal: '한국고고학보', year: '2024' }),
+        ],
+      }),
+    );
+  });
+
+  it('기존 폴더가 분류 상한을 넘으면 제한된 범위와 안내를 표시한다', async () => {
+    const runTask = run();
+    const { fake } = setup({
+      files: ['root.pdf'],
+      decide: () => resolved('백제'),
+      runTask,
+    });
+    for (let i = 0; i <= TOPIC_MAX_FOLDERS; i++) fake.dir(`주제${i}`);
+    await choose('existing');
+    await analyze();
+    await classify();
+    expect(runTask).toHaveBeenCalledOnce();
+    const input = runTask.mock.calls[0]?.[1] as { folders: unknown[] };
+    expect(input.folders).toHaveLength(TOPIC_MAX_FOLDERS);
+    expect(
+      screen.getByText(new RegExp(t('options.library.rename.topic.truncated', { max: TOPIC_MAX_FOLDERS }))),
+    ).toBeTruthy();
+  });
+
   it('새 분류에서 외부 모델 전송 안내를 보이고 기존 폴더 목록은 보내지 않는다', async () => {
     const runTask = run();
     const { fake } = setup({

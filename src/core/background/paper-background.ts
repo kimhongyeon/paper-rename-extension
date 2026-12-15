@@ -24,7 +24,6 @@ import {
   parseLlmEstimates,
   parseLlmEstimatesMap,
   putLlmEstimate,
-  type LlmEstimates,
   type LlmEstimatesMap,
   isEstimateProvider,
 } from '../match/llm-estimates';
@@ -250,25 +249,22 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
     return key && userEdits ? userEdits[key]?.fields : undefined;
   }
 
-  function estimatesFor(context: StoredContext | null | undefined): LlmEstimates | undefined {
+  function estimateFor(context: StoredContext | null | undefined) {
     const key = paperKeyOf(context as Parameters<typeof paperKeyOf>[0], extractPaperId);
-    return key && llmEstimates ? llmEstimates[key]?.fields : undefined;
-  }
-
-  function estimateProviderFor(context: StoredContext | null | undefined) {
-    const key = paperKeyOf(context as Parameters<typeof paperKeyOf>[0], extractPaperId);
-    return key && llmEstimates ? llmEstimates[key]?.provider : undefined;
+    return key && llmEstimates ? llmEstimates[key] : undefined;
   }
 
   /** 얹는 순서(5.4): 페이지(Crossref가 채운 칸 포함) → AI 추정(빈 칸만) → 고친 값 */
   function layeredMetadata(context: StoredContext) {
     const original = (context.metadata || {}) as StoredMetadata;
-    const estimated = applyLlmEstimates(original, estimatesFor(context));
+    const estimate = estimateFor(context);
+    const estimated = applyLlmEstimates(original, estimate?.fields);
     const edits = editsFor(context);
     return {
       original,
       estimated: estimated.metadata,
       filled: estimated.filled,
+      estimateProvider: estimate?.provider,
       edits,
       metadata: applyUserEdits(estimated.metadata, edits),
     };
@@ -1203,8 +1199,8 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
             edits,
             sources: fieldSources(layered.estimated, edits, layered.filled),
             // 5.11: AI 추정을 만든 쪽(내장이면 팝업이 "외부 모델로 다시 시도"를 보인다)
-            ...(layered.filled.length && estimateProviderFor(context)
-              ? { estimateProvider: estimateProviderFor(context) }
+            ...(layered.filled.length && layered.estimateProvider
+              ? { estimateProvider: layered.estimateProvider }
               : {}),
             pageUrl: context.pageUrl,
             paperKey: paperKeyOf(context as Parameters<typeof paperKeyOf>[0], extractPaperId),

@@ -488,7 +488,7 @@ export function startReportContent() {
     return lastFailure!;
   }
 
-  function sendSingleEminwonContextForNativeDownload(control: Element | null | undefined) {
+  function sendSingleEminwonContextForNativeDownload(control: Element) {
     if (!extensionEnabled || eminwonDownloadQueueRunning) {
       return;
     }
@@ -499,7 +499,7 @@ export function startReportContent() {
     }
 
     const contexts = buildEminwonContexts();
-    const checkboxes = getEminwonFileCheckboxes(contexts, (control && control.ownerDocument) || document);
+    const checkboxes = getEminwonFileCheckboxes(contexts, control.ownerDocument);
     const fileCount = Math.min(contexts.length, checkboxes.length);
     if (fileCount === 0) {
       return;
@@ -771,6 +771,7 @@ export function startReportContent() {
     lastCapturedControl = control;
     lastCapturedAt = now;
 
+    if (!control) return;
     if (isEminwonContextFrame()) {
       sendSingleEminwonContextForNativeDownload(control);
       return;

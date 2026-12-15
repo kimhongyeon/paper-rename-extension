@@ -50,6 +50,26 @@ it('복원 요청이 겹치면 저장소는 한 번만 읽고 모든 대기자�
   expect(store.restoreInFlight).toBe(false);
 });
 
+it('저장소가 복원 콜백을 중복 호출해도 처음 결과만 반영하고 한 번 알린다', () => {
+  const capturedAt = Date.now();
+  const first = { tabId: 1, frameId: 0, context: { capturedAt } };
+  const second = { tabId: 2, frameId: 0, context: { capturedAt } };
+  const area = {
+    get: vi.fn((_keys, callback) => {
+      callback({ [RECENT_CONTEXTS_STORAGE_KEY]: [first] });
+      callback({ [RECENT_CONTEXTS_STORAGE_KEY]: [second] });
+    }),
+    set: vi.fn(),
+  };
+  vi.stubGlobal('chrome', { runtime: {}, storage: { session: area } });
+  const store = createContextStore(60_000);
+  const done = vi.fn();
+  restoreContexts(store, done);
+  expect(done).toHaveBeenCalledOnce();
+  expect(store.pendingContexts).toEqual([first]);
+  expect(store.restoreInFlight).toBe(false);
+});
+
 it('저장소 읽기에 실패하면 기존 저장본을 덮어쓰지 않고 다음 저장 때 다시 복원한다', () => {
   let fail = true;
   const capturedAt = Date.now();

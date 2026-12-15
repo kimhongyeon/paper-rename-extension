@@ -216,63 +216,75 @@ export function restoreContexts(store: ContextStore, callback?: () => void): voi
     return;
   }
   store.restoreInFlight = true;
-  area.get([RECENT_CONTEXTS_STORAGE_KEY, PAGE_CONTEXTS_STORAGE_KEY, TAB_GRAPH_STORAGE_KEY], (result) => {
-    if (consumeLastError()) {
-      // 읽지 못한 저장본에 빈 메모리를 덮어쓰지 않는다. 다음 저장 요청에서 복원을 다시 시도한다.
-      store.restoreInFlight = false;
-      const callbacks = store.restoreCallbacks.splice(0);
-      callbacks.forEach((fn) => fn());
-      return;
-    }
-    const storedGraph = result && result[TAB_GRAPH_STORAGE_KEY];
-    if (storedGraph && typeof storedGraph === 'object') {
-      // 메모리에 있는 최신 관계가 저장본보다 우선한다.
-      tabGraph.mergeStoredGraph(store.graph, storedGraph);
-      // 2.10b 전 저장본의 graph.navigations(webNavigation 이동 기록)는 읽지 않는다. 다음 저장 때 사라진다.
-      // 정리(pruneTabGraph)는 아래에서 논문 정보까지 되살린 뒤에 한다. 관련 여부를 논문 정보로 보기 때문이다.
-    }
-    const stored = (
-      result && Array.isArray(result[RECENT_CONTEXTS_STORAGE_KEY]) ? result[RECENT_CONTEXTS_STORAGE_KEY] : []
-    ).filter(validStoredEntry);
-    if (stored.length) {
-      const key = (entry: ContextEntry) =>
-        JSON.stringify([
-          entry.tabId,
-          entry.frameId,
-          entry.context && entry.context.pageUrl,
-          entry.context && entry.context.downloadUrl,
-          entry.context && entry.context.capturedAt,
-        ]);
-      store.pendingContexts = capContexts(
-        Array.from(new Map(stored.concat(store.pendingContexts).map((entry) => [key(entry), entry])).values()),
-      );
-    }
-    const storedPages = (
-      result && Array.isArray(result[PAGE_CONTEXTS_STORAGE_KEY]) ? result[PAGE_CONTEXTS_STORAGE_KEY] : []
-    ).filter(validStoredEntry);
-    store.pageContexts = capContexts(
-      Array.from(
-        new Map(
-          storedPages.concat(store.pageContexts).map((entry) => [`${entry.tabId}:${entry.frameId}`, entry]),
-        ).values(),
-      ),
-    );
-    if (store.forgottenTabsDuringRestore.size) {
-      store.forgottenTabsDuringRestore.forEach((tabId) => applyTabRemovalToState(store, tabId));
-      store.forgottenTabsDuringRestore.clear();
-    }
-    cleanupContexts(store, Date.now());
-    store.pageContexts = store.pageContexts.filter(
-      (entry) => entry.context && Date.now() - entry.context.capturedAt < store.ttlMs,
-    );
-    pruneStoreGraph(store, Date.now());
-    store.contextsRestored = true;
+  let settled = false;
+  const fail = () => {
+    settled = true;
     store.restoreInFlight = false;
-    if (store.needsPersistAfterRestore) {
-      store.needsPersistAfterRestore = false;
-      writeContextsToStorage(store);
-    }
     const callbacks = store.restoreCallbacks.splice(0);
     callbacks.forEach((fn) => fn());
-  });
+  };
+  try {
+    area.get([RECENT_CONTEXTS_STORAGE_KEY, PAGE_CONTEXTS_STORAGE_KEY, TAB_GRAPH_STORAGE_KEY], (result) => {
+      if (settled) return;
+      if (consumeLastError()) {
+        // 읽지 못한 저장본에 빈 메모리를 덮어쓰지 않는다. 다음 저장 요청에서 복원을 다시 시도한다.
+        fail();
+        return;
+      }
+      settled = true;
+      const storedGraph = result && result[TAB_GRAPH_STORAGE_KEY];
+      if (storedGraph && typeof storedGraph === 'object') {
+        // 메모리에 있는 최신 관계가 저장본보다 우선한다.
+        tabGraph.mergeStoredGraph(store.graph, storedGraph);
+        // 2.10b 전 저장본의 graph.navigations(webNavigation 이동 기록)는 읽지 않는다. 다음 저장 때 사라진다.
+        // 정리(pruneTabGraph)는 아래에서 논문 정보까지 되살린 뒤에 한다. 관련 여부를 논문 정보로 보기 때문이다.
+      }
+      const stored = (
+        result && Array.isArray(result[RECENT_CONTEXTS_STORAGE_KEY]) ? result[RECENT_CONTEXTS_STORAGE_KEY] : []
+      ).filter(validStoredEntry);
+      if (stored.length) {
+        const key = (entry: ContextEntry) =>
+          JSON.stringify([
+            entry.tabId,
+            entry.frameId,
+            entry.context && entry.context.pageUrl,
+            entry.context && entry.context.downloadUrl,
+            entry.context && entry.context.capturedAt,
+          ]);
+        store.pendingContexts = capContexts(
+          Array.from(new Map(stored.concat(store.pendingContexts).map((entry) => [key(entry), entry])).values()),
+        );
+      }
+      const storedPages = (
+        result && Array.isArray(result[PAGE_CONTEXTS_STORAGE_KEY]) ? result[PAGE_CONTEXTS_STORAGE_KEY] : []
+      ).filter(validStoredEntry);
+      store.pageContexts = capContexts(
+        Array.from(
+          new Map(
+            storedPages.concat(store.pageContexts).map((entry) => [`${entry.tabId}:${entry.frameId}`, entry]),
+          ).values(),
+        ),
+      );
+      if (store.forgottenTabsDuringRestore.size) {
+        store.forgottenTabsDuringRestore.forEach((tabId) => applyTabRemovalToState(store, tabId));
+        store.forgottenTabsDuringRestore.clear();
+      }
+      cleanupContexts(store, Date.now());
+      store.pageContexts = store.pageContexts.filter(
+        (entry) => entry.context && Date.now() - entry.context.capturedAt < store.ttlMs,
+      );
+      pruneStoreGraph(store, Date.now());
+      store.contextsRestored = true;
+      store.restoreInFlight = false;
+      if (store.needsPersistAfterRestore) {
+        store.needsPersistAfterRestore = false;
+        writeContextsToStorage(store);
+      }
+      const callbacks = store.restoreCallbacks.splice(0);
+      callbacks.forEach((fn) => fn());
+    });
+  } catch (error) {
+    if (settled) throw error;
+    fail();
+  }
 }

@@ -42,6 +42,16 @@ function fakeApi(
 }
 
 describe('폴더 정리 탭(6.2)', () => {
+  it('첫 조회가 시작되기 전에 화면을 닫으면 폴더를 읽지 않는다', async () => {
+    const stop = vi.fn();
+    const api = fakeApi({}, { watchStartup: () => stop });
+    const view = render(<LibraryPanel api={api} />);
+    view.unmount();
+    await act(async () => {});
+    expect(api.load).not.toHaveBeenCalled();
+    expect(stop).toHaveBeenCalledOnce();
+  });
+
   it('연결된 폴더 조회가 실패하면 빈 폴더로 오인하지 않고 다시 읽는다', async () => {
     const api = fakeApi({ folder: FOLDER, access: 'error' });
     const original = api.load;

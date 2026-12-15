@@ -90,6 +90,7 @@ function editedMeta(info: PaperInfo, edits: UserEdits): PaperMeta {
 export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }: PaperPanelProps) {
   const [info, setInfo] = useState<PaperInfo | null>(null);
   const [edits, setEdits] = useState<UserEdits>({});
+  const latestEdits = useRef<UserEdits>({});
   const [texts, setTexts] = useState<Record<EditablePaperField, string>>(() => textsFrom({}));
   const [status, showStatus] = useStatus();
   // 5.4: AI로 서지 추정(제목이나 저자가 빌 때). 모델을 쓸 수 없어도 단추를 숨기지 않고 이유를 보인다(11.6).
@@ -109,6 +110,7 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
     void api.paperInfo(tab).then((loaded) => {
       if (!active) return;
       setInfo(loaded);
+      latestEdits.current = loaded.edits;
       setEdits(loaded.edits);
       setTexts(textsFrom(applyUserEdits(loaded.original, loaded.edits)));
     });
@@ -162,6 +164,7 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
   const changeField = (field: EditablePaperField) => (event: ChangeEvent<HTMLInputElement>) => {
     const text = event.target.value;
     const next = { ...edits, [field]: fieldValueFromText(field, text) } as UserEdits;
+    latestEdits.current = next;
     setTexts((previous) => ({ ...previous, [field]: text }));
     setEdits(next);
     send(next);
@@ -170,6 +173,7 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
   const revertField = (field: EditablePaperField) => {
     const next = { ...edits };
     delete next[field];
+    latestEdits.current = next;
     setEdits(next);
     setTexts((previous) => ({ ...previous, [field]: fieldText(info?.original ?? {}, field) }));
     send(next);
@@ -213,7 +217,7 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
     setTexts((previous) => {
       const next = { ...previous };
       for (const field of layered.filled)
-        if (edits[field] === undefined) next[field] = fieldText(layered.metadata, field);
+        if (latestEdits.current[field] === undefined) next[field] = fieldText(layered.metadata, field);
       return next;
     });
     // 백그라운드에 저장해 이 논문의 다운로드 이름에도 쓰이게 한다(페이지 정보가 있는 논문). 없으면 화면·복사·내보내기에만 쓴다.

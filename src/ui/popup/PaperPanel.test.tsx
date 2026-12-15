@@ -111,6 +111,18 @@ describe('논문 내보내기', () => {
 });
 
 describe('AI로 서지 추정(5.4)', () => {
+  it('AI 응답을 기다리는 동안 사용자가 입력한 제목은 응답 후에도 유지한다', async () => {
+    const pending = Promise.withResolvers<Awaited<ReturnType<PopupApi['estimateBib']>>>();
+    const api = fakeApi({ estimateBib: vi.fn(() => pending.promise) });
+    renderPaper(api);
+    await userEvent.click(await screen.findByRole('button', { name: 'AI로 서지 추정' }));
+    const title = screen.getByLabelText('제목') as HTMLInputElement;
+    fireEvent.change(title, { target: { value: '사용자가 고친 제목' } });
+    await act(async () => pending.resolve({ ok: true, fields: { titleMain: 'AI 제목' }, provider: 'builtin' }));
+    expect(title.value).toBe('사용자가 고친 제목');
+    expect((screen.getByLabelText('다운로드 이름') as HTMLTextAreaElement).value).toContain('사용자가 고친 제목');
+    expect(api.saveEdits).toHaveBeenCalledWith(expect.anything(), { titleMain: '사용자가 고친 제목' });
+  });
   it('추정 시작 뒤 보관소가 잠기면 다시 잠금 해제를 제안하고 취소할 수 있다', async () => {
     const llmStatus = vi
       .fn()

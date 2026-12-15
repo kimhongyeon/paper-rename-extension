@@ -117,7 +117,7 @@ export function createReportBackground(options: CreateReportBackgroundOptions = 
   // Windows(NTFS)는 문자 수 제한(180자)이 먼저 걸리고, macOS(APFS)/리눅스(ext4 등)는
   // 255 UTF-8 바이트가 먼저 걸린다. 플랫폼에 맞춰 바이트 상한을 정한다.
   function detectFilenameByteLimit(): number {
-    const cap = Number(MAX_FILENAME_BYTES) || 235;
+    const cap = MAX_FILENAME_BYTES;
     try {
       if (typeof navigator === 'undefined') {
         return cap;
@@ -580,14 +580,7 @@ export function createReportBackground(options: CreateReportBackgroundOptions = 
         return;
       }
 
-      // 논문 파일명 확장 프로그램 등 다른 확장과의 공존:
-      // 학술 DB 호스트의 다운로드는 논문 확장의 몫이므로 e-minwon 큐가 진행
-      // 중이더라도 개입하지 않는다. e-minwon 호스트는 학술 패턴에 걸리지 않으므로
-      // 큐 자체가 이 조건에 막히는 일은 없다.
-      if (isAcademicHostDownload(downloadItem)) {
-        safeSuggest();
-        return;
-      }
+      // 학술 DB 다운로드는 decideReportFilename에서 먼저 제외한다.
       // 다른 확장이 직접 시작한 다운로드는 큐 진행 중이 아닌 한 양보한다.
       if (!hasEminwonQueueContext() && isRenamedByOtherExtension(downloadItem)) {
         safeSuggest();

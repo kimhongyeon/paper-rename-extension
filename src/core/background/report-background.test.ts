@@ -122,6 +122,35 @@ describe('보고서 다운로드 이름 결정', () => {
     expect(decide).toHaveBeenLastCalledWith(undefined);
   });
 
+  it.each([false, true])('e-minwon ZIP은 순차 다운로드 시작 여부(%s)에 따라 취소한다', (started) => {
+    vi.useFakeTimers();
+    const sendMessage = vi.fn((_tab: number, _message: unknown, _options: unknown, done: (value: unknown) => void) =>
+      done({ started }),
+    );
+    const cancel = vi.fn((_id: number, done: () => void) => done());
+    const removeFile = vi.fn((_id: number, done: () => void) => done());
+    const erase = vi.fn((_query: unknown, done: () => void) => done());
+    vi.stubGlobal('chrome', { runtime: {}, tabs: { sendMessage }, downloads: { cancel, removeFile, erase } });
+    const background = createReportBackground();
+    const decide = vi.fn();
+    background.decideReportFilename(
+      { id: 17, tabId: 4, url: 'https://e-minwon.go.kr/report.zip', filename: 'report.zip' },
+      decide,
+    );
+    expect(decide).toHaveBeenCalledExactlyOnceWith(undefined);
+    expect(sendMessage).toHaveBeenCalledOnce();
+    vi.runAllTimers();
+    if (started) {
+      expect(cancel).toHaveBeenCalledExactlyOnceWith(17, expect.any(Function));
+      expect(removeFile).toHaveBeenCalled();
+      expect(erase).toHaveBeenCalled();
+    } else {
+      expect(cancel).not.toHaveBeenCalled();
+      expect(removeFile).not.toHaveBeenCalled();
+      expect(erase).not.toHaveBeenCalled();
+    }
+  });
+
   it('보고서 기능이 꺼지거나 사이트가 비활성화되면 파일명을 유지한다', () => {
     vi.stubGlobal('chrome', { runtime: { id: 'our-extension' } });
     const background = createReportBackground({ siteDisabled: () => true });

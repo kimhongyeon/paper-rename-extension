@@ -200,6 +200,17 @@ describe('analyzeFiles', () => {
     expect(resolve).not.toHaveBeenCalled();
   });
 
+  it('이미 취소된 신호는 첫 파일도 읽거나 분석하지 않는다', async () => {
+    const list = await files('a.pdf');
+    const controller = new AbortController();
+    controller.abort();
+    const resolve = vi.fn(async () => RESOLVED);
+    const progress = vi.fn();
+    expect((await analyzeFiles(list, { resolve, signal: controller.signal, onProgress: progress })).size).toBe(0);
+    expect(resolve).not.toHaveBeenCalled();
+    expect(progress).not.toHaveBeenCalled();
+  });
+
   it('해결기가 중단 결과를 반환하면 다음 파일을 분석하지 않는다', async () => {
     const list = await files('a.pdf', 'b.pdf');
     const resolve = vi.fn(async (): Promise<ResolveOutcome> => ({ status: 'unresolved', reason: 'aborted' }));

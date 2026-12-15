@@ -775,3 +775,21 @@ it('thesis pages with embedded BibTeX retain full degree label (석사학위논�
     '홍길동, 2025, 『백제 토기 연구』, 서울대학교 석사학위논문',
   );
 });
+
+it('문서가 없으면 주소만 기록한 빈 서지를 반환한다', () => {
+  const metadata = extractPaperMetadata(null, 'https://example.org/article');
+  assert.equal(metadata.pageUrl, 'https://example.org/article');
+  assert.equal(metadata.titleMain, '');
+  assert.deepEqual(metadata.authors, []);
+});
+
+it('잘못된 주소에서도 문서의 표준 서지는 추출한다', () => {
+  const metadata = extractPaperMetadata(
+    htmlDoc(
+      '<meta name="citation_title" content="A Study of Pottery"><meta name="citation_author" content="Jane Doe">',
+    ),
+    'not a URL',
+  );
+  assert.equal(metadata.titleMain, 'A Study of Pottery');
+  assert.deepEqual(metadata.authors, ['Jane Doe']);
+});

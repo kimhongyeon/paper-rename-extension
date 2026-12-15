@@ -1197,3 +1197,24 @@ it('진단 설정이 다른 화면에서 꺼지면 메모리 기록을 지우고
   changed({ settings: { newValue: {} } }, 'sync');
   expect(get.mock.calls.length).toBeGreaterThan(initialReads);
 });
+
+it('Chrome 재시작 시 논문 기능 설정을 다시 읽어 툴바 상태에 반영한다', () => {
+  let startup!: () => void;
+  let enabled = true;
+  const event = { addListener: vi.fn() };
+  const get = vi.fn((_keys: unknown, callback: (items: unknown) => void) =>
+    callback({ settings: { ...DEFAULT_SETTINGS, enabled: { ...DEFAULT_SETTINGS.enabled, paper: enabled } } }),
+  );
+  vi.stubGlobal('chrome', {
+    runtime: { onInstalled: event, onStartup: { addListener: (fn: typeof startup) => (startup = fn) } },
+    storage: { sync: { get } },
+  });
+  const onEnabledChange = vi.fn();
+  const background = createPaperBackground({ onEnabledChange });
+  background.registerListeners();
+  expect(onEnabledChange).toHaveBeenLastCalledWith(true);
+  enabled = false;
+  startup();
+  expect(get).toHaveBeenCalledTimes(2);
+  expect(onEnabledChange).toHaveBeenLastCalledWith(false);
+});

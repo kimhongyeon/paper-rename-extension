@@ -137,7 +137,13 @@ it('e-minwon 대기열은 파일 정보와 다운로드 버튼이 갖춰질 때�
   const button = document.createElement('button');
   button.id = 'button_download';
   button.textContent = '다운로드';
-  document.body.append(button);
+  Object.defineProperty(button, 'offsetParent', { value: document.body });
+  const hiddenButton = button.cloneNode(true) as HTMLButtonElement;
+  const visibleClick = vi.fn();
+  const hiddenClick = vi.fn();
+  button.addEventListener('click', visibleClick);
+  hiddenButton.addEventListener('click', hiddenClick);
+  document.body.append(button, hiddenButton);
   const firstBox = table.querySelector('input')!;
   firstBox.checked = true;
   sent.mockClear();
@@ -148,6 +154,9 @@ it('e-minwon 대기열은 파일 정보와 다운로드 버튼이 갖춰질 때�
   button.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, cancelable: true }));
   expect(sent.mock.calls.some(([message]) => message.context?.fileTitle)).toBe(false);
   expect(ask()).toMatchObject({ started: true, targetCount: 2 });
+  vi.advanceTimersByTime(350);
+  expect(visibleClick).toHaveBeenCalledOnce();
+  expect(hiddenClick).not.toHaveBeenCalled();
   expect(ask()).toMatchObject({ started: false, reason: 'queue-already-running' });
   const context = sent.mock.calls.map(([message]) => message.context).find((item) => item?.queueOrder === '1');
   expect(context).toBeTruthy();

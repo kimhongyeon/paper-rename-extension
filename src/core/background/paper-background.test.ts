@@ -239,6 +239,44 @@ describe('논문 백그라운드의 서지와 다운로드 검증', () => {
     expect(local.set).toHaveBeenLastCalledWith(expect.objectContaining({ paperRenameDownloadDiagnostics: [] }), expect.any(Function));
   });
 
+  it('진단에서 상세 주소에 번호가 없으면 원문과 참조 주소의 논문 번호를 기록한다', () => {
+    const background = createPaperBackground();
+    background._state.setDiagnosticsEnabled(true);
+    const diagnostic = background.recordDownloadDiagnostic({
+      status: '',
+      downloadItem: { url: 'https://www.riss.kr/file.pdf', referrer: 'https://www.riss.kr/detail?control_no=A123' },
+      entry: {
+        tabId: 7,
+        frameId: 0,
+        context: {
+          capturedAt: Date.now(),
+          pageUrl: 'https://www.riss.kr/detail',
+          downloadUrl: 'https://www.riss.kr/file?control_no=A123',
+          metadata: { titleMain: '논문 제목' },
+        },
+      },
+    });
+    expect(diagnostic).toMatchObject({
+      status: 'unknown',
+      itemId: 'control_no:A123',
+      context: { contextId: 'control_no:A123' },
+    });
+  });
+
+  it('수집 시각이 빠진 논문은 현재 시각으로 기록해 다운로드에 사용할 수 있다', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2024-01-01T00:00:00Z'));
+    const background = createPaperBackground();
+    background.rememberContext(
+      { capturedAt: 0, pageUrl: 'https://www.riss.kr/detail', metadata: { titleMain: '백제 토기 연구' } },
+      { tab: { id: 7 } },
+    );
+    expect(background._state.pendingContexts[0]?.context.capturedAt).toBe(Date.now());
+    const decide = vi.fn();
+    background.decidePaperFilename({ url: 'https://www.riss.kr/paper.pdf', tabId: 7 }, decide);
+    expect(decide).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ filename: expect.stringContaining('백제 토기 연구') }));
+  });
+
   it.each([undefined, {}, { paperRenameDownloadDiagnostics: 'corrupted' }])(
     '저장된 진단 기록이 불완전해도 현재 메모리 기록을 유지한다: %j',
     (stored) => {

@@ -238,6 +238,13 @@ describe('외부 제공자(AI SDK, 5.9)', () => {
     });
   });
 
+  it('속성 목록이 없는 OpenAI 스키마는 변경하지 않고 전달한다', async () => {
+    const { external, calls } = await setup('openai');
+    const schema = { type: 'object', additionalProperties: true };
+    await expect(external.generate({ ...REQUEST, jsonSchema: schema })).rejects.toMatchObject({ reason: 'auth-failed' });
+    expect(JSON.parse(calls[0]!.body).text.format.schema).toEqual(schema);
+  });
+
   // 6.4: 스캔본 첫 쪽 OCR. 이미지가 실제로 요청 본문에 들어가는지(제공자마다 모양은 SDK가 정한다)
   const IMAGE = { mediaType: 'image/jpeg', base64: '/9j/4AAQSkZJRgABAQAAAQABAAD' };
   it.each([
@@ -352,6 +359,30 @@ describe('외부 제공자(AI SDK, 5.9)', () => {
   it('시간 초과는 timeout', async () => {
     const { external } = await setup('openai_compatible', { hang: true, timeoutMs: 30 });
     await expect(external.generate(REQUEST)).rejects.toMatchObject({ reason: 'timeout' });
+  });
+
+  it('전송 계층의 시간 초과 오류도 timeout으로 보고 실패 사용량을 정산한다', async () => {
+    const timeout = new Error('transport timed out');
+    timeout.name = 'TimeoutError';
+    const settle = vi.fn(UNLIMITED.settle);
+    const { external, calls } = await setup('openai_compatible', {
+      replies: [timeout],
+      usage: { reserve: UNLIMITED.reserve, settle },
+    });
+    await expect(external.generate(REQUEST)).rejects.toMatchObject({ reason: 'timeout' });
+    expect(calls).toHaveLength(1);
+    expect(settle).toHaveBeenCalledExactlyOnceWith(expect.any(Object), null, false);
+  });
+
+  it('연결 시험에서 JSON이 아닌 응답은 성공으로 표시하지 않는다', async () => {
+    const settle = vi.fn(UNLIMITED.settle);
+    const { external, calls } = await setup('openai_compatible', {
+      replies: [{ status: 200, json: chatCompletion('not json') }],
+      usage: { reserve: UNLIMITED.reserve, settle },
+    });
+    expect(await external.ping()).toEqual({ ok: false, reason: 'invalid-output' });
+    expect(calls).toHaveLength(1);
+    expect(settle).toHaveBeenCalledExactlyOnceWith(expect.any(Object), expect.any(Object), true);
   });
 
   it('SDK에 넣는 fetch는 다른 출처로 보내지 않는다', async () => {

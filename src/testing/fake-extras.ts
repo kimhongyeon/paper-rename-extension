@@ -206,10 +206,8 @@ export function emitDetermining(item: Browser.downloads.DownloadItem, timeoutMs 
   return new Promise((resolve) => {
     let settled = false;
     const timer = setTimeout(() => {
-      if (!settled) {
-        settled = true;
-        resolve({ suggestion: undefined, timedOut: true });
-      }
+      settled = true;
+      resolve({ suggestion: undefined, timedOut: true });
     }, timeoutMs);
     listener(item, (suggestion) => {
       if (settled) throw new Error('suggest가 두 번 불렸다.');

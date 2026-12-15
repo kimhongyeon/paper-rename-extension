@@ -47,8 +47,13 @@ describe('테스트 헬퍼', () => {
   });
 
   it('suggest가 불리지 않으면 시간 초과를 알린다', async () => {
-    browser.downloads.onDeterminingFilename.addListener(() => true);
+    let lateSuggestion: (() => void) | undefined;
+    browser.downloads.onDeterminingFilename.addListener((_item, suggest) => {
+      lateSuggestion = () => suggest({ filename: 'late.pdf' });
+      return true;
+    });
     expect(await emitDetermining(downloadItem(), 20)).toEqual({ suggestion: undefined, timedOut: true });
+    expect(lateSuggestion).toThrow('suggest가 두 번');
   });
 
   it('downloads 함수 호출이 기록되고 테스트마다 초기화된다', async () => {

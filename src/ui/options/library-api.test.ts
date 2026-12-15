@@ -68,6 +68,15 @@ describe('폴더 정리 브라우저 API', () => {
     expect(store.save).toHaveBeenCalledOnce();
   });
 
+  it('선택 창이 동기적으로 취소되면 오류가 아닌 취소로 처리한다', async () => {
+    const { store } = setup();
+    const api = createBrowserLibraryApi(store, () => {
+      throw new DOMException('cancelled', 'AbortError');
+    });
+    expect(await api.pick()).toEqual({ ok: false, reason: 'aborted' });
+    expect(store.save).not.toHaveBeenCalled();
+  });
+
   it('저장된 폴더를 읽지 못하면 빈 상태를 반환한다', async () => {
     const { store } = setup();
     vi.mocked(store.load).mockRejectedValue(new Error('database'));

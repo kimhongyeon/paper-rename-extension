@@ -87,4 +87,18 @@ it('다운로드 조작은 논문 맥락을 보내고 중복 이벤트는 합치
     downloadUrl: 'https://www.kci.go.kr/b.pdf',
     metadata: expect.objectContaining({ titleMain: '백제 문화 연구', authors: ['김연구'] }),
   });
+  // 페이지가 비표준 요소를 반환하더라도 확인된 현재 논문의 서지는 유지한다.
+  Object.defineProperty(link, 'closest', {
+    configurable: true,
+    value: () => ({
+      textContent: 'PDF 다운로드',
+      getAttribute: (name: string) => (name === 'href' ? 'https://www.kci.go.kr/b.pdf' : null),
+    }),
+  });
+  vi.advanceTimersByTime(301);
+  expect(() => link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))).not.toThrow();
+  expect(contexts()[7]?.context).toMatchObject({
+    downloadUrl: 'https://www.kci.go.kr/b.pdf',
+    metadata: expect.objectContaining({ titleMain: '백제 문화 연구', authors: ['김연구'] }),
+  });
 });

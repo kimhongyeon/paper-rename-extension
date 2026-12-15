@@ -54,6 +54,19 @@ const domError = (name: string) => new DOMException('model error', name);
 const request = { system: 'Return the title.', prompt: 'page', jsonSchema: { type: 'object' } };
 
 describe('createChromeBuiltinProvider: status', () => {
+  it('창 크기나 이미지 지원 여부를 확인하지 못해도 기본 한도로 상태를 반환한다', async () => {
+    const { api } = fakeLanguageModel({ createError: new Error('session unavailable') });
+    const original = api.availability;
+    api.availability = async (options?: object) => {
+      if (options && 'expectedInputs' in options) throw new Error('image query failed');
+      return original(options);
+    };
+    expect(await createChromeBuiltinProvider(() => api).status()).toEqual({
+      available: true,
+      capabilities: { vision: false, maxInputTokens: DEFAULT_CONTEXT_WINDOW },
+    });
+  });
+
   it('LanguageModel이 없으면 unsupported', async () => {
     const provider = createChromeBuiltinProvider(() => undefined);
     expect(await provider.status()).toEqual({
@@ -86,6 +99,34 @@ describe('createChromeBuiltinProvider: status', () => {
 });
 
 describe('createChromeBuiltinProvider: generate', () => {
+  it('모델이 없거나 세션 생성에 실패하면 원인을 보존한다', async () => {
+    await expect(createChromeBuiltinProvider(() => undefined).generate(request)).rejects.toMatchObject({
+      reason: 'unsupported',
+    });
+    const error = new Error('session failed');
+    const { api } = fakeLanguageModel({ createError: error });
+    await expect(createChromeBuiltinProvider(() => api).generate(request)).rejects.toBe(error);
+  });
+
+  it('중단 신호를 모델 요청에 전달하고 세션을 해제한다', async () => {
+    const { api, log } = fakeLanguageModel();
+    const controller = new AbortController();
+    await createChromeBuiltinProvider(() => api).generate(request, controller.signal);
+    expect(log.prompts[0]?.options).toMatchObject({ signal: controller.signal });
+    expect(log.destroyed).toBe(1);
+  });
+
+  it('토큰 측정 API가 없으면 글자 수로 어림한다', async () => {
+    const { api } = fakeLanguageModel();
+    const create = api.create;
+    api.create = async (opts) => {
+      const session = await create(opts);
+      delete session.measureContextUsage;
+      return session;
+    };
+    expect(await createChromeBuiltinProvider(() => api).countTokens('sys', 'prompt')).toBe(5);
+  });
+
   it('작업마다 세션을 만들어 시스템 프롬프트를 넣고, JSON 스키마를 제약으로 주고, 끝나면 해제한다(언어는 선언하지 않는다)', async () => {
     const { api, log } = fakeLanguageModel();
     const text = await createChromeBuiltinProvider(() => api).generate(request);

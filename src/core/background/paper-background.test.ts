@@ -1546,12 +1546,30 @@ it('진단 설정이 다른 화면에서 꺼지면 메모리 기록을 지우고
   background._state.setDiagnosticsEnabled(true);
   background.recordDownloadDiagnostic({ status: 'skipped', downloadItem: { filename: 'paper.pdf' } });
   expect(background._state.recentDiagnostics).toHaveLength(1);
+  changed({ paperRenameDiagnosticsEnabled: { newValue: true } }, 'local');
+  expect(background._state.recentDiagnostics).toHaveLength(1);
   changed({ paperRenameDiagnosticsEnabled: { newValue: false } }, 'local');
   expect(background._state.recentDiagnostics).toEqual([]);
   changed({ unrelated: { newValue: 1 } }, 'sync');
+  changed(null as unknown as Record<string, { newValue?: unknown }>, 'sync');
   expect(get).toHaveBeenCalledTimes(initialReads);
   changed({ settings: { newValue: {} } }, 'sync');
   expect(get.mock.calls.length).toBeGreaterThan(initialReads);
+});
+
+it('설치 시 이전 로컬 저장소 삭제 기능이 없어도 설정을 다시 읽는다', () => {
+  let installed!: () => void;
+  const startup = { addListener: vi.fn() };
+  const get = vi.fn((_keys: unknown, callback: (items: unknown) => void) => callback({}));
+  vi.stubGlobal('chrome', {
+    runtime: { onInstalled: { addListener: (fn: typeof installed) => (installed = fn) }, onStartup: startup },
+    storage: { sync: { get } },
+  });
+  const background = createPaperBackground();
+  background.registerListeners();
+  expect(get).toHaveBeenCalledOnce();
+  expect(() => installed()).not.toThrow();
+  expect(get).toHaveBeenCalledTimes(2);
 });
 
 it('Chrome 재시작 시 논문 기능 설정을 다시 읽어 툴바 상태에 반영한다', () => {

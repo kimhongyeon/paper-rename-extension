@@ -70,6 +70,56 @@ describe('undoRuns', () => {
 });
 
 describe('undoRun', () => {
+  it.each([
+    ['NotFoundError', 'missing', null, true],
+    ['NotAllowedError', 'failed', 'permission', false],
+    ['InvalidStateError', 'failed', 'busy', false],
+  ] as const)(
+    '원래 폴더를 읽을 때 %s이면 파일을 건드리지 않고 기록 정책을 지킨다',
+    async (error, status, reason, drop) => {
+      const { fake, root } = fs();
+      fake.put('sub/b.pdf', 'A');
+      const broken: DirLike = {
+        ...root,
+        async *entries() {
+          yield* [];
+          throw domError(error);
+        },
+      };
+      const { run, journal, dropped } = records(entry({ dir: ['sub'] }));
+      const result = await undoRun(run, { root: broken, journal, limits: LIMITS });
+      expect(result.outcomes[0]).toMatchObject({ status, ...(reason ? { reason } : {}) });
+      expect(dropped).toEqual(drop ? [1] : []);
+      expect(fake.read('sub/b.pdf')).toBe('A');
+    },
+  );
+
+  it('이동된 폴더가 없어졌으면 원래 폴더를 건드리지 않는다', async () => {
+    const { fake, root } = fs();
+    fake.put('a.pdf', 'KEEP');
+    const { run, journal, dropped } = records(entry({ toDir: ['gone'] }));
+    const result = await undoRun(run, { root, journal, limits: LIMITS });
+    expect(brief(result.outcomes)).toEqual([[1, 'missing']]);
+    expect(fake.read('a.pdf')).toBe('KEEP');
+    expect(dropped).toEqual([1]);
+  });
+
+  it('폴더 권한 확인에 실패하면 파일이나 기록을 수정하지 않는다', async () => {
+    const { fake, root } = fs();
+    fake.put('b.pdf', 'A');
+    const broken: DirLike = {
+      ...root,
+      queryPermission: async () => {
+        throw new Error('permission check failed');
+      },
+    };
+    const { run, journal, dropped } = records(entry({}));
+    const result = await undoRun(run, { root: broken, journal, limits: LIMITS });
+    expect(result).toEqual({ outcomes: [], stopped: 'permission' });
+    expect(fake.read('b.pdf')).toBe('A');
+    expect(dropped).toEqual([]);
+  });
+
   it('같은 폴더 이름 바꾸기를 돌리고 기록을 지운다', async () => {
     const { fake, root } = fs();
     fake.put('b.pdf', 'A');

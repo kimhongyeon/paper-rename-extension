@@ -85,6 +85,12 @@ it('학위사항에 기관이 없으면 발행기관에서 대학 이름만 가�
   assert.equal(other.thesisDegree, '박사학위논문');
 });
 
+it('발행기관이 학위명뿐이면 기관으로 쓰지 않는다', () => {
+  const result = applyFactsToMetadata(null, { 학위논문사항: '석사학위논문, 2024', 발행기관: '박사학위논문' });
+  assert.equal(result.thesisInstitution, '');
+  assert.equal(result.publisher, '석사학위논문');
+});
+
 it('시작 페이지 라벨에서 숫자만 추출한다', () => {
   assert.equal(applyFactsToMetadata(null, { 시작페이지: 'p.12' }).pageFirst, '12');
   assert.equal(applyFactsToMetadata({ pageFirst: '3' }, { 시작페이지: 'p.12' }).pageFirst, '3');

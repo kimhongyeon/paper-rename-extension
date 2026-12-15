@@ -61,6 +61,22 @@ describe('readAdapterFields', () => {
 });
 
 describe('사이트별 필드와 표 라벨', () => {
+  it('호가 숫자만 있으면 그대로 쓰고 저작권 안내는 저자로 쓰지 않는다', () => {
+    const document = doc(
+      '<h1>Pottery Study</h1><span class="issue">3</span><span class="author">Copyright all rights reserved</span>',
+    );
+    const fields: SiteAdapter['fields'] = {
+      title: [{ selector: 'h1' }],
+      issue: [{ selector: '.issue' }],
+      author: [{ selector: '.author' }],
+    };
+    expect(readAdapterFields(document, { ...adapter, fields }, genericTextRules)).toEqual({
+      titleMain: 'Pottery Study',
+      titleSub: '',
+      issue: '3',
+    });
+  });
+
   it('정규식의 전체 일치와 캡처가 없는 결과를 처리한다', () => {
     const rule: SiteAdapter = {
       ...adapter,

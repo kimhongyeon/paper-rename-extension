@@ -628,6 +628,40 @@ describe('논문 백그라운드 메시지', () => {
     expect(decide).toHaveBeenCalledExactlyOnceWith(undefined);
   });
 
+  it('수정값 쓰기에서 동기 예외가 나도 실패를 알리고 다음 수정을 저장한다', () => {
+    const session = {
+      get: vi.fn((_keys: unknown, callback: (value: unknown) => void) => callback({})),
+      set: vi
+        .fn()
+        .mockImplementationOnce(() => {
+          throw new Error('storage unavailable');
+        })
+        .mockImplementation((_items: unknown, callback: () => void) => callback()),
+    };
+    vi.stubGlobal('chrome', { runtime: {}, storage: { session } });
+    const background = createPaperBackground();
+    const first = vi.fn();
+    const second = vi.fn();
+    background.onMessage(
+      { type: PAPER_MESSAGES.SET_USER_EDITS, target: { pageUrl: 'https://example.org/one' }, edits: { year: '2023' } },
+      null,
+      first,
+    );
+    expect(first).toHaveBeenCalledExactlyOnceWith({ success: false, paperKey: 'url:https://example.org/one' });
+    background.onMessage(
+      { type: PAPER_MESSAGES.SET_USER_EDITS, target: { pageUrl: 'https://example.org/two' }, edits: { year: '2024' } },
+      null,
+      second,
+    );
+    expect(second).toHaveBeenCalledExactlyOnceWith({ success: true, paperKey: 'url:https://example.org/two' });
+    expect(session.set.mock.calls[1]?.[0]).toMatchObject({
+      paperRenameUserEdits: { 'url:https://example.org/two': { fields: { year: '2024' } } },
+    });
+    expect((session.set.mock.calls[1]?.[0] as { paperRenameUserEdits: object }).paperRenameUserEdits).not.toHaveProperty(
+      'url:https://example.org/one',
+    );
+  });
+
   it('앞선 수정 저장이 실패하면 실패한 값을 섞지 않고 다음 논문의 저장을 진행한다', () => {
     const runtime = { lastError: undefined as { message: string } | undefined };
     const writes: Array<{ items: Record<string, unknown>; finish: () => void }> = [];

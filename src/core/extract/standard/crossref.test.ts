@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { it } from 'vitest';
+import { expect, it } from 'vitest';
 import { parseCrossrefWork } from './crossref';
 
 it('parseCrossrefWork maps a work payload', () => {
@@ -32,4 +32,27 @@ it('parseCrossrefWork maps a work payload', () => {
 
   assert.deepEqual(parseCrossrefWork(null), {});
   assert.deepEqual(parseCrossrefWork({}), {});
+});
+
+it('단체 저자를 보존하고 잘못된 저자 항목은 건너뛴다', () => {
+  expect(
+    parseCrossrefWork(
+      {
+        message: { title: 'A useful title', author: [null, 'invalid', {}, { name: '  Society  ' }, { given: 'Jane' }] },
+      },
+      'en',
+    ),
+  ).toMatchObject({
+    titleMain: 'A useful title',
+    authors: ['Society', 'Jane'],
+  });
+});
+
+it.each(['published', 'published-print', 'published-online'])('%s 날짜를 대체 발행 연도로 사용한다', (field) => {
+  expect(parseCrossrefWork({ message: { [field]: { 'date-parts': [[2022, 3]] } } })).toEqual({ year: '2022' });
+});
+
+it('잘못된 응답과 날짜 구조는 안전하게 빈 값으로 처리한다', () => {
+  expect(parseCrossrefWork('not an object')).toEqual({});
+  expect(parseCrossrefWork({ message: { issued: { 'date-parts': [2022] }, author: 'unexpected' } })).toEqual({});
 });

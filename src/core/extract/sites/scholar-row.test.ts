@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parseScholarResultRow } from './result-rows';
-import { scholarListRowFor } from './scholar-row';
+import { readScholarRow, scholarListRowFor } from './scholar-row';
 import { legacyIsGoogleScholarHost, legacyParseScholarResultRow } from '../../../../tests/helpers/frozen-scholar-rules';
 
 const PAGE_URL = 'https://scholar.google.com/scholar?hl=ko&q=x';
@@ -37,6 +37,30 @@ describe('구글 스칼라 결과 행이 4.8 전과 같다', () => {
 });
 
 describe('구글 스칼라 결과 행', () => {
+  it('제목이 없으면 읽지 않고 저자줄이 없으면 제목만 보존한다', () => {
+    const rule = scholarListRowFor(PAGE_URL)!;
+    const element = document.createElement('div');
+    expect(readScholarRow(element, rule)).toBeUndefined();
+    const heading = document.createElement('h3');
+    heading.className = 'gs_rt';
+    heading.textContent = 'A Result';
+    element.append(heading);
+    expect(readScholarRow(element, rule)).toMatchObject({ title: 'A Result', authors: [], journal: '', year: '' });
+  });
+
+  it('학술지 자리에 연도만 있으면 학술지로 오인하지 않는다', () => {
+    const rule = scholarListRowFor(PAGE_URL)!;
+    const element = document.createElement('div');
+    const heading = document.createElement('h3');
+    heading.className = 'gs_rt';
+    heading.textContent = 'A Result';
+    const byline = document.createElement('div');
+    byline.className = 'gs_a';
+    byline.textContent = 'J Smith - 2023 - example.com';
+    element.append(heading, byline);
+    expect(readScholarRow(element, rule)).toMatchObject({ authors: ['J Smith'], journal: '', year: '2023' });
+  });
+
   it('국내 행: 겹친 배지를 떼고, nbsp 저자줄과 학술지 없는 줄을 읽는다', () => {
     expect(parseScholarResultRow(row('ko-basic'), PAGE_URL)).toMatchObject({
       titleMain: '백제 국가 출현기 취락과 주변 정치체',

@@ -52,6 +52,24 @@ describe('AI 메시지 오류 응답', () => {
     expect(await ask(background, { type: 'llm-test-connection' })).toEqual({ ok: false, reason: 'error' });
   });
 
+  it('실행기가 예외를 내면 상세 내용을 숨기고 오류만 응답한다', async () => {
+    const client = createLlmClient({ providers: {} });
+    vi.spyOn(client, 'generateObject').mockRejectedValue(new Error('secret request content'));
+    const background = createLlmBackground({ client, tasks: LLM_TASKS });
+    expect(
+      await ask(background, { type: 'llm-run', task: 'extract-bib', input: { text: '본문' }, runId: 'failed' }),
+    ).toEqual({
+      ok: false,
+      reason: 'error',
+    });
+    await vi.waitFor(async () =>
+      expect(await ask(background, { type: 'llm-cancel', runId: 'failed' })).toEqual({
+        ok: true,
+        cancelled: false,
+      }),
+    );
+  });
+
   it('연결 시험이 설정되지 않았으면 즉시 알려 준다', async () => {
     const background = createLlmBackground({ client: createLlmClient({ providers: {} }), tasks: [] });
     expect(await ask(background, { type: 'llm-test-connection' })).toEqual({ ok: false, reason: 'not-configured' });

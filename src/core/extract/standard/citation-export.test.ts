@@ -42,6 +42,25 @@ it('RIS를 직접 감지하고 영문 저자와 쪽 정보를 읽는다', () => 
     year: '2020',
   });
   assert.deepEqual(parseRis('invalid'), {});
+  assert.deepEqual(parseRis(null), {});
+});
+
+it('RIS에 저자가 없으면 추가하지 않고 대체 제목과 발행일을 읽는다', () => {
+  assert.deepEqual(parseRis('TY  - JOUR\nT1  - 유적 조사 연구\nDA  - 2021/05/01\nER  -'), {
+    titleMain: '유적 조사 연구',
+    titleSub: '',
+    year: '2021',
+  });
+});
+
+it('BibTeX에 학교만 있고 학위 종류가 없으면 학교만 읽는다', () => {
+  assert.deepEqual(parseBibtex('@misc{x, title={유적 조사}, school={서울대학교}}'), {
+    titleMain: '유적 조사',
+    titleSub: '',
+    publisher: '서울대학교',
+    thesisInstitution: '서울대학교',
+  });
+  assert.equal(stripLatex(null), '');
 });
 
 it('중복 필드는 첫 값을 유지하고 잘못된 쪽 값은 빈 값으로 둔다', () => {

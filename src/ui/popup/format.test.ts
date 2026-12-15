@@ -1,8 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { Template } from '../../core/format/template';
-import { cleanReportValue, presetChoices, withEdits } from './format';
+import { cleanReportValue, paperCitation, presetChoices, withEdits } from './format';
+import { BUILTIN_PAPER_PRESETS } from '../../core/format/presets';
 
 describe('팝업 서지 표시', () => {
+  it('보고서 인용에 사용할 값이 없으면 논문 인용 양식으로 대체한다', () => {
+    const preset = BUILTIN_PAPER_PRESETS[0] as Template;
+    expect(paperCitation({ documentType: 'report' }, preset)).toBe(paperCitation({}, preset));
+  });
+
   it('원본을 바꾸지 않고 사용자가 수정한 값만 덮어쓴다', () => {
     const original = { titleMain: '원제', authors: ['저자'], year: '2020' };
     const edited = withEdits(original, { titleMain: '수정 제목', year: '' });

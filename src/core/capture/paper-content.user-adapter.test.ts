@@ -148,6 +148,14 @@ it('제목·저자·연도·학술지가 있어도 학습한 규칙으로 빈 �
   });
 });
 
+it('허용 사이트에서 제목과 저자를 이미 읽었다면 다른 식별 정보가 없어도 규칙을 제안하지 않는다', () => {
+  const html = `<html><head><meta name="citation_title" content="백제 토기의 편년 연구">
+    <meta name="citation_author" content="김연구"></head><body>
+    <h1>백제 토기의 편년 연구</h1><p>저자 김연구 · 논문 초록과 키워드</p></body></html>`;
+  const messages = run(null, html);
+  expect(messages.some((message) => message.type === 'llm-auto-rule')).toBe(false);
+});
+
 it('허용 사이트에서 표준 서지가 없으면 한 번 제안하고 제목만 찾은 규칙은 거른다', () => {
   const messages = run(null);
   expect(messages.filter((m) => m.type === 'llm-auto-rule')).toEqual([{ type: 'llm-auto-rule' }]);

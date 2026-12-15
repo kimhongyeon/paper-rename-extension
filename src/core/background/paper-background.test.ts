@@ -357,3 +357,38 @@ it('탭의 로딩은 서지를 유지하고 실제 이동이나 종료는 이전
   get(5);
   expect(reply).toHaveBeenLastCalledWith({ success: false });
 });
+
+it('진단 기록은 저장소에 유지되고 지우기 요청으로 삭제된다', () => {
+  const values: Record<string, unknown> = {};
+  const local = {
+    get: vi.fn((key: string, callback: (items: Record<string, unknown>) => void) => callback({ [key]: values[key] })),
+    set: vi.fn((items: Record<string, unknown>, callback: () => void) => {
+      Object.assign(values, structuredClone(items));
+      callback();
+    }),
+  };
+  const event = { addListener: vi.fn() };
+  vi.stubGlobal('chrome', { runtime: { onInstalled: event, onStartup: event }, storage: { local } });
+  const background = createPaperBackground();
+  const reply = vi.fn();
+  background.onMessage({ type: PAPER_MESSAGES.SET_DOWNLOAD_DIAGNOSTICS_ENABLED, enabled: true }, null, reply);
+  background.recordDownloadDiagnostic({
+    status: 'skipped',
+    reason: 'disabled',
+    downloadItem: { filename: 'paper.pdf' },
+  });
+  const restarted = createPaperBackground();
+  restarted.registerListeners();
+  restarted.onMessage({ type: PAPER_MESSAGES.GET_DOWNLOAD_DIAGNOSTICS }, null, reply);
+  expect(reply).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      success: true,
+      enabled: true,
+      diagnostics: [expect.objectContaining({ reason: 'disabled' })],
+    }),
+  );
+  restarted.onMessage({ type: PAPER_MESSAGES.CLEAR_DOWNLOAD_DIAGNOSTICS }, null, reply);
+  expect(reply).toHaveBeenLastCalledWith({ success: true, enabled: true });
+  restarted.onMessage({ type: PAPER_MESSAGES.GET_DOWNLOAD_DIAGNOSTICS }, null, reply);
+  expect(reply).toHaveBeenLastCalledWith({ success: true, enabled: true, diagnostics: [] });
+});

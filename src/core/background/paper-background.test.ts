@@ -62,6 +62,35 @@ describe('논문 백그라운드의 서지와 다운로드 검증', () => {
     expect(background.mergeCrossrefIntoMetadata(metadata, { titleMain: '또 다른 제목' })).toBe(false);
   });
 
+  it('Crossref 보강은 DOI만 전송하고 기존 서지를 덮지 않으며 중복 요청을 막는다', async () => {
+    const fetch = vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            message: { title: ['영문 제목'], 'container-title': ['고고학보'], issued: { 'date-parts': [[2024]] } },
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        ),
+    );
+    vi.stubGlobal('fetch', fetch);
+    vi.stubGlobal('chrome', {});
+    const background = createPaperBackground();
+    background._state.setSettings({ useCrossref: true });
+    const metadata = { titleMain: '원래 제목', authors: ['기존 저자'], doi: '10.1234/example' };
+    const entry = { context: { pageUrl: 'https://www.riss.kr/detail', capturedAt: Date.now(), metadata } };
+    background.enrichContextWithCrossref(entry);
+    background.enrichContextWithCrossref(entry);
+    await vi.waitFor(() =>
+      expect(metadata).toMatchObject({ titleMain: '원래 제목', journalName: '고고학보', year: '2024' }),
+    );
+    expect(fetch).toHaveBeenCalledOnce();
+    expect(fetch).toHaveBeenCalledWith(
+      'https://api.crossref.org/works/10.1234%2Fexample',
+      expect.objectContaining({ credentials: 'omit' }),
+    );
+    expect(metadata.authors).toEqual(['기존 저자']);
+  });
+
   it('진단 기록은 사용자가 켰을 때만 남기고 긴 값을 잘라 보관한다', () => {
     const background = createPaperBackground();
     background._state.reset();

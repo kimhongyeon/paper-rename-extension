@@ -17,7 +17,13 @@ it.each([
     source: 'dCollection',
     title: 'dCollection 디지털 학술정보 유통시스템',
   },
-])('목록 서지 대신 클릭한 결과 행의 논문 제목을 사용한다: $source', ({ url, source, title }) => {
+  {
+    url: 'https://univ.dcollection.net/srch/srchList',
+    source: 'dCollection',
+    title: '',
+    yearOnly: true,
+  },
+])('목록 서지 대신 클릭한 결과 행의 논문 제목을 사용한다: $source', ({ url, source, title, yearOnly }) => {
   vi.useFakeTimers();
   (window as unknown as { happyDOM: { setURL(url: string): void } }).happyDOM.setURL(url);
   document.head.replaceChildren();
@@ -35,7 +41,8 @@ it.each([
   vi.spyOn(paperDocument, 'extractPaperMetadata').mockReturnValue({
     ...blankMetadata(source, url),
     titleMain: title,
-    authors: ['목록 담당자'],
+    authors: yearOnly ? [] : ['목록 담당자'],
+    year: yearOnly ? '2024' : '',
   });
   const sendMessage = vi.fn((_message: unknown, callback?: () => void) => callback?.());
   vi.stubGlobal('chrome', { runtime: { id: 'extension', sendMessage, onMessage: { addListener() {} } } });
@@ -47,7 +54,7 @@ it.each([
     expect.objectContaining({
       type: PAPER_MESSAGES.DOWNLOAD_CONTEXT,
       context: expect.objectContaining({
-        metadata: expect.objectContaining({ titleMain: '백제 토기의 편년과 유통 연구' }),
+        metadata: expect.objectContaining({ titleMain: '백제 토기의 편년과 유통 연구', authors: ['김연구'] }),
       }),
     }),
     expect.any(Function),

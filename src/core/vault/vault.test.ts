@@ -298,3 +298,23 @@ it('호환 서버 주소가 빠졌거나 파싱할 수 없으면 출처로 쓰�
   expect(originFor('openai_compatible')).toBe('');
   expect(originFor('openai_compatible', 'not a URL')).toBe('');
 });
+
+it('자동 잠금 중에 키를 삭제하면 암호화된 항목을 지우고 잠금 상태를 유지한다', async () => {
+  const { vault, local, session } = setup();
+  await vault.setup(PASSWORD);
+  await vault.setKey('openai', KEY);
+  await vault.lock();
+  expect(await vault.removeKey('openai')).toEqual({ ok: true });
+  expect(session.data[VAULT_SESSION_KEY]).toBeUndefined();
+  expect(JSON.stringify(local.data)).not.toContain(KEY);
+  expect(await vault.unlock(PASSWORD)).toEqual({ ok: true });
+  expect(await vault.getKey('openai', 'https://api.openai.com/')).toEqual({ ok: false, reason: 'no-key' });
+});
+
+it('반복 횟수를 지정하지 않으면 운영 기본값을 사용한다', async () => {
+  const local = memoryArea();
+  const session = memoryArea();
+  const vault = createVault({ local, session, storageReady: async () => true });
+  expect(await vault.setup(PASSWORD)).toEqual({ ok: true });
+  expect((local.data[VAULT_STORAGE_KEY] as { kdf: { iterations: number } }).kdf.iterations).toBe(PBKDF2_ITERATIONS);
+});

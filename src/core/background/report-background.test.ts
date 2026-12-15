@@ -645,6 +645,11 @@ it('관련 없는 저장소 변경이나 다운로드 변경은 설정 조회와
 });
 
 describe('보고서 다운로드의 출처 확인', () => {
+  it('Chrome 런타임을 사용할 수 없으면 이벤트 등록을 건너뛴다', () => {
+    vi.stubGlobal('chrome', undefined);
+    expect(() => createReportBackground().registerListeners()).not.toThrow();
+  });
+
   it('다른 확장에서 시작한 다운로드와 우리 확장 다운로드를 구분한다', () => {
     vi.stubGlobal('chrome', { runtime: { id: 'our-extension' } });
     const background = createReportBackground();
@@ -784,5 +789,23 @@ describe('보고서 다운로드의 출처 확인', () => {
     expect(reply).not.toHaveBeenCalled();
     responses.get(2)!({ contexts: [null, { nested: { secret: true } }] });
     expect(reply).toHaveBeenCalledExactlyOnceWith({ contexts: [] });
+  });
+
+  it('프레임에 메시지를 보내지 못해도 다른 신뢰할 수 있는 프레임의 응답을 사용한다', () => {
+    const sendMessage = vi.fn(
+      (_tab: number, _message: unknown, options: { frameId: number }, callback: (value: unknown) => void) => {
+        if (options.frameId === 1) throw new Error('frame closed');
+        callback({ contexts: [{ reportTitle: '복구된 보고서' }] });
+      },
+    );
+    vi.stubGlobal('chrome', { runtime: {}, tabs: { sendMessage } });
+    const background = createReportBackground();
+    for (const frame of [1, 2]) {
+      background.rememberTabSource(4, 'e-minwon', `https://www.e-minwon.go.kr/${frame}`, frame);
+    }
+    const reply = vi.fn();
+    expect(background.relayEminwonContexts(4, 0, reply)).toBe(true);
+    expect(sendMessage).toHaveBeenCalledTimes(2);
+    expect(reply).toHaveBeenCalledExactlyOnceWith({ contexts: [{ reportTitle: '복구된 보고서' }] });
   });
 });

@@ -80,10 +80,10 @@ export function UsageLimitsSection({
   const [message, setMessage] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
 
   const reload = useCallback(
-    async (resetDraft: boolean) => {
+    async (savedDraft?: Draft) => {
       const next = await api.usageStatus();
       setStatus(next);
-      if (next && resetDraft) setDraft(null);
+      if (next && savedDraft) setDraft((current) => (current === savedDraft ? null : current));
       return next;
     },
     [api],
@@ -114,7 +114,7 @@ export function UsageLimitsSection({
         text: result.problem ? problemText(result.problem) : t('options.ai.usage.loadFailed'),
       });
     setMessage({ tone: 'ok', text: t('options.ai.usage.saved') });
-    await reload(true);
+    await reload(draft);
   };
 
   const clear = async () => {
@@ -127,7 +127,7 @@ export function UsageLimitsSection({
         ? { tone: 'ok', text: t('options.ai.usage.cleared') }
         : { tone: 'error', text: t('options.ai.usage.loadFailed') },
     );
-    await reload(false);
+    await reload();
   };
 
   const setCell = (metric: UsageMetric, window: UsageWindow, value: string) =>

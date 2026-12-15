@@ -510,6 +510,25 @@ describe('사용 한도(6.6b)', () => {
     expect(document.querySelector('[data-metric="calls"]')?.textContent).toContain('7 사용');
   });
 
+  it('한도 저장 중에 새로 입력한 값은 저장 완료와 재조회 후에도 유지한다', async () => {
+    const pending = Promise.withResolvers<{ ok: true }>();
+    const api = {
+      usageStatus: vi.fn().mockResolvedValue(idleUsage()),
+      saveUsage: vi.fn(() => pending.promise),
+      clearUsage: vi.fn(),
+    };
+    render(<UsageLimitsSection api={api} revision={0} providerLabel={(provider) => provider} />);
+    const input = await screen.findByLabelText('최근 1시간 호출 수 한도');
+    fireEvent.change(input, { target: { value: '20' } });
+    await userEvent.click(screen.getByRole('button', { name: '한도 저장' }));
+    fireEvent.change(input, { target: { value: '25' } });
+    await act(async () => pending.resolve({ ok: true }));
+    expect((input as HTMLInputElement).value).toBe('25');
+    expect(api.saveUsage).toHaveBeenCalledWith(
+      expect.objectContaining({ limits: expect.objectContaining({ calls: { hour: 20, day: expect.any(Number) } }) }),
+    );
+  });
+
   it('호환 서버에 저장한 추론 끄기 설정을 읽고 해제할 수 있다', async () => {
     const { api } = fakeApi({ exists: true, unlocked: true });
     vi.mocked(api.state).mockResolvedValue({

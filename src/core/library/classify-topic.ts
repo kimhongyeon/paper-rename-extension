@@ -174,16 +174,19 @@ function groupNewTopics(picks: TopicResult['picks'], rootNames: ReadonlyMap<stri
 export async function classifyTopics(options: {
   // 명시적으로 새 폴더를 허용한 경우에만 루트의 기존 항목 이름을 받는다.
   rootNames?: readonly string[];
+  // 새로 분류할 때는 AI에 폴더를 보내지 않고 응답과 같은 이름의 실제 폴더만 로컬에서 확인한다.
+  fresh?: boolean;
   folders: readonly TopicFolder[];
   files: readonly TopicFile[];
   runTask: (task: string, input: unknown, signal?: AbortSignal) => Promise<TaskResponse>;
   signal?: AbortSignal;
   onProgress?: (done: number, total: number) => void;
 }): Promise<TopicResult & { truncated: boolean }> {
-  const plan = planTopicBatches(options.folders, options.files);
+  const candidates = options.fresh ? [] : options.folders;
+  const plan = planTopicBatches(candidates, options.files);
   const rootNames = new Map(options.rootNames?.map((name) => [nameKey(name), name]));
   const proposed = new Map<string, string>();
-  if (options.rootNames && !options.folders.length) for (const batch of plan.batches) batch.input.allowNew = true;
+  if (options.rootNames && !candidates.length) for (const batch of plan.batches) batch.input.allowNew = true;
   const byId = new Map(options.files.map((file) => [file.id, file]));
   const folderByKey = new Map(options.folders.map((folder) => [folder.key, folder]));
   const picks: TopicResult['picks'] = new Map();

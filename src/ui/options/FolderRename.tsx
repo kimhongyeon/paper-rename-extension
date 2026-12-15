@@ -370,7 +370,7 @@ export function FolderRename({ folder, api }: { folder: StoredFolder; api?: Rena
 
   /** 주제 폴더로 분류(6.7). 기억한 결과는 다시 묻지 않고, 처음 실패에서 멈춘다 */
   async function classify() {
-    const allFolders = mode === 'fresh' ? [] : topicFolders(scan?.folders ?? []);
+    const allFolders = topicFolders(scan?.folders ?? []);
     const files = rows.map((row) => topicFileOf(row, mode)).filter((file): file is TopicFile => file !== null);
     if ((!allowNew && !allFolders.length) || !files.length || !scan) return;
     setMessage(null);
@@ -393,6 +393,7 @@ export function FolderRename({ folder, api }: { folder: StoredFolder; api?: Rena
       result = ask.length
         ? await classifyTopics({
             folders: allFolders,
+            fresh: mode === 'fresh',
             ...(allowNew ? { rootNames: scan.names.get('') ?? [] } : {}),
             files: ask,
             runTask: lib.runTask,

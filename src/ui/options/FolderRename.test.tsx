@@ -1037,6 +1037,23 @@ describe('폴더 정리 방식 선택', () => {
     expect(fake.list('백제')).toContain('백제.pdf');
     expect(begun).toContainEqual(expect.objectContaining({ op: 'mkdir', from: '토기 연구' }));
   });
+  it('새 분류에서 기존 폴더와 이름이 같으면 목록을 전송하지 않고 해당 폴더로 옮긴다', async () => {
+    const runTask = run();
+    const { fake, begun } = setup({
+      files: ['match.pdf', '토기 연구/keep.pdf'],
+      decide: (path) => resolved(path === 'match.pdf' ? '도기' : 'keep'),
+      runTask,
+    });
+    await choose('fresh');
+    await analyze();
+    await classify();
+    expect(runTask.mock.calls[0]?.[1]).toMatchObject({ allowNew: true, folders: [] });
+    expect(target('match.pdf').value).toBe('f:토기 연구');
+    await userEvent.click(screen.getByRole('button', { name: '고른 1개 바꾸기' }));
+    await screen.findByText(/1개를 바꿨습니다/);
+    expect(fake.list('토기 연구')).toContain('도기.pdf');
+    expect(begun).not.toContainEqual(expect.objectContaining({ op: 'mkdir' }));
+  });
   it('새 분류는 기존 주제 안의 파일도 포함하고 폴더 목록을 보내지 않는다. 이름만 변경으로 전환하면 이동하지 않는다', async () => {
     const runTask = run();
     const { fake } = setup({ files: ['기존/fresh.pdf'], decide: () => resolved('도기'), runTask });

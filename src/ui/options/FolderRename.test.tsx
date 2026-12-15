@@ -946,12 +946,14 @@ describe('폴더 정리: 주제 폴더 분류(6.7)', () => {
     expect(row('t-bj.pdf').querySelector('[data-hint]')).toBeNull();
     expect(select('t-bj.pdf').value).toBe('f:백제유적');
     expect(screen.getByRole('button', { name: '고른 3개 바꾸기' })).toBeTruthy();
-    fireEvent.change(select('t-bj.pdf'), { target: { value: 'f:백제유적' } });
-    expect(select('t-bj.pdf').value).toBe('f:백제유적');
+    // 사용자가 제안을 직접 바꾸면 재분류가 그 선택을 덮지 않는다.
+    await userEvent.selectOptions(select('t-bj.pdf'), '');
+    expect(select('t-bj.pdf').value).toBe('');
     // 다시 눌러도 기억한 결과를 쓴다
     await userEvent.click(screen.getByRole('button', { name: '주제 폴더로 분류(AI)' }));
     await screen.findByText(/1개 파일에 주제 폴더를 제안했습니다/);
     expect(runTask).toHaveBeenCalledTimes(1);
+    expect(select('t-bj.pdf').value).toBe('');
   });
 
   it('주제 폴더가 없으면 단추 대신 안내만, 내장 모델이면 내장 알림', async () => {

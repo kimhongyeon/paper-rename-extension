@@ -49,6 +49,24 @@ describe('다운로드와 논문 탭 연결', () => {
     expect(matcher.referrerFitsContext(paper, { referrer: 'https://other.example/' })).toBe(false);
   });
 
+  it('다운로드 주소나 이전 문맥이 빠져도 논문 번호와 경과 시간을 안전하게 계산한다', () => {
+    const { contextScore, contextAge, isFreshContextEntry, itemIdForDownload } = setup();
+    expect(itemIdForDownload({})).toBe('');
+    expect(contextScore(paper, {}, 2000)).toBe(3);
+    expect(contextAge(null, 2000)).toBe(2000);
+    expect(isFreshContextEntry(null, 6000)).toBe(false);
+  });
+
+  it('호스트 패턴 설정이 빠지면 같은 학술 사이트라는 근거를 만들지 않는다', () => {
+    const matcher = createPaperMatcher(createContextStore(60_000), {
+      hasContextMetadata: () => true,
+      knownHostPatterns: undefined as unknown as readonly RegExp[],
+      extractDcollectionId: () => '',
+      filenameFromUrl: () => '',
+    });
+    expect(matcher.sameKnownPaperHost('https://www.riss.kr/a', 'https://www.riss.kr/b')).toBe(false);
+  });
+
   it('주소가 없는 다운로드 탭을 뷰어 주소로 찾아낸다', () => {
     const { store, resolveDownloadTabId, withResolvedTab, withFocusedTab } = setup();
     store.graph.tops['2'] = {

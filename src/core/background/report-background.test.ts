@@ -594,6 +594,23 @@ it('보고서 복원이 진행 중일 때 여러 다운로드는 한 번의 조�
   expect(second).toHaveBeenCalledOnce();
 });
 
+it('동기화 저장소가 없는 환경에서는 기본 설정으로 시작하고 다운로드를 판단한다', () => {
+  const event = { addListener: vi.fn() };
+  vi.stubGlobal('chrome', {
+    runtime: { onInstalled: event, onStartup: event },
+    storage: { onChanged: event },
+    downloads: { onCreated: event, onChanged: event },
+    tabs: { onRemoved: event, onUpdated: event },
+  });
+  const onEnabledChange = vi.fn();
+  const background = createReportBackground({ onEnabledChange });
+  expect(() => background.registerListeners()).not.toThrow();
+  expect(onEnabledChange).toHaveBeenCalledWith(true);
+  const decide = vi.fn();
+  background.decideReportFilename({ url: 'https://www.khs.go.kr/report.pdf', tabId: 1 }, decide);
+  expect(decide).toHaveBeenCalledExactlyOnceWith(undefined);
+});
+
 it('저장된 상태를 복원하는 중 닫힌 탭은 되살리지 않고 다른 탭은 유지한다', () => {
   let finishRestore!: (value: unknown) => void;
   let removeTab!: (tabId: number) => void;

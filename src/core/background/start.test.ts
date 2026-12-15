@@ -129,6 +129,14 @@ describe('createActionState', () => {
     state.report('paper', true);
     expect(calls.at(-2)).toBe('badge:');
   });
+
+  it('상태 조회는 복사본을 반환해 외부 수정으로 실제 배지를 바꾸지 못한다', () => {
+    const { api } = fakeApi();
+    const state = createActionState(api);
+    const snapshot = state.enabled;
+    snapshot.paper = false;
+    expect(state.enabled).toEqual({ paper: true, report: true });
+  });
 });
 
 describe('startBackground', () => {
@@ -193,6 +201,45 @@ describe('startBackground', () => {
     const suggest = vi.fn();
     listeners.determining!({ url: 'https://www.riss.kr/a.pdf' }, suggest);
     await vi.waitFor(() => expect(suggest).toHaveBeenCalledWith({ filename: '논문.pdf', conflictAction: 'uniquify' }));
+  });
+
+  it('자동 보정 제외 여부를 확인하지 못하면 원래 이름을 유지하고 서지를 적용하지 않는다', async () => {
+    const { api, listeners } = fakeApi();
+    const paper = side(PAPER);
+    const report = side(REPORT);
+    const route = vi.fn();
+    startBackground(
+      api,
+      { paper, report },
+      {
+        skip: async () => {
+          throw new Error('storage');
+        },
+        route,
+        onChanged: vi.fn(),
+      },
+    );
+    const suggest = vi.fn();
+    listeners.determining!({ url: 'https://www.riss.kr/a.pdf' }, suggest);
+    await vi.waitFor(() => expect(suggest).toHaveBeenCalledExactlyOnceWith(undefined));
+    expect(paper.decide).not.toHaveBeenCalled();
+    expect(report.decide).not.toHaveBeenCalled();
+    expect(route).not.toHaveBeenCalled();
+  });
+
+  it('다운로드 취소 후 suggest가 오류를 던져도 다른 다운로드는 처리한다', async () => {
+    const { api, listeners } = fakeApi();
+    startBackground(api, { paper: side(PAPER), report: side() });
+    const cancelled = vi.fn(() => {
+      throw new Error('download cancelled');
+    });
+    listeners.determining!({ url: 'https://www.riss.kr/a.pdf' }, cancelled);
+    await vi.waitFor(() => expect(cancelled).toHaveBeenCalledOnce());
+    const next = vi.fn();
+    listeners.determining!({ url: 'https://www.riss.kr/b.pdf' }, next);
+    await vi.waitFor(() =>
+      expect(next).toHaveBeenCalledExactlyOnceWith({ filename: '논문.pdf', conflictAction: 'uniquify' }),
+    );
   });
 
   it('관문을 통과한 메시지만 접두사에 맞는 쪽에 넘기고 그쪽의 반환값(true면 비동기 응답)을 돌려준다', () => {

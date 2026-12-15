@@ -92,6 +92,22 @@ async function chooseOpenai() {
 }
 
 describe('AI 탭(5.10)', () => {
+  it('설정을 읽는 동안 화면을 닫으면 늦은 결과로 키나 권한을 변경하지 않는다', async () => {
+    const pending = Promise.withResolvers<AiState | null>();
+    const { api } = fakeApi({}, { state: vi.fn(() => pending.promise) });
+    const view = render(<AiPanel api={api} />);
+    view.unmount();
+    await act(async () =>
+      pending.resolve({
+        vault: { exists: true, unlocked: true, items: {} },
+        config: { ...DEFAULT_LLM_CONFIG, activeExternal: 'openai', models: { openai: 'test-model' } },
+      }),
+    );
+    expect(api.requestPermission).not.toHaveBeenCalled();
+    expect(api.setKey).not.toHaveBeenCalled();
+    expect(api.saveConfig).not.toHaveBeenCalled();
+  });
+
   it('보관소 생성에 실패하면 키나 연결 설정을 저장하지 않는다', async () => {
     const { api } = fakeApi({}, { setup: vi.fn(async () => ({ ok: false as const, reason: 'error' })) });
     render(<AiPanel api={api} />);

@@ -60,6 +60,32 @@ it('되돌리기를 멈추면 파일과 실행 기록을 보존한다', async ()
   expect(busy.mock.calls).toEqual([[true], [false]]);
 });
 
+it('되돌리기 설정을 기다리다 화면을 닫으면 파일과 기록을 보존한다', async () => {
+  const fake = createFakeFs();
+  fake.put('b.pdf', '원본');
+  const pending = Promise.withResolvers<{ maxChars: number; maxBytes: number }>();
+  const entry = { runId: 'r1', pickedAt: 42, dir: [], from: 'a.pdf', to: 'b.pdf', state: 'done' as const, at: 1 };
+  const journal = { records: vi.fn().mockResolvedValue([{ id: 1, entry }]), drop: vi.fn() };
+  const view = render(
+    <RenameUndo
+      folder={{ handle: fake.root, name: '논문', pickedAt: 42 }}
+      journal={journal}
+      limits={() => pending.promise}
+      disabled={false}
+      version={0}
+      onBusy={vi.fn()}
+      onUndone={vi.fn()}
+    />,
+  );
+  await userEvent.click(await screen.findByRole('button', { name: '이 실행 되돌리기' }));
+  await screen.findByRole('button', { name: '멈추기' });
+  view.unmount();
+  await act(async () => pending.resolve({ maxChars: 180, maxBytes: 235 }));
+  expect(fake.read('b.pdf')).toBe('원본');
+  expect(fake.read('a.pdf')).toBeNull();
+  expect(journal.drop).not.toHaveBeenCalled();
+});
+
 it('폴더 권한 요청이 실패하면 파일과 기록을 건드리지 않는다', async () => {
   const fake = createFakeFs();
   fake.put('b.pdf', '원본');

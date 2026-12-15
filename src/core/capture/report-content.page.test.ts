@@ -149,3 +149,28 @@ it('확장 런타임 연결이 사라져도 보고서 다운로드 클릭은 사
   expect(siteClick).toHaveBeenCalledOnce();
   expect(sendMessage).not.toHaveBeenCalled();
 });
+
+it('첨부 정보를 해석할 수 없는 다운로드 버튼은 가로채거나 보고서 서지를 보내지 않는다', () => {
+  vi.useFakeTimers();
+  (window as unknown as { happyDOM: { setURL(url: string): void } }).happyDOM.setURL(
+    'https://unknown-report.example.org/article',
+  );
+  document.head.replaceChildren();
+  const link = document.createElement('button');
+  link.setAttribute('onclick', 'downloadFile()');
+  link.textContent = '다운로드';
+  document.body.replaceChildren(link);
+  const sendMessage = vi.fn((_message: unknown, callback?: () => void) => callback?.());
+  vi.stubGlobal('chrome', { runtime: { id: 'test', sendMessage, onMessage: { addListener() {} } } });
+  startReportContent();
+  vi.advanceTimersByTime(5000);
+  const nativeClick = vi.fn();
+  link.addEventListener('click', nativeClick);
+  const event = new MouseEvent('click', { bubbles: true, cancelable: true });
+  link.dispatchEvent(event);
+  expect(event.defaultPrevented).toBe(false);
+  expect(nativeClick).toHaveBeenCalledOnce();
+  expect(sendMessage.mock.calls.map(([message]) => message)).not.toContainEqual(
+    expect.objectContaining({ type: REPORT_MESSAGES.DOWNLOAD_CONTEXT }),
+  );
+});

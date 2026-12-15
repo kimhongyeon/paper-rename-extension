@@ -202,15 +202,18 @@ export function createReportBackground(options: CreateReportBackgroundOptions = 
     }
     stateRestoreWaiters.push(done);
     if (stateRestoreWaiters.length > 1) return;
-    const finish = () => {
-      if (forgottenTabsDuringRestore.size) {
+    let settled = false;
+    const finish = (restored: boolean) => {
+      if (settled) return;
+      settled = true;
+      if (restored && forgottenTabsDuringRestore.size) {
         for (const tabIdKey of forgottenTabsDuringRestore) {
           delete reportState.tabSources[tabIdKey];
         }
         forgottenTabsDuringRestore.clear();
       }
-      stateRestored = true;
-      if (needsPersistAfterRestore) {
+      stateRestored = restored;
+      if (restored && needsPersistAfterRestore) {
         needsPersistAfterRestore = false;
         writeStateToStorage();
       }
@@ -226,15 +229,21 @@ export function createReportBackground(options: CreateReportBackgroundOptions = 
     };
     const area = stateArea();
     if (!area) {
-      finish();
+      finish(true);
       return;
     }
     // 저장소가 응답하지 않아도 다운로드를 붙잡고 있지 않도록 상한을 둔다.
-    const timer = setTimeout(finish, 1500);
+    // 읽지 못한 상태에서는 저장본을 덮어쓰지 않고 다음 변경 때 다시 시도한다.
+    const timer = setTimeout(() => finish(false), 1500);
     try {
       area.get(STATE_STORAGE_KEY, (result) => {
-        consumeLastError();
+        const error = consumeLastError();
+        if (settled) return;
         clearTimeout(timer);
+        if (error) {
+          finish(false);
+          return;
+        }
         const stored = (result && result[STATE_STORAGE_KEY]) as
           { pendingContexts?: ReportEntry[]; tabSources?: Record<string, TabSource> } | undefined;
         if (stored && !stateRestored) {
@@ -255,11 +264,11 @@ export function createReportBackground(options: CreateReportBackgroundOptions = 
           reportState.tabSources = Object.assign({}, stored.tabSources || {}, reportState.tabSources);
           cleanupContexts(Date.now());
         }
-        finish();
+        finish(true);
       });
     } catch (_error) {
       clearTimeout(timer);
-      finish();
+      finish(false);
     }
   }
 

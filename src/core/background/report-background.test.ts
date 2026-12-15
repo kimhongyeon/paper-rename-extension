@@ -183,6 +183,67 @@ it('탭 이동과 종료 시 오래된 보고서 정보만 정리한다', () => 
   expect(remove).toHaveBeenLastCalledWith(['reportMetadata_5'], expect.any(Function));
 });
 
+it('보고서 저장소 읽기에 실패하면 기존 상태를 덮어쓰지 않고 다음 변경에서 다시 읽는다', () => {
+  let fail = true;
+  const runtime: { lastError?: Error } = {};
+  const now = Date.now();
+  const stored = { tabId: 1, frameId: 0, context: { capturedAt: now, reportTitle: '기존 보고서' } };
+  const session = {
+    get: vi.fn((_key, callback) => {
+      runtime.lastError = fail ? new Error('storage unavailable') : undefined;
+      callback(fail ? {} : { archReportDownloadState: { pendingContexts: [stored] } });
+      runtime.lastError = undefined;
+    }),
+    set: vi.fn((_items, callback) => callback?.()),
+  };
+  vi.stubGlobal('chrome', { runtime, storage: { session } });
+  const background = createReportBackground();
+  const reportPage = (id: number) =>
+    background.onMessage(
+      { type: REPORT_MESSAGES.PAGE_READY, source: 'heritage', pageUrl: `https://www.khs.go.kr/report/${id}` },
+      { tab: { id }, frameId: 0 },
+      vi.fn(),
+    );
+  reportPage(3);
+  expect(session.set).not.toHaveBeenCalled();
+  fail = false;
+  reportPage(4);
+  expect(session.get).toHaveBeenCalledTimes(2);
+  expect(background._state.pendingContexts).toEqual([stored]);
+  expect(session.set).toHaveBeenCalledOnce();
+});
+
+it('보고서 복원 시간 초과 후 늦게 온 응답은 무시하고 다음 변경에서 다시 복원한다', () => {
+  vi.useFakeTimers();
+  let late!: (data: Record<string, unknown>) => void;
+  const stored = { tabId: 1, frameId: 0, context: { capturedAt: Date.now(), reportTitle: '기존 보고서' } };
+  const session = {
+    get: vi
+      .fn()
+      .mockImplementationOnce((_key, callback) => (late = callback))
+      .mockImplementationOnce((_key, callback) => callback({ archReportDownloadState: { pendingContexts: [stored] } })),
+    set: vi.fn((_items, callback) => callback?.()),
+  };
+  vi.stubGlobal('chrome', { runtime: {}, storage: { session } });
+  const background = createReportBackground();
+  const page = (id: number) =>
+    background.onMessage(
+      { type: REPORT_MESSAGES.PAGE_READY, source: 'heritage', pageUrl: `https://www.khs.go.kr/report/${id}` },
+      { tab: { id }, frameId: 0 },
+      vi.fn(),
+    );
+  page(3);
+  vi.advanceTimersByTime(1500);
+  expect(session.set).not.toHaveBeenCalled();
+  page(4);
+  expect(session.get).toHaveBeenCalledTimes(2);
+  expect(background._state.pendingContexts).toEqual([stored]);
+  expect(session.set).toHaveBeenCalledOnce();
+  late({ archReportDownloadState: { pendingContexts: [] } });
+  expect(background._state.pendingContexts).toEqual([stored]);
+  expect(session.set).toHaveBeenCalledOnce();
+});
+
 it('저장된 상태를 복원하는 중 닫힌 탭은 되살리지 않고 다른 탭은 유지한다', () => {
   let finishRestore!: (value: unknown) => void;
   let removeTab!: (tabId: number) => void;

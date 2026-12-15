@@ -62,6 +62,20 @@ it('dCollection 저자 링크가 없으면 저자 영역의 텍스트를 읽는�
   expect(parseDcollectionDom(document)).not.toHaveProperty('authors');
 });
 
+it('dCollection 상세 정보는 빈 값과 긴 값을 건너뛰고 같은 라벨의 첫 유효한 값을 쓴다', () => {
+  const document = new DOMParser().parseFromString(
+    `<div class="bookDetailInfo">
+      <li><span class="eleName">발행기관</span><span class="eleMeta"></span></li>
+      <li><span class="eleName">발행기관</span><span class="eleMeta">${'가'.repeat(101)}</span></li>
+      <li><span class="eleName">발행기관</span><span class="eleMeta">한국고고학회</span></li>
+      <li><span class="eleName">발행기관</span><span class="eleMeta">다른기관</span></li>
+      <li><span class="eleMeta">라벨 없음</span></li>
+    </div>`,
+    'text/html',
+  );
+  expect(parseDcollectionDom(document).publisher).toBe('한국고고학회');
+});
+
 it('인용문에 이미 있는 정보는 뒤따르는 화면 요약으로 덮어쓰지 않는다', () => {
   const text = [
     'year={2023} number={2} pages={10--20}',

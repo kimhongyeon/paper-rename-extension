@@ -112,6 +112,8 @@ it('분리된 페이지와 기존 서지값을 함께 적용한다', () => {
 it('학위사항에 기관이 없으면 발행기관에서 대학 이름만 가져온다', () => {
   const combined = applyFactsToMetadata(null, { 학위논문사항: '석사학위논문, 2024', 발행기관: '서울대학교대학원' });
   assert.equal(combined.thesisInstitution, '서울대학교');
+  const spaced = applyFactsToMetadata(null, { 학위논문사항: '석사학위논문, 2024', 발행기관: '서울대학교 대학원' });
+  assert.equal(spaced.thesisInstitution, '서울대학교');
   const other = applyFactsToMetadata(null, { 학위논문사항: '박사학위논문, 2024', 발행기관: '문화연구재단' });
   assert.equal(other.thesisInstitution, '문화연구재단');
   assert.equal(other.thesisDegree, '박사학위논문');

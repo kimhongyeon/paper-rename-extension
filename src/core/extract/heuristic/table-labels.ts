@@ -297,14 +297,7 @@ export function applyFactsToMetadata(
       );
       if (matchInst) {
         inst = matchInst[0];
-        const instParts = inst.split(/\s+/).filter(Boolean);
-        if (
-          instParts.length >= 2 &&
-          /\ub300\ud559\uad50$/.test(instParts[0] as string) &&
-          /\ub300\ud559\uc6d0$/.test(instParts[1] as string)
-        ) {
-          inst = instParts[0] as string;
-        } else if (/\ub300\ud559\uad50\ub300\ud559\uc6d0$/.test(inst)) {
+        if (/\ub300\ud559\uad50\ub300\ud559\uc6d0$/.test(inst)) {
           inst = inst.replace(/\ub300\ud559\uc6d0$/, '');
         }
       } else if (fallbackPub) {

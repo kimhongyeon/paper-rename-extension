@@ -74,4 +74,17 @@ it('e-minwon 대기열은 파일 정보와 다운로드 버튼이 갖춰질 때�
   expect(ack('2')).toEqual({ received: true });
   vi.advanceTimersByTime(1000);
   expect(Array.from(table.querySelectorAll('input')).every((box) => !box.checked)).toBe(true);
+
+  // 다운로드 시작 알림이 누락돼도 다음 파일로 진행하고 원래 선택 상태를 복구한다.
+  const boxes = Array.from(table.querySelectorAll('input'));
+  boxes[0]!.checked = true;
+  sent.mockClear();
+  expect(ask()).toMatchObject({ started: true, targetCount: 2 });
+  expect(sent.mock.calls.some(([message]) => message.context?.queueOrder === '1')).toBe(true);
+  vi.advanceTimersByTime(9999);
+  expect(sent.mock.calls.some(([message]) => message.context?.queueOrder === '2')).toBe(false);
+  vi.advanceTimersByTime(351);
+  expect(sent.mock.calls.some(([message]) => message.context?.queueOrder === '2')).toBe(true);
+  vi.advanceTimersByTime(10350);
+  expect(boxes.map((box) => box.checked)).toEqual([true, false]);
 });

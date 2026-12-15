@@ -76,6 +76,7 @@ describe('store', () => {
 
   it('검사에 걸리는 값, 너무 큰 프리셋은 저장하지 않는다', async () => {
     expect(await saveUserPreset({ name: '' })).toEqual({ ok: false, reason: 'invalid' });
+    expect(await saveUserPreset(null)).toEqual({ ok: false, reason: 'invalid' });
     const big = {
       ...sample('큼'),
       byType: Object.fromEntries(
@@ -86,6 +87,24 @@ describe('store', () => {
       ),
     };
     expect(await saveUserPreset(big)).toEqual({ ok: false, reason: 'too-large' });
+  });
+
+  it('저장소가 문자열 오류를 내고 정리도 실패하면 저장 실패 이유를 알린다', async () => {
+    const set = vi.spyOn(fakeBrowser.storage.sync, 'set');
+    const remove = vi.spyOn(fakeBrowser.storage.sync, 'remove');
+    set.mockResolvedValueOnce(undefined).mockRejectedValueOnce('disk offline');
+    remove.mockRejectedValueOnce(new Error('cleanup failed'));
+    try {
+      expect(await saveUserPreset(sample('저장 실패'))).toEqual({
+        ok: false,
+        reason: 'storage',
+        message: 'disk offline',
+      });
+      expect(remove).toHaveBeenCalledOnce();
+    } finally {
+      set.mockRestore();
+      remove.mockRestore();
+    }
   });
 
   it('저장소 용량 초과를 알리고 고아 항목을 남기지 않는다', async () => {

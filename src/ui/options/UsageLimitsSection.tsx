@@ -104,8 +104,7 @@ export function UsageLimitsSection({
     };
   }, [api, revision]);
 
-  const save = async () => {
-    if (!draft) return;
+  const save = async (draft: Draft) => {
     const settings = fromDraft(draft);
     const problem = checkUsageSettings(settings);
     if (problem) return setMessage({ tone: 'error', text: problemText(problem) });
@@ -134,10 +133,8 @@ export function UsageLimitsSection({
     await reload();
   };
 
-  const setCell = (metric: UsageMetric, window: UsageWindow, value: string) =>
-    setDraft(
-      draft ? { ...draft, limits: { ...draft.limits, [metric]: { ...draft.limits[metric], [window]: value } } } : null,
-    );
+  const setCell = (draft: Draft, metric: UsageMetric, window: UsageWindow, value: string) =>
+    setDraft({ ...draft, limits: { ...draft.limits, [metric]: { ...draft.limits[metric], [window]: value } } });
   const unlimited =
     draft !== null &&
     USAGE_METRICS.some((metric) => USAGE_WINDOWS.some((window) => draft.limits[metric][window].trim() === ''));
@@ -189,7 +186,7 @@ export function UsageLimitsSection({
                             metric: metricLabel(metric),
                           })}
                           value={draft.limits[metric][window]}
-                          onChange={(event) => setCell(metric, window, event.target.value)}
+                          onChange={(event) => setCell(draft, metric, window, event.target.value)}
                           className={inputClass}
                         />
                       </div>
@@ -218,7 +215,7 @@ export function UsageLimitsSection({
             />
           </label>
           <div>
-            <Button variant="primary" disabled={busy} onClick={() => void save()}>
+            <Button variant="primary" disabled={busy} onClick={() => void save(draft)}>
               {t('options.ai.usage.save')}
             </Button>
           </div>

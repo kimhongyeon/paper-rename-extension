@@ -345,3 +345,28 @@ it('PDF에서 보고서 총서 번호만 떼고 논문의 같은 문자열은 �
   expect(pdfBib.postProcess?.({ ...value, type: 'report' }, input)).toMatchObject({ containerTitle: '영남 조사총서' });
   expect(pdfBib.postProcess?.({ ...value, type: 'article' }, input)).toMatchObject({ containerTitle });
 });
+
+it('OCR이 읽은 부제와 발행기관은 공백을 정리해 보존한다', () => {
+  expect(
+    cleanOcr({
+      title: ' 백제 토기 연구 ',
+      subtitle: ' 제작   기술 ',
+      authors: [' 김연구 '],
+      publisher: ' 가상 문화재단 ',
+      year: '2024년',
+    }),
+  ).toMatchObject({
+    title: '백제 토기 연구',
+    subtitle: '제작 기술',
+    authors: ['김연구'],
+    publisher: '가상 문화재단',
+    year: '2024',
+  });
+});
+
+it('영어 PDF 제목은 한국어 소제목 검사 때문에 제거하지 않는다', () => {
+  const title = 'Excavation of Ancient Pottery';
+  expect(pdfBib.postProcess?.({ title, authors: [] }, { text: title + '\nField survey report' })).toMatchObject({
+    title,
+  });
+});

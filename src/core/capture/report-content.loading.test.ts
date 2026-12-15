@@ -1,0 +1,33 @@
+import { afterEach, expect, it, vi } from 'vitest';
+import { REPORT_MESSAGES } from '../messaging/messages';
+import { startReportContent } from './report-content';
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
+it('문서 로딩 중에는 기다렸다가 DOM 준비 후 보고서 정보를 수집한다', () => {
+  vi.useFakeTimers();
+  (window as unknown as { happyDOM: { setURL(url: string): void } }).happyDOM.setURL('https://www.cihc.or.kr/report/1');
+  vi.spyOn(document, 'readyState', 'get').mockReturnValue('loading');
+  const parsed = new DOMParser().parseFromString(
+    '<table><tr><th>보고서명</th><td>왕궁리 발굴조사 보고서</td></tr></table>',
+    'text/html',
+  );
+  document.head.replaceChildren();
+  document.body.replaceChildren(...Array.from(parsed.body.childNodes, (node) => document.importNode(node, true)));
+  const sendMessage = vi.fn((_message: unknown, callback?: () => void) => callback?.());
+  vi.stubGlobal('chrome', { runtime: { sendMessage, onMessage: { addListener() {} } } });
+  startReportContent();
+  expect(sendMessage).not.toHaveBeenCalled();
+  document.dispatchEvent(new Event('DOMContentLoaded'));
+  expect(sendMessage).toHaveBeenCalledWith(
+    expect.objectContaining({
+      type: REPORT_MESSAGES.REPORT_METADATA_EXTRACTED,
+      metadata: expect.objectContaining({ reportTitle: '왕궁리 발굴조사 보고서' }),
+    }),
+    expect.any(Function),
+  );
+});

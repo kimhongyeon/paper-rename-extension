@@ -185,11 +185,11 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
   let userEdits: UserEditsMap | null = null;
   // 5.4: AI 추정 서지(core/match/llm-estimates). 고친 값과 같은 읽기에서 함께 읽는다(새 대기를 만들지 않는다).
   let llmEstimates: LlmEstimatesMap | null = null;
-  const userEditsWaiters: Array<() => void> = [];
+  const userEditsWaiters: Array<(ok: boolean) => void> = [];
 
-  function loadUserEdits(callback: () => void) {
+  function loadUserEdits(callback: (ok: boolean) => void) {
     if (userEdits) {
-      callback();
+      callback(true);
       return;
     }
     userEditsWaiters.push(callback);
@@ -197,8 +197,9 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
     const finish = (value: unknown, estimates?: unknown) => {
       userEdits = parseUserEditsMap(value);
       llmEstimates = parseLlmEstimatesMap(estimates);
-      userEditsWaiters.splice(0).forEach((fn) => fn());
+      userEditsWaiters.splice(0).forEach((fn) => fn(true));
     };
+    const fail = () => userEditsWaiters.splice(0).forEach((fn) => fn(false));
     const area = contextArea();
     if (!area || typeof area.get !== 'function') {
       finish(undefined);
@@ -206,12 +207,15 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
     }
     try {
       area.get([USER_EDITS_STORAGE_KEY, LLM_ESTIMATES_STORAGE_KEY], (result) => {
-        consumeLastError();
+        if (consumeLastError()) {
+          fail();
+          return;
+        }
         const items = (result || {}) as Record<string, unknown>;
         finish(items[USER_EDITS_STORAGE_KEY], items[LLM_ESTIMATES_STORAGE_KEY]);
       });
     } catch (_error) {
-      finish(undefined);
+      fail();
     }
   }
 
@@ -259,7 +263,11 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
       callback(false);
       return;
     }
-    loadUserEdits(() => {
+    loadUserEdits((loaded) => {
+      if (!loaded) {
+        callback(false);
+        return;
+      }
       llmEstimates = putLlmEstimate(
         llmEstimates || {},
         key,
@@ -285,7 +293,7 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
   }
 
   function hasLlmEstimate(key: string, callback: (has: boolean) => void) {
-    loadUserEdits(() => callback(Boolean(llmEstimates && llmEstimates[key])));
+    loadUserEdits((loaded) => callback(!loaded || Boolean(llmEstimates && llmEstimates[key])));
   }
 
   // 팝업은 탭 정보에서 받은 열쇠(paperKey)를 그대로 돌려준다. 백그라운드에 정보가 없던 페이지(콘텐츠 스크립트에 직접
@@ -302,7 +310,11 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
       callback({ success: false });
       return;
     }
-    loadUserEdits(() => {
+    loadUserEdits((loaded) => {
+      if (!loaded) {
+        callback({ success: false, paperKey: key });
+        return;
+      }
       userEdits = putUserEdits(userEdits || {}, key, edits, Date.now());
       const area = contextArea();
       if (!area) {
@@ -1124,7 +1136,11 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
           return;
         }
         // 3.10: 고친 값을 얹은 서지와 함께 원래 값·고친 값·필드별 출처·논문 열쇠를 준다(팝업이 출처를 보이고 되돌린다).
-        loadUserEdits(() => {
+        loadUserEdits((loaded) => {
+          if (!loaded) {
+            sendResponse({ success: false, reason: 'storage-unavailable' });
+            return;
+          }
           const context = (entries[0] as ContextEntry).context;
           const layered = layeredMetadata(context);
           const edits = layered.edits || {};
@@ -1169,12 +1185,16 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
         sendResponse({ success: false });
         return false;
       }
-      loadUserEdits(() =>
-        sendResponse({
-          success: true,
-          fields: (llmEstimates && llmEstimates[key]?.fields) || {},
-          ...(llmEstimates?.[key]?.provider ? { provider: llmEstimates[key]?.provider } : {}),
-        }),
+      loadUserEdits((loaded) =>
+        sendResponse(
+          loaded
+            ? {
+                success: true,
+                fields: (llmEstimates && llmEstimates[key]?.fields) || {},
+                ...(llmEstimates?.[key]?.provider ? { provider: llmEstimates[key]?.provider } : {}),
+              }
+            : { success: false },
+        ),
       );
       return true;
     }
@@ -1266,8 +1286,12 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
                   return;
                 }
                 // B11(3.10): 팝업에서 고친 서지를 읽은 뒤 짓는다(session, 깨어난 직후에도 남아 있다).
-                loadUserEdits(() => {
+                loadUserEdits((loaded) => {
                   if (finished) return;
+                  if (!loaded) {
+                    done();
+                    return;
+                  }
                   try {
                     const filename = renderDownloadFilename(entry, downloadItem);
                     recordDownloadDiagnostic({

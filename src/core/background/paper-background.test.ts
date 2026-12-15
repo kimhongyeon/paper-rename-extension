@@ -215,23 +215,137 @@ describe('논문 백그라운드 메시지', () => {
     expect(second).toHaveBeenCalledExactlyOnceWith(false);
   });
 
-  it('저장소 읽기 오류는 빈 상태로 복구하고 쓰기 오류는 호출자에게 알린다', () => {
+  it('저장소 읽기 오류는 저장을 막고 다음 요청에서 다시 읽는다', () => {
     const runtime = { lastError: undefined as { message: string } | undefined };
-    const get = vi.fn(() => {
-      throw new Error('read failed');
+    const saved = {
+      paperRenameLlmEstimates: {
+        'url:https://example.org/old': { fields: { titleMain: '기존 추정' }, at: Date.now() },
+      },
+      paperRenameUserEdits: {
+        'url:https://example.org/old': { fields: { titleMain: '기존 수정' }, at: Date.now() },
+      },
+    };
+    const get = vi.fn((_keys: unknown, callback: (value: unknown) => void) => {
+      if (get.mock.calls.length === 1) {
+        runtime.lastError = { message: 'read failed' };
+        callback(undefined);
+        runtime.lastError = undefined;
+      } else callback(saved);
     });
+    const set = vi.fn((_items: unknown, callback: () => void) => callback());
+    vi.stubGlobal('chrome', { runtime, storage: { session: { get, set } } });
+    const background = createPaperBackground();
+    const done = vi.fn();
+    background.saveLlmEstimate('url:https://example.org/paper', { titleMain: '제목' }, done, 'external');
+    expect(get).toHaveBeenCalledOnce();
+    expect(set).not.toHaveBeenCalled();
+    expect(done).toHaveBeenCalledExactlyOnceWith(false);
+    background.saveLlmEstimate('url:https://example.org/paper', { titleMain: '제목' }, done, 'external');
+    expect(get).toHaveBeenCalledTimes(2);
+    expect(done).toHaveBeenLastCalledWith(true);
+    expect(set).toHaveBeenCalledWith(
+      expect.objectContaining({ paperRenameLlmEstimates: expect.objectContaining(saved.paperRenameLlmEstimates) }),
+      expect.any(Function),
+    );
+  });
+
+  it('저장소 쓰기 오류는 추정 저장 실패로 돌려준다', () => {
+    const runtime = { lastError: undefined as { message: string } | undefined };
+    const get = vi.fn((_keys: unknown, callback: (value: unknown) => void) => callback({}));
     const set = vi.fn((_items: unknown, callback: () => void) => {
       runtime.lastError = { message: 'write failed' };
       callback();
       runtime.lastError = undefined;
     });
     vi.stubGlobal('chrome', { runtime, storage: { session: { get, set } } });
-    const background = createPaperBackground();
     const done = vi.fn();
-    background.saveLlmEstimate('url:https://example.org/paper', { titleMain: '제목' }, done, 'external');
-    expect(get).toHaveBeenCalledOnce();
+    createPaperBackground().saveLlmEstimate('url:https://example.org/paper', { titleMain: '제목' }, done);
     expect(set).toHaveBeenCalledOnce();
     expect(done).toHaveBeenCalledExactlyOnceWith(false);
+  });
+
+  it('수정값을 읽지 못하면 원래 파일명을 유지한다', () => {
+    const runtime = { lastError: undefined as { message: string } | undefined };
+    const session = {
+      get: vi.fn((keys: string[], callback: (items: unknown) => void) => {
+        if (keys.includes('paperRenameUserEdits')) runtime.lastError = { message: 'read failed' };
+        callback({});
+        runtime.lastError = undefined;
+      }),
+      set: vi.fn((_items: unknown, callback?: () => void) => callback?.()),
+    };
+    vi.stubGlobal('chrome', { runtime, storage: { session } });
+    const background = createPaperBackground();
+    background.rememberContext(
+      {
+        pageUrl: 'https://www.riss.kr/search/detail/DetailView.do?control_no=A1',
+        capturedAt: Date.now(),
+        metadata: { titleMain: '논문 제목', authors: ['저자'] },
+      },
+      { tab: { id: 7 } },
+    );
+    const decide = vi.fn();
+    background.decidePaperFilename({ url: 'https://www.riss.kr/paper.pdf', tabId: 7 }, decide);
+    expect(decide).toHaveBeenCalledExactlyOnceWith(undefined);
+  });
+
+  it('수정값 조회가 예외로 실패하면 수정 저장을 거절하고 기존 값을 보존한다', () => {
+    const get = vi.fn(() => {
+      throw new Error('read failed');
+    });
+    const set = vi.fn();
+    vi.stubGlobal('chrome', { runtime: {}, storage: { session: { get, set } } });
+    const background = createPaperBackground();
+    const response = vi.fn();
+    background.onMessage(
+      {
+        type: PAPER_MESSAGES.SET_USER_EDITS,
+        target: { pageUrl: 'https://example.org/paper' },
+        edits: { year: '2024' },
+      },
+      null,
+      response,
+    );
+    expect(response).toHaveBeenLastCalledWith(expect.objectContaining({ success: false }));
+    expect(set).not.toHaveBeenCalled();
+    const has = vi.fn();
+    background.hasLlmEstimate('url:https://example.org/paper', has);
+    expect(has).toHaveBeenCalledWith(true);
+  });
+
+  it('수정값 조회에 실패하면 팝업에 오류를 알리고 복구 후 기존 수정값을 돌려준다', () => {
+    const runtime = { lastError: undefined as { message: string } | undefined };
+    let failEdits = true;
+    const session = {
+      get: vi.fn((keys: string[], callback: (items: unknown) => void) => {
+        if (keys.includes('paperRenameUserEdits') && failEdits) {
+          runtime.lastError = { message: 'read failed' };
+          callback(undefined);
+          runtime.lastError = undefined;
+        } else if (keys.includes('paperRenameUserEdits')) {
+          callback({
+            paperRenameUserEdits: { 'doi:10.1234/example': { fields: { year: '2023' }, at: Date.now() } },
+          });
+        } else callback({});
+      }),
+      set: vi.fn((_items: unknown, callback?: () => void) => callback?.()),
+    };
+    vi.stubGlobal('chrome', { runtime, storage: { session } });
+    const background = createPaperBackground();
+    background.rememberContext(
+      {
+        pageUrl: 'https://www.riss.kr/search/detail/DetailView.do?control_no=A1',
+        capturedAt: Date.now(),
+        metadata: { titleMain: '고고학 연구', authors: ['저자'], doi: '10.1234/example' },
+      },
+      { tab: { id: 7 } },
+    );
+    const reply = vi.fn();
+    background.onMessage({ type: PAPER_MESSAGES.GET_TAB_PAGE_INFO, tabId: 7 }, null, reply);
+    expect(reply).toHaveBeenLastCalledWith({ success: false, reason: 'storage-unavailable' });
+    failEdits = false;
+    background.onMessage({ type: PAPER_MESSAGES.GET_TAB_PAGE_INFO, tabId: 7 }, null, reply);
+    expect(reply).toHaveBeenLastCalledWith(expect.objectContaining({ success: true, edits: { year: '2023' } }));
   });
 
   it('탭에서 수집한 정보에 사용자 수정과 AI 추정을 순서대로 얹어 반환한다', () => {

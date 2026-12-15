@@ -53,6 +53,24 @@ const renderPaper = (api: PopupApi) =>
   render(<PaperPanel api={api} tab={TAB} settings={DEFAULT_SETTINGS} onSettingsChange={vi.fn()} userPresets={[]} />);
 
 describe('논문 내보내기', () => {
+  it('수정값 읽기가 실패하면 편집을 막고 다시 읽기에 성공한 뒤 원래 값을 보여 준다', async () => {
+    const api = fakeApi({
+      paperInfo: vi
+        .fn()
+        .mockResolvedValueOnce({ ...structuredClone(NO_TITLE), readError: true })
+        .mockResolvedValueOnce({
+          ...structuredClone(NO_TITLE),
+          edits: { titleMain: '보존된 수정 제목' },
+        }),
+    });
+    renderPaper(api);
+    expect((await screen.findByRole('alert')).textContent).toContain('저장된 수정값을 읽지 못했습니다');
+    expect(screen.queryByLabelText('제목')).toBeNull();
+    expect(api.saveEdits).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: '다시 불러오기' }));
+    expect(await screen.findByDisplayValue('보존된 수정 제목')).toBeTruthy();
+    expect(api.saveEdits).not.toHaveBeenCalled();
+  });
   it('서지 저장 중 이어진 수정은 마지막 값만 순서대로 저장한다', async () => {
     const pending = Promise.withResolvers<boolean>();
     const saveEdits = vi.fn().mockReturnValueOnce(pending.promise).mockResolvedValue(true);

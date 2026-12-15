@@ -59,6 +59,11 @@ afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
 });
+it('저장된 수정값을 읽지 못하면 페이지 원본으로 조용히 대체하지 않는다', async () => {
+  m.send.mockResolvedValueOnce({ success: false, reason: 'storage-unavailable' });
+  expect(await api.paperInfo(tab)).toMatchObject({ readError: true, academic: false });
+  expect(m.ask).not.toHaveBeenCalled();
+});
 it('활성 탭 정보와 설정 페이지 링크를 전달한다', async () => {
   m.query.mockResolvedValueOnce([{ ...tab, openerTabId: 7, title: 'ignored' }]).mockRejectedValueOnce(failure);
   expect(await api.activeTab()).toEqual({ ...tab, openerTabId: 7 });
@@ -174,6 +179,20 @@ it('연결한 학위논문 상세에서 서지를 못 찾으면 현재 탭으로
   expect((await api.paperInfo(viewer)).pageUrl).toBe(viewer.url);
   m.get.mockRejectedValueOnce(failure);
   expect((await api.paperInfo(viewer)).academic).toBe(false);
+});
+
+it('연결한 학위논문 상세의 수정값 조회가 실패하면 PDF 탭으로 대체하지 않고 오류를 전달한다', async () => {
+  const detail = {
+    id: 1,
+    url: 'https://www.riss.kr/search/detail/DetailView.do?p_mat_type=be54d9b8bc7cdb09&control_no=A',
+  };
+  const viewer = { id: 2, openerTabId: 1, url: 'https://dcollection.uos.ac.kr/public_resource/pdf/123.pdf' };
+  m.get.mockResolvedValue(detail);
+  m.ask.mockResolvedValue({ thesisId: '123', detailUrl: detail.url });
+  m.execute.mockResolvedValue([{ result: viewer.url }]);
+  m.send.mockResolvedValueOnce({ success: false, reason: 'storage-unavailable' });
+  expect(await api.paperInfo(viewer)).toMatchObject({ readError: true, academic: false });
+  expect(m.send).toHaveBeenCalledOnce();
 });
 
 it('외부 모델 연결과 권한을 구분해 잠금 안내 상태를 만든다', async () => {

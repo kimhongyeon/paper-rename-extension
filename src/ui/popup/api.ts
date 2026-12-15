@@ -54,6 +54,8 @@ export interface PaperInfo {
   paperKey?: string;
   /** 학술 페이지로 판정했는가(아니면 직접 입력 안내) */
   academic: boolean;
+  /** 저장된 수정값을 읽지 못해 편집을 잠시 막아야 한다. */
+  readError?: boolean;
   pdfViewer?: ActiveTab;
   /** 5.11: AI 추정을 만든 쪽(내장이면 "외부 모델로 다시 시도"를 보인다) */
   estimateProvider?: EstimateProvider;
@@ -202,6 +204,7 @@ async function paperInfo(tab: ActiveTab): Promise<PaperInfo> {
   const pair = await rissPair(tab).catch(() => undefined);
   if (pair) {
     const info = await readPaperInfo(pair.detail);
+    if (info.readError) return info;
     if (info.academic && sameUrl(info.pageUrl, pair.detail.url)) return { ...info, pdfViewer: pair.viewer };
     if (pair.detail === tab) return info;
   }
@@ -234,7 +237,9 @@ async function readPaperInfo(tab: ActiveTab): Promise<PaperInfo> {
       pageUrl?: string;
       paperKey?: string;
       estimateProvider?: unknown;
+      reason?: string;
     } | null;
+    if (stored?.reason === 'storage-unavailable') return { ...manual, readError: true };
     if (stored && stored.success) {
       const original = stored.original || stored.metadata || EMPTY;
       return {

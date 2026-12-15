@@ -255,7 +255,7 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
     setEstimating(false);
     await applyEstimate(result, prefer);
   };
-  useResumedResult('estimate', tab, !!info, (result) => {
+  useResumedResult('estimate', tab, !!info && !info.readError, (result) => {
     setLlm(null);
     void applyEstimate(result, 'builtin', true);
   });
@@ -382,6 +382,17 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
       </div>
     );
   };
+
+  if (info?.readError) {
+    return (
+      <div className="flex flex-col items-start gap-2">
+        <p role="alert" className="text-sm text-danger">
+          {t('popup.paper.readEditsFailed')}
+        </p>
+        <Button onClick={() => setReload((value) => value + 1)}>{t('popup.paper.retryRead')}</Button>
+      </div>
+    );
+  }
 
   const filenameOutput = (
     <OutputField

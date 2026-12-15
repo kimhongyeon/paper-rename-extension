@@ -208,3 +208,44 @@ it.each(['취소', '추출 규칙 저장'])('자동 제안은 대화상자에서
   expect(api.saveLearned).toHaveBeenCalledTimes(choice === '취소' ? 0 : 1);
   expect(screen.queryByRole('dialog')).toBeNull();
 });
+
+it('자동 제안 저장이 실패하면 대화상자를 유지하고 다시 저장할 수 있다', async () => {
+  const api = fakeApi({ saveLearned: vi.fn().mockRejectedValueOnce(new Error('storage')).mockResolvedValueOnce(true) });
+  const onChanged = vi.fn();
+  await browser.storage.session.set({
+    ['builtinResult:learn:' + TAB.id]: {
+      url: TAB.url,
+      at: Date.now(),
+      result: { automatic: true, ok: true, adapter: ADAPTER, preview: { title: '제안된 제목' } },
+    },
+  });
+  render(<LearnSite api={api} tab={TAB} missing onChanged={onChanged} showStatus={vi.fn()} />);
+  await screen.findByRole('dialog');
+  await userEvent.click(screen.getByRole('button', { name: '추출 규칙 저장' }));
+  expect((await screen.findByRole('alert')).textContent).toContain('추출 규칙을 저장하지 못했습니다.');
+  expect(screen.getByText('제안된 제목')).toBeTruthy();
+  expect(onChanged).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole('button', { name: '추출 규칙 저장' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(onChanged).toHaveBeenCalledOnce();
+});
+
+it('이미 저장된 규칙이 있으면 늦게 도착한 자동 제안을 무시한다', async () => {
+  const api = fakeApi({ learnState: vi.fn(async () => ({ access: 'learnable' as const, learned: true })) });
+  render(<LearnSite api={api} tab={TAB} missing onChanged={vi.fn()} showStatus={vi.fn()} />);
+  await screen.findByRole('button', { name: '추출 규칙 삭제' });
+  await browser.storage.session.set({
+    ['builtinResult:learn:' + TAB.id]: {
+      url: TAB.url,
+      at: Date.now(),
+      result: { automatic: true, ok: true, adapter: ADAPTER, preview: { title: '오래된 제안' } },
+    },
+  });
+  await waitFor(async () =>
+    expect(
+      (await browser.storage.session.get('builtinResult:learn:' + TAB.id))['builtinResult:learn:' + TAB.id],
+    ).toBeUndefined(),
+  );
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(api.saveLearned).not.toHaveBeenCalled();
+});

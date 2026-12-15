@@ -68,6 +68,12 @@ it('서지가 있는 프레임이 하나일 때만 읽고 여러 논문이면 �
   listener({ type: PAPER_MESSAGES.GET_PAGE_INFO }, {}, reply);
   expect(reply).toHaveBeenLastCalledWith({ success: false, error: 'frame unavailable' });
   expect(sendMessage).not.toHaveBeenCalled();
+  extraction.mockImplementationOnce(() => {
+    throw new Error();
+  });
+  listener({ type: PAPER_MESSAGES.GET_PAGE_INFO }, {}, reply);
+  expect(reply).toHaveBeenLastCalledWith({ success: false, error: 'Error' });
+  expect(sendMessage).not.toHaveBeenCalled();
   extraction.mockRestore();
   const second = document.createElement('iframe');
   Object.defineProperty(second, 'contentDocument', { value: child });

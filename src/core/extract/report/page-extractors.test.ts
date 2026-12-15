@@ -1,5 +1,66 @@
 import { expect, it } from 'vitest';
-import { extractReportTitleFromDocument, reportAgency } from './page-extractors';
+import {
+  chooseEminwonDownloadTargetIndexes,
+  deriveReportTitleFromUploadedFiles,
+  extractEminwonContextsFromDocument,
+  extractReportTitleFromDocument,
+  extractTableFactsFromDocument,
+  inferSequenceNumberForDownload,
+  reportAgency,
+} from './page-extractors';
+
+const documentOf = (html: string) => new DOMParser().parseFromString(html, 'text/html');
+
+it('보고서 표와 정의 목록에서 정보를 읽고 날짜의 연도를 보완한다', () => {
+  const doc = documentOf(
+    '<table><tr><th>보고서명</th><td>왕궁리 발굴조사 보고서</td></tr><tr><th>무관한 항목</th><td>값</td></tr></table><dl><dt>발행일</dt><dd>2024-03-01</dd></dl>',
+  );
+  expect(extractTableFactsFromDocument(doc)).toMatchObject({
+    reportTitle: '왕궁리 발굴조사 보고서',
+    submittedDate: '2024-03-01',
+    year: '2024',
+  });
+  expect(extractTableFactsFromDocument(null)).toEqual({});
+  expect(extractReportTitleFromDocument(doc)).toBe('왕궁리 발굴조사 보고서');
+});
+
+it('보고서 제목에서 AI 버튼을 제외하고 페이지 제목에서 사이트명을 제거한다', () => {
+  const doc = documentOf(
+    '<main><h1>왕궁리 발굴조사 보고서 <button class="btn-ai-report">AI 발간자료</button></h1></main>',
+  );
+  expect(extractReportTitleFromDocument(doc)).toBe('왕궁리 발굴조사 보고서');
+  const fallback = documentOf('<title>백제 유적 보고서 | 국가유산포털</title><main></main>');
+  expect(extractReportTitleFromDocument(fallback)).toBe('백제 유적 보고서');
+  expect(extractReportTitleFromDocument(null)).toBe('');
+});
+
+it('첨부 제목의 공통 부분으로 보고서명을 만들고 단일 파일 번호는 붙이지 않는다', () => {
+  const files = [{ fileTitle: '왕궁리 발굴조사 보고서 1권.pdf' }, { fileTitle: '왕궁리 발굴조사 보고서 2권.pdf' }];
+  expect(deriveReportTitleFromUploadedFiles(files)).toBe('왕궁리 발굴조사 보고서');
+  expect(deriveReportTitleFromUploadedFiles([])).toBe('');
+  const doc = documentOf('<table><tr><th>보고서명</th><td>왕궁리 발굴조사 보고서</td></tr></table>');
+  expect(extractEminwonContextsFromDocument(doc)).toMatchObject([
+    { reportTitle: '왕궁리 발굴조사 보고서', sequenceNumber: '' },
+  ]);
+  expect(extractEminwonContextsFromDocument(documentOf('<main></main>'))).toEqual([]);
+});
+
+it('e-minwon 선택 목록은 범위를 벗어난 번호와 중복을 제거한다', () => {
+  expect(chooseEminwonDownloadTargetIndexes(3, [2, 2, -1, 8, 1], 'download')).toEqual([2, 1]);
+  expect(chooseEminwonDownloadTargetIndexes(3, [1], 'download')).toEqual([]);
+  expect(chooseEminwonDownloadTargetIndexes(3, [], 'all')).toEqual([0, 1, 2]);
+  expect(chooseEminwonDownloadTargetIndexes(1, [0], 'all')).toEqual([]);
+  expect(chooseEminwonDownloadTargetIndexes(3, [], 'unknown')).toEqual([]);
+});
+
+it('같은 첨부의 중복 컨트롤은 하나로 세고 다른 출처는 제외한다', () => {
+  const first = { sourceKind: 'heritage', downloadUrl: '/1.pdf', sequenceNumber: '' };
+  const second = { sourceKind: 'heritage', downloadUrl: '/2.pdf', sequenceNumber: '' };
+  const other = { sourceKind: 'other', downloadUrl: '/3.pdf', sequenceNumber: '' };
+  expect(inferSequenceNumberForDownload(second, [first, first, other, second])).toBe('2');
+  expect(inferSequenceNumberForDownload(first, [first, first])).toBe('');
+  expect(inferSequenceNumberForDownload(null, [])).toBe('');
+});
 
 it('무형유산지식새김 도서 상세에서는 전체목록 대신 책 제목을 읽는다', () => {
   const doc = new DOMParser().parseFromString(

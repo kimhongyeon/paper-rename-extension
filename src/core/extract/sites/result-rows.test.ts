@@ -52,6 +52,26 @@ it('KCI 검색 결과에 저자가 없으면 발행기관을 저자로 쓰지 �
   }
 });
 
+it('KCI 목록에 기관을 식별할 수 없으면 첫 항목만 저자로 쓰고 발행기관을 만들어내지 않는다', () => {
+  const result = parseResultText('백제 유적의 공간 연구\n홍길동 | 미분류 | 2024', 'KCI');
+  assert.deepEqual(result.authors, ['홍길동']);
+  assert.equal(result.year, '2024');
+  assert.equal(result.journalName, '');
+  assert.equal(result.publisher, '');
+});
+
+it('KCI 줄바꿈 목록에서 숫자 권호와 쪽, 연도를 각각 읽는다', () => {
+  const result = parseResultText(
+    '백제 유적의 공간 연구\n홍길동\n한국고고학회\n한국고고학보\n12(3)\npp.10-20\n2024',
+    'KCI',
+  );
+  assert.equal(result.volume, '12');
+  assert.equal(result.issue, '3');
+  assert.equal(result.pageFirst, '10');
+  assert.equal(result.pageLast, '20');
+  assert.equal(result.year, '2024');
+});
+
 it('RISS 결과에서 출판기관과 연도를 모르면 다른 정보를 만들어내지 않는다', () => {
   const result = parseResultText('학위논문 1\n백제 유적의 조사와 연구\n원문보기', 'RISS');
   assert.equal(result.titleMain, '백제 유적의 조사와 연구');

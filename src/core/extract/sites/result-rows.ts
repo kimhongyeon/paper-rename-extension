@@ -214,7 +214,7 @@ export function parseResultText(text: unknown, source?: string, pageUrl?: string
     if (!out.publisher) {
       out.publisher = parts.find((part) => /학회|대학교|대학원|연구소|박물관|기관/.test(part)) || '';
     }
-  } else if (parts.length >= 2 && !out.publisher) {
+  } else if (parts.length >= 2 && !out.publisher && source !== PAPER_SOURCES.KCI) {
     out.publisher = parts[1] ?? '';
   }
   return normalizeMetadata(out);

@@ -1,0 +1,56 @@
+import { describe, expect, it, vi } from 'vitest';
+import { promiseArea, restrictLocalStorage } from './vault-background';
+
+describe('키 보관소 저장소 연결', () => {
+  it('콜백형 저장소의 읽기, 쓰기, 삭제를 기다린다', async () => {
+    const values: Record<string, unknown> = { key: 'value' };
+    const raw = {
+      get: (key: string, callback?: (items: Record<string, unknown>) => void) => callback?.({ [key]: values[key] }),
+      set: (items: Record<string, unknown>, callback?: () => void) => {
+        Object.assign(values, items);
+        callback?.();
+      },
+      remove: (key: string, callback?: () => void) => {
+        delete values[key];
+        callback?.();
+      },
+    };
+    const area = promiseArea(raw);
+    expect(await area.get('key')).toEqual({ key: 'value' });
+    await area.set({ next: 1 });
+    await area.remove('key');
+    expect(values).toEqual({ next: 1 });
+  });
+
+  it('Promise형 저장소의 결과와 예외를 전달한다', async () => {
+    const failure = new Error('storage unavailable');
+    const area = promiseArea({
+      get: async () => ({ key: 'value' }),
+      set: async () => {
+        throw failure;
+      },
+      remove: () => {
+        throw failure;
+      },
+    });
+    expect(await area.get('key')).toEqual({ key: 'value' });
+    await expect(area.set({ key: 1 })).rejects.toBe(failure);
+    await expect(area.remove('key')).rejects.toBe(failure);
+  });
+
+  it('저장소 접근 제한을 사용할 수 없거나 실패하면 안전하게 실패한다', async () => {
+    const area = { get: vi.fn(), set: vi.fn(), remove: vi.fn() };
+    expect(await restrictLocalStorage(area)).toBe(false);
+    expect(
+      await restrictLocalStorage({
+        ...area,
+        setAccessLevel: async () => {
+          throw new Error('denied');
+        },
+      }),
+    ).toBe(false);
+    const setAccessLevel = vi.fn().mockResolvedValue(undefined);
+    expect(await restrictLocalStorage({ ...area, setAccessLevel })).toBe(true);
+    expect(setAccessLevel).toHaveBeenCalledWith({ accessLevel: 'TRUSTED_CONTEXTS' });
+  });
+});

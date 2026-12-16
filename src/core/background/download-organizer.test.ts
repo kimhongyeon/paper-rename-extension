@@ -304,3 +304,21 @@ it('다운로드 안의 여러 단계 경로에서 같은 폴더로 바로 정�
   expect(a.root.list()).toEqual(['백제.pdf']);
   expect(a.root.read('백제.pdf')).toBe(data);
 });
+it('헤리포 보고서 원문은 보고서 선택을 따르고 분류에도 보고서로 전달한다', async () => {
+  const a = await setup({ paper: false });
+  const report = { ...item, url: 'https://heripo.app/api/basecamp/reports/r1/files/f2/download?token=test' };
+  expect(await a.route({ ...report, url: 'https://heripo.app/paper.pdf' }, suggestion)).toBeUndefined();
+  expect(
+    await a.route({ ...report, url: 'https://example.org/api/basecamp/reports/r1/files/f2/download' }, suggestion),
+  ).toBeUndefined();
+  const result = await a.route(report, suggestion);
+  expect(result?.filename).toMatch(/^임시\//);
+  a.box.put(result!.filename.slice(3), data);
+  m.search.mockResolvedValue([
+    { state: 'complete', filename: '/Downloads/' + result!.filename, fileSize: data.length },
+  ]);
+  await a.onChanged(done);
+  expect(a.generateObject.mock.calls[0]![0].prompt).toContain('Report: 백제.pdf');
+  await browser.storage.local.set({ [ORGANIZER]: { ...cfg, report: false } });
+  expect(await a.route(report, suggestion)).toBeUndefined();
+});

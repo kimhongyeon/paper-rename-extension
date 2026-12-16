@@ -893,10 +893,28 @@ async function checkAutoFix(
     } finally {
       await b.closePage(access);
     }
-    const stagedPage = await b.newPage(url('STAGED'));
-    const stage = await b.evalPage(
-      options,
-      `(async()=>{
+    for (const [target, expected] of [
+      [url('STAGED'), 'AUTOFIX (2).pdf'],
+      ['https://heripo.app/api/basecamp/reports/r1/files/f2/download?STAGED', 'AUTOFIX.pdf'],
+    ] as const) {
+      const isReport = target.includes('heripo.app');
+      const folder = isReport ? 'e2e-library/보고서' : 'e2e-library';
+      if (isReport) {
+        await b.evalPage(
+          options,
+          `(async()=>{
+           const dest=await (await navigator.storage.getDirectory()).getDirectoryHandle('e2e-library');
+           await dest.getDirectoryHandle('논문',{create:true});
+           await dest.getDirectoryHandle('보고서',{create:true});
+           await chrome.storage.local.set({downloadOrganizer:{root:1000,inbox:2000,paper:false,report:true,mode:'existing',notify:false,external:false}});
+          })()`,
+        );
+      }
+      await b.evalPage(options, `chrome.storage.local.remove('organizedDownloads')`);
+      const stagedPage = await b.newPage(target);
+      const stage = await b.evalPage(
+        options,
+        `(async()=>{
       const [job]=Object.values((await chrome.storage.local.get('pendingOrganizePdfs')).pendingOrganizePdfs||{});
       if(!job)return null;
       const handle=await (await navigator.storage.getDirectory()).getDirectoryHandle('e2e-inbox');
@@ -905,36 +923,38 @@ async function checkAutoFix(
       await out.close();
       return job.stage;
     })()`,
-    );
-    finishStaged?.();
-    check(
-      stage && (await waitFile(path.join(dir, 'e2e-inbox', stage))),
-      '자동 정리: Chrome이 전용 임시 폴더에 PDF를 저장한다',
-    );
-    let saved: Json = null;
-    for (let i = 0; i < 100 && !saved; i++) {
-      await sleep(150);
-      saved = await b.evalPage(
-        options,
-        `chrome.storage.local.get('organizedDownloads').then(r=>r.organizedDownloads?.[0])`,
       );
-    }
-    check(
-      saved?.folder === 'e2e-library' && saved.file === 'AUTOFIX (2).pdf' && saved.status === 'saved',
-      `자동 정리: 충돌 번호와 실제 경로를 기록한다 (${JSON.stringify(saved)})`,
-    );
-    const verified = await b.evalPage(
-      options,
-      `(async()=>{
+      finishStaged?.();
+      check(
+        stage && (await waitFile(path.join(dir, 'e2e-inbox', stage))),
+        '자동 정리: Chrome이 전용 임시 폴더에 PDF를 저장한다',
+      );
+      let saved: Json = null;
+      for (let i = 0; i < 100 && !saved; i++) {
+        await sleep(150);
+        saved = await b.evalPage(
+          options,
+          `chrome.storage.local.get('organizedDownloads').then(r=>r.organizedDownloads?.[0])`,
+        );
+      }
+      check(
+        saved?.folder === folder && saved.file === expected && saved.status === 'saved',
+        `자동 정리: 충돌 번호와 실제 경로를 기록한다 (${JSON.stringify(saved)})`,
+      );
+      const verified = await b.evalPage(
+        options,
+        `(async()=>{
       const root=await navigator.storage.getDirectory();
       const inbox=await root.getDirectoryHandle('e2e-inbox');
       for await(const key of inbox.keys())return false;
-      const dest=await root.getDirectoryHandle('e2e-library');
-      return (await (await dest.getFileHandle('AUTOFIX (2).pdf')).getFile()).size===${pdf.length};
+      let dest=root;
+      for(const part of ${JSON.stringify(folder.split('/'))}) dest=await dest.getDirectoryHandle(part);
+      return (await (await dest.getFileHandle(${JSON.stringify(expected)})).getFile()).size===${pdf.length};
     })()`,
-    );
-    check(verified, '자동 정리: 검증한 복사본은 남고 임시 파일은 사라진다');
-    await b.closePage(stagedPage);
+      );
+      check(verified, '자동 정리: 검증한 복사본은 남고 임시 파일은 사라진다');
+      await b.closePage(stagedPage);
+    }
   } finally {
     await b
       .evalPage(

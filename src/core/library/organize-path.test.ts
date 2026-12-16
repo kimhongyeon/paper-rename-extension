@@ -68,3 +68,32 @@ it('깊은 경로와 폴더 수·문자 예산을 제한한다', async () => {
     return { ok: false, reason: 'quota' };
   });
 });
+it('보고서는 논문 경로를 제외하고 내장 모델이 없어도 기존 보고서에 보관한다', async () => {
+  const fs = createFakeFs();
+  fs.dir('논문/백제');
+  fs.dir('보고서'.normalize('NFD'));
+  fs.dir('발굴조사보고서/충남');
+  fs.dir('사진');
+  const alone = answer();
+  expect((await planDestination(fs.root, '보고서', 'existing', alone, undefined, true)).parent.dirPath).toEqual([
+    '보고서'.normalize('NFD'),
+  ]);
+  expect(alone).not.toHaveBeenCalled();
+  fs.dir('보고서/연구'.normalize('NFD'));
+  const plan = await planDestination(
+    fs.root,
+    '연구 성과',
+    'existing',
+    async (input) => {
+      expect(input.paths).toEqual(['', '보고서', '보고서/연구']);
+      return { ok: false, reason: 'locked' };
+    },
+    undefined,
+    true,
+  );
+  expect(plan.parent.dirPath).toEqual(['보고서'.normalize('NFD')]);
+  expect(plan.fallback).toBe(false);
+  const excavation = await planDestination(fs.root, '백제 유적', 'create', answer('0', ['논문']), undefined, true);
+  expect(excavation.parent.dirPath).toEqual(['발굴조사보고서']);
+  expect(excavation.add).toEqual([]);
+});

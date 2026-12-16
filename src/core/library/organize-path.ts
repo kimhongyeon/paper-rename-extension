@@ -60,16 +60,26 @@ export async function planDestination(
   mode: OrganizeMode,
   run: (input: z.infer<typeof Input>) => Promise<TaskResponse>,
   province?: string,
+  report = false,
 ): Promise<{ parent: Destination; add: string[]; fallback: boolean }> {
   const base = { dir: root, dirPath: [] as string[] };
-  const stay = { parent: base, add: [], fallback: mode !== 'flat' };
+  const stay: { parent: Destination; add: string[]; fallback: boolean } = {
+    parent: base,
+    add: [],
+    fallback: mode !== 'flat',
+  };
   if (mode === 'flat') return stay;
   // Breadth first so a large branch cannot crowd out sibling categories. No PDF contents or sample names.
   const conflicts = (part: string) => {
+    if (
+      report &&
+      /^(?:논문|학위논문|학술논문|학술지논문|papers?|articles?|theses)$/i.test(nameKey(part).replace(/\s/g, ''))
+    )
+      return true;
     const region = provinceKey(part);
     return province && region && region !== province;
   };
-  const folders: Destination[] = [base];
+  let folders: Destination[] = [base];
   let budget = 12000;
   outer: for (const parent of folders) {
     if (parent.dirPath.length >= MAX_DEPTH) continue;
@@ -81,6 +91,22 @@ export async function planDestination(
       folders.push({ dir, dirPath });
     }
   }
+  // Keep a known report category even if the local model is missing or unsure.
+  // Narrow the choices before inference so paper and unrelated branches cannot win.
+  if (report) {
+    const category = (entry: Destination) => nameKey(entry.dirPath[0]!).replace(/\s/g, '');
+    const top = folders.filter((f) => f.dirPath.length === 1);
+    const general = top.find((f) => /^(보고서|reports?)$/.test(category(f)));
+    const excavation = top.find((f) => /^(발굴(?:조사)?보고서|excavationreports?)$/.test(category(f)));
+    const archaeological = province || /발굴|유적|수중조사|excavation/i.test(document.normalize('NFC'));
+    const preferred = (archaeological && excavation) || general;
+    if (preferred) {
+      stay.parent = preferred;
+      stay.fallback = false;
+      folders = [base, ...folders.filter((f) => f.dirPath[0] === preferred.dirPath[0])];
+      if (mode === 'existing' && folders.length === 2) return stay;
+    }
+  }
   if (mode === 'existing' && folders.length === 1) return stay;
   const response = await run({
     document,
@@ -89,15 +115,10 @@ export async function planDestination(
   });
   if (!response.ok) return stay;
   const { parent: id, add } = response.value as z.infer<typeof Output>;
-  const parent = folders[Number(id)];
-  if (
-    !parent ||
-    String(Number(id)) !== id ||
-    add.length > 3 ||
-    parent.dirPath.length + add.length > MAX_DEPTH ||
-    (mode === 'existing' && add.length)
-  )
-    return stay;
+  const selected = folders[Number(id)];
+  if (!selected || String(Number(id)) !== id || add.length > 3 || (mode === 'existing' && add.length)) return stay;
+  const parent = selected === base ? stay.parent : selected;
+  if (parent.dirPath.length + add.length > MAX_DEPTH) return stay;
   const names: string[] = [];
   const seen = new Set(parent.dirPath.map(nameKey));
   for (const part of add) {
@@ -109,7 +130,7 @@ export async function planDestination(
     seen.add(nameKey(name));
     names.push(name);
   }
-  return { parent, add: names, fallback: parent === base && !add.length };
+  return { parent, add: names, fallback: parent === base && !names.length };
 }
 
 export async function createDestination(plan: Awaited<ReturnType<typeof planDestination>>) {

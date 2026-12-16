@@ -19,7 +19,8 @@ import { reportLocations } from './report-location';
 import { choosePath, createDestination, planDestination, provinceKey } from '../library/organize-path';
 import { renameEntry } from '../library/rename-exec';
 import { nameKey } from '../library/rename-plan';
-import { isReportSite } from '../sites/site-policy';
+import { siteForUrl } from '../sites/registry';
+import { isReportSite, trustedCandidates } from '../sites/site-policy';
 import type { RuntimeConfig } from '../config/runtime-settings';
 import type { LlmClient } from '../llm/client';
 import { runLlmTask } from '../llm/run-task';
@@ -92,7 +93,16 @@ export function createDownloadOrganizer(deps: Deps) {
     if (typeof item.id !== 'number' || (!suggestion && !isPdfDownload(item)) || (!suggestion && !fromKnownSite(item)))
       return;
     const cfg = await settings();
-    const report = [item.url, item.finalUrl, item.referrer].some(isReportSite);
+    const report =
+      reportLocations.has(item) ||
+      [item.url, item.finalUrl, item.referrer].some(isReportSite) ||
+      [item.url, item.finalUrl].some((value) =>
+        trustedCandidates(value).some(
+          (url) =>
+            siteForUrl(url)?.id === 'heripo' &&
+            /^\/api\/basecamp\/reports\/[^/]+\/files\/[^/]+\/download\/?$/.test(url.pathname),
+        ),
+      );
     const side = report ? 'report' : 'paper';
     if (!cfg?.[side] || !(await deps.config()).settings.enabled[side]) return;
     const name = baseName(suggestion?.filename || item.filename || '');
@@ -153,6 +163,7 @@ export function createDownloadOrganizer(deps: Deps) {
         );
       },
       job.province,
+      job.report,
     ).catch(() => ({ parent: { dir: root.handle as DirLike, dirPath: [] }, add: [], fallback: true }));
     // An AI request can outlive a folder change, revocation or file replacement.
     const latest = await open();

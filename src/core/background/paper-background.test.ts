@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { reportLocations } from './report-location';
 import { createPaperBackground } from './paper-background';
 import { PAPER_MESSAGES } from '../messaging/messages';
 import { DEFAULT_SETTINGS } from '../config/settings';
@@ -1979,4 +1980,21 @@ it('Chrome 재시작 시 논문 기능 설정을 다시 읽어 툴바 상태에 
   startup();
   expect(get).toHaveBeenCalledTimes(2);
   expect(onEnabledChange).toHaveBeenLastCalledWith(false);
+});
+it('학술 사이트의 보고서 메타데이터를 원래 다운로드 이벤트에 연결한다', () => {
+  vi.stubGlobal('chrome', {});
+  const bg = createPaperBackground();
+  bg.rememberContext(
+    {
+      pageUrl: 'https://heripo.app/basecamp?reportId=1',
+      capturedAt: Date.now(),
+      source: 'heripo',
+      metadata: { titleMain: '부여 유적', authors: ['조사기관'], year: '2024', documentType: 'report' },
+    },
+    { tab: { id: 7 } },
+  );
+  const download = { url: 'https://heripo.app/files/report.pdf', filename: 'report.pdf', tabId: 7 };
+  bg.decidePaperFilename(download, vi.fn());
+  expect(reportLocations.has(download)).toBe(true);
+  expect(reportLocations.has({ ...download })).toBe(false);
 });

@@ -104,11 +104,11 @@ export function planNames(
     if (item.desired === null) return { id: item.id, status: 'skip' };
     const self = nameKey(item.current);
     const moving = item.toKey !== undefined && item.toKey !== item.dirKey;
-    if (!moving && nameKey(item.desired) === self) return { id: item.id, status: 'unchanged' };
     const set = takenIn(moving ? (item.toKey as string) : item.dirKey);
     const others = new Set(set);
     if (!moving) others.delete(self);
     const name = uniqueName(item.desired, others, limits);
+    if (!moving && nameKey(name) === self) return { id: item.id, status: 'unchanged' };
     set.add(nameKey(name));
     return {
       id: item.id,

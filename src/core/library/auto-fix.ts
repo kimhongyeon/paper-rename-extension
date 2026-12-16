@@ -14,7 +14,7 @@ import type { NamingConfig } from './analyze';
 import { proposeName } from './analyze';
 import type { StoredFolder } from './folder-store';
 import { listEntries, type DirLike, type FileLike } from './fs-handles';
-import { renameEntry, type RenameFailure } from './rename-exec';
+import { intendedName, renameEntry } from './rename-exec';
 import type { RenameJournal } from './rename-journal';
 import { nameKey } from './rename-plan';
 
@@ -254,14 +254,15 @@ export async function autoFixDownload(
     return skip('not-in-folder');
 
   const runId = `auto-${download.id}-${now()}`;
-  const record = { runId, pickedAt: folder.pickedAt, dir: [], from: file, to: desired, at: now() };
+  const target = await intendedName(root, file, desired, naming.limits);
+  const record = { runId, pickedAt: folder.pickedAt, dir: [], from: file, to: target, at: now() };
   let id: number;
   try {
     id = await deps.journal.begin(record);
   } catch {
     return skip('journal');
   }
-  const result = await renameEntry(root, file, desired, naming.limits);
+  const result = await renameEntry(root, file, target, naming.limits);
   try {
     if (result.ok) await deps.journal.finish(id, { ...record, to: result.to, at: now() });
     else await deps.journal.drop(id);
@@ -269,6 +270,6 @@ export async function autoFixDownload(
     // 이름은 바뀌었는데 기록을 못 고쳤다: pending이 남아 6.8 되돌리기가 원래 이름이 없어졌는지로 정한다
   }
   await deps.journal.trimRuns(deps.keepRuns).catch(() => 0);
-  if (!result.ok) return skip('rename-failed', result.reason satisfies RenameFailure);
+  if (!result.ok) return result.reason === 'unchanged' ? entry('unchanged') : skip('rename-failed', result.reason);
   return entry('renamed', { to: result.to });
 }

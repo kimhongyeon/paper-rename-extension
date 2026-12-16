@@ -25,6 +25,16 @@ function domError(name: string) {
 }
 
 describe('renameEntry', () => {
+  it.each([true, false])('번호를 붙인 결과가 원본이면 원본을 건드리지 않는다 (noMove=%s)', async (noMove) => {
+    const { fake, root } = fs({ noMove });
+    fake.put('논문.pdf', 'KEEP');
+    fake.put(`${NFD} (2).PDF`, 'ORIGINAL');
+    const result = await renameEntry(root, `${NFD} (2).PDF`, '논문.pdf', LIMITS);
+    expect(fake.read('논문 (2).pdf')).toBe('ORIGINAL');
+    expect(fake.read('논문.pdf')).toBe('KEEP');
+    expect(result).toEqual({ ok: false, reason: 'unchanged' });
+  });
+
   it('move()로 바꾸고 디스크 이름을 돌려준다(내용 그대로)', async () => {
     const { fake, root } = fs();
     fake.put('a.pdf', 'A');
@@ -125,6 +135,20 @@ describe('renameEntry', () => {
       expect(await renameEntry(changed, 'a.pdf', 'b.pdf', LIMITS)).toEqual({ ok: false, reason: 'not-found' });
       expect(fake.list()).toEqual(['a.pdf']);
       expect(fake.read('a.pdf')).toBe('CONTENT');
+    });
+
+    it.each(['NEW', 'REPLACEMENT'])('복사 중 원래 경로에 새로 생긴 파일(%s)은 지우지 않는다', async (data) => {
+      const { fake, root } = fs({ noMove: true });
+      fake.put('a.pdf', 'OLD');
+      const get = root.getFileHandle.bind(root);
+      root.getFileHandle = async (name, options) => {
+        if (options?.create) fake.put('a.pdf', data);
+        return get(name, options);
+      };
+      const result = await renameEntry(root, 'a.pdf', 'b.pdf', LIMITS);
+      expect(fake.read('a.pdf')).toBe(data);
+      expect(result).toEqual({ ok: false, reason: 'verify-failed' });
+      expect(fake.list()).toEqual(['a.pdf']);
     });
 
     it('move 없음: 복사본을 만들고 원본을 지운다', async () => {

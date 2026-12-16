@@ -5,6 +5,12 @@ import { nameKey, normalizeNewName, planNames, uniqueName, withCounter, type Nam
 const LIMITS: NameLimits = { maxChars: 180, maxBytes: 235 };
 const NFD = '논문'.normalize('NFD');
 
+it('번호를 붙여 현재 이름이 되면 미리보기에서도 변경하지 않는다', () => {
+  const existing = new Map([['root', ['논문.pdf', '논문 (2).pdf']]]);
+  const item = { id: 'a', dirKey: 'root', current: '논문 (2).pdf', desired: '논문.pdf' };
+  expect(planNames([item], existing, LIMITS)).toEqual([{ id: 'a', status: 'unchanged' }]);
+});
+
 describe('nameKey·uniqueName', () => {
   it('대소문자·NFC/NFD가 달라도 같은 이름으로 본다', () => {
     expect(nameKey('Paper.PDF')).toBe(nameKey('paper.pdf'));

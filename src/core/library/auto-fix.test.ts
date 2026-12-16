@@ -235,6 +235,16 @@ describe('autoFixDownload', () => {
     expect(fake.read('a study of shells.pdf')).toBe('KEEP');
   });
 
+  it('자동 보정 완료 기록에 실패해도 임시 기록은 충돌 번호가 붙은 파일을 가리킨다', async () => {
+    const { fake, deps, journal } = setup();
+    fake.put('download.pdf', 'PDFBYTES');
+    fake.put('A Study of Shells.pdf', 'KEEP');
+    vi.spyOn(journal, 'finish').mockRejectedValueOnce(new Error('db'));
+    const result = await autoFixDownload(download(), deps);
+    expect(result.to).toBe('A Study of Shells (2).pdf');
+    expect((await journal.records())[0]?.entry).toMatchObject({ state: 'pending', to: result.to });
+  });
+
   it('크기가 다르면(같은 이름의 다른 파일) 건드리지 않는다', async () => {
     const { fake, deps, resolve } = setup();
     fake.put('download.pdf', 'OTHER');
@@ -321,6 +331,16 @@ describe('autoFixDownload', () => {
     fake.put('download.pdf', 'PDFBYTES');
     expect(await autoFixDownload(download(), deps)).toMatchObject({ status: 'unchanged' });
     expect(fake.list()).toEqual(['download.pdf']);
+  });
+
+  it('이미 충돌 번호가 붙은 PDF는 자동 보정 실패로 표시하지 않는다', async () => {
+    const { fake, deps } = setup({ hooks: { noMove: true } });
+    const name = 'A Study of Shells (2).pdf';
+    fake.put('A Study of Shells.pdf', 'KEEP');
+    fake.put(name, 'PDFBYTES');
+    const result = await autoFixDownload(download('/Users/me/Downloads/논문/' + name), deps);
+    expect(fake.read(name)).toBe('PDFBYTES');
+    expect(result.status).toBe('unchanged');
   });
 
   it('기록을 못 적으면 바꾸지 않는다', async () => {

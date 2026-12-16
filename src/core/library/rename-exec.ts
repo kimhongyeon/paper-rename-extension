@@ -94,6 +94,7 @@ export async function renameEntry(
   const file = source[1] as FileLike;
   if (typeof file.move === 'function') {
     const target = uniqueName(desired, takenBy(destEntries, self), limits);
+    if (!to && nameKey(target) === nameKey(current)) return fail('unchanged');
     try {
       // Chrome은 사용자 동작이 없는 자동 보정에서 move(이름)을 거절한다.
       // 같은 폴더 안에서도 쓰기 권한을 받은 목적지 핸들을 명시한다.
@@ -132,6 +133,8 @@ async function copyThenRemove(
     // 복사하기 직전에 다시 읽는다(move가 실패하는 동안 생긴 이름)
     if (!(await listEntries(dir)).some(([name]) => name === current)) return fail('not-found');
     const target = uniqueName(desired, takenBy(await listEntries(dest), self), limits);
+    // 번호를 붙인 결과가 원본이면 복사본 정리나 원본 제거가 같은 파일을 지운다.
+    if (self !== null && nameKey(target) === nameKey(self)) return fail('unchanged');
     const source = await file.getFile();
     const copyHandle = await dest.getFileHandle(target, { create: true });
     created = target;
@@ -145,6 +148,12 @@ async function copyThenRemove(
     }
     const copy = await copyHandle.getFile();
     if (copy.size !== source.size || (await sha256(copy)) !== (await sha256(source))) {
+      await cleanup();
+      return fail('verify-failed');
+    }
+    // removeEntry는 파일 핸들이 아닌 경로를 지운다. 복사 중 교체·수정된 원본은 보존한다.
+    const latest = await (await dir.getFileHandle(current)).getFile();
+    if (latest.size !== source.size || latest.lastModified !== source.lastModified) {
       await cleanup();
       return fail('verify-failed');
     }
@@ -282,7 +291,13 @@ export async function runRenames(
 }
 
 /** 기록할 이름: 옮길 곳을 다시 읽어 번호까지 정한다(기록의 pending이 다른 파일의 이름을 가리키지 않게). 못 읽으면 바라는 이름 */
-async function intendedName(dir: DirLike, current: string, desired: string, limits: NameLimits, to?: Destination) {
+export async function intendedName(
+  dir: DirLike,
+  current: string,
+  desired: string,
+  limits: NameLimits,
+  to?: Destination,
+) {
   try {
     return uniqueName(desired, takenBy(await listEntries(to?.dir ?? dir), to ? null : current), limits);
   } catch {

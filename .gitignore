@@ -1,4 +1,4 @@
-# 빌드 산출물 (tools/build-zip.bat)
+# 배포 ZIP
 *.zip
 
 node_modules/

@@ -156,6 +156,9 @@ pnpm build
 
 개발하면서 고칠 때는 `pnpm dev`를 쓰면 바뀐 내용이 바로 반영되는 개발용 브라우저가 열립니다.
 
+- 논문 파일명이 예상과 다르면 [다운로드 진단 안내](docs/diagnostics.md)를 참고하세요.
+- 아이콘 디자인을 바꿀 때는 [생성기](scripts/generate_icons.py)를 수정한 뒤 Python 3과 Pillow가 설치된 환경에서 `python3 scripts/generate_icons.py`를 실행하세요. `public/icons/`의 PNG 4개를 덮어씁니다. 일반 빌드에는 Python이 필요 없습니다.
+
 ---
 
 ## 📦 웹스토어 업로드용 zip 만들기
@@ -164,7 +167,7 @@ pnpm build
 pnpm zip
 ```
 
-`.output/` 폴더에 `paper-rename-extension-<버전>-chrome.zip`이 생깁니다. 압축을 풀지 않고 그대로 웹스토어에 올리면 됩니다. 빌드에 들어가는 파일만 담기며 테스트·문서·아이콘 원본은 빠집니다. Windows·macOS·리눅스에서 같은 명령으로 동작합니다(예전의 `tools/build-zip.bat`은 이것으로 대체했습니다).
+`.output/` 폴더에 `paper-rename-extension-<버전>-chrome.zip`이 생깁니다. 압축을 풀지 않고 그대로 웹스토어에 올리면 됩니다. 빌드에 들어가는 파일만 담기며 테스트·문서·개발 스크립트는 빠집니다. Windows·macOS·리눅스에서 같은 명령으로 동작합니다.
 
 올리기 전에 zip을 점검하려면 아래 명령을 실행합니다. 권한이 정해진 대로인지, zip이 방금 만든 빌드와 똑같은지, 버전이 맞는지, 들어가면 안 되는 파일(소스맵·시험 등)이 없는지 확인합니다. Windows·macOS·리눅스에서 모두 됩니다.
 

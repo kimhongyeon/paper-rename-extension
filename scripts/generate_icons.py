@@ -3,11 +3,9 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 
-# 크기별 아이콘은 빌드에 들어가는 public/icons/에, 원본(128px)은 이 폴더에 둔다.
+# 아이콘을 코드로 그려 확장에서 사용하는 네 가지 크기로 저장한다.
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "public" / "icons"
-OUT.mkdir(parents=True, exist_ok=True)
-SOURCE = Path(__file__).resolve().parent / "icon-source-128.png"
 
 BASE = 128
 SIZES = (16, 32, 48, 128)
@@ -57,7 +55,7 @@ def make_base():
 
 def main():
     base = make_base()
-    base.save(SOURCE)
+    OUT.mkdir(parents=True, exist_ok=True)
     for size in SIZES:
         icon = base.resize((size, size), Image.Resampling.LANCZOS)
         icon.save(OUT / f"icon-{size}.png")

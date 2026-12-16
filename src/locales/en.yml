@@ -728,10 +728,17 @@ importedReportPreset: Imported report format
 organizer:
   custom: Customize
   ask: 'Automatically file new downloads in “{name}”?'
-  quick: 'Rename papers and reports and use built-in AI to sort them into existing folders. Outside Downloads, we’ll create “{name}”. Select it if the folder picker opens.'
+  quick: Built-in AI sorts papers and reports into existing folders.
+  location: 'Location of “{name}”'
+  outside: Outside Downloads
+  inside: In Downloads
+  downloads: Downloads
+  next: Select this folder in the next window and allow editing. PDFs stay here briefly before moving to your library.
+  selectInbox: 'Select {name}'
+  probe: The location check file is removed immediately.
+  relative: 'Path under Downloads (e.g. Research/References)'
   later: Not now
   start: Start filing
-  selectInbox: Open staging folder
   keep: Keep folder access
   allow: Choose access in Chrome
   accessNow: Both folders are accessible. We’ll check access again when Chrome restarts.
@@ -747,12 +754,10 @@ organizer:
   link: 'Save new downloads in {name}'
   inbox: Choose staging folder
   change: Change staging folder
-  probe: We check the location with a small file and remove it immediately. An empty folder with the same name may remain in Downloads.
   direct: 'Saving directly to Downloads/{path}.'
   help: 'Select “{name}” in Downloads and allow editing.'
   grant: 'Allow access to “{name}”'
   advanced: Advanced settings
-  relative: Path under Downloads (leave blank for automatic detection)
   check: Check location again
   checkFailed: Could not verify the location. Check the path and edit access, then try again.
   wrongFolder: Select the specified folder directly under Downloads and allow editing.

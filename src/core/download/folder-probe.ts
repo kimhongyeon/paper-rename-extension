@@ -79,10 +79,15 @@ export async function probeFolder(path: string, folder?: StoredFolder) {
   }
 }
 
-export async function prepareFolder(root: StoredFolder, prior: StoredFolder | null, path = root.name) {
+export async function prepareFolder(root: StoredFolder, prior: StoredFolder | null, path?: string) {
   if ((await folderAccess(root.handle)) !== 'granted') throw new Error('library permission');
-  if (safeFolderPath(path) && (await probeFolder(path, root))) return { folder: root, directPath: path };
-  if (path !== root.name) throw new Error('wrong relative path');
+  // A download creates every missing parent directory, even if we remove the file.
+  // Only check an explicitly requested direct path. Never guess it from a handle.
+  if (path !== undefined) {
+    if (nameKey(path.split('/').at(-1)!) !== nameKey(root.name) || !(await probeFolder(path, root)))
+      throw new Error('wrong relative path');
+    return { folder: root, directPath: path };
+  }
   const reusable = prior?.name === AUTO_INBOX && (await folderAccess(prior.handle)) === 'granted' ? prior : undefined;
   const found = await probeFolder(AUTO_INBOX, reusable);
   return { folder: found && reusable ? reusable : null, directPath: undefined };

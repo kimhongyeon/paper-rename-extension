@@ -39,7 +39,7 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 it('직접 저장은 경로와 파일 내용을 확인하고 확인 파일만 삭제한다', async () => {
   const root = folder('자료');
-  expect(await prepareFolder(root, null)).toEqual({ folder: root, directPath: '자료' });
+  expect(await prepareFolder(root, null, root.name)).toEqual({ folder: root, directPath: '자료' });
   expect(await prepareFolder(root, null, '논문/자료')).toEqual({ folder: root, directPath: '논문/자료' });
   expect(downloads.removeFile).toHaveBeenCalledWith(2);
   expect(downloads.erase).toHaveBeenCalledWith({ id: 2 });
@@ -49,7 +49,11 @@ it('직접 저장은 경로와 파일 내용을 확인하고 확인 파일만 �
 it('같은 이름의 다른 폴더에는 임시 폴더를 준비하고 기존 권한도 확인한다', async () => {
   const root = folder('자료', false);
   expect((await prepareFolder(root, null)).folder).toBeNull();
+  expect(downloads.download).toHaveBeenCalledOnce();
   expect(item.filename).toContain(AUTO_INBOX);
+  expect(item.filename).not.toContain(root.name);
+  await expect(prepareFolder(root, null, '잘못된 경로')).rejects.toThrow('wrong relative');
+  expect(downloads.download).toHaveBeenCalledOnce();
   const box = folder(AUTO_INBOX);
   expect((await prepareFolder(root, box)).folder).toBe(box);
   expect((await prepareFolder(root, folder(AUTO_INBOX, false))).folder).toBeNull();

@@ -55,8 +55,8 @@ Start with a built-in format such as **Year first**, APA, Chicago, or IEEE. Edit
 
 ## Organize new downloads
 
-1. Choose a folder in **Settings → Folder**, then select **Start filing**. If a folder is already connected, use **Save new downloads**.
-2. If your library is directly under Downloads, PDFs land there. Otherwise, select the automatically created **Paper Rename Inbox** and allow editing. The location check removes its test file but may leave an empty folder. For nested libraries, enter the relative path under **Advanced settings**.
+1. Choose a folder in **Settings → Folder**. If it is already connected, select **Save new downloads**.
+2. For **Outside Downloads** (the default), click **Select Paper Rename Inbox**. Choose that folder in Downloads and allow editing. For a library under Chrome’s downloads folder, choose **In Downloads**, confirm the relative path and click **Start filing** to save directly.
 3. Filing starts after verification. By default, built-in AI sorts papers and reports into existing folders. Choose **Customize** for other options. The popup shows recent locations even if you decline system notifications.
 
 If access expires, the extension opens a dedicated tab once at startup for the selected folders. Choose **Allow on every visit** if Chrome offers it. One prompt may cover both folders. After a restart, the Folder tab shows whether each folder remained accessible. If Chrome only offers temporary access, you can renew it from the extension popup.

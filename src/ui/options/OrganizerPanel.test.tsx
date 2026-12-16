@@ -160,6 +160,7 @@ it('두 폴더 모두 재시작 후 접근한 경우에만 유지됨을 표시�
 it('직접 저장할 때 같은 핸들을 사용하고 상대 경로를 확인한다', async () => {
   m.prepare.mockRejectedValueOnce(new Error()).mockResolvedValue({ folder: root, directPath: '연구/참고자료' });
   start();
+  click('다운로드 안');
   click('직접 설정');
   await screen.findByText(/저장 위치를 확인하지/);
   click('직접 설정');
@@ -207,8 +208,15 @@ it('새 폴더를 고른 뒤 나중에를 누르면 새 파일이나 권한 요�
 it('새 폴더에 직접 저장할 때 동의 한 번으로 켠다', async () => {
   m.prepare.mockResolvedValue({ folder: root, directPath: root.name });
   fresh();
+  click('다운로드 안');
+  click('다운로드 밖');
+  expect(screen.queryByRole('textbox')).toBeNull();
+  click('다운로드 안');
+  expect(screen.getByRole('textbox')).toHaveProperty('value', root.name);
+  expect(screen.queryByText('Paper Rename Inbox')).toBeNull();
   click('시스템 알림 켜기');
   click('자동 정리 시작');
+  await waitFor(() => expect(m.prepare).toHaveBeenCalledWith(root, box, root.name));
   await screen.findByText('자동 정리 중');
   expect(m.pick).not.toHaveBeenCalled();
   expect(m.permission).not.toHaveBeenCalled();
@@ -227,11 +235,15 @@ it('외부 폴더는 동의 후 선택 창을 바로 열고 올바른 임시 폴
     .mockResolvedValueOnce({ ok: false, reason: 'aborted' })
     .mockResolvedValue({ ok: true, folder: { ...box, name: 'Paper Rename Inbox' } });
   fresh();
-  click('자동 정리 시작');
-  await screen.findByText('임시 폴더 열기');
-  expect(m.pick).toHaveBeenCalledOnce();
+  expect(screen.getByRole('radio', { name: '다운로드 밖' })).toHaveProperty('checked', true);
+  expect(screen.getByText('Paper Rename Inbox')).toBeTruthy();
+  expect(screen.getByText(/다음 창에서 이 폴더/)).toBeTruthy();
+  expect(m.pick).not.toHaveBeenCalled();
+  click('Paper Rename Inbox 선택');
+  await waitFor(() => expect(m.pick).toHaveBeenCalledOnce());
+  expect(m.prepare).toHaveBeenCalledWith(root, box, undefined);
   expect(m.save).not.toHaveBeenCalled();
-  click('임시 폴더 열기');
+  click('Paper Rename Inbox 선택');
   await screen.findByText('자동 정리 중');
   expect(m.prepare).toHaveBeenCalledOnce();
   expect(m.probe).toHaveBeenCalledWith('Paper Rename Inbox', expect.objectContaining({ pickedAt: 2 }));
@@ -242,10 +254,10 @@ it('이전 폴더의 자동 정리 설정이 새 폴더 연결이나 재시도�
   m.prepare.mockResolvedValue({ folder: box });
   m.save.mockRejectedValueOnce(new Error());
   fresh();
-  click('자동 정리 시작');
+  click('Paper Rename Inbox 선택');
   await screen.findByText('저장하지 못했습니다.');
   expect(screen.queryByText('자동 정리 중')).toBeNull();
-  click('자동 정리 시작');
+  click('Paper Rename Inbox 선택');
   await screen.findByText('자동 정리 중');
   expect(m.pick).not.toHaveBeenCalled();
 });

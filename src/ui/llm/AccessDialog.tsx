@@ -19,7 +19,7 @@ export function AccessDialog({ title, origin, busy, onCancel, children }: Props)
     return () => dialog.close();
   }, []);
   useLayoutEffect(() => {
-    ref.current?.querySelector<HTMLElement>('input[type=password], button')?.focus();
+    ref.current?.querySelector<HTMLElement>('input[type=password], input[type=radio]:checked, button')?.focus();
   }, [origin]);
   return (
     <dialog

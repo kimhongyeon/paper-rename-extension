@@ -372,6 +372,34 @@ async function main() {
       '폴더 정리: 시작 때도 권한이 있던 폴더는 유지됨',
     );
     await shootBoth(options, 'options-library');
+    const organizerClick = (name: string) =>
+      b.evalPage(
+        options,
+        `[...document.querySelectorAll('[data-organizer] button')].find(el=>el.textContent===${JSON.stringify(name)}).click()`,
+      );
+    await organizerClick('새 다운로드를 e2e-library에 모으기');
+    await sleep(200);
+    const inboxPath = path.join(dir, 'Paper Rename Inbox');
+    const guide = await b.evalPage(options, `document.querySelector('[data-organizer] dialog[open]')?.innerText`);
+    check(
+      guide?.includes('Paper Rename Inbox 선택') && guide.includes('다음 창에서') && !fs.existsSync(inboxPath),
+      '자동 정리: 폴더를 만들기 전에 임시 폴더 이름과 선택 안내를 표시한다',
+    );
+    await shootBoth(options, 'options-inbox');
+    await organizerClick('나중에');
+    // The library handle lives outside Chrome's download directory. Only the inbox may be created here.
+    await organizerClick('직접 설정');
+    for (let i = 0; i < 100; i++) {
+      if (fs.existsSync(inboxPath) && (await optionText()).includes('‘Paper Rename Inbox’ 접근 허용')) break;
+      await sleep(100);
+    }
+    check(
+      fs.existsSync(inboxPath) && !fs.readdirSync(inboxPath).length && !fs.existsSync(path.join(dir, 'e2e-library')),
+      '자동 정리: 외부 폴더와 같은 이름의 빈 폴더를 만들지 않고 임시 폴더의 확인 파일을 지운다',
+    );
+    await clickOption('양식');
+    await clickOption('폴더 정리');
+    await sleep(500);
     await checkFolderRename(b, options, check, shootBoth);
     await checkAutoFix(b, options, extId as string, dir, check);
     await b.evalPage(

@@ -738,10 +738,17 @@ importedReportPreset: 가져온 보고서 프리셋
 organizer:
   custom: 직접 설정
   ask: '새 다운로드를 ‘{name}’에 자동으로 정리할까요?'
-  quick: '논문·보고서 이름을 바꾸고 내장 AI로 기존 하위 폴더에 분류합니다. 다운로드 밖이면 ‘{name}’를 만듭니다. 선택 창이 열리면 이 폴더를 선택하세요.'
+  quick: 내장 AI로 논문과 보고서를 기존 폴더에 분류합니다.
+  location: '‘{name}’ 위치'
+  outside: 다운로드 밖
+  inside: 다운로드 안
+  downloads: 다운로드
+  next: 다음 창에서 이 폴더를 선택하고 편집을 허용하세요. PDF를 옮기기 전 잠시 저장하는 곳입니다.
+  selectInbox: '{name} 선택'
+  probe: 위치 확인용 파일은 바로 지웁니다.
+  relative: '다운로드 기준 경로 (예: 연구/참고자료)'
   later: 나중에
   start: 자동 정리 시작
-  selectInbox: 임시 폴더 열기
   keep: 폴더 접근 권한 유지
   allow: Chrome에서 권한 선택
   accessNow: 두 폴더 모두 사용할 수 있습니다. Chrome을 다시 열면 권한 유지 여부를 확인합니다.
@@ -757,12 +764,10 @@ organizer:
   link: '새 다운로드를 {name}에 모으기'
   inbox: 임시 폴더 선택
   change: 임시 폴더 변경
-  probe: 작은 파일로 위치를 확인하고 바로 지웁니다. 다운로드에 같은 이름의 빈 폴더가 남을 수 있습니다.
   direct: '다운로드/{path}에 바로 저장합니다.'
   help: '다운로드에 만든 ‘{name}’ 폴더를 선택하고 편집을 허용하세요.'
   grant: '‘{name}’ 접근 허용'
   advanced: 고급 설정
-  relative: '다운로드 안의 하위 경로 (비우면 자동)'
   check: 위치 다시 확인
   checkFailed: 저장 위치를 확인하지 못했습니다. 경로와 편집 권한을 확인한 뒤 다시 시도하세요.
   wrongFolder: 다운로드 바로 아래의 지정한 폴더를 선택하고 편집을 허용하세요.

@@ -26,7 +26,8 @@ export function OrganizerPanel({
   const [awaitingPicker, setAwaitingPicker] = useState(false);
   const [store] = useState(inboxStore);
   const [box] = useState(() => createBrowserLibraryApi(store, undefined, 'organizer-inbox'));
-  const [path, setPath] = useState('');
+  const [inside, setInside] = useState(false);
+  const [path, setPath] = useState(root.name);
   const blocked = rootStatus === 'needs-permission' || rootStatus === 'unusable';
   const [inbox, setInbox] = useState<StoredFolder | null>(null);
   const [ready, setReady] = useState(false);
@@ -61,7 +62,8 @@ export function OrganizerPanel({
         );
         if (cfg.inbox === folder?.pickedAt) {
           setDraft(cfg);
-          setPath(cfg.directPath ?? '');
+          setInside(!!cfg.directPath);
+          setPath(cfg.directPath ?? root.name);
           setActive(true);
           setEditing(true);
         }
@@ -116,7 +118,8 @@ export function OrganizerPanel({
       setError(t('organizer.wrongFolder'));
       return;
     }
-    setPath('');
+    setInside(false);
+    setPath(root.name);
     await connect(folder);
   };
   const run = async (action: () => Promise<void>) => {
@@ -131,9 +134,9 @@ export function OrganizerPanel({
     }
   };
   const pick = (auto: boolean) => run(() => chooseInbox(auto));
-  const prepare = (relative?: string) =>
+  const prepare = () =>
     run(async () => {
-      const { folder, directPath } = await prepareFolder(root, await box.load(), relative);
+      const { folder, directPath } = await prepareFolder(root, await box.load(), inside ? path.trim() : undefined);
       if (folder) return connect(folder, directPath);
       setEditing(true);
       setInbox(null);
@@ -162,17 +165,51 @@ export function OrganizerPanel({
     setError('');
   };
   const prompting = offer && !blocked && !active;
+  const location = (
+    <fieldset disabled={busy} className="space-y-2 text-sm">
+      <legend className={prompting ? 'sr-only' : 'font-medium'}>{t('organizer.location', { name: root.name })}</legend>
+      <div className="flex flex-wrap gap-4">
+        <label className="flex items-center gap-1.5">
+          <input type="radio" name="organizer-location" checked={!inside} onChange={() => setInside(false)} />
+          {t('organizer.outside')}
+        </label>
+        <label className="flex items-center gap-1.5">
+          <input type="radio" name="organizer-location" checked={inside} onChange={() => setInside(true)} />
+          {t('organizer.inside')}
+        </label>
+      </div>
+      {inside && (
+        <label className="flex flex-col gap-1 text-xs">
+          {t('organizer.relative')}
+          <input
+            className="rounded border border-border bg-surface px-2 py-1.5 text-sm"
+            value={path}
+            onChange={(e) => setPath(e.target.value)}
+            placeholder={'Research/' + root.name}
+          />
+        </label>
+      )}
+    </fieldset>
+  );
+  const inboxGuide = (
+    <div className="space-y-1 rounded-lg bg-surface-sunken p-3">
+      <p className="text-xs text-text-muted">{t('organizer.downloads')} /</p>
+      <strong className="block text-lg font-semibold">{AUTO_INBOX}</strong>
+      <p>{t('organizer.next')}</p>
+    </div>
+  );
   return (
     <section className="flex flex-col gap-3 border-t border-border pt-4" data-organizer>
       {prompting && (
         <AccessDialog title={t('organizer.ask', { name: root.name })} busy={busy} onCancel={dismiss}>
-          <div className="space-y-3 text-sm">
+          <div className="space-y-2 text-sm">
             {awaitingPicker ? (
-              <p>{t('organizer.help', { name: AUTO_INBOX })}</p>
+              inboxGuide
             ) : (
               <>
-                <p>{t('organizer.quick', { name: AUTO_INBOX })}</p>
-                <p className="text-xs text-text-muted">{t('organizer.probe')}</p>
+                <p>{t('organizer.quick')}</p>
+                {location}
+                {!inside && inboxGuide}
                 <label className="flex items-center gap-2">
                   <input
                     type="checkbox"
@@ -194,7 +231,11 @@ export function OrganizerPanel({
                 {t('organizer.later')}
               </Button>
               <Button variant="primary" disabled={busy} onClick={() => (awaitingPicker ? pick(true) : prepare())}>
-                {t(busy ? 'common.loading' : awaitingPicker ? 'organizer.selectInbox' : 'organizer.start')}
+                {busy
+                  ? t('common.loading')
+                  : inside
+                    ? t('organizer.start')
+                    : t('organizer.selectInbox', { name: AUTO_INBOX })}
               </Button>
             </div>
           </div>
@@ -204,6 +245,7 @@ export function OrganizerPanel({
       <p className="text-xs text-text-muted">{t('organizer.intro')}</p>
       {!editing ? (
         <>
+          {!prompting && location}
           <p className="text-xs text-text-muted">{t('organizer.probe')}</p>
           <div className="flex flex-wrap items-center gap-2">
             <Button variant="primary" disabled={busy || blocked} onClick={() => setOffer(true)}>
@@ -268,16 +310,8 @@ export function OrganizerPanel({
               )}
               {!active && (
                 <div className="flex flex-col items-start gap-2">
-                  <label>
-                    {t('organizer.relative')}{' '}
-                    <input
-                      className="rounded border border-border p-1"
-                      value={path}
-                      onChange={(e) => setPath(e.target.value)}
-                      placeholder={'Research/' + root.name}
-                    />
-                  </label>
-                  <Button size="sm" disabled={busy || blocked} onClick={() => prepare(path.trim() || undefined)}>
+                  {!prompting && location}
+                  <Button size="sm" disabled={busy || blocked} onClick={() => prepare()}>
                     {t('organizer.check')}
                   </Button>
                   <Button size="sm" disabled={busy} onClick={() => pick(false)}>

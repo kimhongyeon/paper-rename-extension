@@ -50,6 +50,22 @@ function linkThesis() {
   executeScript.mockResolvedValue([{ frameId: 0, result: pdf.url }]);
 }
 
+it('RISS 목록에서 확인된 원문 창만 PDF 저장 대상으로 제공한다', async () => {
+  const listUrl = 'https://www.riss.kr/search/Search.do?query=test';
+  sendMessage.mockResolvedValue({
+    success: true,
+    pageUrl: listUrl,
+    original: { titleMain: '학위논문' },
+    rissViewerTabId: pdf.id,
+    rissViewerUrl: pdf.url,
+  });
+  get.mockResolvedValue(pdf);
+  executeScript.mockResolvedValue([{ result: pdf.url }]);
+  expect((await browserPopupApi.paperInfo({ id: 1, url: listUrl })).pdfViewer).toEqual({ id: pdf.id, url: pdf.url });
+  get.mockResolvedValue({ ...pdf, url: pdf.url.replace('33819', '33818') });
+  expect((await browserPopupApi.paperInfo({ id: 1, url: listUrl })).pdfViewer).toBeUndefined();
+});
+
 it.each([thesis, pdf])('RISS와 대학 PDF 양쪽에서 같은 원문을 연결한다 ($id)', async (tab) => {
   linkThesis();
   const info = await browserPopupApi.paperInfo(tab);

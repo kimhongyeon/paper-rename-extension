@@ -15,6 +15,18 @@ import {
 } from './tab-graph';
 
 describe('논문 탭 관계 기록', () => {
+  it('대학 PDF가 열린 뒤 다른 PDF로 이동해도 최초 원문을 보존한다', () => {
+    const graph = createTabGraph();
+    const first = 'https://dcollection.korea.ac.kr/public_resource/pdf/123_456.pdf';
+    const other = 'https://dcollection.korea.ac.kr/public_resource/pdf/789_456.pdf';
+    recordTabTop(graph, 1, 'https://www.riss.kr/search/download/FullTextDownload.do?control_no=abc', 100);
+    recordTabTop(graph, 1, first, 200);
+    recordTabTop(graph, 1, other, 300);
+    expect(graph.tops['1']).toMatchObject({ url: other, firstCampusPdfUrl: first });
+    recordHiddenTop(graph, 1, 400);
+    expect(graph.tops['1']?.firstCampusPdfUrl).toBe(first);
+  });
+
   it('부모 관계를 최대 네 단계까지만 추적하고 순환을 거부한다', () => {
     const graph = createTabGraph();
     expect(recordTabParent(graph, -1, 1, 1)).toBe(false);

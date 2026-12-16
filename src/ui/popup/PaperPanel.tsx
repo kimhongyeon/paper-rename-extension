@@ -558,7 +558,11 @@ export function PaperPanel({ api, tab, settings, onSettingsChange, userPresets }
       ) : null}
 
       {info?.academic && filenameOutput}
-      {info?.academic && !info.pdfViewer && settings.enabled.paper && isRissThesis(tab.url) && api.openSites ? (
+      {info?.academic &&
+      !info.pdfViewer &&
+      settings.enabled.paper &&
+      (isRissThesis(tab.url) || info.rissListThesis) &&
+      api.openSites ? (
         <Notice>
           {t('popup.paper.thesisHint')}{' '}
           <button type="button" className="underline" onClick={api.openSites}>

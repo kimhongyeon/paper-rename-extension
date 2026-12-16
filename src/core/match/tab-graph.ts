@@ -4,6 +4,7 @@
 // - 2.12(S11): 논문 정보와 관련 있는 탭의 기록만 남긴다(prune).
 // 상태는 graph 객체 하나에 담고 호출하는 쪽(팩토리 인스턴스)이 소유한다. 모듈 수준 상태는 두지 않는다.
 import { sameUrl } from '../sites/site-policy';
+import { campusPdfId } from '../download/riss-viewer';
 import { siteKey } from './paper-match';
 
 export interface TabLink {
@@ -16,6 +17,7 @@ export interface TabTop {
   at: number;
   firstSite: string;
   firstUrl: string;
+  firstCampusPdfUrl?: string;
   hidden?: boolean;
 }
 
@@ -127,7 +129,14 @@ export function recordTabTop(graph: TabGraph, tabId: unknown, url: unknown, at: 
   // 사용자가 다른 사이트로 옮겨 간 것(방황)을 구분하는 데 쓴다.
   const firstSite = previous && previous.firstSite ? previous.firstSite : siteKey(url);
   const firstUrl = previous && previous.firstUrl ? previous.firstUrl : String(url);
-  graph.tops[String(tabId)] = { url: String(url), at: Number(at) || Date.now(), firstSite, firstUrl };
+  const firstCampusPdfUrl = previous?.firstCampusPdfUrl || (campusPdfId(String(url)) ? String(url) : undefined);
+  graph.tops[String(tabId)] = {
+    url: String(url),
+    at: Number(at) || Date.now(),
+    firstSite,
+    firstUrl,
+    ...(firstCampusPdfUrl ? { firstCampusPdfUrl } : {}),
+  };
   return true;
 }
 
@@ -144,6 +153,7 @@ export function recordHiddenTop(graph: TabGraph, tabId: number, now: number): vo
     at: previous && previous.hidden ? previous.at : now,
     firstSite: previous && previous.firstSite ? previous.firstSite : '',
     firstUrl: previous && previous.firstUrl ? previous.firstUrl : '',
+    ...(previous?.firstCampusPdfUrl ? { firstCampusPdfUrl: previous.firstCampusPdfUrl } : {}),
   };
 }
 

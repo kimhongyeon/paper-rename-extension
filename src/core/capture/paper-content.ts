@@ -555,6 +555,9 @@ export function startPaperContent() {
       originalFilename: originalFilenameFromControl(control, downloadUrl),
       source: metadata.source,
       capturedAt: Date.now(),
+      ...(isRissSearchPage(metadata) && isRissThesis(detailUrlFromContainer(container))
+        ? { rissThesisDetailUrl: detailUrlFromContainer(container) }
+        : {}),
     };
     sendContext(context);
     enrichRissContextFromDetail(context, container);

@@ -57,6 +57,7 @@ export interface PaperInfo {
   /** 저장된 수정값을 읽지 못해 편집을 잠시 막아야 한다. */
   readError?: boolean;
   pdfViewer?: ActiveTab;
+  rissListThesis?: boolean;
   /** 5.11: AI 추정을 만든 쪽(내장이면 "외부 모델로 다시 시도"를 보인다) */
   estimateProvider?: EstimateProvider;
 }
@@ -239,19 +240,33 @@ async function readPaperInfo(tab: ActiveTab): Promise<PaperInfo> {
       pageUrl?: string;
       paperKey?: string;
       estimateProvider?: unknown;
+      rissViewerTabId?: number;
+      rissViewerUrl?: string;
+      rissListThesis?: boolean;
       reason?: string;
     } | null;
     if (stored?.reason === 'storage-unavailable') return { ...manual, readError: true };
     if (stored && stored.success) {
       const original = stored.original || stored.metadata || EMPTY;
+      const linkedViewer = Number.isInteger(stored.rissViewerTabId)
+        ? await browser.tabs.get(stored.rissViewerTabId!).catch(() => undefined)
+        : undefined;
+      const pdfViewer =
+        linkedViewer?.id !== undefined &&
+        campusPdfId(linkedViewer.url) &&
+        sameUrl(linkedViewer.url, stored.rissViewerUrl) &&
+        (await isViewerPdf(linkedViewer))
+          ? { id: linkedViewer.id, url: linkedViewer.url }
+          : await findViewer(tab, stored.pageUrl || String(original.pageUrl || url));
       return {
         original,
         edits: stored.edits || {},
         sources: stored.sources || fieldSources(original, stored.edits),
         pageUrl: stored.pageUrl || String(original.pageUrl || url),
         paperKey: stored.paperKey,
+        ...(stored.rissListThesis ? { rissListThesis: true } : {}),
         academic: true,
-        pdfViewer: await findViewer(tab, stored.pageUrl || String(original.pageUrl || url)),
+        pdfViewer,
         ...(isEstimateProvider(stored.estimateProvider) ? { estimateProvider: stored.estimateProvider } : {}),
       };
     }

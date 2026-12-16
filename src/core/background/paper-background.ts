@@ -3,6 +3,7 @@
 // 짝짓기·저장·탭 계보는 core/match의 모듈에 있다. chrome.* 콜백 호출과 hasChromeApi 검사는 6.9대로 그대로 둔다
 // (크롬에서 WXT의 browser는 chrome과 같다). 서지 함수는 core/extract·core/match에서 이름으로 가져온다(4.14).
 import { collectionViewerId, matchesCollectionViewer } from '../download/viewer-pdf';
+import { findRissListViewer } from '../download/riss-viewer';
 import { typeAllowsRename } from '../download/document-type';
 import { capContexts } from '../match/context-cap';
 import { isRuntimeSettingsKey, loadRuntimeConfig, type RuntimeConfig } from '../config/runtime-settings';
@@ -1189,6 +1190,8 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
             return;
           }
           const context = (entries[0] as ContextEntry).context;
+          const entry = entries[0] as ContextEntry;
+          const viewer = findRissListViewer(graph, entry.tabId, context);
           const layered = layeredMetadata(context);
           const edits = layered.edits || {};
           // 팝업의 "원래 값"은 AI 추정까지 얹은 값이다(고친 값을 되돌리면 추정으로 돌아간다). 출처는 칸마다 llm으로 보인다.
@@ -1205,6 +1208,8 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
               : {}),
             pageUrl: context.pageUrl,
             paperKey: paperKeyOf(context as Parameters<typeof paperKeyOf>[0], extractPaperId),
+            ...(typeof context.rissThesisDetailUrl === 'string' ? { rissListThesis: true } : {}),
+            ...(viewer ? { rissViewerTabId: viewer.id, rissViewerUrl: viewer.url } : {}),
           });
         });
       });

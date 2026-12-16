@@ -8,9 +8,10 @@ describe('외부 AI 요청 보호', () => {
     const base = vi.fn().mockResolvedValue(new Response('ok'));
     const guarded = secureFetch('https://api.example.com', base);
     const signal = new AbortController().signal;
-    await guarded(new Request('https://api.example.com/v1'), { signal, credentials: 'include', redirect: 'follow' });
+    const request = new Request('https://api.example.com/v1');
+    await guarded(request, { signal, credentials: 'include', redirect: 'follow' });
     expect(base).toHaveBeenCalledWith(
-      'https://api.example.com/v1',
+      request,
       expect.objectContaining({
         credentials: 'omit',
         redirect: 'error',
@@ -21,6 +22,26 @@ describe('외부 AI 요청 보호', () => {
     );
     await expect(guarded(new Request('https://other.example/v1'))).rejects.toBeInstanceOf(OriginMismatchError);
     expect(base).toHaveBeenCalledTimes(1);
+  });
+
+  it('Request에 담긴 POST 본문과 헤더, 취소 신호를 유지한다', async () => {
+    const controller = new AbortController();
+    const request = new Request('https://api.example.com/v1', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{"model":"test"}',
+      signal: controller.signal,
+    });
+    const guarded = secureFetch('https://api.example.com', async (input, init) => {
+      const outgoing = new Request(input, init);
+      expect(outgoing.method).toBe('POST');
+      expect(outgoing.headers.get('Content-Type')).toBe('application/json');
+      expect(await outgoing.text()).toBe('{"model":"test"}');
+      controller.abort();
+      expect(outgoing.signal.aborted).toBe(true);
+      return new Response('ok');
+    });
+    await guarded(request);
   });
 
   it('별도 fetch가 없으면 전역 fetch를 사용한다', async () => {

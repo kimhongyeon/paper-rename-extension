@@ -1,6 +1,6 @@
 // 사이트 어댑터 컴파일 (PLAN.md 10.3, 4.5~4.6): 검사를 통과한 어댑터 데이터의 정규식을 RegExp로 바꾼다.
-// 검사(오류 문구 포함)는 adapter-validate에 있다. 내장 어댑터는 테스트가 검사하므로 콘텐츠 스크립트는 여기만 가져온다(4.6, 크기).
-// 사용자·LLM이 만든 어댑터는 반드시 adapter-validate의 compileAdapter로 받는다.
+// 내장 어댑터는 테스트에서 adapter-validate로 검사한다. 콘텐츠 스크립트에는 검사기를 포함하지 않는다.
+// 사용자·AI 추출 규칙은 user-adapter의 checkLearnedAdapter로 검사하고 toSiteAdapter로 변환한다.
 // 콘텐츠 스크립트에서 돈다: 템플릿 엔진·zod를 가져오지 않는다.
 import type { AdapterField, ControlRule, FieldRule, PatternSpec, SiteAdapter, UrlRule } from './adapter';
 

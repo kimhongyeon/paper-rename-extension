@@ -1,5 +1,4 @@
 // 다운로드 파일명 제안의 형식과 최종 검사.
-// 원본: legacy-paper/src/coop.js의 validSuggestion(두 확장 공통). 판정 규칙은 그대로다.
 
 export type ConflictAction = 'uniquify' | 'overwrite' | 'prompt';
 
@@ -18,10 +17,11 @@ const MAX_FILENAME_LENGTH = 400;
 export function validSuggestion(suggestion: unknown): FilenameSuggestion | null {
   if (!suggestion || typeof suggestion !== 'object') return null;
   const value = suggestion as { filename?: unknown; conflictAction?: unknown };
-  const filename = String(value.filename || '');
+  const { filename } = value;
   if (
-    !filename ||
+    typeof filename !== 'string' ||
     filename.length > MAX_FILENAME_LENGTH ||
+    !filename.trim() ||
     /(?:^|[\\/])\.\.(?:[\\/]|$)/.test(filename) ||
     /^[\\/]/.test(filename) ||
     // eslint-disable-next-line no-control-regex -- 제어 문자를 거부하는 것이 목적이다.

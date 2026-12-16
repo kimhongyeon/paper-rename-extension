@@ -1,8 +1,7 @@
 // 사이트 어댑터 검사 (PLAN.md 10.3, 4.5): 데이터(SiteAdapter)를 검사하고, 통과하면 adapter-compile로 컴파일한다.
-// 4.6: 콘텐츠 스크립트는 내장 어댑터를 검사하지 않고 컴파일만 한다(검사는 테스트가 한다). 받은 어댑터는 반드시 여기를 거친다.
-// zod를 쓰지 않는다(콘텐츠 스크립트에서 돈다). 모르는 칸·잘못된 값은 오류 목록으로 돌려주고 어댑터를 쓰지 않는다.
-// 정규식 안전(PLAN.md 5.5에서 LLM이 만든 어댑터를 받기 전에 다시 볼 것): 플래그는 i·u만, 패턴은 200자까지.
-// 길이 제한은 ReDoS를 막지 못한다. 사용자·LLM 어댑터를 받을 때는 패턴 검사(중첩 반복 거부 등)를 더해야 한다.
+// 테스트에서 내장 어댑터와 변환된 추출 규칙의 형식을 확인한다. 콘텐츠 스크립트에는 포함하지 않는다.
+// 내장 정규식의 길이와 플래그만 제한하므로 외부 입력 검증에 쓰지 않는다.
+// 사용자·AI 추출 규칙은 user-adapter의 checkLearnedAdapter에서 정규식 자체를 거부한다.
 import { ADAPTER_MODULES, type AdapterField, type SiteAdapter, type UrlRule } from './adapter';
 import { buildAdapter, type CompiledAdapter, type CompiledUrlRule, type PageKind } from './adapter-compile';
 

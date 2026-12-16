@@ -26,8 +26,9 @@ export function secureFetch(
     const url = input instanceof Request ? input.url : String(input);
     if (new URL(url).origin !== origin) return Promise.reject(new OriginMismatchError());
     const timeout = AbortSignal.timeout(timeoutMs);
-    const signal = init.signal ? AbortSignal.any([init.signal, timeout]) : timeout;
-    return base(url, {
+    const caller = init.signal ?? (input instanceof Request ? input.signal : undefined);
+    const signal = caller ? AbortSignal.any([caller, timeout]) : timeout;
+    return base(input, {
       ...init,
       redirect: 'error',
       credentials: 'omit',

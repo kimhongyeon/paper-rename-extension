@@ -8,7 +8,7 @@ export const DETAIL_RESPONSE_MAX_BYTES = 2_000_000;
 
 export function isHtmlContentType(value: string | null | undefined): boolean {
   if (!value) return true; // 헤더가 없으면 막지 않는다(DOMParser는 스크립트를 실행하지 않는다)
-  return /^\s*(?:text\/html|application\/xhtml\+xml)\b/i.test(value);
+  return /^\s*(?:text\/html|application\/xhtml\+xml)\s*(?:;|$)/i.test(value);
 }
 
 /** 응답이 다른 출처로 리디렉션됐는가 */
@@ -30,7 +30,10 @@ type BodyLike = {
 /** 본문을 UTF-8 문자열로 읽는다. maxBytes를 넘으면 읽기를 멈추고 null. */
 export async function readBoundedText(response: BodyLike, maxBytes: number): Promise<string | null> {
   const declared = Number(response.headers?.get('content-length'));
-  if (Number.isFinite(declared) && declared > maxBytes) return null;
+  if (Number.isFinite(declared) && declared > maxBytes) {
+    await response.body?.cancel?.().catch(() => undefined);
+    return null;
+  }
   const reader = response.body && typeof response.body.getReader === 'function' ? response.body.getReader() : null;
   if (!reader) {
     // 스트림이 없는 환경(일부 모의 객체): 읽은 뒤 크기를 본다.

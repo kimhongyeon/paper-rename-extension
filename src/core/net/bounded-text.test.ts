@@ -41,6 +41,14 @@ describe('readBoundedText', () => {
     expect(stream.cancel).toHaveBeenCalled();
   });
 
+  it('크기 헤더만으로 거부해도 응답 스트림을 취소한다', async () => {
+    const { body, cancel } = streamOf([new Uint8Array(100)]);
+    expect(
+      await readBoundedText({ headers: headers({ 'content-length': '100' }), body, text: vi.fn() }, 10),
+    ).toBeNull();
+    expect(cancel).toHaveBeenCalledOnce();
+  });
+
   it('falls back to text() and still enforces the limit without a stream', async () => {
     expect(await readBoundedText({ text: async () => 'abc' }, 10)).toBe('abc');
     expect(await readBoundedText({ text: async () => '가'.repeat(5) }, 10)).toBeNull(); // 15바이트
@@ -54,6 +62,8 @@ describe('response checks', () => {
     expect(isHtmlContentType(null)).toBe(true);
     expect(isHtmlContentType('application/pdf')).toBe(false);
     expect(isHtmlContentType('application/json')).toBe(false);
+    expect(isHtmlContentType('text/html-patch')).toBe(false);
+    expect(isHtmlContentType('application/xhtml+xml.zip')).toBe(false);
   });
 
   it('detects a redirect to another origin', () => {
@@ -65,13 +75,17 @@ describe('response checks', () => {
 
 it('깨진 리다이렉트 주소와 취소가 실패한 초과 응답을 거부한다', async () => {
   expect(redirectedToOtherOrigin({ url: 'invalid' }, 'https://example.org')).toBe(true);
-  const body = new ReadableStream<Uint8Array>({
-    start(c) {
-      c.enqueue(new Uint8Array(2));
-    },
-    cancel() {
-      throw new Error('closed');
-    },
-  });
-  expect(await readBoundedText({ body, text: vi.fn() }, 1)).toBeNull();
+  const failedCancel = () =>
+    new ReadableStream<Uint8Array>({
+      start(c) {
+        c.enqueue(new Uint8Array(2));
+      },
+      cancel() {
+        throw new Error('closed');
+      },
+    });
+  expect(await readBoundedText({ body: failedCancel(), text: vi.fn() }, 1)).toBeNull();
+  expect(
+    await readBoundedText({ headers: headers({ 'content-length': '2' }), body: failedCancel(), text: vi.fn() }, 1),
+  ).toBeNull();
 });

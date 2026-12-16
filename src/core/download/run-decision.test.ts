@@ -16,6 +16,8 @@ describe('validSuggestion', () => {
     ['빈 값', undefined],
     ['문자열', 'a.pdf'],
     ['빈 파일명', { filename: '' }],
+    ['공백 파일명', { filename: '   ' }],
+    ['문자열이 아닌 파일명', { filename: ['a.pdf'] }],
     ['상위 폴더 탈출', { filename: '../a.pdf' }],
     ['중간의 상위 폴더 조각', { filename: 'a/../b.pdf' }],
     ['역슬래시 상위 폴더', { filename: 'a\\..\\b.pdf' }],

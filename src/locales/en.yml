@@ -210,7 +210,7 @@ options:
   library:
     folderTitle: Folder to organize
     folderReadFailed: Could not read the connected folder.
-    intro: Preview changes to existing PDFs or enable automatic filing for new downloads below.
+    intro: Choose a folder to set up automatic filing for new downloads. Preview changes to existing PDFs before applying them.
     pickHint: 'Choose a subfolder inside Downloads, Documents, Desktop or Home.'
     statusNone: No folder picked yet.
     statusPersistent: '{name} — access stays after you reopen the browser.'
@@ -726,6 +726,12 @@ importedPaperPreset: Imported format
 importedReportPreset: Imported report format
 
 organizer:
+  custom: Customize
+  ask: 'Automatically file new downloads in “{name}”?'
+  quick: 'Rename papers and reports and use built-in AI to sort them into existing folders. Outside Downloads, we’ll create “{name}”. Select it if the folder picker opens.'
+  later: Not now
+  start: Start filing
+  selectInbox: Open staging folder
   keep: Keep folder access
   allow: Choose access in Chrome
   accessNow: Both folders are accessible. We’ll check access again when Chrome restarts.

@@ -44,6 +44,7 @@ export function LibraryPanel({
 }) {
   const [lib] = useState(() => api ?? (defaultApi ??= createBrowserLibraryApi()));
   const [state, setState] = useState<State | null>(null);
+  const [picked, setPicked] = useState<number>();
   const [readError, setReadError] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
@@ -84,8 +85,10 @@ export function LibraryPanel({
     setBusy(true);
     void picking.then(async (result) => {
       setBusy(false);
-      if (result.ok) setMessage({ tone: 'ok', text: t('options.library.picked', { name: result.folder.name }) });
-      else if (result.reason === 'unsupported') setMessage({ tone: 'error', text: t('options.library.unsupported') });
+      if (result.ok) {
+        setPicked(result.folder.pickedAt);
+        setMessage({ tone: 'ok', text: t('options.library.picked', { name: result.folder.name }) });
+      } else if (result.reason === 'unsupported') setMessage({ tone: 'error', text: t('options.library.unsupported') });
       else if (result.reason === 'error') setMessage({ tone: 'error', text: t('options.library.pickFailed') });
       await reload();
     });
@@ -180,6 +183,7 @@ export function LibraryPanel({
       {state.folder && (
         <OrganizerPanel
           key={'auto' + state.folder.pickedAt}
+          newlyPicked={picked === state.folder.pickedAt}
           root={state.folder}
           rootStatus={status}
           legacy={<AutoFixSection folder={state.folder} status={status} api={autoFixApi} />}

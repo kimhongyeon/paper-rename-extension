@@ -169,6 +169,7 @@ describe('폴더 정리 탭(6.2)', () => {
     render(<LibraryPanel api={working} />);
     await userEvent.click(await screen.findByRole('button', { name: '폴더 고르기' }));
     expect(await screen.findByText("'논문' 폴더를 연결했습니다.")).toBeTruthy();
+    expect(await screen.findByRole('dialog', { name: '새 다운로드를 ‘논문’에 자동으로 정리할까요?' })).toBeTruthy();
     expect(screen.getByText('논문 — 지금은 쓸 수 있습니다.')).toBeTruthy();
     expect(screen.getByText(/바로 정리할 수 있습니다/)).toBeTruthy();
   });

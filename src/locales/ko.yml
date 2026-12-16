@@ -218,7 +218,7 @@ options:
   library:
     folderTitle: 정리할 폴더
     folderReadFailed: 연결된 폴더를 읽지 못했습니다.
-    intro: 기존 PDF는 미리보기 후 정리합니다. 새로 받을 논문과 보고서는 아래에서 자동 정리를 켜세요.
+    intro: 폴더를 고르면 새 다운로드를 자동으로 정리할지 묻습니다. 기존 PDF는 미리보기 후 정리합니다.
     pickHint: '다운로드·문서·데스크톱·홈 폴더 안에서 하위 폴더를 선택하세요.'
     statusNone: 아직 고른 폴더가 없습니다.
     statusPersistent: '{name} — 브라우저를 다시 열어도 권한이 유지됩니다.'
@@ -736,6 +736,12 @@ importedPaperPreset: 가져온 프리셋
 importedReportPreset: 가져온 보고서 프리셋
 
 organizer:
+  custom: 직접 설정
+  ask: '새 다운로드를 ‘{name}’에 자동으로 정리할까요?'
+  quick: '논문·보고서 이름을 바꾸고 내장 AI로 기존 하위 폴더에 분류합니다. 다운로드 밖이면 ‘{name}’를 만듭니다. 선택 창이 열리면 이 폴더를 선택하세요.'
+  later: 나중에
+  start: 자동 정리 시작
+  selectInbox: 임시 폴더 열기
   keep: 폴더 접근 권한 유지
   allow: Chrome에서 권한 선택
   accessNow: 두 폴더 모두 사용할 수 있습니다. Chrome을 다시 열면 권한 유지 여부를 확인합니다.

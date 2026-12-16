@@ -45,7 +45,7 @@ afterEach(() => {
 });
 it('기존 PDF와 별도로 임시 폴더와 종류, 생성, 발송 동의를 저장하고 다시 켤 수 있다', async () => {
   const view = start();
-  click('새 다운로드를 참고자료에 모으기');
+  click('직접 설정');
   await screen.findByText('임시 폴더 선택');
   click('임시 폴더 선택');
   await screen.findByText('임시 → 참고자료');
@@ -86,7 +86,7 @@ it('임시 폴더 선택 취소·실패·같은 폴더와 알림 거절을 처�
     .mockResolvedValueOnce({ ok: false, reason: 'error' })
     .mockResolvedValueOnce({ ok: true, folder: { ...box, name: root.name } });
   start();
-  click('새 다운로드를 참고자료에 모으기');
+  click('직접 설정');
   await screen.findByText('임시 폴더 선택');
   click('임시 폴더 선택');
   await waitFor(() => expect(m.pick).toHaveBeenCalledOnce());
@@ -160,9 +160,9 @@ it('두 폴더 모두 재시작 후 접근한 경우에만 유지됨을 표시�
 it('직접 저장할 때 같은 핸들을 사용하고 상대 경로를 확인한다', async () => {
   m.prepare.mockRejectedValueOnce(new Error()).mockResolvedValue({ folder: root, directPath: '연구/참고자료' });
   start();
-  click('새 다운로드를 참고자료에 모으기');
+  click('직접 설정');
   await screen.findByText(/저장 위치를 확인하지/);
-  click('새 다운로드를 참고자료에 모으기');
+  click('직접 설정');
   await screen.findByText(/바로 저장합니다/);
   expect(screen.queryByText(/접근 허용/)).toBeNull();
   click('고급 설정');
@@ -182,7 +182,7 @@ it('자동 생성 폴더를 확인한 뒤에만 연결한다', async () => {
   m.pick.mockResolvedValue({ ok: true, folder: auto });
   m.probe.mockRejectedValueOnce(new Error()).mockResolvedValueOnce(false);
   start();
-  click('새 다운로드를 참고자료에 모으기');
+  click('직접 설정');
   const grant = await screen.findByText('‘Paper Rename Inbox’ 접근 허용');
   fireEvent.click(grant);
   await screen.findByText(/저장 위치를 확인하지/);
@@ -193,4 +193,59 @@ it('자동 생성 폴더를 확인한 뒤에만 연결한다', async () => {
   click('위치 다시 확인');
   await waitFor(() => expect(m.prepare).toHaveBeenCalledTimes(2));
   expect(m.prepare).toHaveBeenLastCalledWith(root, box, undefined);
+});
+const fresh = () => render(<OrganizerPanel newlyPicked root={root} rootStatus="session" legacy={null} />);
+it('새 폴더를 고른 뒤 나중에를 누르면 새 파일이나 권한 요청이 없다', async () => {
+  fresh();
+  click('나중에');
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(m.prepare).not.toHaveBeenCalled();
+  expect(m.permission).not.toHaveBeenCalled();
+  click('새 다운로드를 참고자료에 모으기');
+  expect(screen.getByRole('dialog')).toBeTruthy();
+});
+it('새 폴더에 직접 저장할 때 동의 한 번으로 켠다', async () => {
+  m.prepare.mockResolvedValue({ folder: root, directPath: root.name });
+  fresh();
+  click('시스템 알림 켜기');
+  click('자동 정리 시작');
+  await screen.findByText('자동 정리 중');
+  expect(m.pick).not.toHaveBeenCalled();
+  expect(m.permission).not.toHaveBeenCalled();
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect((await browser.storage.local.get(ORGANIZER))[ORGANIZER]).toMatchObject({
+    root: 1,
+    inbox: 1,
+    directPath: root.name,
+    mode: 'existing',
+    external: false,
+    notify: false,
+  });
+});
+it('외부 폴더는 동의 후 선택 창을 바로 열고 올바른 임시 폴더를 고르면 자동으로 켠다', async () => {
+  m.pick
+    .mockResolvedValueOnce({ ok: false, reason: 'aborted' })
+    .mockResolvedValue({ ok: true, folder: { ...box, name: 'Paper Rename Inbox' } });
+  fresh();
+  click('자동 정리 시작');
+  await screen.findByText('임시 폴더 열기');
+  expect(m.pick).toHaveBeenCalledOnce();
+  expect(m.save).not.toHaveBeenCalled();
+  click('임시 폴더 열기');
+  await screen.findByText('자동 정리 중');
+  expect(m.prepare).toHaveBeenCalledOnce();
+  expect(m.probe).toHaveBeenCalledWith('Paper Rename Inbox', expect.objectContaining({ pickedAt: 2 }));
+  expect(m.save).toHaveBeenCalledWith(box.handle, 2);
+});
+it('이전 폴더의 자동 정리 설정이 새 폴더 연결이나 재시도를 방해하지 않는다', async () => {
+  await browser.storage.local.set({ [ORGANIZER]: { ...saved, root: 10 } });
+  m.prepare.mockResolvedValue({ folder: box });
+  m.save.mockRejectedValueOnce(new Error());
+  fresh();
+  click('자동 정리 시작');
+  await screen.findByText('저장하지 못했습니다.');
+  expect(screen.queryByText('자동 정리 중')).toBeNull();
+  click('자동 정리 시작');
+  await screen.findByText('자동 정리 중');
+  expect(m.pick).not.toHaveBeenCalled();
 });

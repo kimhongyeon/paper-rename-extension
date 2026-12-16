@@ -35,7 +35,7 @@ import { createUsageGate, createUsageLedger } from '../core/llm/usage/ledger';
 import { LLM_USAGE_STORAGE_KEY, parseUsageSettings } from '../core/llm/usage/limits';
 import { paperKeyOf } from '../core/match/user-edits';
 import { createFolderStore } from '../core/library/folder-store';
-import { recordStartupAccessOnce } from '../core/library/startup-access';
+import { startFolderChecks } from '../core/background/folder-checks';
 import { createAutoFixBackground } from '../core/background/auto-fix-background';
 import { createOffscreenPdfClient, OFFSCREEN_PATH } from '../core/library/offscreen-pdf';
 import { createRenameJournal, KEEP_RUNS } from '../core/library/rename-journal';
@@ -380,5 +380,5 @@ export default defineBackground(() => {
   // 6.2(PLAN.md 12.1 결과): 브라우저를 다시 열었을 때 고른 폴더의 권한이 남았는지(방문할 때마다 허용) 적어 둔다.
   // runtime.onStartup은 명령줄로 올린 확장 등에서 오지 않아, 세션마다 워커가 처음 뜰 때 한 번 본다(세션 저장소는 브라우저를
   // 닫거나 확장을 다시 올리면 비워진다. 그때 이번 세션 권한은 이미 풀려 있다).
-  void recordStartupAccessOnce(createFolderStore(), local, session).catch(() => undefined);
+  startFolderChecks();
 });

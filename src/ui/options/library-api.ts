@@ -8,7 +8,13 @@ import {
   type FolderHandle,
   type StoredFolder,
 } from '../../core/library/folder-store';
-import { LIBRARY_STARTUP_ACCESS_KEY, parseStartupAccess, type StartupAccess } from '../../core/library/startup-access';
+import { RESUME_ORGANIZER } from '../../core/library/organizer-config';
+import {
+  INBOX_STARTUP_ACCESS_KEY,
+  LIBRARY_STARTUP_ACCESS_KEY,
+  parseStartupAccess,
+  type StartupAccess,
+} from '../../core/library/startup-access';
 
 export type PickResult =
   { ok: true; folder: StoredFolder } | { ok: false; reason: 'aborted' | 'unsupported' | 'error' };
@@ -37,7 +43,11 @@ export function createBrowserLibraryApi(
     access: folderAccess,
     watchStartup(onChange) {
       const listener = (changes: Record<string, unknown>, area: string) => {
-        if (area === 'local' && LIBRARY_STARTUP_ACCESS_KEY in changes) onChange();
+        if (
+          (area === 'local' && (LIBRARY_STARTUP_ACCESS_KEY in changes || INBOX_STARTUP_ACCESS_KEY in changes)) ||
+          (area === 'session' && RESUME_ORGANIZER in changes)
+        )
+          onChange();
       };
       browser.storage.onChanged.addListener(listener);
       return () => browser.storage.onChanged.removeListener(listener);

@@ -83,26 +83,27 @@ PDF 파일 자체는 AI에 업로드하지 않습니다. 폴더 정리의 일괄
 | `downloadOrganizer`, `dismissOrganizer`, `organizedDownloads`     | 자동 정리 설정과 첫 안내를 닫은 상태, 최근 10개 파일명·상대 경로·상태와 시각을 기기에 저장합니다.                                             |
 | `pendingOrganizePdfs`                                             | 다운로드 ID별 임시 이름, 목표 이름, 정리 방식과 시각을 저장합니다. 완료·중단 시 삭제하고 24시간이 지난 작업은 다음 처리 시 버립니다.          |
 | `libraryAutoFix`, `libraryAutoFixLog`                             | 다운로드 후 자동 보정 설정과 최근 30건의 다운로드 번호, 파일명, 변경 결과·사유, 시각                                                          |
-| `libraryStartupAccess`                                            | 선택한 폴더를 식별하는 선택 시각, 브라우저 시작 시 권한 상태와 확인 시각                                                                      |
+| `organizerPermissionOffer`                                        | 두 폴더의 선택 시각을 묶어 시작 시 같은 권한 안내가 반복되지 않도록 합니다.                                                                   |
+| `libraryStartupAccess`, `organizerInboxStartupAccess`             | 최종·임시 폴더를 각각 식별하는 선택 시각, 브라우저 시작 시 권한 상태와 확인 시각                                                              |
 | `paperRenameDiagnosticsEnabled`, `paperRenameDownloadDiagnostics` | 개발용 다운로드 진단 설정과 최근 20건의 URL·최종 URL·파일명·제안 이름·판정 등. 기본 꺼짐이며 끄면 기록을 지웁니다.                            |
 
 ### 세션 저장소 `storage.session`
 
 브라우저 종료 시 사라지며 콘텐츠 스크립트에 공개하지 않습니다. 아래의 유효 시간은 작업을 다시 사용할 수 있는 기간입니다. 만료 시각에 모든 항목이 즉시 삭제되지는 않습니다.
 
-| 키                                                                            | 내용과 용도                                                                                                                                                                      |
-| ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `paperRenameRecentContexts`, `paperRenamePageContexts`, `paperRenameTabGraph` | 서지, 페이지·다운로드 URL, 탭 번호와 탭 간 관계, 시각. 다운로드와 논문을 연결합니다.                                                                                             |
-| `paperRenameUserEdits`, `paperRenameLlmEstimates`                             | 논문별 사용자 수정값과 AI 추정값·제공자 구분. 각각 최근 50편까지 보관합니다.                                                                                                     |
-| `archReportDownloadState`, `reportMetadata_<탭 번호>`                         | 보고서 다운로드 출처와 진행 상태, 탭별 서지. 탭별 서지는 탭을 닫으면 지웁니다.                                                                                                   |
-| `pendingViewerPdf:<주소 해시>`                                                | PDF 주소의 SHA-256 해시에 연결한 미리보기 이름과 요청 시각. 60초 안에 해당 PDF의 이름을 정할 때 한 번 사용합니다.                                                                |
-| `vaultUnlocked`                                                               | 복호화한 API 키, AES 키, 마지막 사용 시각. 직접 잠그거나 자동 잠금이 적용되면 삭제합니다.                                                                                        |
-| `llmAutoRuns`                                                                 | 논문 자동 분석의 시간대별 시도 횟수. 외부 AI 사용량 기록과 별개입니다.                                                                                                           |
-| `allowSiteIntent`, `llmPermissionIntent`                                      | 사이트 등록과 AI 접속 권한을 구분하기 위한 대상 출처·요청 시각 등. 5분 동안 유효합니다.                                                                                          |
-| `libraryAutoFixPending`, `libraryStartupChecked`                              | 보정 대상 다운로드 번호·시각(6시간 유효), 이번 세션의 폴더 권한 확인 여부                                                                                                        |
-| `builtinResumeJobs`                                                           | 내장 모델 대기 작업과 등록 시각. 페이지는 탭 번호·URL·논문 식별값, PDF는 다운로드 번호·경로·크기·수정 시각·폴더 선택 시각·스캔 여부를 기록합니다. 원문과 이미지는 넣지 않습니다. |
-| `builtinResumeSignal`                                                         | 다운로드 시작·완료·취소 신호와 중복 구분값. 수동 요청에는 탭 번호, URL, 작업 유형과 논문 식별 정보(제목·DOI 등)가 포함될 수 있습니다.                                            |
-| `builtinResult:<작업>:<탭 번호>`                                              | 수동 요청의 URL·시각과 서지 추정 결과 또는 추출 규칙 미리보기·오류. 같은 페이지의 팝업이 읽으면 삭제합니다.                                                                      |
+| 키                                                                                     | 내용과 용도                                                                                                                                                                      |
+| -------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `paperRenameRecentContexts`, `paperRenamePageContexts`, `paperRenameTabGraph`          | 서지, 페이지·다운로드 URL, 탭 번호와 탭 간 관계, 시각. 다운로드와 논문을 연결합니다.                                                                                             |
+| `paperRenameUserEdits`, `paperRenameLlmEstimates`                                      | 논문별 사용자 수정값과 AI 추정값·제공자 구분. 각각 최근 50편까지 보관합니다.                                                                                                     |
+| `archReportDownloadState`, `reportMetadata_<탭 번호>`                                  | 보고서 다운로드 출처와 진행 상태, 탭별 서지. 탭별 서지는 탭을 닫으면 지웁니다.                                                                                                   |
+| `pendingViewerPdf:<주소 해시>`                                                         | PDF 주소의 SHA-256 해시에 연결한 미리보기 이름과 요청 시각. 60초 안에 해당 PDF의 이름을 정할 때 한 번 사용합니다.                                                                |
+| `vaultUnlocked`                                                                        | 복호화한 API 키, AES 키, 마지막 사용 시각. 직접 잠그거나 자동 잠금이 적용되면 삭제합니다.                                                                                        |
+| `llmAutoRuns`                                                                          | 논문 자동 분석의 시간대별 시도 횟수. 외부 AI 사용량 기록과 별개입니다.                                                                                                           |
+| `allowSiteIntent`, `llmPermissionIntent`                                               | 사이트 등록과 AI 접속 권한을 구분하기 위한 대상 출처·요청 시각 등. 5분 동안 유효합니다.                                                                                          |
+| `libraryAutoFixPending`, `libraryStartupChecked`, `organizerInboxStartupAccessChecked` | 보정 대상 다운로드 번호·시각(6시간 유효), 이번 세션의 폴더 권한 확인 여부                                                                                                        |
+| `builtinResumeJobs`                                                                    | 내장 모델 대기 작업과 등록 시각. 페이지는 탭 번호·URL·논문 식별값, PDF는 다운로드 번호·경로·크기·수정 시각·폴더 선택 시각·스캔 여부를 기록합니다. 원문과 이미지는 넣지 않습니다. |
+| `builtinResumeSignal`                                                                  | 다운로드 시작·완료·취소 신호와 중복 구분값. 수동 요청에는 탭 번호, URL, 작업 유형과 논문 식별 정보(제목·DOI 등)가 포함될 수 있습니다.                                            |
+| `builtinResult:<작업>:<탭 번호>`                                                       | 수동 요청의 URL·시각과 서지 추정 결과 또는 추출 규칙 미리보기·오류. 같은 페이지의 팝업이 읽으면 삭제합니다.                                                                      |
 
 대기 작업과 수동 결과의 유효 기간은 각각 최대 24시간입니다. 팝업을 닫아도 모델이 준비되면 처리합니다. 자동 안내에서 **나중에**를 누르면 대기 목록을 비웁니다. 탭 주소나 PDF의 파일 정보가 바뀌면 해당 작업을 건너뜁니다. 추출 규칙은 자동으로 저장하지 않습니다.
 

@@ -181,6 +181,7 @@ export function LibraryPanel({
         <OrganizerPanel
           key={'auto' + state.folder.pickedAt}
           root={state.folder}
+          rootStatus={status}
           legacy={<AutoFixSection folder={state.folder} status={status} api={autoFixApi} />}
         />
       )}

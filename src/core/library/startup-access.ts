@@ -5,6 +5,7 @@
 import { folderAccess, type FolderAccess, type FolderStore } from './folder-store';
 
 export const LIBRARY_STARTUP_ACCESS_KEY = 'libraryStartupAccess';
+export const INBOX_STARTUP_ACCESS_KEY = 'organizerInboxStartupAccess';
 export const LIBRARY_STARTUP_CHECKED_KEY = 'libraryStartupChecked';
 
 export interface StartupAccess {
@@ -31,14 +32,15 @@ export async function recordStartupAccess(
   store: Pick<FolderStore, 'load'>,
   local: LocalArea,
   now = Date.now(),
+  key = LIBRARY_STARTUP_ACCESS_KEY,
 ): Promise<StartupAccess | null> {
   const folder = await store.load().catch(() => null);
   if (!folder) {
-    await local.remove(LIBRARY_STARTUP_ACCESS_KEY);
+    await local.remove(key);
     return null;
   }
   const record: StartupAccess = { pickedAt: folder.pickedAt, access: await folderAccess(folder.handle), at: now };
-  await local.set({ [LIBRARY_STARTUP_ACCESS_KEY]: record });
+  await local.set({ [key]: record });
   return record;
 }
 
@@ -53,8 +55,10 @@ export async function recordStartupAccessOnce(
   local: LocalArea,
   session: SessionArea,
   now = Date.now(),
+  key = LIBRARY_STARTUP_ACCESS_KEY,
 ): Promise<StartupAccess | null | 'skipped'> {
-  if ((await session.get(LIBRARY_STARTUP_CHECKED_KEY))[LIBRARY_STARTUP_CHECKED_KEY]) return 'skipped';
-  await session.set({ [LIBRARY_STARTUP_CHECKED_KEY]: true });
-  return recordStartupAccess(store, local, now);
+  const checked = key === LIBRARY_STARTUP_ACCESS_KEY ? LIBRARY_STARTUP_CHECKED_KEY : key + 'Checked';
+  if ((await session.get(checked))[checked]) return 'skipped';
+  await session.set({ [checked]: true });
+  return recordStartupAccess(store, local, now, key);
 }

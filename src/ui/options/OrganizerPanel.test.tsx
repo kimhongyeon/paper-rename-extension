@@ -12,7 +12,7 @@ vi.mock('wxt/browser', async (original) => {
 });
 const root = { pickedAt: 1, name: '참고자료' } as StoredFolder;
 const box = { pickedAt: 2, name: '임시', handle: { queryPermission: vi.fn(), requestPermission: vi.fn() } };
-const start = () => render(<OrganizerPanel root={root} legacy={<span>기존</span>} />);
+const start = () => render(<OrganizerPanel root={root} rootStatus="persistent" legacy={<span>기존</span>} />);
 const click = (s: string) => fireEvent.click(screen.getByText(s));
 beforeEach(() => {
   vi.resetAllMocks();
@@ -120,4 +120,19 @@ it('화면을 닫은 뒤 끝난 임시 폴더 조회는 무시한다', async () 
   view.unmount();
   later.resolve(null);
   await later.promise;
+});
+it('두 폴더 모두 재시작 후 접근한 경우에만 유지됨을 표시한다', async () => {
+  await browser.storage.local.set({
+    [ORGANIZER]: saved,
+    organizerInboxStartupAccess: { pickedAt: 2, access: 'granted', at: 10 },
+  });
+  const view = start();
+  await screen.findByText(/두 폴더 모두 사용할/);
+  view.rerender(<OrganizerPanel root={root} rootStatus="session" legacy={null} />);
+  await screen.findByText(/다음에 Chrome을 열면/);
+  expect(screen.queryByText(/두 폴더 모두 사용할/)).toBeNull();
+  view.rerender(<OrganizerPanel root={root} rootStatus="needs-permission" legacy={null} />);
+  await screen.findByText(/두 폴더가 함께/);
+  view.rerender(<OrganizerPanel root={root} rootStatus="unusable" legacy={null} />);
+  await screen.findByText(/두 폴더가 함께/);
 });

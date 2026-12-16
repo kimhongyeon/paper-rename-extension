@@ -226,7 +226,7 @@ options:
     statusNeedsPermission: '{name} — 권한을 다시 허용해야 합니다.'
     statusUnusable: '{name} — 이 폴더를 쓸 수 없습니다(옮겼거나 지웠거나 권한을 거부함). 다시 고르세요.'
     sessionHint: 바로 정리할 수 있습니다. 나중에 권한이 풀리면 다시 요청합니다.
-    everyVisitHint: '‘방문할 때마다 허용’을 선택하면 다음부터 묻지 않습니다. ‘허용’만 보이면 Chrome을 다시 열고 이 화면에서 먼저 시도하세요.'
+    everyVisitHint: '‘방문할 때마다 허용’이 보이면 선택하세요. ‘허용’만 선택하면 나중에 다시 물을 수 있습니다.'
     pick: 폴더 고르기
     pickOther: 다른 폴더 고르기
     request: 권한 다시 허용
@@ -736,6 +736,16 @@ importedPaperPreset: 가져온 프리셋
 importedReportPreset: 가져온 보고서 프리셋
 
 organizer:
+  keep: 폴더 접근 권한 유지
+  allow: Chrome에서 권한 선택
+  accessNow: 두 폴더 모두 사용할 수 있습니다. Chrome을 다시 열면 권한 유지 여부를 확인합니다.
+  inboxStatus: '임시 폴더 · {name} —'
+  needsAccess: 권한이 필요합니다.
+  kept: 재시작 후에도 허용됨
+  unconfirmed: 지금 허용됨
+  bothKept: Chrome을 다시 연 뒤에도 두 폴더 모두 사용할 수 있습니다.
+  keepHint: 다음에 Chrome을 열면 두 폴더의 권한을 확인합니다. 다시 물으면 ‘방문할 때마다 허용’을 선택하세요.
+  permissionHint: '‘방문할 때마다 허용’이 보이면 선택하세요. 두 폴더가 함께 표시될 수 있습니다.'
   title: 새 다운로드 자동 정리
   intro: 지원 사이트와 허용한 사이트의 PDF를 인용식 파일명으로 정리합니다.
   link: '새 다운로드를 {name}에 모으기'

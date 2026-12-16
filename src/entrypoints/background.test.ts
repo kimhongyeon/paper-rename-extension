@@ -113,11 +113,7 @@ vi.mock('../core/background/model-resume', async (original) => ({
   ...(await original<typeof import('../core/background/model-resume')>()),
   createModelResume: vi.fn(() => ({ add: m.add, check: m.check, start: m.start, cancel: m.cancel })),
 }));
-vi.mock('../core/library/startup-access', () => ({
-  recordStartupAccessOnce: async () => {
-    throw new Error();
-  },
-}));
+vi.mock('../core/background/folder-checks', () => ({ startFolderChecks: vi.fn() }));
 vi.mock('../core/library/folder-store', () => ({ createFolderStore: () => ({ load: m.load }) }));
 vi.mock('../core/background/download-organizer', () => ({
   createDownloadOrganizer: vi.fn(() => ({

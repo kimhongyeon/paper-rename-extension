@@ -59,6 +59,8 @@ Start with a built-in format such as **Year first**, APA, Chicago, or IEEE. Edit
 2. Create a separate staging folder directly inside Chrome’s default downloads folder. Select it and grant read/write access to both folders.
 3. Choose papers, reports, or both and select **Start automatic filing**. The popup shows recent locations even if you decline system notifications.
 
+If access expires, the extension opens a dedicated tab once at startup for that folder pair. Choose **Allow on every visit** if Chrome offers it. One prompt may cover both folders. After a restart, the Folder tab shows whether each folder remained accessible. If Chrome only offers temporary access, you can renew it from the extension popup.
+
 Save citation-style names directly in the library or let AI choose an existing path such as Reports/Italy/Rome. If you enable folder creation, AI can add up to three levels. Uncertain matches stay at the top level. External classification requires consent both here and in AI settings.
 
 For new PDFs from supported and allowed sites, this setting takes precedence over the paper folder in General. The extension verifies each copy before deleting the staged file, so Chrome may list the download as deleted. Choosing a different save location can prevent filing. If folder access expires, grant it again in the popup to resume pending downloads.

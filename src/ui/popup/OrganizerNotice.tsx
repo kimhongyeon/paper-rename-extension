@@ -19,7 +19,8 @@ import {
 import { t } from '../i18n';
 import { Button } from '../components/Button';
 
-export function OrganizerNotice({ open }: { open: () => void }) {
+export function OrganizerNotice({ open, setup = false }: { open: () => void; setup?: boolean }) {
+  const [state, setState] = useState<'loading' | 'linked' | 'unlinked'>('loading');
   const [tip, setTip] = useState(false);
   const [recent, setRecent] = useState<Receipt[]>([]);
   const [needs, setNeeds] = useState<StoredFolder[]>([]);
@@ -36,14 +37,15 @@ export function OrganizerNotice({ open }: { open: () => void }) {
       for (const folder of [root, inbox])
         if (folder && (await folderAccess(folder.handle)) !== 'granted') pending.push(folder);
       if (!live) return;
+      setState(config && root?.pickedAt === config.root && inbox?.pickedAt === config.inbox ? 'linked' : 'unlinked');
       setNeeds(pending);
       setRecent(receipts(data[ORGANIZED]));
       setTip(!data[DISMISS_ORGANIZER] && !config);
     }
-    const refresh = () => void load().catch(() => undefined);
+    const refresh = () => void load().catch(() => setState('unlinked'));
     refresh();
     const changed = (changes: Record<string, unknown>) => {
-      if (changes[ORGANIZED]) refresh();
+      if (changes[ORGANIZED] || changes[ORGANIZER]) refresh();
     };
     browser.storage.onChanged.addListener(changed);
     return () => {
@@ -56,26 +58,46 @@ export function OrganizerNotice({ open }: { open: () => void }) {
     void browser.storage.local.set({ [DISMISS_ORGANIZER]: true });
   };
   const folder = needs[0];
+  if (setup && (state !== 'linked' || !folder))
+    return (
+      <p role="status" className="mx-3 text-sm">
+        {t(state === 'loading' ? 'common.loading' : state === 'linked' ? 'organizer.accessNow' : 'organizer.missing')}
+      </p>
+    );
   if (folder)
     return (
       <div role="alert" className="m-3 space-y-2 rounded-lg border border-border-strong p-3 text-sm">
-        <p>{t('organizer.access', { name: folder.name })}</p>
+        <p>{t('organizer.access', { name: setup ? needs.map((f) => f.name).join(' · ') : folder.name })}</p>
+        {setup && <p className="text-sm text-text-muted">{t('organizer.permissionHint')}</p>}
         {denied && <p className="text-xs text-danger">{t('options.library.notGranted')}</p>}
         <Button
-          variant="primary"
+          variant={setup || state !== 'linked' ? 'primary' : 'secondary'}
           onClick={async () => {
             const granted = (await requestFolderAccess(folder.handle)) === 'granted';
             setDenied(!granted);
             if (!granted) return;
-            setNeeds(needs.slice(1));
-            if (needs.length === 1) await browser.storage.session.set({ [RESUME_ORGANIZER]: Date.now() });
+            // Chrome can grant both stored handles in a single prompt.
+            const remaining: StoredFolder[] = [];
+            for (const other of needs.slice(1))
+              if ((await folderAccess(other.handle)) !== 'granted') remaining.push(other);
+            setNeeds(remaining);
+            if (!remaining.length) await browser.storage.session.set({ [RESUME_ORGANIZER]: Date.now() });
           }}
         >
-          {t('organizer.resume')}
+          {t(setup ? 'organizer.allow' : 'organizer.resume')}
         </Button>
-        <Button variant="ghost" onClick={open}>
-          {t('options.tabLibrary')}
-        </Button>
+        {!setup && (
+          <Button
+            variant={state === 'linked' ? 'primary' : 'ghost'}
+            onClick={
+              state === 'linked'
+                ? () => void browser.tabs.create({ url: browser.runtime.getURL('/options.html#folder-access') })
+                : open
+            }
+          >
+            {t(state === 'linked' ? 'organizer.keep' : 'options.tabLibrary')}
+          </Button>
+        )}
       </div>
     );
   if (recent.length)

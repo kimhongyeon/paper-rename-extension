@@ -213,7 +213,7 @@ describe('폴더 정리 탭(6.2)', () => {
     );
     render(<LibraryPanel api={pending} />);
     expect(await screen.findByText('논문 — 권한을 다시 허용해야 합니다.')).toBeTruthy();
-    expect(screen.getByText(/방문할 때마다 허용’을 선택하면 다음부터 묻지 않습니다/)).toBeTruthy();
+    expect(screen.getByText(/방문할 때마다 허용’이 보이면 선택하세요/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: '권한 다시 허용' }));
     expect(pending.request).toHaveBeenCalledWith(HANDLE);
     cleanup();

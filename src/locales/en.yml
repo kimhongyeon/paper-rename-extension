@@ -218,7 +218,7 @@ options:
     statusNeedsPermission: '{name} — allow access again.'
     statusUnusable: "{name} — this folder can't be used (moved, deleted or access denied). Pick it again."
     sessionHint: Ready to use. We’ll ask again if access expires.
-    everyVisitHint: 'Choose “Allow on every visit” for ongoing access. If you only see “Allow”, restart Chrome and open this screen first.'
+    everyVisitHint: 'Choose “Allow on every visit” if available. With “Allow”, Chrome may ask again.'
     pick: Pick a folder
     pickOther: Pick another folder
     request: Allow access again
@@ -726,6 +726,16 @@ importedPaperPreset: Imported format
 importedReportPreset: Imported report format
 
 organizer:
+  keep: Keep folder access
+  allow: Choose access in Chrome
+  accessNow: Both folders are accessible. We’ll check access again when Chrome restarts.
+  inboxStatus: 'Temporary folder · {name} —'
+  needsAccess: Access required
+  kept: Access retained after restart
+  unconfirmed: Available now
+  bothKept: Both folders stayed accessible after Chrome restarted.
+  keepHint: We’ll check both folders when Chrome reopens. If prompted, choose “Allow on every visit”.
+  permissionHint: 'Choose “Allow on every visit” if available. Chrome may list both folders together.'
   title: Organize new downloads
   intro: File PDFs from supported and allowed sites using citation-style names.
   link: 'Save new downloads in {name}'

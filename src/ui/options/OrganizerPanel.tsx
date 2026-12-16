@@ -1,5 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { browser } from 'wxt/browser';
+import { INBOX_STARTUP_ACCESS_KEY, parseStartupAccess } from '../../core/library/startup-access';
+import { folderStatus, type FolderStatus } from '../../core/library/folder-status';
 import { AUTO_FIX_STORAGE_KEY } from '../../core/library/auto-fix';
 import { folderAccess, requestFolderAccess, type StoredFolder } from '../../core/library/folder-store';
 import { inboxStore, ORGANIZER, OrganizerSettings, RESUME_ORGANIZER } from '../../core/library/organizer-config';
@@ -7,10 +9,19 @@ import { Button } from '../components/Button';
 import { t } from '../i18n';
 import { createBrowserLibraryApi } from './library-api';
 
-export function OrganizerPanel({ root, legacy }: { root: StoredFolder; legacy: ReactNode }) {
+export function OrganizerPanel({
+  root,
+  rootStatus,
+  legacy,
+}: {
+  root: StoredFolder;
+  rootStatus: FolderStatus;
+  legacy: ReactNode;
+}) {
   const [box] = useState(() => createBrowserLibraryApi(inboxStore(), undefined, 'organizer-inbox'));
   const [inbox, setInbox] = useState<StoredFolder | null>(null);
   const [ready, setReady] = useState(false);
+  const [persistent, setPersistent] = useState(false);
   const [active, setActive] = useState(false);
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -27,15 +38,18 @@ export function OrganizerPanel({ root, legacy }: { root: StoredFolder; legacy: R
   useEffect(() => {
     let live = true;
     void browser.storage.local
-      .get(ORGANIZER)
+      .get([ORGANIZER, INBOX_STARTUP_ACCESS_KEY])
       .then(async (data) => {
         const cfg = OrganizerSettings.safeParse(data[ORGANIZER]).data;
         if (!cfg) return;
         const folder = await box.load();
-        const granted = folder && (await folderAccess(folder.handle)) === 'granted';
+        const access = folder && (await folderAccess(folder.handle));
         if (!live) return;
         setInbox(folder);
-        setReady(!!granted);
+        setReady(access === 'granted');
+        setPersistent(
+          folderStatus(folder, access, parseStartupAccess(data[INBOX_STARTUP_ACCESS_KEY])) === 'persistent',
+        );
         if (cfg.root === root.pickedAt && cfg.inbox === folder?.pickedAt) {
           setDraft(cfg);
           setActive(true);
@@ -55,6 +69,7 @@ export function OrganizerPanel({ root, legacy }: { root: StoredFolder; legacy: R
     }
     const folder = result.folder;
     setInbox(folder);
+    setPersistent(false);
     setReady((await folderAccess(folder.handle)) === 'granted');
     setError('');
   };
@@ -117,6 +132,25 @@ export function OrganizerPanel({ root, legacy }: { root: StoredFolder; legacy: R
               </Button>
             )}
           </div>
+          {inbox && (
+            <div className="space-y-1 text-xs text-text-muted">
+              <p>
+                {t('organizer.inboxStatus', { name: inbox.name })}{' '}
+                {t(!ready ? 'organizer.needsAccess' : persistent ? 'organizer.kept' : 'organizer.unconfirmed')}
+              </p>
+              {active && (
+                <p className="font-medium text-text">
+                  {t(
+                    !ready || rootStatus === 'needs-permission' || rootStatus === 'unusable'
+                      ? 'organizer.permissionHint'
+                      : persistent && rootStatus === 'persistent'
+                        ? 'organizer.bothKept'
+                        : 'organizer.keepHint',
+                  )}
+                </p>
+              )}
+            </div>
+          )}
           {same && <p role="alert">{t('organizer.missing')}</p>}
           <fieldset disabled={active || busy} className="flex flex-col gap-2 text-sm">
             <div className="flex gap-4">

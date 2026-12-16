@@ -877,6 +877,22 @@ async function checkAutoFix(
       await chrome.storage.local.set({downloadOrganizer:{root:1000,inbox:2000,paper:true,report:true,mode:'flat',notify:false,external:false}});
     })()`,
     );
+    const access = await b.newPage(`chrome-extension://${extId}/options.html#folder-access`);
+    try {
+      const status = await b.evalPage(
+        access,
+        `(async()=>{
+          for(let i=0;i<60;i++){
+            if(document.querySelector('main [role=status]')?.innerText.includes('두 폴더 모두')) return true;
+            await new Promise(resolve=>setTimeout(resolve,100));
+          }
+          return false;
+        })()`,
+      );
+      check(status, '폴더 권한: 두 폴더가 허용된 경우 전용 탭에서 다시 요청하지 않는다');
+    } finally {
+      await b.closePage(access);
+    }
     const stagedPage = await b.newPage(url('STAGED'));
     const stage = await b.evalPage(
       options,

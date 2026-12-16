@@ -103,9 +103,12 @@ describe('폴더 정리 브라우저 API', () => {
     expect(await api.startup()).toEqual(value);
     await fakeBrowser.storage.local.set({ other: true });
     expect(changed).toHaveBeenCalledOnce();
+    await fakeBrowser.storage.local.set({ organizerInboxStartupAccess: value });
+    await fakeBrowser.storage.session.set({ resumeOrganizer: 123 });
+    expect(changed).toHaveBeenCalledTimes(3);
     stop();
     await fakeBrowser.storage.local.set({ [LIBRARY_STARTUP_ACCESS_KEY]: null });
-    expect(changed).toHaveBeenCalledOnce();
+    expect(changed).toHaveBeenCalledTimes(3);
     expect(await api.startup()).toBeNull();
   });
 });

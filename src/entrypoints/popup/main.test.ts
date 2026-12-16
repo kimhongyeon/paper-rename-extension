@@ -8,7 +8,9 @@ it('문서 언어와 제목을 적용하고 루트에 렌더링한다', async ()
   root.id = 'root';
   document.body.append(root);
   createRoot.mockReturnValue({ render });
-  await import('./main');
+  await (
+    await import('./main')
+  ).mounted;
   expect(document.documentElement.lang).toBe(uiLanguage());
   expect(document.title).toBe(t('extName'));
   expect(createRoot).toHaveBeenCalledWith(root);

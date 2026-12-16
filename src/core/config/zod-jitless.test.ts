@@ -19,7 +19,7 @@ describe('원격 코드 없음(7.2)', () => {
     ['src/entrypoints/background.ts', '../core/config/zod-jitless'],
     ['src/entrypoints/offscreen/main.ts', '../../core/config/zod-jitless'],
     ['src/entrypoints/options/main.tsx', '../../core/config/zod-jitless'],
-    ['src/entrypoints/popup/main.tsx', '../../core/config/zod-jitless'],
+    ['src/entrypoints/popup/mount.tsx', '../../core/config/zod-jitless'],
   ])('%s의 첫 import가 zod-jitless다', (file, spec) => {
     const text = fs.readFileSync(path.join(root, file), 'utf8');
     expect(text.match(/^import .*$/m)?.[0]).toBe(`import '${spec}';`);

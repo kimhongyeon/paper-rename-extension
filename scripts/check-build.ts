@@ -219,6 +219,11 @@ for (const file of allFiles.filter((f) => f.endsWith('.html'))) {
   const chunks = [...html.matchAll(/(?:src|href)="\/([^"]+\.js)"/g)].map((m) =>
     fs.readFileSync(path.join(OUT, m[1]!), 'utf8'),
   );
+  if (file === 'popup.html') {
+    const mount = allFiles.find((name) => KNOWN_FILE.mount('', name));
+    check(!!mount, '팝업 UI 모듈이 번들에 있다');
+    if (mount) chunks.push(fs.readFileSync(path.join(OUT, mount), 'utf8'));
+  }
   if (chunks.some((code) => code.includes(ZOD_PROBE)))
     check(
       chunks.some((code) => code.includes('jitless:!0')),

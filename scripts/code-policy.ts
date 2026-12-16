@@ -28,6 +28,7 @@ export const KNOWN_CODE: [string, string, RegExp, number, (keyof typeof KNOWN_FI
     /compile\(\)\{let ([\w$]+)=Function,[^;]{0,80};return new \1\(/,
     2,
   ],
+  ['팝업 첫 화면 뒤 UI 모듈 로드(번들 파일)', '동적 import', /import\(`\.\/mount-[\w-]+\.js`\)/, 1, 'popup'],
   ['pdf.js 본체를 처음 쓸 때 불러옴(번들 파일)', '동적 import', /import\(`\.\/pdf-[\w-]+\.js`\)/, 1],
   [
     'pdf.js: 워커가 다른 출처일 때의 감싸기(워커는 번들 파일이라 쓰지 않음)',
@@ -77,7 +78,14 @@ export const KNOWN_CODE: [string, string, RegExp, number, (keyof typeof KNOWN_FI
     'executeScript',
     /executeScript\(\{target:\{tabId:[\w$.]+\},files:\[`\/pdf-viewer\.js`\]\}\)/,
     1,
-    'popup',
+    'mount',
+  ],
+  [
+    'scripting.executeScript: 설치 시 기존 탭에 번들 콘텐츠 스크립트 연결',
+    'executeScript',
+    /executeScript\(\{target:\{tabId:[\w$.]+,allFrames:!0\},files:\[`\/\$\{[\w$]+\}`\]\}\)/,
+    1,
+    'background',
   ],
   [
     'scripting.executeScript: 번들의 콘텐츠 스크립트 파일만',
@@ -87,6 +95,8 @@ export const KNOWN_CODE: [string, string, RegExp, number, (keyof typeof KNOWN_FI
   ],
 ];
 export const KNOWN_FILE = {
+  background: (_: string, file: string) => file === 'background.js',
+  mount: (_: string, file: string) => /^chunks[\\/]mount-[\w-]+\.js$/.test(file),
   popup: (_: string, file: string) => /^chunks[\\/]popup-[^\\/]*\.js$/.test(file),
   pdf: (code: string) => code.includes('PDFWorker'),
   worker: (_: string, file: string) => /^assets[\\/]pdf\.worker[^\\/]*\.mjs$/.test(file),

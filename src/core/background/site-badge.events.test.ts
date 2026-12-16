@@ -2,6 +2,8 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import { startSiteControls } from './site-badge';
 import { ACTION_STATE } from '../config/app';
 const m = vi.hoisted(() => ({
+  installed: vi.fn(),
+  inject: vi.fn(),
   storage: vi.fn(),
   get: vi.fn(),
   query: vi.fn(),
@@ -17,6 +19,8 @@ const m = vi.hoisted(() => ({
 }));
 vi.mock('wxt/browser', () => ({
   browser: {
+    runtime: { onInstalled: { addListener: m.installed } },
+    scripting: { executeScript: m.inject },
     storage: { sync: { get: m.storage }, onChanged: { addListener: m.changed } },
     tabs: {
       get: m.get,
@@ -107,4 +111,32 @@ it('사이트 권한이 있을 때만 허용된 사이트로 판정하고 프록
   m.contains.mockResolvedValue(false);
   m.removed.mock.calls[0]![0]();
   expect(await controls.allowed(origin + '/article')).toBe(false);
+});
+it('설치 및 업데이트 때에만 이미 열려 있는 활성 사이트와 허용한 사이트를 연결한다', async () => {
+  startSiteControls();
+  m.query.mockResolvedValue([
+    { id: 10, url: kci },
+    { id: 11, url: 'https://unknown.test/' },
+    { id: 12, url: origin },
+    { id: 13, url: 'https://heripo.app/basecamp' },
+    { id: 14 },
+    { url: origin },
+  ]);
+  m.inject.mockRejectedValueOnce(new Error('closed')).mockResolvedValue([]);
+  const installed = m.installed.mock.calls[0]![0];
+  installed({ reason: 'chrome_update' });
+  expect(m.query).toHaveBeenCalledOnce();
+  for (const reason of ['install', 'update']) {
+    m.inject.mockClear();
+    installed({ reason });
+    await vi.waitFor(() => expect(m.inject).toHaveBeenCalledTimes(2));
+    expect(m.inject.mock.calls.map(([entry]) => entry.target)).toEqual([
+      { tabId: 12, allFrames: true },
+      { tabId: 13, allFrames: true },
+    ]);
+  }
+  m.query.mockRejectedValueOnce(new Error('closed'));
+  installed({ reason: 'install' });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(m.inject).toHaveBeenCalledTimes(2);
 });

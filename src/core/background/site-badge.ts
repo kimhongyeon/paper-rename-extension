@@ -1,6 +1,7 @@
 import { browser } from 'wxt/browser';
 import { ACTION_STATE, actionTitle } from '../config/app';
 import { enabledFrom, gateKeys, touchesGate } from '../config/enabled-gate';
+import { CONTENT_SCRIPT_FILE } from '../sites/allowed-registration';
 import { ALLOWED_SITES_KEY } from '../sites/allowed-sites';
 import { builtinSite, siteDisabled } from '../sites/site-preferences';
 import { allowedSitePatterns, normalizeAllowedSites, type AllowedSite } from '../sites/site-policy';
@@ -74,6 +75,21 @@ export function startSiteControls() {
     config = load();
     all();
   };
+  // Manifest scripts only run on navigation. Connect existing documents without
+  // refreshing them; the content entrypoint guards against duplicate listeners.
+  browser.runtime.onInstalled.addListener(({ reason }) => {
+    if (reason !== 'install' && reason !== 'update') return;
+    void Promise.all([browser.tabs.query({ discarded: false }), config.settings, config.granted])
+      .then(([tabs, values, granted]) => {
+        for (const tab of tabs) {
+          if (tab.id === undefined || badgeFor(tab.url, values, granted) !== 'ON') continue;
+          void browser.scripting
+            .executeScript({ target: { tabId: tab.id, allFrames: true }, files: [`/${CONTENT_SCRIPT_FILE}`] })
+            .catch(() => undefined);
+        }
+      })
+      .catch(() => undefined);
+  });
   browser.tabs.onUpdated.addListener((id, change) => {
     if (change.status || change.url) void update(id);
   });

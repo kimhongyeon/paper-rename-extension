@@ -2,7 +2,7 @@
 // 관문 → LlmClient → 내장 제공자 → 작업 후처리를 거친 결과를 채점한다.
 //
 //   pnpm build
-//   EVAL_PROFILE=<시험용 프로필 폴더> pnpm eval:llm
+//   EVAL_PROFILE=<시험용 프로필 폴더> pnpm test:llm
 //
 // 환경 변수: EVAL_PROFILE(필수, 사용자 크롬 프로필 폴더는 거부), EVAL_CHROME(기본 macOS 크롬 경로), EVAL_EXT(기본 .output/chrome-mv3),
 // EVAL_RUNS(기본 3, 실행마다 답이 달라서), EVAL_ONLY(사례 id 앞부분으로 거르기). 결과는 tests/eval/results/(git에서 뺀다).

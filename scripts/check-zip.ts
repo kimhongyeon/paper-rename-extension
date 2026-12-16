@@ -59,7 +59,7 @@ function readZip(buffer: Buffer) {
 }
 
 if (!fs.existsSync(ZIP)) {
-  console.error(`zip이 없다: ${ZIP} (먼저 pnpm zip)`);
+  console.error(`zip이 없다: ${ZIP} (먼저 pnpm build:zip)`);
   process.exit(1);
 }
 const zipBytes = fs.readFileSync(ZIP);

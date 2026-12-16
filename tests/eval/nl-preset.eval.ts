@@ -6,7 +6,7 @@
 // 보류 사례는 사전·규칙을 만들 때 보지 않는다(다른 낱말로 썼다). 거꾸로 말하는 순서("제목 앞에 저자")는 한계로 적는다.
 //
 //   pnpm build
-//   EVAL_PROFILE=<시험용 프로필 폴더> pnpm eval:llm tests/eval/nl-preset.eval.ts   (EVAL_PROFILE이 없으면 문장만)
+//   EVAL_PROFILE=<시험용 프로필 폴더> pnpm test:llm tests/eval/nl-preset.eval.ts   (EVAL_PROFILE이 없으면 문장만)
 import fs from 'node:fs';
 import path from 'node:path';
 import { expect, it } from 'vitest';

@@ -14,6 +14,9 @@ import { registeredMatchPatterns } from './src/core/sites/registry';
 // 콘텐츠 스크립트 matches에는 넣지 않는다. 결과는 .output-e2e에 따로 두어 운영 zip에 섞이지 않게 한다.
 // check:build가 운영 빌드에 이 호스트가 없는지 확인한다.
 const E2E = process.env.WXT_E2E === '1';
+// 개발 서버와 직접 설치용 빌드에만 쓰는 공개키. 개인키는 저장하지 않는다.
+const DEV_PUBLIC_KEY =
+  'MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAycD4j7FsMY62ptKt3sQUATu8xGgtuMMx55fVd5MRsgeq4KXGXZW3F6KQow1yaMuMGems1r2DUJM4uKmL1zeJG23y4PyZaIE2cVtOUlO1CYI0mG6qw4QvvrPdV4Ga55C9xe3pdCBYT4Lwdvh99n0/w9nAEW/+ixp0VGumA/zoaAiiSu4zauBs2W/nEmURE0ks2ZXh+RAJtuPo9JdosC6iLJ3ZtTNJus9g7HTNkDFPqmxu1tcKc8JnS34qWYDMjva6t8pbkP+a5zR2VkU4BPoNqrjHfx6adCtG7PZ9y95smNZNRG6h6v+aqsQpqOf0SkbdYppfRI7ea/UFylMl3cFj1QIDAQAB';
 // pdf.js의 미리 정의된 CJK CMap(ToUnicode 없는 한글 글꼴을 읽는 데 필요)과 그 라이선스를 /pdfjs/로 복사한다.
 const PDFJS_DIR = path.resolve('node_modules/pdfjs-dist');
 const pdfjsAssets = () => [
@@ -33,6 +36,17 @@ export default defineConfig({
   // Tailwind CSS v4: tailwindcss를 import하는 CSS(src/ui/styles/app.css)만 처리한다. 콘텐츠 스크립트에는 CSS를 넣지 않는다.
   vite: () => ({ plugins: [tailwindcss()] }),
   hooks: {
+    'build:manifestGenerated': ({ config }, manifest) => {
+      if (!E2E && (config.command === 'serve' || config.mode === 'unpacked')) {
+        manifest.key = DEV_PUBLIC_KEY;
+      }
+    },
+    'zip:start': ({ config }) => {
+      const manifest = JSON.parse(fs.readFileSync(path.join(config.outDir, 'manifest.json'), 'utf8'));
+      if (E2E || config.mode !== 'production' || 'key' in manifest) {
+        throw new Error('배포 ZIP은 key가 없는 운영 빌드에서만 만들 수 있습니다.');
+      }
+    },
     // 진입점 옆의 단위 테스트는 WXT가 독립 실행 스크립트로 읽기 전에 제외한다.
     'entrypoints:found': (_wxt, entries) => {
       for (let i = entries.length - 1; i >= 0; i--)

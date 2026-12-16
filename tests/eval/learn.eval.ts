@@ -3,7 +3,7 @@
 // 흐름은 제품과 같다: 개요(learn-outline) → llm-run(learn-adapter, 관문·LlmClient·후처리) → 번호로 규칙 만들기 → 추출.
 //
 //   pnpm build
-//   EVAL_PROFILE=<시험용 프로필 폴더> pnpm eval:llm tests/eval/learn.eval.ts
+//   EVAL_PROFILE=<시험용 프로필 폴더> pnpm test:llm tests/eval/learn.eval.ts
 import fs from 'node:fs';
 import path from 'node:path';
 import { Window } from 'happy-dom';

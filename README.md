@@ -147,14 +147,16 @@
 
 ```bash
 pnpm install
-pnpm build
+pnpm build:dev
 ```
 
 1. 크롬 또는 웨일 브라우저 주소창에 `chrome://extensions`를 입력합니다.
 2. 우측 상단의 **개발자 모드**를 켭니다.
-3. **압축해제된 확장 프로그램을 로드합니다** 버튼을 누르고 `.output/chrome-mv3` 폴더를 선택합니다.
+3. **압축해제된 확장 프로그램을 로드합니다** 버튼을 누르고 `.output/chrome-mv3-unpacked` 폴더를 선택합니다.
 
-개발하면서 고칠 때는 `pnpm dev`를 쓰면 바뀐 내용이 바로 반영되는 개발용 브라우저가 열립니다.
+개발하면서 고칠 때는 `pnpm dev`를 쓰면 바뀐 내용이 바로 반영되는 개발용 브라우저가 열립니다. `pnpm dev`와 `pnpm build:dev`의 개발용 ID는 `dbdandkdmdpjinnhankhhonnnkmpkmlg`로 같습니다. 기존에 `.output/chrome-mv3`에서 설치한 확장은 ID가 달라 설정과 권한이 자동으로 옮겨지지 않습니다. 기존 설치를 계속 쓰려면 같은 경로에서 `pnpm build`를 실행하세요.
+
+`pnpm build`와 `pnpm build:zip`은 개발용 공개키를 제외한 운영 빌드를 만듭니다.
 
 - 논문 파일명이 예상과 다르면 [다운로드 진단 안내](docs/diagnostics.md)를 참고하세요.
 - 아이콘 디자인을 바꿀 때는 [생성기](scripts/generate_icons.py)를 수정한 뒤 Python 3과 Pillow가 설치된 환경에서 `python3 scripts/generate_icons.py`를 실행하세요. `public/icons/`의 PNG 4개를 덮어씁니다. 일반 빌드에는 Python이 필요 없습니다.
@@ -164,7 +166,7 @@ pnpm build
 ## 📦 웹스토어 업로드용 zip 만들기
 
 ```bash
-pnpm zip
+pnpm build:zip
 ```
 
 `.output/` 폴더에 `paper-rename-extension-<버전>-chrome.zip`이 생깁니다. 압축을 풀지 않고 그대로 웹스토어에 올리면 됩니다. 빌드에 들어가는 파일만 담기며 테스트·문서·개발 스크립트는 빠집니다. Windows·macOS·리눅스에서 같은 명령으로 동작합니다.
@@ -191,6 +193,8 @@ pnpm check        # 타입 검사 + 린트 + 형식 검사 + 단위·통합 테�
 pnpm test         # 테스트만 (Vitest)
 pnpm test:coverage # src 파일별 구문·분기·함수·라인 100% 검사 (V8, coverage/index.html)
 pnpm check:build  # pnpm build 뒤에 실행. 권한·콘텐츠 스크립트 범위가 기대값과 같은지 검사
+pnpm check:dev    # 직접 설치용 빌드 생성 및 고정 ID 검사
+pnpm test:llm     # 별도 시험 프로필에서 내장 모델 평가 (tests/eval/run.eval.ts 참고)
 pnpm test:e2e     # 실제 크로미움에서 다운로드 파일명 확인(e2e/README.md)
 ```
 

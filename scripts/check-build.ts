@@ -1,4 +1,4 @@
-// pnpm build 또는 pnpm zip으로 만든 운영 확장의 권한·번들·실행 코드를 검증한다.
+// pnpm build 또는 pnpm build:zip으로 만든 운영 확장의 권한·번들·실행 코드를 검증한다.
 import { check, checkManifest } from './checks.ts';
 import pkg from '../package.json' with { type: 'json' };
 import REGISTERED from './expected-registered-patterns.json' with { type: 'json' };

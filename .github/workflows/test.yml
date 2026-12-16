@@ -36,6 +36,8 @@ jobs:
         run: pnpm format:check
       - name: 단위·통합 테스트 및 파일별 커버리지 100%
         run: pnpm test:coverage
+      - name: 개발용 확장 ID 확인
+        run: pnpm check:dev
       - name: 운영 빌드 및 배포 ZIP 검사
         run: pnpm check:package
       - name: Chrome for Testing 설치

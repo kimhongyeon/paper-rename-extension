@@ -37,6 +37,22 @@ export function parseScholarResultRow(
   return next;
 }
 
+// RISS 목록에 필드별 요소가 있으면 줄바꿈 없이 합쳐진 텍스트보다 명시된 경계를 우선한다.
+export function readRissRowFields(container: Element | null | undefined): Partial<PaperMetadata> {
+  const writer = container?.querySelector('.etc > .writer');
+  const publisher = container?.querySelector('.etc > .assigned');
+  if (!writer || !publisher) return {};
+  const authors = splitAuthors(writer.textContent);
+  const publisherName = cleanValue(publisher.textContent);
+  const next = publisher.nextElementSibling;
+  const journal = next?.tagName === 'SPAN' ? cleanValue(next.textContent) : '';
+  return {
+    authors,
+    publisher: publisherName,
+    journalName: journal && !parseYear(journal) ? journal : '',
+  };
+}
+
 export function parseResultText(text: unknown, source?: string, pageUrl?: string): PaperMetadata {
   const lines = String(text || '')
     .split(/\n|\r|\s{2,}/)
@@ -108,10 +124,11 @@ export function parseResultText(text: unknown, source?: string, pageUrl?: string
   }
   if (source === PAPER_SOURCES.RISS) {
     const titleIndex = title ? lines.indexOf(title) : -1;
+    const candidates = lines.slice(titleIndex >= 0 ? titleIndex + 1 : 0);
     const metadataLine =
-      lines
-        .slice(titleIndex >= 0 ? titleIndex + 1 : 0)
-        .find((line) => parseYear(line) && /[\uac00-\ud7a3]/.test(line)) || '';
+      candidates.find((line) => parseYear(line) && /[\uac00-\ud7a3]/.test(line)) ||
+      candidates.find((line) => /(?:대학교|대학원|학회|연구소|박물관)/.test(line)) ||
+      '';
     const year = parseYear(metadataLine);
     const beforeYear = year ? (metadataLine.split(year)[0] as string) : metadataLine;
     const tokens = beforeYear
@@ -121,22 +138,34 @@ export function parseResultText(text: unknown, source?: string, pageUrl?: string
     const institutionIndex = tokens.findIndex((token) =>
       /(?:\ub300\ud559\uad50|\ub300\ud559\uc6d0|\ud559\ud68c|\uc5f0\uad6c\uc18c|\ubc15\ubb3c\uad00)/.test(token),
     );
+    const fields = beforeYear.split('|').map(cleanValue).filter(Boolean);
     const suspiciousAuthors = out.authors.join(' ');
     const shouldReplaceAuthors =
       !out.authors.length ||
       /(?:RISS|\uac80\uc0c9|\ud559\uc704\ub17c\ubb38|\uad6d\ub0b4\ud559\uc220\ub17c\ubb38)/i.test(suspiciousAuthors);
     // 학교로 시작하는 연도 행만 저자 후보로 읽은 경우에는 발행기관을 저자로 중복하지 않는다.
-    if (institutionIndex === 0 && out.authors.join(';') === splitAuthors(metadataLine).join(';')) {
+    if (
+      institutionIndex === 0 &&
+      (metadataLine.startsWith('|') || out.authors.join(';') === splitAuthors(metadataLine).join(';'))
+    ) {
       out.authors = [];
     }
-    if (shouldReplaceAuthors && institutionIndex > 0) {
+    // 구분자 없이 같은 줄에 붙은 기관명은 저자 후보에서 제외한다. 이미 별도 줄이나
+    // 파이프로 분리해 읽은 저자는 기관명 추정으로 덮어쓰지 않는다.
+    if ((shouldReplaceAuthors || parts[0] === metadataLine) && institutionIndex > 0) {
       out.authors = splitAuthors(tokens.slice(0, institutionIndex).join(';'));
     }
     if (!out.publisher && institutionIndex >= 0) {
-      out.publisher = tokens
-        .slice(institutionIndex)
-        .join(' ')
-        .replace(/\s*\|\s*$/g, '');
+      const journalIndex = tokens.findIndex(
+        (token, index) => index > institutionIndex && /(?:학보|학회지|논문집|journal)$/i.test(token),
+      );
+      if (metadataLine.includes('|')) {
+        // institutionIndex를 찾았으므로 같은 글에서 나눈 필드에도 해당 기관이 반드시 있다.
+        out.publisher = fields.find((field) => /(?:대학교|대학원|학회|연구소|박물관)/.test(field)) as string;
+      } else {
+        out.publisher = tokens.slice(institutionIndex, journalIndex >= 0 ? journalIndex : undefined).join(' ');
+        if (journalIndex >= 0) out.journalName = tokens.slice(journalIndex).join(' ');
+      }
     }
     if (!out.year && year) {
       out.year = year;

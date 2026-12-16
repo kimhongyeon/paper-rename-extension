@@ -288,6 +288,23 @@ function rissRow(detailHref: string) {
     </li></ul></div></body></html>`;
 }
 
+test('RISS 목록에서 상세 정보와 저자가 없으면 검색 화면의 저자를 가져오지 않는다', () => {
+  const messages = startOn(
+    `<html><head><title>RISS 검색</title><meta name="citation_title" content="검색 화면 정보"><meta name="citation_author" content="안내 담당자"></head><body><div class="srchResultListW"><ul><li>
+      <p class="title">백제 토기의 공간 분포 연구</p>
+      <p class="etc"><span class="writer"></span><span class="assigned">백제학회</span><span>백제학보</span><span>2024</span></p>
+      <a id="dl" href="https://www.riss.kr/search/download/FullTextDownload.do?control_no=X">원문 다운로드</a>
+    </li></ul></div></body></html>`,
+    'https://www.riss.kr/search/Search.do?query=x',
+  );
+  click('#dl');
+  const contexts = messages.filter((message) => message.type === 'paper-rename-download-context');
+  assert.equal(contexts.length, 1);
+  assert.deepEqual(contexts[0].context.metadata.authors, []);
+  assert.equal(contexts[0].context.metadata.publisher, '백제학회');
+  assert.equal(contexts[0].context.metadata.journalName, '백제학보');
+});
+
 test('a RISS row link to a same-origin non-detail path is never fetched with cookies', async () => {
   const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => ({
     ok: true,

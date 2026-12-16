@@ -264,7 +264,7 @@ const SCENARIOS: Scenario[] = [
       await b.click(p, '#riss-dl-0');
       return p;
     },
-    expect: has(T1),
+    expect: eq('김철수, 2024, 「백제 한성기 토기의 편년」, 『백제학보』, 백제학회.pdf'),
   },
   {
     name: 'riss-search-list-row2',
@@ -274,7 +274,7 @@ const SCENARIOS: Scenario[] = [
       await b.click(p, '#riss-dl-1');
       return p;
     },
-    expect: has(T2),
+    expect: eq('이영희·박민수, 2023, 「고구려 산성의 축조 기법」, 『고구려발해연구』, 고구려발해학회.pdf'),
   },
   {
     name: 'riss-school-proxy-row2',
@@ -284,7 +284,7 @@ const SCENARIOS: Scenario[] = [
       await b.click(p, '#riss-dl-1');
       return p;
     },
-    expect: has(T2),
+    expect: eq('이영희·박민수, 2023, 「고구려 산성의 축조 기법」, 『고구려발해연구』, 고구려발해학회.pdf'),
     expectNoAllow: eq('FullText.pdf'),
   },
   {

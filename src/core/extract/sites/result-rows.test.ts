@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { it } from 'vitest';
-import { parseResultText, parseScholarResultRow } from './result-rows';
+import { parseResultText, parseScholarResultRow, readRissRowFields } from './result-rows';
 
 it('검색 행에 구분자만 있으면 저자나 발행기관을 만들어내지 않는다', () => {
   const result = parseResultText('백제 유적에 대한 조사 연구\n| |', 'KCI');
@@ -26,6 +26,33 @@ it('KCI 행에 연도가 연속으로 나와도 앞서 확인한 발행연도를
 });
 
 const htmlDoc = (html: string) => new DOMParser().parseFromString(html, 'text/html');
+
+it('RISS 목록에 명시된 필드 경계를 읽고 빠진 필드를 추측하지 않는다', () => {
+  const doc = htmlDoc(
+    '<p class="etc"><span class="writer">이영희;박민수</span><span class="assigned">고구려발해학회</span><span>고구려발해연구</span><span>2023</span></p>',
+  );
+  assert.deepEqual(readRissRowFields(doc.body), {
+    authors: ['이영희', '박민수'],
+    publisher: '고구려발해학회',
+    journalName: '고구려발해연구',
+  });
+  assert.deepEqual(readRissRowFields(htmlDoc('<p class="etc"><span class="writer">김철수</span></p>').body), {});
+  assert.equal(
+    readRissRowFields(
+      htmlDoc('<p class="etc"><span class="writer"></span><span class="assigned">백제학회</span><span>2024</span></p>')
+        .body,
+    ).journalName,
+    '',
+  );
+  assert.equal(
+    readRissRowFields(
+      htmlDoc(
+        '<div class="etc"><span class="writer">김철수</span><span class="assigned">백제학회</span><div>2024</div></div>',
+      ).body,
+    ).journalName,
+    '',
+  );
+});
 
 it('KCI 파이프 형식에서 저자와 발행기관, 권호와 쪽을 구분한다', () => {
   const result = parseResultText(
@@ -117,6 +144,13 @@ it('RISS 줄바꿈 목록에 저자가 없으면 학교 이름을 저자로 쓰�
   const withAuthor = parseResultText('학위논문\n백제 유적의 공간 연구\n홍길동\n서울대학교 2024', 'RISS');
   assert.deepEqual(withAuthor.authors, ['홍길동']);
   assert.equal(withAuthor.publisher, '서울대학교');
+  const yearWithInstitution = parseResultText('백제 유적의 공간 연구\n홍길동 | 서울대학교 2024 | 국내석사', 'RISS');
+  assert.deepEqual(yearWithInstitution.authors, ['홍길동']);
+  assert.equal(yearWithInstitution.publisher, '서울대학교');
+  assert.equal(yearWithInstitution.year, '2024');
+  const emptyAuthor = parseResultText('백제 유적의 공간 연구\n| 백제학회 | 백제학보 | 2024', 'RISS');
+  assert.deepEqual(emptyAuthor.authors, []);
+  assert.equal(emptyAuthor.publisher, '백제학회');
 });
 
 it('KCI 줄바꿈 목록에서 숫자 권호와 쪽, 연도를 각각 읽는다', () => {
@@ -189,6 +223,18 @@ it('RISS search result text without pipes still avoids page-title fallback', () 
   assert.equal(actual.titleMain, '백제 한성기 몽촌토성의 축조 목적과 기능');
   assert.equal(actual.publisher, '서울시립대학교 일반대학원');
   assert.equal(actual.year, '2025');
+});
+
+it.each([
+  ['김철수 백제학회 백제학보 2024', ['김철수'], '백제학회', '백제학보'],
+  ['김철수 백제학회 백제학보', ['김철수'], '백제학회', '백제학보'],
+  ['이영희;박민수 고구려발해학회 고구려발해학보 2023', ['이영희', '박민수'], '고구려발해학회', '고구려발해학보'],
+  ['김철수 | 백제학회 | 백제학보 | 2024', ['김철수'], '백제학회', '백제학보'],
+])('RISS 목록에서 저자와 발행기관을 분리한다: %s', (line, authors, publisher, journal) => {
+  const actual = parseResultText(`논문 제목\n${line}\n원문 다운로드`, 'RISS');
+  assert.deepEqual(actual.authors, authors);
+  assert.equal(actual.publisher, publisher);
+  assert.equal(actual.journalName, journal);
 });
 
 it('dCollection search result row text yields the clicked paper metadata', () => {

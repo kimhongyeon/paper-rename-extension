@@ -28,7 +28,7 @@ import { frameDisabled } from '../sites/site-preferences';
 import { enabledFrom, gateKeys, touchesGate } from '../config/enabled-gate';
 import { extractPaperMetadata } from '../extract/paper-document';
 import { blankMetadata, type PaperMetadata as FullPaperMetadata } from '../extract/paper-metadata';
-import { parseResultText, parseScholarResultRow } from '../extract/sites/result-rows';
+import { parseResultText, parseScholarResultRow, readRissRowFields } from '../extract/sites/result-rows';
 import { isUsableTitle, normalizeSpaces } from '../extract/text';
 import { extractDcollectionId } from '../match/paper-match';
 import { detectSource, isAcademicMainPage, isAcademicListPage, pathSignatureSource } from '../sites/paper-source';
@@ -388,7 +388,12 @@ export function startPaperContent() {
       ? (container as ControlLike & { innerText?: string }).innerText || container.textContent || ''
       : '';
     const scoped = parseResultText(text, current.source || detectSource(location.href), location.href);
+    if (scoped.source === PAPER_SOURCES.RISS && typeof container?.querySelector === 'function') {
+      Object.assign(scoped, readRissRowFields(container as Element));
+    }
     if (shouldUseScopedMetadata(current, scoped)) {
+      // 검색 화면 전체의 저자·기관이 클릭한 결과의 빈 칸에 섞이지 않게 한다.
+      if (isRissSearchPage(current)) return { ...current, ...scoped };
       return Object.assign(
         {},
         current,

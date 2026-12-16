@@ -24,7 +24,7 @@ it('RISS 검색 결과의 원문 다운로드는 상세 페이지의 서지로 �
      <span>김연구, 백제학보 2022 한국 고고학 연구 논문 자료입니다</span>
      <a id="download" href="/download/paper.pdf">원문 다운로드</a></div>
      <div class="item"><a href="/search/detail/DetailView.do?control_no=B2">신라 고분의 연구</a>
-     <span>이연구, 신라학보 2023 한국 고고학 연구 논문 자료입니다</span>
+     <p class="etc"><span class="writer">이연구</span> <span class="assigned">신라학회</span> <span>신라학보</span> <span>2023</span></p>
      <a id="second" href="/download/second.pdf">원문 다운로드</a></div>`,
     'text/html',
   );
@@ -78,7 +78,11 @@ it('RISS 검색 결과의 원문 다운로드는 상세 페이지의 서지로 �
   expect(contexts.length).toBeGreaterThan(0);
   expect(contexts.every((message) => message.context?.metadata?.titleMain !== '백제 문화의 연구')).toBe(true);
   expect(contexts.at(-1)?.context?.metadata?.titleMain).toContain('신라');
-  expect(contexts.at(-1)?.context?.metadata).not.toMatchObject({ authors: ['안내 담당자'] });
+  expect(contexts.at(-1)?.context?.metadata).toMatchObject({
+    authors: ['이연구'],
+    publisher: '신라학회',
+    journalName: '신라학보',
+  });
 
   // 상세 페이지가 오류 화면처럼 서지 없이 응답하면 목록에서 읽은 서지만 유지한다.
   await vi.advanceTimersByTimeAsync(500);

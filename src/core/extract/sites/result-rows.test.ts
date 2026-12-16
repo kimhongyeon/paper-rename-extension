@@ -54,6 +54,39 @@ it('RISS 목록에 명시된 필드 경계를 읽고 빠진 필드를 추측하�
   );
 });
 
+it('실제 RISS 논문 목록의 연도 뒤 학술지와 권호를 읽는다', () => {
+  const row = htmlDoc(`<p class="etc"><span class="writer"><a>김기섭</a></span>
+    <span class="assigned"><a>공주대학교 백제문화연구소</a></span><span>2008</span>
+    <span><a href="/search/detail/DetailView.do?p_mat_type=3a11008f85f7c51d&amp;control_no=1">백제문화</a></span>
+    <span><a href="/search/detail/DetailView.do?p_mat_type=3a11008f85f7c51d&amp;v_control_no=2">Vol.38 No.-</a></span></p>`);
+  assert.deepEqual(readRissRowFields(row.body), {
+    authors: ['김기섭'],
+    publisher: '공주대학교 백제문화연구소',
+    journalName: '백제문화',
+    volume: '38',
+    issue: '',
+  });
+  const thesis = htmlDoc(
+    '<p class="etc"><span class="writer">이차원</span><span class="assigned">서울시립대학교 일반대학원</span><span>2025</span><span>국내석사</span></p>',
+  );
+  assert.equal(readRissRowFields(thesis.body).journalName, '');
+  const secondRow = htmlDoc(`<p class="etc"><span class="writer">차두원,오충현</span>
+    <span class="assigned">한국전통조경학회</span><span>2022</span>
+    <span><a href="/search/detail/DetailView.do?p_mat_type=3a11008f85f7c51d&amp;control_no=1">한국전통조경학회지</a></span>
+    <span><a href="/search/detail/DetailView.do?p_mat_type=3a11008f85f7c51d&amp;v_control_no=2">Vol.40 No.1</a></span></p>`);
+  assert.deepEqual(readRissRowFields(secondRow.body), {
+    authors: ['차두원', '오충현'],
+    publisher: '한국전통조경학회',
+    journalName: '한국전통조경학회지',
+    volume: '40',
+    issue: '1',
+  });
+  const emptyLink = htmlDoc(
+    `<p class="etc"><span class="writer">이차원</span><span class="assigned">서울시립대학교</span><span>2025</span><span><a href="?p_mat_type=3a11008f85f7c51d"></a></span></p>`,
+  );
+  assert.equal(readRissRowFields(emptyLink.body).journalName, '');
+});
+
 it('KCI 파이프 형식에서 저자와 발행기관, 권호와 쪽을 구분한다', () => {
   const result = parseResultText(
     '백제 성곽의 구조와 변천\n홍길동 | 김영희 | 한국고고학회 | 한국고고학보 | Vol.12 No.3 | pp.10-20 | 2024',

@@ -46,11 +46,21 @@ export function readRissRowFields(container: Element | null | undefined): Partia
   const publisherName = cleanValue(publisher.textContent);
   const next = publisher.nextElementSibling;
   const journal = next?.tagName === 'SPAN' ? cleanValue(next.textContent) : '';
-  return {
+  const fields: Partial<PaperMetadata> = {
     authors,
     publisher: publisherName,
     journalName: journal && !parseYear(journal) ? journal : '',
   };
+  // 실제 RISS는 기관 다음에 연도, 학술지 링크, 권호 링크를 차례로 둔다.
+  // 학위논문의 '국내석사' 등은 학술지로 오인하지 않도록 학술지 링크만 읽는다.
+  for (let sibling = next; sibling; sibling = sibling.nextElementSibling) {
+    const link = sibling.querySelector('a[href*="p_mat_type=3a11008f85f7c51d"]');
+    if (!link) continue;
+    const value = cleanValue(link.textContent);
+    if (/(?:Vol\.|No\.)/i.test(value)) Object.assign(fields, parseVolumeIssue(value));
+    else if (value) fields.journalName = value;
+  }
+  return fields;
 }
 
 export function parseResultText(text: unknown, source?: string, pageUrl?: string): PaperMetadata {

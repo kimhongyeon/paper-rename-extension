@@ -13,8 +13,8 @@
 - `openssl`(테스트용 자체 서명 인증서를 처음 한 번 만든다. `e2e/.key.pem`, `e2e/.cert.pem`, 커밋하지 않음)
 - 확장을 올릴 수 있는 크로미움. 정식 Google Chrome 137 이상은 `--load-extension`을 막으므로 Chromium(Chrome for Testing)을 쓴다.
   - `CHROME=/path/to/chrome`으로 지정하거나,
-  - 지정하지 않으면 Playwright 캐시(`~/Library/Caches/ms-playwright`, `~/.cache/ms-playwright`, `/opt/pw-browsers`)에서 찾는다. 없으면 `pnpm install:chrome`으로 설치한다.
-  - 기준선은 Chrome for Testing 148(Playwright `chromium-1223`)로 잡았다. 결과를 비교할 때는 같은 바이너리를 쓴다.
+  - 지정하지 않으면 프로젝트에 고정한 `playwright-core`의 브라우저를 우선 사용한다. 해당 버전이 없으면 Playwright 캐시(`~/Library/Caches/ms-playwright`, `~/.cache/ms-playwright`, `/opt/pw-browsers`)에서 찾는다. 없으면 `pnpm install:chrome`으로 설치한다.
+  - CI와 같은 버전을 설치하려면 `pnpm install:chrome`을 실행한다. 버전과 경로는 `pnpm install:chrome --dry-run`으로 확인한다.
 
 ## 실행
 

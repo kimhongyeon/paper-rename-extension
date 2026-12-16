@@ -601,8 +601,11 @@ async function checkFolderRename(
   );
   check(await clickButton('주제 폴더로 분류(AI)'), '주제 분류: 단추');
   await until(
-    // 테스트판 크롬의 내장 모델은 내려받는 중(downloading)이고 외부 모델은 연결하지 않았다
-    "[...document.querySelectorAll('[role=status]')].some((e) => e.textContent.startsWith('주제 분류를 멈췄습니다.') && !e.textContent.includes('downloading'))",
+    // 새 프로필은 환경에 따라 내장 모델을 내려받아야 하거나 아예 지원하지 않는다.
+    `[...document.querySelectorAll('[role=status]')].some(({textContent: text}) =>
+      (text.startsWith('주제 분류를 멈췄습니다. 내장 AI 모델을') && text.includes('내려받') && !text.includes('downloading')) ||
+      (text.startsWith('주제 분류에는 외부 AI 모델이 필요합니다') && text.includes('AI 탭에서 연결'))
+    )`,
     '주제 분류: 쓸 수 있는 모델이 없으면 이유를 글로 알리고 멈춘다',
   );
   check(
@@ -820,8 +823,14 @@ async function checkAutoFix(
       entry = (log as Json[]).find((e) => e.file === 'AUTOFIX.pdf') ?? null;
     }
     check(
-      entry?.status === 'skipped' && entry.reason === 'unresolved' && entry.detail === 'llm-failed',
+      entry?.status === 'skipped' &&
+        ((entry.reason === 'needs-user' && entry.detail === 'needs-external-model') ||
+          (entry.reason === 'unresolved' && entry.detail === 'llm-failed')),
       `자동 보정: 끝나면 offscreen이 고른 폴더의 파일을 읽고 결과를 기록한다 (${JSON.stringify(entry)})`,
+    );
+    check(
+      fs.readFileSync(path.join(dir, 'e2e-library', 'AUTOFIX.pdf')).equals(pdf),
+      '자동 보정: 쓸 수 있는 모델이 없으면 원래 이름과 PDF 내용을 보존한다',
     );
     // 기록은 고친 뒤 바로 남고, 놓기·문서 닫기는 그 뒤에 온다: 잠깐 기다리며 본다
     let contexts: Json = null;

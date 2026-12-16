@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { chromium } from 'playwright-core';
 import type { ChildProcess } from 'node:child_process';
 
 /** CDP 응답·페이지에서 돌린 식의 값. 프로토콜 모양을 다 적지 않는다(4.14b). */
@@ -27,9 +28,10 @@ interface TargetInfo {
 
 // 크로미움 실행 파일. CHROME 환경 변수가 우선이고, 없으면 Playwright가 내려받은 크로미움을 찾는다.
 // 정식 Google Chrome 137 이상은 --load-extension을 막으므로 Chromium(Chrome for Testing)을 쓴다.
-// 기준선(PLAN.md V1)은 Playwright chromium-1223(Chrome for Testing 148)으로 잡았다.
 function findChrome(): string {
   if (process.env.CHROME) return process.env.CHROME;
+  const pinned = chromium.executablePath();
+  if (fs.existsSync(pinned)) return pinned;
   const roots = [
     path.join(os.homedir(), 'Library/Caches/ms-playwright'),
     path.join(os.homedir(), '.cache/ms-playwright'),
@@ -240,6 +242,8 @@ async function launch({
     '--no-proxy-server',
     '--no-first-run',
     '--no-default-browser-check',
+    // macOS의 시스템 키체인 승인 대화상자가 헤드리스 시험의 첫 요청을 막지 않게 한다.
+    ...(process.platform === 'darwin' ? ['--use-mock-keychain'] : []),
     // Chrome이 빈 포트를 고르고 이 프로필에 기록한다. 고정 범위에서 임의로 고르면 다른 Chrome에 붙을 수 있다.
     '--remote-debugging-port=0',
     `--user-data-dir=${userDir}`,
@@ -288,9 +292,9 @@ async function launch({
     if (!debuggerUrl) throw new Error('chrome failed to start\n' + stderr.slice(-2000));
     cdp = await CDP.connect(debuggerUrl);
     await cdp.send('Target.setDiscoverTargets', { discover: true });
-    const b = new Browser(cdp, proc, userDir, downloadDir, entry);
+    const b = new Browser(cdp, proc, userDir, downloadDir, entry, extensions.map(extensionIdForPath));
     if (extensions.length) {
-      const workers = await b.waitForWorkers(extensions.map(extensionIdForPath));
+      const workers = await b.waitForWorkers();
       if (workers.length < extensions.length) {
         throw new Error(`확장 서비스 워커 ${extensions.length}개를 찾지 못했다`);
       }
@@ -312,22 +316,34 @@ class Browser {
   userDir: string;
   downloadDir: string;
   entry: LiveEntry;
-  constructor(cdp: CDP, proc: ChildProcess, userDir: string, downloadDir: string, entry: LiveEntry) {
+  readonly extensionIds: string[];
+  constructor(
+    cdp: CDP,
+    proc: ChildProcess,
+    userDir: string,
+    downloadDir: string,
+    entry: LiveEntry,
+    extensionIds: string[],
+  ) {
     this.cdp = cdp;
     this.proc = proc;
     this.userDir = userDir;
     this.downloadDir = downloadDir;
     this.entry = entry;
+    this.extensionIds = extensionIds;
   }
   async targets(): Promise<TargetInfo[]> {
-    return (await this.cdp.send('Target.getTargets')).targetInfos;
+    // Chrome 내장 확장도 background.js를 쓴다. 시험 대상 외의 워커에는 접근하지 않는다.
+    const targets: TargetInfo[] = (await this.cdp.send('Target.getTargets')).targetInfos;
+    return targets.filter(
+      (t) =>
+        t.type !== 'service_worker' || this.extensionIds.some((id) => t.url.startsWith(`chrome-extension://${id}/`)),
+    );
   }
-  async waitForWorkers(ids: string[]) {
+  async waitForWorkers() {
     for (let i = 0; i < 50; i++) {
-      const sw = (await this.targets()).filter(
-        (t) => t.type === 'service_worker' && ids.some((id) => t.url.startsWith(`chrome-extension://${id}/`)),
-      );
-      if (ids.every((id) => sw.some((worker) => worker.url.startsWith(`chrome-extension://${id}/`)))) {
+      const sw = (await this.targets()).filter((t) => t.type === 'service_worker');
+      if (this.extensionIds.every((id) => sw.some((worker) => worker.url.startsWith(`chrome-extension://${id}/`)))) {
         return sw;
       }
       await sleep(100);

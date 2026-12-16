@@ -1,3 +1,4 @@
+import { testHostsIn } from './build.ts';
 // node e2e/smoke.ts [--ext DIR]
 // 7.6(PLAN.md 16.6): 운영 빌드(.output/chrome-mv3)를 새 프로필의 크로미움에 실제로 설치해 본다. 다른 e2e는 e2e 빌드
 // (.output-e2e, WXT_E2E=1)만 올리고, check:warnings는 manifest만 넘길 뿐 설치하지 않는다. 그래서 운영 빌드에만 있는 문제
@@ -41,9 +42,7 @@ async function main() {
     if (!ok) failures.push(message);
   };
   const manifest = JSON.parse(fs.readFileSync(path.join(EXT, 'manifest.json'), 'utf8'));
-  const e2eHosts = (
-    JSON.parse(fs.readFileSync(path.join(import.meta.dirname, '../scripts/e2e-only-hosts.json'), 'utf8')) as string[]
-  ).filter((host) => JSON.stringify(manifest).includes(host));
+  const e2eHosts = testHostsIn(JSON.stringify(manifest));
   check(e2eHosts.length === 0, `운영 빌드다(e2e 전용 호스트가 없다) ${JSON.stringify(e2eHosts)}`);
   const b = await launch({ extensions: [EXT], downloadDir: dir });
   try {

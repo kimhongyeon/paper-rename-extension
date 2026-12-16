@@ -196,7 +196,10 @@ describe('논문 백그라운드의 서지와 다운로드 검증', () => {
   });
 
   it('Crossref 응답을 처리하다 예외가 나도 기존 서지를 유지한다', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => new Response('{"message":{}}', { status: 200 })));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('{"message":{}}', { status: 200 })),
+    );
     vi.stubGlobal('chrome', {});
     const parse = vi.spyOn(crossref, 'parseCrossrefWork').mockImplementation(() => {
       throw new Error('invalid response');
@@ -254,13 +257,20 @@ describe('논문 백그라운드의 서지와 다운로드 검증', () => {
       entry: {
         tabId: 7,
         frameId: 0,
-        context: { capturedAt: Date.now(), pageUrl: 'https://www.riss.kr/detail', metadata: { titleMain: '논문 제목' } },
+        context: {
+          capturedAt: Date.now(),
+          pageUrl: 'https://www.riss.kr/detail',
+          metadata: { titleMain: '논문 제목' },
+        },
       },
     });
     expect(diagnostic?.context).toMatchObject({ metadata: { titleMain: '논문 제목', authors: [] } });
     expect(() => background.clearDownloadDiagnostics()).not.toThrow();
     expect(background._state.recentDiagnostics).toEqual([]);
-    expect(local.set).toHaveBeenLastCalledWith(expect.objectContaining({ paperRenameDownloadDiagnostics: [] }), expect.any(Function));
+    expect(local.set).toHaveBeenLastCalledWith(
+      expect.objectContaining({ paperRenameDownloadDiagnostics: [] }),
+      expect.any(Function),
+    );
   });
 
   it('진단에서 상세 주소에 번호가 없으면 원문과 참조 주소의 논문 번호를 기록한다', () => {
@@ -305,7 +315,9 @@ describe('논문 백그라운드의 서지와 다운로드 검증', () => {
     expect(background._state.pendingContexts[0]?.context.capturedAt).toBe(Date.now());
     const decide = vi.fn();
     background.decidePaperFilename({ url: 'https://www.riss.kr/paper.pdf', tabId: 7 }, decide);
-    expect(decide).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ filename: expect.stringContaining('백제 토기 연구') }));
+    expect(decide).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ filename: expect.stringContaining('백제 토기 연구') }),
+    );
   });
 
   it('RISS 문맥에 페이지 주소가 빠져도 같은 탭의 유효한 논문 정보를 처리한다', () => {
@@ -318,7 +330,9 @@ describe('논문 백그라운드의 서지와 다운로드 검증', () => {
     const decide = vi.fn();
     background.decidePaperFilename({ url: 'https://www.riss.kr/paper.pdf', tabId: 7 }, decide);
     vi.advanceTimersByTime(3300);
-    expect(decide).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ filename: expect.stringContaining('주소 없는 논문') }));
+    expect(decide).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ filename: expect.stringContaining('주소 없는 논문') }),
+    );
   });
 
   it.each([undefined, {}, { paperRenameDownloadDiagnostics: 'corrupted' }])(
@@ -469,12 +483,22 @@ describe('논문 백그라운드 메시지', () => {
     );
     expect(reply).not.toHaveBeenCalled();
     vi.stubGlobal('chrome', undefined);
-    expect(() => finish({
-      paperRenameLlmEstimates: {
-        'url:https://example.org/paper': { fields: { titleMain: '보존된 추정' }, provider: 'builtin', at: Date.now() },
-      },
-    })).not.toThrow();
-    expect(reply).toHaveBeenCalledExactlyOnceWith({ success: true, fields: { titleMain: '보존된 추정' }, provider: 'builtin' });
+    expect(() =>
+      finish({
+        paperRenameLlmEstimates: {
+          'url:https://example.org/paper': {
+            fields: { titleMain: '보존된 추정' },
+            provider: 'builtin',
+            at: Date.now(),
+          },
+        },
+      }),
+    ).not.toThrow();
+    expect(reply).toHaveBeenCalledExactlyOnceWith({
+      success: true,
+      fields: { titleMain: '보존된 추정' },
+      provider: 'builtin',
+    });
     expect(set).not.toHaveBeenCalled();
   });
 
@@ -539,7 +563,11 @@ describe('논문 백그라운드 메시지', () => {
         } else {
           callback({
             paperRenameLlmEstimates: {
-              'url:https://example.org/paper': { fields: { titleMain: '기존 추정' }, provider: 'builtin', at: Date.now() },
+              'url:https://example.org/paper': {
+                fields: { titleMain: '기존 추정' },
+                provider: 'builtin',
+                at: Date.now(),
+              },
             },
           });
         }
@@ -773,7 +801,11 @@ describe('논문 백그라운드 메시지', () => {
     );
     const saved = vi.fn();
     background.onMessage(
-      { type: PAPER_MESSAGES.SET_USER_EDITS, target: { paperKey: 'doi:10.1234/example' }, edits: { titleMain: '저장 실패 제목' } },
+      {
+        type: PAPER_MESSAGES.SET_USER_EDITS,
+        target: { paperKey: 'doi:10.1234/example' },
+        edits: { titleMain: '저장 실패 제목' },
+      },
       null,
       saved,
     );
@@ -811,7 +843,11 @@ describe('논문 백그라운드 메시지', () => {
     );
     const saved = vi.fn();
     background.onMessage(
-      { type: PAPER_MESSAGES.SET_USER_EDITS, target: { paperKey: 'doi:10.1234/example' }, edits: { titleMain: '고친 제목' } },
+      {
+        type: PAPER_MESSAGES.SET_USER_EDITS,
+        target: { paperKey: 'doi:10.1234/example' },
+        edits: { titleMain: '고친 제목' },
+      },
       null,
       saved,
     );
@@ -854,9 +890,9 @@ describe('논문 백그라운드 메시지', () => {
     expect(session.set.mock.calls[1]?.[0]).toMatchObject({
       paperRenameUserEdits: { 'url:https://example.org/two': { fields: { year: '2024' } } },
     });
-    expect((session.set.mock.calls[1]?.[0] as { paperRenameUserEdits: object }).paperRenameUserEdits).not.toHaveProperty(
-      'url:https://example.org/one',
-    );
+    expect(
+      (session.set.mock.calls[1]?.[0] as { paperRenameUserEdits: object }).paperRenameUserEdits,
+    ).not.toHaveProperty('url:https://example.org/one');
   });
 
   it('앞선 수정 저장이 실패하면 실패한 값을 섞지 않고 다음 논문의 저장을 진행한다', () => {
@@ -1017,6 +1053,31 @@ describe('논문 백그라운드 메시지', () => {
     );
     background.onMessage({ type: PAPER_MESSAGES.GET_TAB_PAGE_INFO, tabId: 8 }, null, response);
     expect(response).toHaveBeenLastCalledWith({ success: false });
+  });
+
+  it('RISS 목록에서 연 학위논문 원문이 대학 PDF로 이동하면 팝업에 탭과 주소를 전달한다', () => {
+    vi.stubGlobal('chrome', {});
+    const background = createPaperBackground();
+    const response = vi.fn();
+    const now = Date.now();
+    const query = '?p_mat_type=be54d9b8bc7cdb09&control_no=abc';
+    const url = 'https://hanyang.dcollection.net/public_resource/pdf/123_456.pdf';
+    background.rememberContext(
+      {
+        pageUrl: 'https://www.riss.kr/search/Search.do?query=test',
+        capturedAt: now,
+        rissThesisDetailUrl: 'https://www.riss.kr/search/detail/DetailView.do' + query,
+        metadata: { titleMain: '백제 토기 연구', authors: ['저자'] },
+      },
+      { tab: { id: 7 } },
+    );
+    background.handleTabRelation({ id: 8, openerTabId: 7 });
+    background.recordTabTop(8, 'https://www.riss.kr/search/download/FullTextDownload.do' + query, now);
+    background.recordTabTop(8, url, now + 1);
+    background.onMessage({ type: PAPER_MESSAGES.GET_TAB_PAGE_INFO, tabId: 7 }, null, response);
+    expect(response).toHaveBeenCalledWith(
+      expect.objectContaining({ success: true, rissListThesis: true, rissViewerTabId: 8, rissViewerUrl: url }),
+    );
   });
 
   it('dCollection PDF 뷰어는 같은 출처와 자료 번호의 최신 상세 정보만 불러온다', () => {
@@ -1212,35 +1273,32 @@ describe('논문 백그라운드 메시지', () => {
     expect(siteDisabled).toHaveBeenCalledTimes(2);
   });
 
-  it.each(['empty', 'error'] as const)(
-    '논문 파일명 생성 결과가 %s일 때 원래 다운로드 이름을 유지한다',
-    (failure) => {
-      vi.stubGlobal('chrome', { runtime: {} });
-      const render = vi.spyOn(filename, 'renderPaperFilename');
-      if (failure === 'empty') render.mockReturnValue('');
-      else
-        render.mockImplementation(() => {
-          throw new Error('invalid template');
-        });
-      try {
-        const background = createPaperBackground();
-        background.rememberContext(
-          {
-            pageUrl: 'https://www.riss.kr/search/detail/DetailView.do?control_no=A1',
-            capturedAt: Date.now(),
-            metadata: { titleMain: '논문 제목', authors: ['저자'] },
-          },
-          { tab: { id: 7 } },
-        );
-        const decide = vi.fn();
-        background.decidePaperFilename({ url: 'https://www.riss.kr/paper.pdf', tabId: 7 }, decide);
-        expect(render).toHaveBeenCalledOnce();
-        expect(decide).toHaveBeenCalledExactlyOnceWith(undefined);
-      } finally {
-        render.mockRestore();
-      }
-    },
-  );
+  it.each(['empty', 'error'] as const)('논문 파일명 생성 결과가 %s일 때 원래 다운로드 이름을 유지한다', (failure) => {
+    vi.stubGlobal('chrome', { runtime: {} });
+    const render = vi.spyOn(filename, 'renderPaperFilename');
+    if (failure === 'empty') render.mockReturnValue('');
+    else
+      render.mockImplementation(() => {
+        throw new Error('invalid template');
+      });
+    try {
+      const background = createPaperBackground();
+      background.rememberContext(
+        {
+          pageUrl: 'https://www.riss.kr/search/detail/DetailView.do?control_no=A1',
+          capturedAt: Date.now(),
+          metadata: { titleMain: '논문 제목', authors: ['저자'] },
+        },
+        { tab: { id: 7 } },
+      );
+      const decide = vi.fn();
+      background.decidePaperFilename({ url: 'https://www.riss.kr/paper.pdf', tabId: 7 }, decide);
+      expect(render).toHaveBeenCalledOnce();
+      expect(decide).toHaveBeenCalledExactlyOnceWith(undefined);
+    } finally {
+      render.mockRestore();
+    }
+  });
 
   it('사이트 설정 확인이 실패하면 다운로드를 막거나 임의의 이름을 제안하지 않는다', () => {
     vi.stubGlobal('chrome', {});
@@ -1323,7 +1381,9 @@ describe('논문 백그라운드 메시지', () => {
     vi.stubGlobal('chrome', { runtime: {}, storage: { session } });
     const background = createPaperBackground();
     const decide = vi.fn();
-    expect(() => background.decidePaperFilename({ url: 'https://www.riss.kr/paper.pdf', tabId: 7 }, decide)).not.toThrow();
+    expect(() =>
+      background.decidePaperFilename({ url: 'https://www.riss.kr/paper.pdf', tabId: 7 }, decide),
+    ).not.toThrow();
     vi.runAllTimers();
     expect(decide).toHaveBeenCalledExactlyOnceWith(undefined);
     expect(session.set).not.toHaveBeenCalled();
@@ -1333,10 +1393,14 @@ describe('논문 백그라운드 메시지', () => {
     vi.useFakeTimers();
     vi.stubGlobal('chrome', { runtime: {} });
     const background = createPaperBackground({
-      onEnabledChange: () => { throw new Error('toolbar unavailable'); },
+      onEnabledChange: () => {
+        throw new Error('toolbar unavailable');
+      },
     });
     const decide = vi.fn();
-    expect(() => background.decidePaperFilename({ url: 'https://www.riss.kr/paper.pdf', tabId: 7 }, decide)).not.toThrow();
+    expect(() =>
+      background.decidePaperFilename({ url: 'https://www.riss.kr/paper.pdf', tabId: 7 }, decide),
+    ).not.toThrow();
     expect(decide).toHaveBeenCalledExactlyOnceWith(undefined);
     vi.runAllTimers();
     expect(decide).toHaveBeenCalledOnce();
@@ -1348,7 +1412,11 @@ describe('논문 백그라운드 메시지', () => {
     const entry = {
       tabId: 7,
       frameId: 0,
-      context: { pageUrl: 'https://www.riss.kr/detail/1', capturedAt: Date.now(), metadata: { titleMain: '복구된 논문' } },
+      context: {
+        pageUrl: 'https://www.riss.kr/detail/1',
+        capturedAt: Date.now(),
+        metadata: { titleMain: '복구된 논문' },
+      },
     };
     const session = {
       get: vi.fn((keys: string[], callback: (items: Record<string, unknown>) => void) => {
@@ -1368,7 +1436,9 @@ describe('논문 백그라운드 메시지', () => {
     fail = false;
     background.decidePaperFilename(download, decide);
     vi.advanceTimersByTime(3300);
-    expect(decide).toHaveBeenLastCalledWith(expect.objectContaining({ filename: expect.stringContaining('복구된 논문') }));
+    expect(decide).toHaveBeenLastCalledWith(
+      expect.objectContaining({ filename: expect.stringContaining('복구된 논문') }),
+    );
   });
 
   it('시간 초과 뒤 기능이 꺼진 설정이 도착해도 다운로드에 중복 응답하지 않는다', () => {
@@ -1408,7 +1478,15 @@ describe('논문 백그라운드 메시지', () => {
     expect(decide).toHaveBeenCalledExactlyOnceWith(undefined);
     finishRestore({
       paperRenameRecentContexts: [
-        { tabId: 7, frameId: 0, context: { pageUrl: 'https://www.riss.kr/detail/1', capturedAt: Date.now(), metadata: { titleMain: '늦은 제목' } } },
+        {
+          tabId: 7,
+          frameId: 0,
+          context: {
+            pageUrl: 'https://www.riss.kr/detail/1',
+            capturedAt: Date.now(),
+            metadata: { titleMain: '늦은 제목' },
+          },
+        },
       ],
     });
     vi.runAllTimers();
@@ -1439,7 +1517,15 @@ describe('논문 백그라운드 메시지', () => {
     expect(decide).toHaveBeenCalledExactlyOnceWith(undefined);
     finishSecond({
       paperRenameRecentContexts: [
-        { tabId: 7, frameId: 0, context: { pageUrl: 'https://www.riss.kr/detail/1', capturedAt: Date.now(), metadata: { titleMain: '늦은 논문' } } },
+        {
+          tabId: 7,
+          frameId: 0,
+          context: {
+            pageUrl: 'https://www.riss.kr/detail/1',
+            capturedAt: Date.now(),
+            metadata: { titleMain: '늦은 논문' },
+          },
+        },
       ],
     });
     expect(decide).toHaveBeenCalledExactlyOnceWith(undefined);
@@ -1518,7 +1604,11 @@ describe('논문 백그라운드 메시지', () => {
       { pageUrl: 'https://www.riss.kr/detail/1', capturedAt: Date.now(), metadata: { titleMain: '논문 제목' } },
       { tab: { id: 7 } },
     );
-    const download = { url: 'https://files.example.org/paper.pdf', referrer: 'https://viewer.example.org/view', finalUrl: '' };
+    const download = {
+      url: 'https://files.example.org/paper.pdf',
+      referrer: 'https://viewer.example.org/view',
+      finalUrl: '',
+    };
     const decide = vi.fn();
     background.decidePaperFilename(download, decide);
     expect(finishQuery).toBeTypeOf('function');
@@ -1559,24 +1649,29 @@ describe('논문 백그라운드 메시지', () => {
     expect(decide).toHaveBeenCalledOnce();
   });
 
-  it.each([undefined, { id: 2 }])('포커스 창 정보 %j에 맞는 탭이 없어도 확인된 탭의 논문을 사용한다', (focusedWindow) => {
-    const query = vi.fn((_query: unknown, callback: (tabs: unknown[]) => void) => callback([{ id: 7, windowId: 1 }]));
-    const getLastFocused = vi.fn((_options: unknown, callback: (window: unknown) => void) => callback(focusedWindow));
-    vi.stubGlobal('chrome', { runtime: {}, tabs: { query }, windows: { getLastFocused } });
-    const background = createPaperBackground();
-    background.rememberContext(
-      {
-        pageUrl: 'https://www.riss.kr/search/detail/DetailView.do?control_no=A1',
-        capturedAt: Date.now(),
-        metadata: { titleMain: '자료 제목', authors: ['저자'] },
-      },
-      { tab: { id: 7 } },
-    );
-    const decide = vi.fn();
-    background.decidePaperFilename({ url: 'https://www.riss.kr/paper.pdf', tabId: 7 }, decide);
-    expect(getLastFocused).toHaveBeenCalledOnce();
-    expect(decide).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ filename: expect.stringContaining('자료 제목') }));
-  });
+  it.each([undefined, { id: 2 }])(
+    '포커스 창 정보 %j에 맞는 탭이 없어도 확인된 탭의 논문을 사용한다',
+    (focusedWindow) => {
+      const query = vi.fn((_query: unknown, callback: (tabs: unknown[]) => void) => callback([{ id: 7, windowId: 1 }]));
+      const getLastFocused = vi.fn((_options: unknown, callback: (window: unknown) => void) => callback(focusedWindow));
+      vi.stubGlobal('chrome', { runtime: {}, tabs: { query }, windows: { getLastFocused } });
+      const background = createPaperBackground();
+      background.rememberContext(
+        {
+          pageUrl: 'https://www.riss.kr/search/detail/DetailView.do?control_no=A1',
+          capturedAt: Date.now(),
+          metadata: { titleMain: '자료 제목', authors: ['저자'] },
+        },
+        { tab: { id: 7 } },
+      );
+      const decide = vi.fn();
+      background.decidePaperFilename({ url: 'https://www.riss.kr/paper.pdf', tabId: 7 }, decide);
+      expect(getLastFocused).toHaveBeenCalledOnce();
+      expect(decide).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ filename: expect.stringContaining('자료 제목') }),
+      );
+    },
+  );
 
   it('사용자 수정 정보 조회가 늦어 시간 제한을 넘으면 나중에 응답해도 다운로드 이름을 다시 정하지 않는다', () => {
     vi.useFakeTimers();

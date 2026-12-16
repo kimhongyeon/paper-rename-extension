@@ -31,4 +31,3 @@ it('페이지 본문이 아직 없을 때 초기화가 재시도돼도 빈 보�
     document.documentElement.append(body);
   }
 });
-

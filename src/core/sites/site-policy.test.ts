@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import fs from 'node:fs';
+import expected from '../../../scripts/expected-registered-patterns.json';
 import { registeredMatchPatterns, siteForHost } from './registry';
 import {
   isAcademicSite,
@@ -195,7 +195,6 @@ describe('registeredMatchPatterns (2.10, PLAN.md S8.1)', () => {
   // 기대값은 scripts/expected-registered-patterns.json에 손으로 관리한다(check:build도 같은 파일과 비교한다).
   // 등록 사이트를 바꾸면 설치 경고가 바뀌므로, 이 파일도 의도적으로 함께 고쳐야 한다.
   it('스냅샷과 정확히 같다', () => {
-    const expected = JSON.parse(fs.readFileSync('scripts/expected-registered-patterns.json', 'utf8'));
     expect(registeredMatchPatterns()).toEqual(expected);
   });
 

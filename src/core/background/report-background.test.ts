@@ -69,7 +69,10 @@ describe('보고서 다운로드 이름 결정', () => {
     const background = createReportBackground();
     const url = 'https://www.khs.go.kr/report.pdf';
     background.onMessage(
-      { type: REPORT_MESSAGES.DOWNLOAD_CONTEXT, context: { pageUrl: url, downloadUrl: url, reportTitle: '발굴조사'.repeat(60) } },
+      {
+        type: REPORT_MESSAGES.DOWNLOAD_CONTEXT,
+        context: { pageUrl: url, downloadUrl: url, reportTitle: '발굴조사'.repeat(60) },
+      },
       { tab: { id: 3 }, frameId: 0 },
       vi.fn(),
     );

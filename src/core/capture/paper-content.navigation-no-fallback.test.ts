@@ -19,7 +19,11 @@ it('이벤트 리스너와 주기 확인을 쓸 수 없어도 탐색 API로 새 
   document.body.replaceChildren();
   const sendMessage = vi.fn((_message: unknown, callback?: () => void) => callback?.());
   let navigate!: () => void;
-  vi.stubGlobal('navigation', { addEventListener: (_name: string, callback: () => void) => { navigate = callback; } });
+  vi.stubGlobal('navigation', {
+    addEventListener: (_name: string, callback: () => void) => {
+      navigate = callback;
+    },
+  });
   vi.stubGlobal('chrome', { runtime: { id: 'extension', sendMessage, onMessage: { addListener() {} } } });
   vi.stubGlobal('addEventListener', undefined);
   vi.stubGlobal('setInterval', undefined);

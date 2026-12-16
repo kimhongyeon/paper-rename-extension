@@ -43,6 +43,8 @@ it('목록에서 누른 학위논문과 원문 창의 RISS 자료 번호가 같�
   const detail = 'https://www.riss.kr/search/detail/DetailView.do?p_mat_type=be54d9b8bc7cdb09&control_no=abc';
   const launch = 'https://www.riss.kr/search/download/FullTextDownload.do?p_mat_type=be54d9b8bc7cdb09&control_no=abc';
   expect(matchesRissThesisLaunch(detail, launch)).toBe(true);
+  expect(matchesRissThesisLaunch(detail, undefined)).toBe(false);
+  expect(matchesRissThesisLaunch(undefined, launch)).toBe(false);
   expect(matchesRissThesisLaunch(detail, launch.replace('abc', 'other'))).toBe(false);
   expect(matchesRissThesisLaunch(detail, launch.replace('www.riss.kr', 'riss.kr.example.com'))).toBe(false);
   expect(matchesRissThesisLaunch(detail, launch.replace('FullTextDownload.do', 'other.do'))).toBe(false);

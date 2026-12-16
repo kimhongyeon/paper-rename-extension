@@ -58,9 +58,7 @@ function findChrome(): string {
         if (fs.existsSync(candidate)) return candidate;
       }
   }
-  throw new Error(
-    '크로미움을 찾지 못했다. CHROME=<크로미움 경로>로 지정하거나 `pnpm dlx playwright install chromium`으로 설치한다.',
-  );
+  throw new Error('크로미움을 찾지 못했다. CHROME=<크로미움 경로>로 지정하거나 `pnpm install:chrome`으로 설치한다.');
 }
 const CHROME = findChrome();
 

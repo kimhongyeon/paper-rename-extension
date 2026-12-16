@@ -135,7 +135,11 @@ it('확장 런타임 연결이 사라져도 보고서 다운로드 클릭은 사
   link.textContent = '보고서 다운로드';
   document.body.replaceChildren(heading, link);
   const sendMessage = vi.fn((_message: unknown, callback?: () => void) => callback?.());
-  const runtime = { id: 'test', sendMessage: sendMessage as typeof sendMessage | undefined, onMessage: { addListener() {} } };
+  const runtime = {
+    id: 'test',
+    sendMessage: sendMessage as typeof sendMessage | undefined,
+    onMessage: { addListener() {} },
+  };
   vi.stubGlobal('chrome', { runtime });
   startReportContent();
   vi.advanceTimersByTime(1000);

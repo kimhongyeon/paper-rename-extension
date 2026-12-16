@@ -43,7 +43,10 @@ function run(
         messages.push(message);
         if (message.type === 'llm-auto-rule' && failAutoRule) throw new Error('temporary messaging failure');
         if (message.type === 'paper-rename-get-user-adapter')
-          setTimeout(() => cb?.({ success: true, host: HOST, adapter: typeof adapter === 'function' ? adapter() : adapter }), 10);
+          setTimeout(
+            () => cb?.({ success: true, host: HOST, adapter: typeof adapter === 'function' ? adapter() : adapter }),
+            10,
+          );
         else cb?.();
       },
       onMessage: { addListener: (fn: typeof listener) => (listener = fn) },
@@ -67,8 +70,9 @@ describe('콘텐츠 스크립트의 학습한 어댑터(5.5)', () => {
       adapter = LEARNED;
       listener?.({ type: 'paper-rename-user-adapter-changed' }, {}, vi.fn());
       vi.advanceTimersByTime(20);
-      expect(messages.filter((message) => message.type === 'paper-rename-download-context').at(-1)?.context.metadata)
-        .toMatchObject({ titleMain: '고려 시대 사찰 기와의 편년 연구', authors: ['박지훈'] });
+      expect(
+        messages.filter((message) => message.type === 'paper-rename-download-context').at(-1)?.context.metadata,
+      ).toMatchObject({ titleMain: '고려 시대 사찰 기와의 편년 연구', authors: ['박지훈'] });
       expect(interval).toHaveBeenCalledTimes(1);
     } finally {
       interval.mockRestore();
@@ -236,7 +240,7 @@ it('본문이 충분한 논문은 머리글에 암호 입력이 있어도 표준
     <meta name="citation_journal_title" content="고고학보"><meta name="citation_publication_date" content="2024">
     <input type="password"><h1>백제 토기 연구</h1><p>${'고고학 연구 내용 '.repeat(100)}</p>`;
   const messages = run(null, html);
-  expect(messages.filter((message) => message.type === 'paper-rename-download-context').at(-1)?.context.metadata)
-    .toMatchObject({ titleMain: '백제 토기 연구', authors: ['김연구'] });
+  expect(
+    messages.filter((message) => message.type === 'paper-rename-download-context').at(-1)?.context.metadata,
+  ).toMatchObject({ titleMain: '백제 토기 연구', authors: ['김연구'] });
 });
-

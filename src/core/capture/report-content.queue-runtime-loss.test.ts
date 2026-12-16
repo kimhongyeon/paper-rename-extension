@@ -13,17 +13,24 @@ it('다음 첨부 클릭을 기다리는 동안 확장 연결이 끊기면 선�
     'https://www.e-minwon.go.kr/ge/ee/getLinkGrndsRptp.do?id=1',
   );
   document.head.replaceChildren();
-  const page = new DOMParser().parseFromString(`<table>
+  const page = new DOMParser().parseFromString(
+    `<table>
     <tr><td><input type="checkbox">왕궁리 조사 보고서 1권.pdf</td></tr>
     <tr><td><input type="checkbox">왕궁리 조사 보고서 2권.pdf</td></tr>
-  </table><button id="button_download">다운로드</button><button id="all">전체 다운로드</button>`, 'text/html');
+  </table><button id="button_download">다운로드</button><button id="all">전체 다운로드</button>`,
+    'text/html',
+  );
   document.body.replaceChildren(...Array.from(page.body.childNodes, (node) => document.importNode(node, true)));
   type Listener = (message: unknown, sender: unknown, reply: (value: unknown) => void) => void;
   let listener!: Listener;
   const sent = vi.fn();
   const runtime = {
     sendMessage: sent as typeof sent | undefined,
-    onMessage: { addListener(fn: Listener) { listener = fn; } },
+    onMessage: {
+      addListener(fn: Listener) {
+        listener = fn;
+      },
+    },
   };
   vi.stubGlobal('chrome', { runtime });
   startReportContent();
@@ -39,7 +46,11 @@ it('다음 첨부 클릭을 기다리는 동안 확장 연결이 끊기면 선�
   const first = sent.mock.calls.map(([message]) => message.context).find((context) => context?.queueOrder === '1');
   expect(first).toBeTruthy();
   const reply = vi.fn();
-  listener({ type: 'arch-report-eminwon-queue-download-started', queueBatchId: first.queueBatchId, queueOrder: '1' }, {}, reply);
+  listener(
+    { type: 'arch-report-eminwon-queue-download-started', queueBatchId: first.queueBatchId, queueOrder: '1' },
+    {},
+    reply,
+  );
   expect(reply).toHaveBeenCalledWith({ received: true });
   vi.advanceTimersByTime(REPORT_TIMING.EMINWON_QUEUE_AFTER_ACK_DELAY_MS);
   expect(boxes.map((box) => box.checked)).toEqual([false, true]);
@@ -51,4 +62,3 @@ it('다음 첨부 클릭을 기다리는 동안 확장 연결이 끊기면 선�
   all.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
   expect(downloadClick).toHaveBeenCalledTimes(2);
 });
-

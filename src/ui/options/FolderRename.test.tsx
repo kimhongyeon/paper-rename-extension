@@ -404,7 +404,9 @@ describe('폴더 정리: 이름 바꾸기(6.5)', () => {
 
   it('권한 요청이 즉시 예외를 내도 파일을 보존하고 다시 시도할 수 있다', async () => {
     const { fake, folder } = setup({ files: ['permission-throw.pdf'], decide: () => resolved('New') });
-    vi.spyOn(folder.handle, 'requestPermission').mockImplementationOnce(() => { throw new Error('permission unavailable'); });
+    vi.spyOn(folder.handle, 'requestPermission').mockImplementationOnce(() => {
+      throw new Error('permission unavailable');
+    });
     await userEvent.click(await screen.findByRole('button', { name: 'PDF 찾고 분석하기' }));
     await userEvent.click(await screen.findByRole('button', { name: '고른 1개 바꾸기' }));
     expect(await screen.findByText('폴더 권한을 받지 못해 바꾸지 않았습니다.')).toBeTruthy();
@@ -1012,11 +1014,13 @@ describe('폴더 정리: 옮기기(6.6)', () => {
 
   it('미리보기의 목적지 폴더를 확인할 수 없으면 파일을 옮기지 않는다', async () => {
     const originalPlan = renamePlan.planNames;
-    const plan = vi.spyOn(renamePlan, 'planNames').mockImplementation((...args) =>
-      originalPlan(...args).map((item) =>
-        item.id === 'missing-target.pdf' && item.status === 'rename' ? { ...item, toKey: 'missing-folder' } : item,
-      ),
-    );
+    const plan = vi
+      .spyOn(renamePlan, 'planNames')
+      .mockImplementation((...args) =>
+        originalPlan(...args).map((item) =>
+          item.id === 'missing-target.pdf' && item.status === 'rename' ? { ...item, toKey: 'missing-folder' } : item,
+        ),
+      );
     try {
       const { fake, begun } = setup({ files: ['missing-target.pdf'], decide: () => resolved('새 이름') });
       await userEvent.click(await screen.findByRole('button', { name: 'PDF 찾고 분석하기' }));
@@ -1081,7 +1085,7 @@ describe('폴더 정리: 주제 폴더 분류(6.7)', () => {
     const runTask = vi.fn(async (): Promise<TaskResponse> => reply([]));
     const { fake } = setup({
       files: ['topic-changing.pdf', '역사/existing.pdf'],
-      decide: (path) => path === 'topic-changing.pdf' ? outcome : resolved('기존 자료'),
+      decide: (path) => (path === 'topic-changing.pdf' ? outcome : resolved('기존 자료')),
       runTask,
     });
     await analyzeAll(2);

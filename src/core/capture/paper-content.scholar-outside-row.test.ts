@@ -13,9 +13,12 @@ it('학술검색 결과 행 밖의 PDF에는 다른 행의 서지를 적용하�
     'https://scholar.google.com/scholar?q=archaeology',
   );
   document.head.replaceChildren();
-  const page = new DOMParser().parseFromString(`<div class="gs_r">
+  const page = new DOMParser().parseFromString(
+    `<div class="gs_r">
     <h3 class="gs_rt">이웃 논문의 제목</h3><div class="gs_a">김연구 - 고고학보, 2024</div>
-  </div><a id="outside" href="https://example.org/outside.pdf">PDF 다운로드</a>`, 'text/html');
+  </div><a id="outside" href="https://example.org/outside.pdf">PDF 다운로드</a>`,
+    'text/html',
+  );
   document.body.replaceChildren(...Array.from(page.body.childNodes, (node) => document.importNode(node, true)));
   const sendMessage = vi.fn((_message: unknown, callback?: () => void) => callback?.());
   vi.stubGlobal('chrome', { runtime: { id: 'extension', sendMessage, onMessage: { addListener() {} } } });

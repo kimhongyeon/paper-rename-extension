@@ -15,16 +15,23 @@ it('페이지 서지에 출처가 빠져도 다른 목록 항목의 제목을 �
   const url = 'https://www.riss.kr/search/Search.do?query=archaeology';
   (window as unknown as { happyDOM: { setURL(url: string): void } }).happyDOM.setURL(url);
   document.head.replaceChildren();
-  const page = new DOMParser().parseFromString(`<div class="item">
+  const page = new DOMParser().parseFromString(
+    `<div class="item">
     <p>백제 토기의 제작 기법 연구</p><p>김연구 | 고고학보 | 2024</p>
     <a id="pdf" href="https://www.riss.kr/download/paper.pdf">PDF 다운로드</a>
-  </div>`, 'text/html');
+  </div>`,
+    'text/html',
+  );
   document.body.replaceChildren(...Array.from(page.body.childNodes, (node) => document.importNode(node, true)));
   Object.defineProperty(document.querySelector('.item')!, 'innerText', {
     configurable: true,
     value: '백제 토기의 제작 기법 연구\n김연구 | 고고학보 | 2024\nPDF 다운로드',
   });
-  vi.spyOn(paperDocument, 'extractPaperMetadata').mockReturnValue({ ...blankMetadata('', url), source: '', year: '2024' });
+  vi.spyOn(paperDocument, 'extractPaperMetadata').mockReturnValue({
+    ...blankMetadata('', url),
+    source: '',
+    year: '2024',
+  });
   const sendMessage = vi.fn((_message: unknown, callback?: () => void) => callback?.());
   vi.stubGlobal('chrome', { runtime: { id: 'extension', sendMessage, onMessage: { addListener() {} } } });
   startPaperContent();

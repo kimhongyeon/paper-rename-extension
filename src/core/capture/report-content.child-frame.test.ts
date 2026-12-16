@@ -47,7 +47,13 @@ it('e-minwon 첨부 프레임의 키보드 다운로드도 선택한 파일 정�
   const detached = document.createElement('iframe');
   // contentDocument가 비어 있더라도 접근 가능한 contentWindow.document를 확인한다.
   const fallbackDocument = vi.fn(() => detachedDocument);
-  Object.defineProperty(detached, 'contentWindow', { value: { get document() { return fallbackDocument(); } } });
+  Object.defineProperty(detached, 'contentWindow', {
+    value: {
+      get document() {
+        return fallbackDocument();
+      },
+    },
+  });
   Object.defineProperty(detached, 'contentDocument', { value: null });
   const query = document.querySelectorAll.bind(document);
   vi.spyOn(document, 'querySelectorAll').mockImplementation(((selector: string) =>

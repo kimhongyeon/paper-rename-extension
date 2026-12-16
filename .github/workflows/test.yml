@@ -5,13 +5,17 @@ on:
     branches: ['**']
   pull_request:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
 jobs:
   check:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -30,9 +34,15 @@ jobs:
         run: pnpm lint
       - name: 형식 검사
         run: pnpm format:check
-      - name: 단위·통합 테스트
-        run: pnpm test
-      - name: 운영 빌드
-        run: pnpm build
-      - name: 빌드 검사(권한·콘텐츠 스크립트)
-        run: pnpm check:build
+      - name: 단위·통합 테스트 및 파일별 커버리지 100%
+        run: pnpm test:coverage
+      - name: 운영 빌드 및 배포 ZIP 검사
+        run: pnpm check:package
+      - name: Chrome for Testing 설치
+        run: pnpm install:chrome --with-deps
+      - name: 설치 권한 경고 검사
+        run: pnpm check:warnings
+      - name: 새 프로필에 운영 빌드 설치
+        run: pnpm check:install
+      - name: 로컬 HTTPS 서버에서 Chrome E2E
+        run: pnpm test:e2e

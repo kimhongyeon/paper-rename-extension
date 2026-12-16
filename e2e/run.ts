@@ -1,7 +1,7 @@
 // node e2e/run.ts [--ext DIR] [--only name] [--repeat N]
 // 원본: legacy-paper/tools/e2e/run.js. 두 확장 대신 통합 e2e 빌드(.output-e2e/chrome-mv3, pnpm build:e2e) 하나를 올린다.
 // 설치 순서(--order), 한쪽만(--solo), 서로 찾기(--discover) 옵션은 확장이 하나라 없앴다.
-// 실행 전에 `pnpm build`가 필요하다(package.json의 test:e2e가 한다).
+// 실행 전에 `pnpm build:e2e`가 필요하다(package.json의 test:e2e가 한다).
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';

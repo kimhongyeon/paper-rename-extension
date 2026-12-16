@@ -72,7 +72,10 @@ describe('양식 편집기', () => {
 
   it('새 양식의 저장 클릭이 연속으로 겹쳐도 하나만 저장한다', async () => {
     const pending = Promise.withResolvers<presetStorage.SaveResult>();
-    const save = vi.spyOn(presetStorage, 'saveUserPreset').mockReturnValueOnce(pending.promise).mockResolvedValue({ ok: false, reason: 'storage' });
+    const save = vi
+      .spyOn(presetStorage, 'saveUserPreset')
+      .mockReturnValueOnce(pending.promise)
+      .mockResolvedValue({ ok: false, reason: 'storage' });
     renderEditor();
     await userEvent.click(await screen.findByRole('button', { name: '새 양식' }));
     const button = screen.getByRole('button', { name: '저장' });

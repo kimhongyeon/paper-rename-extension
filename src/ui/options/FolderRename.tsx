@@ -602,46 +602,50 @@ export function FolderRename({ folder, api }: { folder: StoredFolder; api?: Rena
     const controller = new AbortController();
     abort.current = controller;
     setPhase('permission');
-    void asking.then(async (access) => {
-      if (controller.signal.aborted) return;
-      if (access !== 'granted') {
-        setMessage({ tone: 'error', text: t('options.library.rename.noPermission') });
-        setPhase('ready');
-        return;
-      }
-      setMessage(null);
-      setPhase('renaming');
-      setProgress({ done: 0, total: list.length });
-      let result: Awaited<ReturnType<typeof runRenames>>;
-      try {
-        result = await runRenames(list, {
-          root,
-          journal: lib.journal,
-          runId: lib.newRunId(),
-          pickedAt: folder.pickedAt,
-          limits: naming.limits,
-          signal: controller.signal,
-          onResult: (outcome) => {
-            setProgress((prev) => ({ ...prev, done: prev.done + 1 }));
-            setRows((prev) => prev.map((row) => (row.file.id === outcome.id ? { ...row, result: outcome } : row)));
-          },
+    void asking
+      .then(async (access) => {
+        if (controller.signal.aborted) return;
+        if (access !== 'granted') {
+          setMessage({ tone: 'error', text: t('options.library.rename.noPermission') });
+          setPhase('ready');
+          return;
+        }
+        setMessage(null);
+        setPhase('renaming');
+        setProgress({ done: 0, total: list.length });
+        let result: Awaited<ReturnType<typeof runRenames>>;
+        try {
+          result = await runRenames(list, {
+            root,
+            journal: lib.journal,
+            runId: lib.newRunId(),
+            pickedAt: folder.pickedAt,
+            limits: naming.limits,
+            signal: controller.signal,
+            onResult: (outcome) => {
+              setProgress((prev) => ({ ...prev, done: prev.done + 1 }));
+              setRows((prev) => prev.map((row) => (row.file.id === outcome.id ? { ...row, result: outcome } : row)));
+            },
+          });
+        } catch {
+          // 일부 파일이 이미 바뀌었을 수 있으므로 낡은 미리보기로 재실행하지 않는다.
+          setMessage({ tone: 'error', text: t('options.library.rename.executeFailed') });
+          setPhase('done');
+          setUndoVersion((n) => n + 1);
+          return;
+        }
+        setSummary({
+          ...result,
+          counted: result.outcomes.filter((o) => o.ok && o.counter).length,
+          moved: result.outcomes.filter((o) => o.ok && o.toDirPath).length,
         });
-      } catch {
-        // 일부 파일이 이미 바뀌었을 수 있으므로 낡은 미리보기로 재실행하지 않는다.
-        setMessage({ tone: 'error', text: t('options.library.rename.executeFailed') });
         setPhase('done');
+        await lib.journal.trimRuns(KEEP_RUNS).catch(() => 0);
         setUndoVersion((n) => n + 1);
-        return;
-      }
-      setSummary({
-        ...result,
-        counted: result.outcomes.filter((o) => o.ok && o.counter).length,
-        moved: result.outcomes.filter((o) => o.ok && o.toDirPath).length,
+      })
+      .finally(() => {
+        executing.current = false;
       });
-      setPhase('done');
-      await lib.journal.trimRuns(KEEP_RUNS).catch(() => 0);
-      setUndoVersion((n) => n + 1);
-    }).finally(() => { executing.current = false; });
   };
 
   const setRow = (id: string, patch: Partial<Row>) =>

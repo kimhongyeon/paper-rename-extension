@@ -56,12 +56,18 @@ it('RISS 목록에서 확인된 원문 창만 PDF 저장 대상으로 제공한�
     success: true,
     pageUrl: listUrl,
     original: { titleMain: '학위논문' },
+    rissListThesis: true,
     rissViewerTabId: pdf.id,
     rissViewerUrl: pdf.url,
   });
   get.mockResolvedValue(pdf);
   executeScript.mockResolvedValue([{ result: pdf.url }]);
   expect((await browserPopupApi.paperInfo({ id: 1, url: listUrl })).pdfViewer).toEqual({ id: pdf.id, url: pdf.url });
+  get.mockRejectedValueOnce(new Error('Tab closed'));
+  const closed = await browserPopupApi.paperInfo({ id: 1, url: listUrl });
+  expect(closed.rissListThesis).toBe(true);
+  expect(closed.original.titleMain).toBe('학위논문');
+  expect(closed.pdfViewer).toBeUndefined();
   get.mockResolvedValue({ ...pdf, url: pdf.url.replace('33819', '33818') });
   expect((await browserPopupApi.paperInfo({ id: 1, url: listUrl })).pdfViewer).toBeUndefined();
 });

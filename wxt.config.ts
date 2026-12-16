@@ -1,3 +1,4 @@
+import { E2E_ONLY_ENTRYPOINTS, E2E_TEST_HOST_PATTERNS } from './e2e/build';
 import fs from 'node:fs';
 import path from 'node:path';
 import tailwindcss from '@tailwindcss/vite';
@@ -13,8 +14,6 @@ import { registeredMatchPatterns } from './src/core/sites/registry';
 // 콘텐츠 스크립트 matches에는 넣지 않는다. 결과는 .output-e2e에 따로 두어 운영 zip에 섞이지 않게 한다.
 // check:build가 운영 빌드에 이 호스트가 없는지 확인한다.
 const E2E = process.env.WXT_E2E === '1';
-// 6.3(PLAN.md 12.2): e2e 빌드에만 넣는 확인용 화면(번들한 pdf.js를 실제 확장 화면에서 돌려 본다). 운영 빌드에는 없다(check:build).
-const E2E_ONLY_ENTRYPOINTS = ['pdf-check'];
 // pdf.js의 미리 정의된 CJK CMap(ToUnicode 없는 한글 글꼴을 읽는 데 필요)과 그 라이선스를 /pdfjs/로 복사한다.
 const PDFJS_DIR = path.resolve('node_modules/pdfjs-dist');
 const pdfjsAssets = () => [
@@ -24,16 +23,6 @@ const pdfjsAssets = () => [
   })),
   { absoluteSrc: path.join(PDFJS_DIR, 'LICENSE'), relativeDest: 'pdfjs/LICENSE' },
 ];
-const E2E_TEST_HOST_PATTERNS = [
-  'https://openlib.uos.ac.kr/*',
-  'https://*.openlib.uos.ac.kr/*',
-  'https://libproxy.univ.ac.kr/*',
-  'https://lib.opaque-univ.ac.kr/*',
-  'https://journal.example.org/*',
-  // 허용 목록에는 기본으로 넣지 않는다. 뷰어를 허용한 경우를 보는 시나리오만 넣는다.
-  'https://viewer.publisher.example/*',
-];
-
 export default defineConfig({
   srcDir: 'src',
   outDir: E2E ? '.output-e2e' : '.output',

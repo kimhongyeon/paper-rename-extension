@@ -463,7 +463,12 @@ export function PresetEditor({
                 </div>
               ) : draft && tokens ? (
                 <>
-                  <TokenEditor key={`${selectedId}-${variant}`} tokens={tokens} onChange={(next) => setTokens(draft, next)} side={side} />
+                  <TokenEditor
+                    key={`${selectedId}-${variant}`}
+                    tokens={tokens}
+                    onChange={(next) => setTokens(draft, next)}
+                    side={side}
+                  />
                   {variant === 'thesis' ? (
                     <div>
                       <Button

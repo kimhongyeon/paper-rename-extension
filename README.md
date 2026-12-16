@@ -169,12 +169,13 @@ pnpm zip
 올리기 전에 zip을 점검하려면 아래 명령을 실행합니다. 권한이 정해진 대로인지, zip이 방금 만든 빌드와 똑같은지, 버전이 맞는지, 들어가면 안 되는 파일(소스맵·시험 등)이 없는지 확인합니다. Windows·macOS·리눅스에서 모두 됩니다.
 
 ```bash
-pnpm zip && pnpm check:build && pnpm check:zip
+pnpm check:package  # zip 생성 → 운영 빌드 검사 → 압축 내용 대조
 ```
 
 macOS·리눅스에서는 테스트용 크롬(Chrome for Testing)으로 설치 경고 문구를 재고, 새 프로필에 실제로 설치해 오류 없이 뜨는지도 볼 수 있습니다(준비는 `e2e/README.md`).
 
 ```bash
+pnpm install:chrome  # 최초 한 번
 pnpm check:warnings && pnpm check:install
 ```
 
@@ -189,6 +190,8 @@ pnpm test:coverage # src 파일별 구문·분기·함수·라인 100% 검사 (V
 pnpm check:build  # pnpm build 뒤에 실행. 권한·콘텐츠 스크립트 범위가 기대값과 같은지 검사
 pnpm test:e2e     # 실제 크로미움에서 다운로드 파일명 확인(e2e/README.md)
 ```
+
+GitHub Actions는 Node.js 24와 `package.json`에 지정한 pnpm으로 타입·린트·형식을 검사하고 `pnpm test:coverage`를 실행합니다. 이어서 `pnpm check:package`로 만든 운영 빌드의 설치 경고와 새 프로필 설치를 확인하고, 별도 시험 빌드로 `pnpm test:e2e`를 실행합니다. 외부 AI 키는 필요 없습니다.
 
 인용식 렌더링, 파일명 정리, 다운로드 컨텍스트 매칭, 사이트별 픽스처 기반 메타데이터 추출, JSON-LD·BibTeX·RIS, 보고서 표 추출, e-minwon 순차 다운로드, 서비스 워커 재시작·저장소 지연 같은 상황을 검증합니다.
 

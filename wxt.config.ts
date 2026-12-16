@@ -70,6 +70,7 @@ export default defineConfig({
     permissions: ['downloads', 'storage', 'activeTab', 'scripting', 'alarms', 'offscreen'],
     host_permissions: [...registeredMatchPatterns(), ...(E2E ? E2E_TEST_HOST_PATTERNS : [])],
     // HTTP는 HTTP 학교 프록시와 로컬 LLM 주소(11.8) 때문이다.
+    optional_permissions: ['notifications'],
     optional_host_permissions: ['https://*/*', 'http://*/*'],
     icons: {
       16: 'icons/icon-16.png',

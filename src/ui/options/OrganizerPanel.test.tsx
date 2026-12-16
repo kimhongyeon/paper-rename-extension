@@ -1,0 +1,123 @@
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, it, expect, vi } from 'vitest';
+import { browser } from 'wxt/browser';
+import { OrganizerPanel } from './OrganizerPanel';
+import { ORGANIZER, RESUME_ORGANIZER } from '../../core/library/organizer-config';
+import type { StoredFolder } from '../../core/library/folder-store';
+const m = vi.hoisted(() => ({ load: vi.fn(), pick: vi.fn(), permission: vi.fn() }));
+vi.mock('./library-api', () => ({ createBrowserLibraryApi: () => m }));
+vi.mock('wxt/browser', async (original) => {
+  const { browser: b } = await original<typeof import('wxt/browser')>();
+  return { browser: { ...b, permissions: { request: m.permission } } };
+});
+const root = { pickedAt: 1, name: '참고자료' } as StoredFolder;
+const box = { pickedAt: 2, name: '임시', handle: { queryPermission: vi.fn(), requestPermission: vi.fn() } };
+const start = () => render(<OrganizerPanel root={root} legacy={<span>기존</span>} />);
+const click = (s: string) => fireEvent.click(screen.getByText(s));
+beforeEach(() => {
+  vi.resetAllMocks();
+  box.handle.queryPermission.mockResolvedValue('granted');
+  m.load.mockResolvedValue(box);
+  m.pick.mockResolvedValue({ ok: true, folder: box });
+  m.permission.mockResolvedValue(true);
+});
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+it('기존 PDF와 별도로 임시 폴더와 종류, 생성, 발송 동의를 저장하고 다시 켤 수 있다', async () => {
+  const view = start();
+  click('새 다운로드를 참고자료에 모으기');
+  click('임시 폴더 선택');
+  await screen.findByText('임시 → 참고자료');
+  click('논문');
+  click('보고서');
+  expect(screen.getByText('자동 정리 켜기').closest('button')?.disabled).toBe(true);
+  click('논문');
+  fireEvent.change(screen.getByRole('combobox'), { target: { value: 'create' } });
+  click('분류에 외부 AI 사용 허용');
+  await screen.findByText(/요금이 발생할/);
+  click('자동 정리 켜기');
+  await screen.findByText('자동 정리 중');
+  expect(m.permission).toHaveBeenCalledWith({ permissions: ['notifications'] });
+  expect((await browser.storage.local.get(ORGANIZER))[ORGANIZER]).toEqual({
+    root: 1,
+    inbox: 2,
+    mode: 'create',
+    paper: true,
+    report: false,
+    notify: true,
+    external: true,
+  });
+  view.unmount();
+  start();
+  await screen.findByText('자동 정리 중');
+  click('자동 정리 끄기');
+  await screen.findByText('자동 정리 켜기');
+  click('시스템 알림 켜기');
+  fireEvent.change(screen.getByRole('combobox'), { target: { value: 'flat' } });
+  click('자동 정리 켜기');
+  await screen.findByText('자동 정리 중');
+  expect(m.permission).toHaveBeenCalledOnce();
+  expect((await browser.storage.local.get(ORGANIZER))[ORGANIZER]).toMatchObject({ external: false, notify: false });
+});
+it('임시 폴더 선택 취소·실패·같은 폴더와 알림 거절을 처리한다', async () => {
+  m.pick
+    .mockResolvedValueOnce({ ok: false, reason: 'aborted' })
+    .mockResolvedValueOnce({ ok: false, reason: 'error' })
+    .mockResolvedValueOnce({ ok: true, folder: { ...box, name: root.name } });
+  start();
+  click('새 다운로드를 참고자료에 모으기');
+  click('임시 폴더 선택');
+  click('임시 폴더 선택');
+  await screen.findByText(/폴더를 연결하지 못했습니다/);
+  click('임시 폴더 선택');
+  await screen.findByText(/다른 임시 폴더/);
+  click('임시 폴더 변경');
+  await screen.findByText('임시 → 참고자료');
+  m.permission.mockRejectedValue(new Error());
+  click('자동 정리 켜기');
+  await screen.findByText(/팝업에만 표시/);
+  expect(await screen.findByText('자동 정리 중')).toBeTruthy();
+});
+const saved = { root: 1, inbox: 2, mode: 'flat', paper: true, report: true, external: false, notify: false };
+it('임시 폴더 권한을 다시 받아 대기 작업을 깨우고 저장 실패 시 상태를 유지한다', async () => {
+  await browser.storage.local.set({ [ORGANIZER]: saved });
+  box.handle.queryPermission.mockResolvedValue('prompt');
+  box.handle.requestPermission.mockResolvedValueOnce('denied').mockResolvedValue('granted');
+  start();
+  await screen.findByText('권한 다시 허용');
+  click('권한 다시 허용');
+  await waitFor(() => expect(box.handle.requestPermission).toHaveBeenCalledOnce());
+  click('권한 다시 허용');
+  await waitFor(() => expect(screen.queryByText('권한 다시 허용')).toBeNull());
+  expect((await browser.storage.session.get(RESUME_ORGANIZER))[RESUME_ORGANIZER]).toBeTruthy();
+  vi.spyOn(browser.storage.local, 'remove').mockRejectedValueOnce(new Error());
+  click('자동 정리 끄기');
+  await screen.findByText('저장하지 못했습니다.');
+});
+it('다른 폴더나 뒤늦은 조회, 저장소 오류를 구분한다', async () => {
+  await browser.storage.local.set({ [ORGANIZER]: saved });
+  m.load
+    .mockResolvedValueOnce(null)
+    .mockResolvedValueOnce({ ...box, pickedAt: 3 })
+    .mockRejectedValueOnce(new Error());
+  const one = start();
+  await waitFor(() => expect(m.load).toHaveBeenCalledOnce());
+  one.unmount();
+  const two = start();
+  await waitFor(() => expect(m.load).toHaveBeenCalledTimes(2));
+  two.unmount();
+  start();
+  await screen.findByText('연결된 폴더를 읽지 못했습니다.');
+});
+it('화면을 닫은 뒤 끝난 임시 폴더 조회는 무시한다', async () => {
+  await browser.storage.local.set({ [ORGANIZER]: saved });
+  const later = Promise.withResolvers<null>();
+  m.load.mockReturnValue(later.promise);
+  const view = start();
+  await waitFor(() => expect(m.load).toHaveBeenCalledOnce());
+  view.unmount();
+  later.resolve(null);
+  await later.promise;
+});

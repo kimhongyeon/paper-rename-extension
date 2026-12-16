@@ -1,0 +1,206 @@
+import { browser } from 'wxt/browser';
+import { i18n } from '#i18n';
+import { z } from 'zod';
+import { validSuggestion, type FilenameSuggestion } from '../download/suggestion';
+import { filenameByteLimit } from '../format/byte-limit';
+import { PDF_MAX_BYTES } from '../pdf/reader';
+import { baseName, fromKnownSite, isPdfDownload, type DownloadLike } from '../library/auto-fix';
+import { folderAccess, type StoredFolder } from '../library/folder-store';
+import type { DirLike } from '../library/fs-handles';
+import {
+  ORGANIZER,
+  ORGANIZED,
+  OrganizerSettings,
+  receipts,
+  type Receipt,
+  RESUME_ORGANIZER,
+} from '../library/organizer-config';
+import { choosePath, createDestination, planDestination } from '../library/organize-path';
+import { renameEntry } from '../library/rename-exec';
+import { nameKey } from '../library/rename-plan';
+import { isReportSite } from '../sites/site-policy';
+import type { RuntimeConfig } from '../config/runtime-settings';
+import type { LlmClient } from '../llm/client';
+import { runLlmTask } from '../llm/run-task';
+
+const PENDING = 'pendingOrganizePdfs';
+const Job = z.object({
+  settings: OrganizerSettings,
+  stage: z.string().regex(/^pdf-[a-f0-9-]{36}\.pdf$/),
+  name: z.string(),
+  report: z.boolean(),
+  named: z.boolean(),
+  at: z.number(),
+});
+type Job = z.infer<typeof Job>;
+interface Deps {
+  library: () => Promise<StoredFolder | null>;
+  inbox: () => Promise<StoredFolder | null>;
+  config: () => Promise<RuntimeConfig>;
+  client: LlmClient;
+  identify: (stage: string, report: boolean, config: RuntimeConfig) => Promise<string | null>;
+}
+async function settings() {
+  return OrganizerSettings.safeParse((await browser.storage.local.get(ORGANIZER))[ORGANIZER]).data;
+}
+
+async function receipt(result: Receipt, notify: boolean) {
+  const local = browser.storage.local;
+  const prior = receipts((await local.get(ORGANIZED))[ORGANIZED]);
+  await local.set({
+    [ORGANIZED]: [result, ...prior.filter((r) => r.file !== result.file || r.folder !== result.folder)].slice(0, 10),
+  });
+  if (notify) {
+    await browser.notifications?.create({
+      type: 'basic',
+      iconUrl: browser.runtime.getURL('/icons/icon-128.png'),
+      title: i18n.t(
+        result.status === 'saved'
+          ? 'organizer.saved'
+          : result.status === 'fallback'
+            ? 'organizer.fallback'
+            : 'organizer.failed',
+      ),
+      message: result.folder + ' / ' + result.file,
+    });
+  }
+}
+
+export function createDownloadOrganizer(deps: Deps) {
+  // Journal only downloads we routed. Serialize writes without blocking new downloads on AI.
+  const jobs = async () =>
+    z
+      .record(z.string(), Job)
+      .catch({})
+      .parse((await browser.storage.local.get(PENDING))[PENDING]);
+  let writing = Promise.resolve();
+  function update(id: number, job?: Job) {
+    const op = writing.then(async () => {
+      const list = await jobs();
+      if (job) list[id] = job;
+      else delete list[id];
+      await browser.storage.local.set({ [PENDING]: list });
+    });
+    writing = op.catch(() => undefined);
+    return op;
+  }
+
+  async function route(item: DownloadLike, suggestion?: FilenameSuggestion) {
+    if (typeof item.id !== 'number' || (!suggestion && !isPdfDownload(item)) || (!suggestion && !fromKnownSite(item)))
+      return;
+    const cfg = await settings();
+    const report = [item.url, item.finalUrl, item.referrer].some(isReportSite);
+    const side = report ? 'report' : 'paper';
+    if (!cfg?.[side] || !(await deps.config()).settings.enabled[side]) return;
+    const name = baseName(suggestion?.filename || item.filename || '');
+    if (!/\.pdf$/i.test(name)) return;
+    const [inbox, root] = await Promise.all([deps.inbox(), deps.library()]);
+    if (inbox?.pickedAt !== cfg.inbox || root?.pickedAt !== cfg.root) return;
+    // A random basename binds the selected handle to this download even if another folder has the same name.
+    const stage = 'pdf-' + crypto.randomUUID() + '.pdf';
+    const routed = validSuggestion({ filename: inbox.name + '/' + stage });
+    if (!routed) return;
+    const job: Job = { settings: cfg, name, stage, report, named: !!suggestion, at: Date.now() };
+    await update(item.id, job);
+    return routed;
+  }
+
+  async function finish(job: Job, size: number) {
+    const [inbox, root, config] = await Promise.all([deps.inbox(), deps.library(), deps.config()]);
+    const cfg = job.settings;
+    const side = job.report ? 'report' : 'paper';
+    const current = async (runtime?: RuntimeConfig) =>
+      (runtime ?? (await deps.config())).settings.enabled[side] &&
+      JSON.stringify(await settings()) === JSON.stringify(cfg);
+    if (!inbox || !root || root.pickedAt !== cfg.root || inbox.pickedAt !== cfg.inbox || !(await current(config)))
+      return;
+    if ((await folderAccess(inbox.handle)) !== 'granted' || (await folderAccess(root.handle)) !== 'granted') {
+      await browser.action.openPopup().catch(() => undefined);
+      return 'wait';
+    }
+    const src = inbox.handle as DirLike;
+    const open = async () => (await src.getFileHandle(job.stage)).getFile();
+    const file = await open();
+    if (file.size !== size || !(await file.slice(0, 1024).text()).includes('%PDF-')) return;
+    const name =
+      job.named || file.size > PDF_MAX_BYTES
+        ? job.name
+        : (await deps.identify(job.stage, job.report, config).catch(() => null)) || job.name;
+    const plan = await planDestination(
+      root.handle as DirLike,
+      (job.report ? 'Report: ' : 'Paper: ') + name,
+      cfg.mode,
+      async (input) => {
+        // Consent can change during PDF parsing or directory enumeration.
+        if (!(await current())) return { ok: false, reason: 'cancelled' };
+        return runLlmTask(
+          deps.client,
+          [choosePath],
+          { task: choosePath.name, input, prefer: cfg.external ? 'default' : 'builtin' },
+          undefined,
+          'auto',
+        );
+      },
+    ).catch(() => ({ parent: { dir: root.handle as DirLike, dirPath: [] }, add: [], fallback: true }));
+    // An AI request can outlive a folder change, revocation or file replacement.
+    const latest = await open();
+    if (
+      latest.size !== size ||
+      latest.lastModified !== file.lastModified ||
+      !(await current()) ||
+      (await deps.library())?.pickedAt !== cfg.root ||
+      (await deps.inbox())?.pickedAt !== cfg.inbox
+    )
+      return;
+    const to = await createDestination(plan);
+    const moved = await renameEntry(
+      src,
+      job.stage,
+      name,
+      { maxBytes: filenameByteLimit(), maxChars: config.settings.maxFilenameLength },
+      to,
+    );
+    if (!moved.ok) return;
+    return {
+      at: Date.now(),
+      folder: [root.name, ...to.dirPath].join('/'),
+      file: moved.to,
+      status: plan.fallback ? 'fallback' : 'saved',
+    } as const;
+  }
+
+  async function handle(id: number, state: string) {
+    const job = (await jobs())[id];
+    if (!job) return;
+    if (state === 'interrupted' || Date.now() - job.at > 86400000) return update(id);
+    const [item] = await browser.downloads.search({ id });
+    if (!item || item.state === 'interrupted') return update(id);
+    if (item.state !== 'complete') return;
+    const folder = item.filename.slice(0, -baseName(item.filename).length).replace(/[\\/]+$/, '');
+    const matches =
+      baseName(item.filename) === job.stage && nameKey(baseName(folder)) === nameKey((await deps.inbox())?.name ?? '');
+    const result = matches ? await finish(job, item.fileSize).catch(() => undefined) : undefined;
+    if (result === 'wait') return;
+    await update(id);
+    await receipt(
+      result ?? { at: Date.now(), folder: baseName(folder), file: baseName(item.filename), status: 'failed' },
+      job.settings.notify,
+    );
+  }
+
+  let queue = Promise.resolve();
+  function onChanged(delta: { id: number; state?: { current?: string } }) {
+    const state = delta.state?.current;
+    if (state !== 'complete' && state !== 'interrupted') return;
+    queue = queue.then(() => handle(delta.id, state)).catch(() => undefined);
+    return queue;
+  }
+  const resume = () =>
+    jobs().then((list) =>
+      Promise.all(Object.keys(list).map((id) => onChanged({ id: Number(id), state: { current: 'complete' } }))),
+    );
+  browser.storage.onChanged.addListener((changes, area) => {
+    if (area === 'session' && changes[RESUME_ORGANIZER]) void resume().catch(() => undefined);
+  });
+  return { route, onChanged, resume };
+}

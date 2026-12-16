@@ -69,7 +69,9 @@
 
 Crossref는 선택한 DOI를 `api.crossref.org`에 보내는 별도 기능입니다. 기본은 꺼져 있으며 별도 호스트 권한 요청 없이 일반 웹 요청으로 처리합니다.
 
-운영 manifest에는 `tabs`, `webNavigation`, `history`, `cookies`, `bookmarks`, `notifications`, `management`, `<all_urls>`가 없습니다. 탭 관련 API는 현재 허용된 범위에서 사용합니다.
+새 다운로드 자동 정리에서 시스템 알림을 선택하면 `optional_permissions`의 `notifications`를 요청합니다. 파일명과 저장 폴더가 시스템 알림에 표시됩니다. 거절해도 팝업에서 결과를 확인할 수 있습니다. 사용자가 선택한 전용 임시 폴더와 최종 폴더의 읽기·쓰기 권한은 각각 요청합니다.
+
+운영 manifest에는 `tabs`, `webNavigation`, `history`, `cookies`, `bookmarks`, `management`, `<all_urls>`가 없습니다. 탭 관련 API는 현재 허용된 범위에서 사용합니다.
 
 ## 재검증
 

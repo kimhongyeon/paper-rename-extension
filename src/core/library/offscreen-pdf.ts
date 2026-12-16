@@ -11,8 +11,8 @@ export const OFFSCREEN_PDF_MESSAGE = 'paper-rename-offscreen-pdf';
 export const OFFSCREEN_PATH = '/offscreen.html';
 
 export type OffscreenPdfRequest =
-  | { type: typeof OFFSCREEN_PDF_MESSAGE; op: 'read'; name: string }
-  | { type: typeof OFFSCREEN_PDF_MESSAGE; op: 'render'; name: string }
+  | { type: typeof OFFSCREEN_PDF_MESSAGE; op: 'read'; name: string; inbox?: boolean }
+  | { type: typeof OFFSCREEN_PDF_MESSAGE; op: 'render'; name: string; inbox?: boolean }
   | { type: typeof OFFSCREEN_PDF_MESSAGE; op: 'release' };
 
 export type OffscreenReadResponse = PdfReadResult | { ok: false; reason: 'no-file' | 'permission' };
@@ -39,16 +39,16 @@ async function toBase64(blob: Blob): Promise<string> {
 
 /** offscreen 쪽: 요청을 받아 고른 폴더의 파일을 읽는다. 읽은 바이트는 그림 요청을 위해 하나만 기억한다 */
 export function createOffscreenPdfHandler(deps: {
-  loadFolder(): Promise<StoredFolder | null>;
+  loadFolder(inbox: boolean): Promise<StoredFolder | null>;
   createReader(): Promise<OffscreenReader>;
 }) {
   let reader: Promise<OffscreenReader> | null = null;
-  let cached: { name: string; bytes: Uint8Array } | null = null;
+  let cached: { name: string; inbox: boolean; bytes: Uint8Array } | null = null;
   const getReader = () => (reader ??= deps.createReader());
 
-  async function bytesOf(name: string): Promise<Uint8Array | 'no-file' | 'permission'> {
-    if (cached?.name === name) return cached.bytes;
-    const folder = await deps.loadFolder().catch(() => null);
+  async function bytesOf(name: string, inbox: boolean): Promise<Uint8Array | 'no-file' | 'permission'> {
+    if (cached?.name === name && cached.inbox === inbox) return cached.bytes;
+    const folder = await deps.loadFolder(inbox).catch(() => null);
     if (!folder) return 'no-file';
     try {
       if ((await folder.handle.queryPermission({ mode: 'readwrite' })) !== 'granted') return 'permission';
@@ -57,7 +57,7 @@ export function createOffscreenPdfHandler(deps: {
       );
       if (!entry) return 'no-file';
       const bytes = new Uint8Array(await (await (entry[1] as FileLike).getFile()).arrayBuffer());
-      cached = { name, bytes };
+      cached = { name, bytes, inbox };
       return bytes;
     } catch {
       return 'permission';
@@ -71,7 +71,7 @@ export function createOffscreenPdfHandler(deps: {
       reader = null;
       return true;
     }
-    const bytes = await bytesOf(request.name);
+    const bytes = await bytesOf(request.name, request.inbox === true);
     if (request.op === 'read') {
       if (typeof bytes === 'string') return { ok: false, reason: bytes };
       return (await getReader()).read(bytes);
@@ -92,13 +92,13 @@ export function createOffscreenPdfClient(api: {
     return api.send(message);
   };
   return {
-    async read(name: string): Promise<OffscreenReadResponse> {
-      const response = (await send({ type: OFFSCREEN_PDF_MESSAGE, op: 'read', name }).catch(() => null)) as
+    async read(name: string, inbox?: boolean): Promise<OffscreenReadResponse> {
+      const response = (await send({ type: OFFSCREEN_PDF_MESSAGE, op: 'read', name, inbox }).catch(() => null)) as
         OffscreenReadResponse | null | undefined;
       return response && typeof response === 'object' && 'ok' in response ? response : { ok: false, reason: 'error' };
     },
-    async render(name: string): Promise<PageImage | null> {
-      const response = (await send({ type: OFFSCREEN_PDF_MESSAGE, op: 'render', name }).catch(() => null)) as
+    async render(name: string, inbox?: boolean): Promise<PageImage | null> {
+      const response = (await send({ type: OFFSCREEN_PDF_MESSAGE, op: 'render', name, inbox }).catch(() => null)) as
         PageImage | null | undefined;
       return response && typeof response.base64 === 'string' ? response : null;
     },

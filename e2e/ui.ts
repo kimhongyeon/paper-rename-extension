@@ -765,6 +765,7 @@ async function checkAutoFix(
     }),
   );
   const served: string[] = [];
+  let finishStaged: (() => void) | undefined;
   const server = https.createServer(tlsOptions(), (req, res) => {
     served.push(req.url ?? '');
     const name = req.url?.includes('OFF') ? 'AUTOOFF.pdf' : 'AUTOFIX.pdf';
@@ -773,7 +774,10 @@ async function checkAutoFix(
       'Content-Disposition': `attachment; filename="${name}"`,
       'Content-Length': pdf.length,
     });
-    res.end(pdf);
+    if (req.url?.includes('STAGED')) {
+      res.write(pdf.subarray(0, -1));
+      finishStaged = () => res.end(pdf.subarray(-1));
+    } else res.end(pdf);
   });
   await new Promise<void>((r) => server.listen(PORT, r));
   const url = (id: string) =>
@@ -856,13 +860,72 @@ async function checkAutoFix(
       '자동 보정: 끄면 맡지 않는다(기본 위치)',
     );
     await b.closePage(offPage);
+    // Chrome의 실제 다운로드 폴더와 OPFS는 다른 공간이다. 완료 직전에 같은 이름·바이트를
+    // 시험용 OPFS 임시 폴더에도 넣고 워커의 검증, 이동과 실제 최종 경로 기록을 확인한다.
+    await b.evalPage(
+      options,
+      `(async()=>{
+      const handle=await (await navigator.storage.getDirectory()).getDirectoryHandle('e2e-inbox',{create:true});
+      await new Promise((ok,no)=>{
+        const r=indexedDB.open('paper-rename-library');
+        r.onsuccess=()=>{
+          const tx=r.result.transaction('folders','readwrite');
+          tx.objectStore('folders').put({handle,name:handle.name,pickedAt:2000},'inbox');
+          tx.oncomplete=()=>{r.result.close();ok(true)};tx.onerror=()=>no(tx.error);
+        };
+      });
+      await chrome.storage.local.set({downloadOrganizer:{root:1000,inbox:2000,paper:true,report:true,mode:'flat',notify:false,external:false}});
+    })()`,
+    );
+    const stagedPage = await b.newPage(url('STAGED'));
+    const stage = await b.evalPage(
+      options,
+      `(async()=>{
+      const [job]=Object.values((await chrome.storage.local.get('pendingOrganizePdfs')).pendingOrganizePdfs||{});
+      if(!job)return null;
+      const handle=await (await navigator.storage.getDirectory()).getDirectoryHandle('e2e-inbox');
+      const out=await (await handle.getFileHandle(job.stage,{create:true})).createWritable();
+      await out.write(Uint8Array.from(atob(${JSON.stringify(pdf.toString('base64'))}),c=>c.charCodeAt(0)));
+      await out.close();
+      return job.stage;
+    })()`,
+    );
+    finishStaged?.();
+    check(
+      stage && (await waitFile(path.join(dir, 'e2e-inbox', stage))),
+      '자동 정리: Chrome이 전용 임시 폴더에 PDF를 저장한다',
+    );
+    let saved: Json = null;
+    for (let i = 0; i < 100 && !saved; i++) {
+      await sleep(150);
+      saved = await b.evalPage(
+        options,
+        `chrome.storage.local.get('organizedDownloads').then(r=>r.organizedDownloads?.[0])`,
+      );
+    }
+    check(
+      saved?.folder === 'e2e-library' && saved.file === 'AUTOFIX (2).pdf' && saved.status === 'saved',
+      `자동 정리: 충돌 번호와 실제 경로를 기록한다 (${JSON.stringify(saved)})`,
+    );
+    const verified = await b.evalPage(
+      options,
+      `(async()=>{
+      const root=await navigator.storage.getDirectory();
+      const inbox=await root.getDirectoryHandle('e2e-inbox');
+      for await(const key of inbox.keys())return false;
+      const dest=await root.getDirectoryHandle('e2e-library');
+      return (await (await dest.getFileHandle('AUTOFIX (2).pdf')).getFile()).size===${pdf.length};
+    })()`,
+    );
+    check(verified, '자동 정리: 검증한 복사본은 남고 임시 파일은 사라진다');
+    await b.closePage(stagedPage);
   } finally {
     await b
       .evalPage(
         options,
         `(async () => {
         if (window.__e2ePrevSettings) await chrome.storage.sync.set({ settings: window.__e2ePrevSettings });
-        await chrome.storage.local.remove(['libraryAutoFix', 'libraryAutoFixLog']);
+        await chrome.storage.local.remove(['libraryAutoFix', 'libraryAutoFixLog', 'downloadOrganizer','organizedDownloads','pendingOrganizePdfs']);
         return true;
       })()`,
       )

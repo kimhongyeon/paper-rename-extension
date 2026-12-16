@@ -8,7 +8,7 @@ import { createBrowserPdfReader } from '../../core/pdf/browser-pdf';
 
 const folders = createFolderStore();
 const handle = createOffscreenPdfHandler({
-  loadFolder: () => folders.load(),
+  loadFolder: (inbox) => (inbox ? createFolderStore(indexedDB, 'inbox').load() : folders.load()),
   createReader: () => createBrowserPdfReader({ offscreen: true }),
 });
 

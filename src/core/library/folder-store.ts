@@ -33,7 +33,7 @@ function isStoredFolder(value: unknown): value is StoredFolder {
   );
 }
 
-export function createFolderStore(factory: IDBFactory = globalThis.indexedDB) {
+export function createFolderStore(factory: IDBFactory = globalThis.indexedDB, key: 'root' | 'inbox' = ROOT_KEY) {
   const open = libraryDbOpener(factory);
   const tx = async (mode: IDBTransactionMode) =>
     (await open()).transaction(FOLDERS_STORE, mode).objectStore(FOLDERS_STORE);
@@ -41,17 +41,17 @@ export function createFolderStore(factory: IDBFactory = globalThis.indexedDB) {
   return {
     /** 저장된 폴더. 없거나 모양이 틀리면 null */
     async load(): Promise<StoredFolder | null> {
-      const value = await idbRequest((await tx('readonly')).get(ROOT_KEY));
+      const value = await idbRequest((await tx('readonly')).get(key));
       return isStoredFolder(value) ? value : null;
     },
     async save(handle: FolderHandle, now = Date.now()): Promise<StoredFolder> {
       const folder: StoredFolder = { handle, name: handle.name, pickedAt: now };
-      await idbRequest((await tx('readwrite')).put(folder, ROOT_KEY));
+      await idbRequest((await tx('readwrite')).put(folder, key));
       return folder;
     },
     /** 연결을 끊는다(크롬이 기억하는 권한은 크롬 설정에서 지운다) */
     async clear(): Promise<void> {
-      await idbRequest((await tx('readwrite')).delete(ROOT_KEY));
+      await idbRequest((await tx('readwrite')).delete(key));
     },
   };
 }

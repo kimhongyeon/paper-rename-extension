@@ -28,6 +28,8 @@ describe('폴더 정리 브라우저 API', () => {
     const pending = api.pick();
     expect(picker).toHaveBeenCalledWith({ mode: 'readwrite', id: 'paper-rename-library', startIn: 'downloads' });
     expect(await pending).toEqual({ ok: true, folder });
+    expect(handle.requestPermission).toHaveBeenCalledWith({ mode: 'readwrite' });
+    expect(handle.requestPermission).toHaveBeenCalledBefore(vi.mocked(store.save));
     expect(store.save).toHaveBeenCalledWith(handle);
     expect(await api.access(handle)).toBe('prompt');
     expect(await api.request(handle)).toBe('granted');

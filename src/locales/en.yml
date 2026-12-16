@@ -210,14 +210,14 @@ options:
   library:
     folderTitle: Folder to organize
     folderReadFailed: Could not read the connected folder.
-    intro: 'Find titles, authors and publication years in your PDFs and preview filenames in your citation style. Rename files in place or organize them by topic.'
+    intro: Preview changes to existing PDFs or enable automatic filing for new downloads below.
     pickHint: 'Choose a subfolder inside Downloads, Documents, Desktop or Home.'
     statusNone: No folder picked yet.
     statusPersistent: '{name} — access stays after you reopen the browser.'
     statusSession: '{name} — available now.'
     statusNeedsPermission: '{name} — allow access again.'
     statusUnusable: "{name} — this folder can't be used (moved, deleted or access denied). Pick it again."
-    sessionHint: 'For ongoing access, restart Chrome, open this screen first and choose “Allow on every visit”.'
+    sessionHint: Ready to use. We’ll ask again if access expires.
     everyVisitHint: 'Choose “Allow on every visit” for ongoing access. If you only see “Allow”, restart Chrome and open this screen first.'
     pick: Pick a folder
     pickOther: Pick another folder
@@ -260,7 +260,7 @@ options:
       readFailed: "Couldn't read the auto-fix settings."
       saveFailed: "Couldn't save."
     rename:
-      title: PDF names and folders
+      title: Organize existing PDFs
       intro: 'Scan up to four subfolder levels. Review names and destinations before applying changes to selected files.'
       noticeBuiltin: 'With permission, only DOIs go to api.crossref.org. Built-in AI reads the first two pages of text or the first scanned page if supported.'
       noticeExternal: 'With permission, only DOIs go to api.crossref.org. If external AI is preferred or built-in AI is unavailable, {provider} receives the first two pages of text or the first scanned page.'
@@ -724,3 +724,41 @@ llm:
     blockedTooBig: 'One request is larger than the external AI model usage limit ({window}, {metric}: {limit}). Raise the limit in the AI tab of the settings to send it.'
 importedPaperPreset: Imported format
 importedReportPreset: Imported report format
+
+organizer:
+  title: Organize new downloads
+  intro: File PDFs from supported and allowed sites using citation-style names.
+  link: 'Save new downloads in {name}'
+  inbox: Choose staging folder
+  change: Change staging folder
+  help: 'Create a dedicated folder directly inside Chrome’s default downloads folder, such as Downloads/PDF Inbox. Choose a different folder from your library.'
+  safety: After verifying the copy, the original is removed from the staging folder. Chrome lists moved files as deleted.
+  paper: Papers
+  report: Reports
+  mode: Filing method
+  flat: Rename only
+  existing: Use existing subfolders
+  create: Prefer existing folders and create missing categories
+  hierarchy: 'AI chooses a full path, such as Reports / Italy / Rome. Uncertain matches stay at the top level.'
+  limits: Up to 8 levels and 120 folders, with up to 3 new levels at once.
+  local: The built-in model reads PDFs without citation names. DOI lookup follows your Crossref setting.
+  external: Allow external AI for filing
+  privacy: If automatic external AI is also enabled in AI settings, filenames and subfolder paths may be sent to your provider. Charges may apply.
+  enable: Start automatic filing
+  disable: Stop automatic filing
+  active: Automatic filing on
+  notified: System notifications on
+  notify: Enable system notifications
+  denied: System notifications are off. Check the popup for updates.
+  saved: PDF filed
+  fallback: No folder match. Saved at the top level.
+  failed: Could not finish filing this PDF
+  nudge: Sort new papers and reports into folders as you download them.
+  setup: Set up filing
+  dismiss: Dismiss tip
+  access: 'Allow access to {name} to continue filing.'
+  resume: Allow and continue
+  recent: Recent locations
+  legacy: Only fix names inside Downloads
+  conflict: This replaces automatic name correction and takes priority over the paper folder in General.
+  missing: Choose a different staging folder or allow access again.

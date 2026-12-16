@@ -9,6 +9,9 @@ import type { FolderAccess, StoredFolder } from '../../core/library/folder-store
 import type { StartupAccess } from '../../core/library/startup-access';
 import { Button } from '../components/Button';
 import { t } from '../i18n';
+import { browser } from 'wxt/browser';
+import { RESUME_ORGANIZER, ORGANIZER, inboxStore } from '../../core/library/organizer-config';
+import { OrganizerPanel } from './OrganizerPanel';
 import { AutoFixSection } from './AutoFixSection';
 import type { AutoFixApi } from './auto-fix-api';
 import { FolderRename } from './FolderRename';
@@ -92,6 +95,7 @@ export function LibraryPanel({
     const asking = lib.request(folder.handle);
     setBusy(true);
     void asking.then(async (access) => {
+      if (access === 'granted') await browser.storage.session.set({ [RESUME_ORGANIZER]: Date.now() });
       setBusy(false);
       setMessage(
         access === 'granted'
@@ -106,6 +110,10 @@ export function LibraryPanel({
     setBusy(true);
     try {
       await lib.clear();
+      await browser.storage.local.remove(ORGANIZER);
+      await inboxStore()
+        .clear()
+        .catch(() => undefined);
       setMessage({ tone: 'ok', text: t('options.library.cleared') });
     } catch {
       setMessage({ tone: 'error', text: t('options.library.clearFailed') });
@@ -169,11 +177,17 @@ export function LibraryPanel({
           </p>
         ) : null}
       </section>
+      {state.folder && (
+        <OrganizerPanel
+          key={'auto' + state.folder.pickedAt}
+          root={state.folder}
+          legacy={<AutoFixSection folder={state.folder} status={status} api={autoFixApi} />}
+        />
+      )}
       {state.folder && (status === 'persistent' || status === 'session') ? (
         // 다른 폴더를 고르면 처음부터(key)
         <FolderRename key={state.folder.pickedAt} folder={state.folder} api={renameApi} />
       ) : null}
-      {state.folder ? <AutoFixSection folder={state.folder} status={status} api={autoFixApi} /> : null}
     </div>
   );
 }

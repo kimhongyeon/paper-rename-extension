@@ -2,6 +2,7 @@
 // 설정은 통합 설정(sync:settings) 하나를 읽고 쓴다. 통합 설정이 아직 없으면(업데이트 직후 백그라운드의 마이그레이션보다
 // 팝업이 먼저 열린 경우) 먼저 마이그레이션해 옛 설정을 덮어쓰지 않게 한다.
 import { Icon } from '../components/Icon';
+import { OrganizerNotice } from './OrganizerNotice';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { storage } from 'wxt/utils/storage';
 import { migrateLegacySettings } from '../../core/config/migrate-legacy';
@@ -144,6 +145,7 @@ export function App({ api }: { api: PopupApi }) {
           {t('common.settings')}
         </button>
       </header>
+      {api.openLibrary && <OrganizerNotice open={api.openLibrary} />}
       <AutoFixBanner api={api} />
       {tab ? (
         <Ready

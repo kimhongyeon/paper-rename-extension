@@ -1,0 +1,63 @@
+import { it, expect, vi } from 'vitest';
+import { createFakeFs } from '../../../tests/helpers/fake-fs';
+import { planDestination, createDestination, choosePath } from './organize-path';
+const answer = (parent = '0', add: string[] = []) =>
+  vi.fn(async () => ({ ok: true as const, value: { parent, add }, provider: 'builtin' }));
+it('최상위에서 여러 단계 아래의 실재 폴더를 고르며 파일명 표본을 보내지 않는다', async () => {
+  const fs = createFakeFs();
+  fs.put('논문/백제/토기/개인.pdf');
+  fs.dir('발굴조사보고서/충남/부여');
+  fs.dir('보고서');
+  fs.dir('.hidden');
+  const run = answer('7');
+  const plan = await planDestination(fs.root, '부여 발굴조사', 'existing', run);
+  expect(plan.parent.dirPath).toEqual(['발굴조사보고서', '충남', '부여']);
+  const input = vi.mocked(run).mock.calls[0] as unknown as [unknown];
+  const prompt = choosePath.buildPrompt(input[0]);
+  expect(prompt).not.toMatch(/개인|hidden/);
+  expect(prompt).toContain('부여');
+  expect(choosePath.builtinConstraint!(input[0]).safeParse({ parent: '8', add: [] }).success).toBe(false);
+});
+it('여러 단계의 새 폴더를 검증 후 만들고 빈 경로·잘못된 제안은 루트로 보낸다', async () => {
+  const fs = createFakeFs();
+  const run = answer('0', ['발굴조사보고서', '충남', '부여']);
+  expect((await planDestination(fs.root, 'a', 'flat', run)).fallback).toBe(false);
+  expect((await planDestination(fs.root, 'a', 'existing', run)).fallback).toBe(true);
+  expect(run).not.toHaveBeenCalled();
+  const plan = await planDestination(fs.root, 'a', 'create', run);
+  expect(fs.list()).toEqual([]);
+  const destination = await createDestination(plan);
+  expect(destination.dirPath).toEqual(['발굴조사보고서', '충남', '부여']);
+  expect(fs.list('발굴조사보고서/충남')).toEqual(['부여']);
+  for (const bad of [
+    answer('999'),
+    answer('00'),
+    answer('1', ['..']),
+    answer('0', ['a/b']),
+    answer('1', ['발굴조사보고서']),
+    answer('0', ['a', 'b', 'c', 'd']),
+    answer(),
+  ]) {
+    expect((await planDestination(fs.root, 'a', 'create', bad)).fallback).toBe(true);
+  }
+  expect((await planDestination(fs.root, 'a', 'existing', answer('1', ['new']))).fallback).toBe(true);
+  expect(
+    (await planDestination(fs.root, 'a', 'existing', async () => ({ ok: false, reason: 'locked' }))).fallback,
+  ).toBe(true);
+});
+it('깊은 경로와 폴더 수·문자 예산을 제한한다', async () => {
+  const fs = createFakeFs();
+  fs.dir('a/b/c/d/e/f/g/h/i');
+  expect((await planDestination(fs.root, 'a', 'create', answer('8', ['j']))).fallback).toBe(true);
+  for (let i = 0; i < 130; i++) fs.dir(String(i));
+  await planDestination(fs.root, 'a', 'create', async (input) => {
+    expect(input.paths.length).toBe(120);
+    return { ok: false, reason: 'quota' };
+  });
+  const long = createFakeFs();
+  for (let i = 0; i < 100; i++) long.dir('a'.repeat(200) + i);
+  await planDestination(long.root, 'a', 'create', async (input) => {
+    expect(input.paths.length).toBeLessThan(70);
+    return { ok: false, reason: 'quota' };
+  });
+});

@@ -30,6 +30,7 @@ type Picker = (options: { mode: 'readwrite'; id: string; startIn: 'downloads' })
 export function createBrowserLibraryApi(
   store = createFolderStore(),
   picker: Picker | undefined = (globalThis as { showDirectoryPicker?: Picker }).showDirectoryPicker,
+  pickerId = 'paper-rename-library',
 ): LibraryApi {
   return {
     load: () => store.load(),
@@ -55,7 +56,7 @@ export function createBrowserLibraryApi(
       // 창을 먼저 연다(여기 전에 await가 있으면 사용자 동작을 잃는다)
       let picking: Promise<FolderHandle>;
       try {
-        picking = picker.call(globalThis, { mode: 'readwrite', id: 'paper-rename-library', startIn: 'downloads' });
+        picking = picker.call(globalThis, { mode: 'readwrite', id: pickerId, startIn: 'downloads' });
       } catch (error) {
         return Promise.resolve({
           ok: false,
@@ -63,11 +64,14 @@ export function createBrowserLibraryApi(
         });
       }
       return picking.then(
-        (handle) =>
-          store.save(handle).then(
+        async (handle) => {
+          // The picker grants activation again when it resolves. Request before saving in IndexedDB.
+          await requestFolderAccess(handle);
+          return store.save(handle).then(
             (folder): PickResult => ({ ok: true, folder }),
             (): PickResult => ({ ok: false, reason: 'error' }),
-          ),
+          );
+        },
         (error: unknown): PickResult => ({
           ok: false,
           reason: (error as { name?: string } | null)?.name === 'AbortError' ? 'aborted' : 'error',

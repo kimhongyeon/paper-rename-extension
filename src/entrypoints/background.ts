@@ -1,4 +1,8 @@
 import '../core/config/zod-jitless';
+import { createDownloadOrganizer } from '../core/background/download-organizer';
+import { inboxStore } from '../core/library/organizer-config';
+import { resolveBib } from '../core/pdf/resolve-bib';
+import { renderPaperFilename } from '../core/format/filename';
 import { defineBackground } from '#imports';
 import { viewerKey, viewerSuggestion } from '../core/download/viewer-pdf';
 import { browser } from 'wxt/browser';
@@ -313,11 +317,48 @@ export default defineBackground(() => {
     void work.catch(() => undefined);
   });
 
+  const organizer = createDownloadOrganizer({
+    library: () => folders.load(),
+    inbox: () => inboxStore().load(),
+    config: runtimeConfig,
+    client,
+    async identify(stage, report, config) {
+      try {
+        const read = await offscreen.read(stage, true);
+        if (!read.ok) return null;
+        const result = await resolveBib(read, {
+          crossrefConsent: config.settings.useCrossref ? 'granted' : 'denied',
+          crossref: (doi, signal) => fetchCrossrefWork(doi, { signal }),
+          runTask: (task, input) =>
+            runLlmTask(client, LLM_TASKS, { task, input, prefer: 'builtin' }, undefined, 'auto'),
+          renderFirstPage: () => offscreen.render(stage, true),
+        });
+        if (result.status !== 'resolved' || !result.fields.titleMain) return null;
+        return renderPaperFilename(
+          { ...result.fields, documentType: report ? 'report' : 'paper', originalFilename: 'paper.pdf' },
+          {
+            preset: config.presets.paper,
+            reportPreset: config.presets.report,
+            maxFilenameLength: config.settings.maxFilenameLength,
+          },
+          null,
+          { maxBytes: filenameByteLimit() },
+        );
+      } finally {
+        await offscreen.release();
+        await browser.offscreen.closeDocument().catch(() => undefined);
+      }
+    },
+  });
+  void organizer.resume().catch(() => undefined);
   startBackground(
     api,
     { paper, report, llm },
     {
-      ...autoFix,
+      onChanged(delta) {
+        void organizer.onChanged(delta);
+        return autoFix.onChanged(delta);
+      },
       skip: async (item) => item.byExtensionId !== browser.runtime.id && sites.skip(item),
       async route(item, suggestion) {
         if (item.byExtensionId === browser.runtime.id && item.url?.startsWith('http')) {
@@ -325,9 +366,9 @@ export default defineBackground(() => {
           const pending = (await browser.storage.session.get(key))[key];
           const filename = viewerSuggestion(pending, item.mime);
           if (pending) await browser.storage.session.remove(key);
-          return filename ?? suggestion;
+          return (await organizer.route(item, filename ?? suggestion)) ?? filename ?? suggestion;
         }
-        return autoFix.route(item, suggestion);
+        return (await organizer.route(item, suggestion)) ?? autoFix.route(item, suggestion);
       },
     },
   );

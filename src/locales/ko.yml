@@ -218,14 +218,14 @@ options:
   library:
     folderTitle: 정리할 폴더
     folderReadFailed: 연결된 폴더를 읽지 못했습니다.
-    intro: '폴더에 모아 둔 PDF에서 제목·저자·발행연도를 찾아 선택한 인용 양식에 맞게 파일명을 제안합니다. 이름만 바꾸거나 주제별로 나눌 수 있습니다.'
+    intro: 기존 PDF는 미리보기 후 정리합니다. 새로 받을 논문과 보고서는 아래에서 자동 정리를 켜세요.
     pickHint: '다운로드·문서·데스크톱·홈 폴더 안에서 하위 폴더를 선택하세요.'
     statusNone: 아직 고른 폴더가 없습니다.
     statusPersistent: '{name} — 브라우저를 다시 열어도 권한이 유지됩니다.'
     statusSession: '{name} — 지금은 쓸 수 있습니다.'
     statusNeedsPermission: '{name} — 권한을 다시 허용해야 합니다.'
     statusUnusable: '{name} — 이 폴더를 쓸 수 없습니다(옮겼거나 지웠거나 권한을 거부함). 다시 고르세요.'
-    sessionHint: '권한을 유지하려면 Chrome을 다시 열고 이 화면부터 방문하세요. 권한 요청에서 ‘방문할 때마다 허용’을 선택하세요.'
+    sessionHint: 바로 정리할 수 있습니다. 나중에 권한이 풀리면 다시 요청합니다.
     everyVisitHint: '‘방문할 때마다 허용’을 선택하면 다음부터 묻지 않습니다. ‘허용’만 보이면 Chrome을 다시 열고 이 화면에서 먼저 시도하세요.'
     pick: 폴더 고르기
     pickOther: 다른 폴더 고르기
@@ -268,7 +268,7 @@ options:
       readFailed: 자동 보정 설정을 읽지 못했습니다.
       saveFailed: 저장하지 못했습니다.
     rename:
-      title: PDF 이름과 폴더 정리
+      title: 기존 PDF 정리
       intro: '하위 폴더 4단계까지 찾습니다. 미리보기에서 이름과 이동할 폴더를 확인한 뒤 선택한 파일만 변경합니다.'
       noticeBuiltin: '동의하면 DOI만 api.crossref.org로 보냅니다. 내장 AI는 앞 두 쪽의 글을 읽고, 이미지 지원 시 스캔본 첫 쪽도 읽습니다.'
       noticeExternal: '동의하면 DOI만 api.crossref.org로 보냅니다. 외부 모델 우선이거나 내장 모델을 쓸 수 없으면 앞 두 쪽의 글이나 스캔본 첫 쪽 이미지를 {provider}에 보냅니다.'
@@ -734,3 +734,41 @@ llm:
     blockedTooBig: '요청 하나가 외부 AI 모델 사용 한도({window} {metric} {limit})보다 큽니다. 설정의 AI 탭에서 한도를 늘려야 보낼 수 있습니다.'
 importedPaperPreset: 가져온 프리셋
 importedReportPreset: 가져온 보고서 프리셋
+
+organizer:
+  title: 새 다운로드 자동 정리
+  intro: 지원 사이트와 허용한 사이트의 PDF를 인용식 파일명으로 정리합니다.
+  link: '새 다운로드를 {name}에 모으기'
+  inbox: 임시 폴더 선택
+  change: 임시 폴더 변경
+  help: 'Chrome 기본 다운로드 폴더 바로 아래에 전용 폴더를 만들어 선택하세요. 예: 다운로드/PDF 임시. 정리할 폴더와 다른 곳이어야 합니다.'
+  safety: '임시 폴더에서 복사본을 검증한 뒤 원본을 지웁니다. Chrome 다운로드 목록에는 이동한 파일이 삭제됨으로 보입니다.'
+  paper: 논문
+  report: 보고서
+  mode: 정리 방식
+  flat: 파일명만 정리
+  existing: 기존 하위 폴더에 분류
+  create: 기존 폴더 우선 · 필요하면 새 폴더 생성
+  hierarchy: 'AI가 전체 경로에서 고릅니다. 예: 발굴조사보고서 / 충남 / 부여. 확실하지 않으면 최상위에 둡니다.'
+  limits: '최대 8단계, 120개 폴더까지 검토하며 새 폴더는 한 번에 3단계까지 만듭니다.'
+  local: '이름을 정하지 못한 PDF는 내장 AI로 읽습니다. Crossref가 켜져 있으면 DOI를 조회합니다.'
+  external: 분류에 외부 AI 사용 허용
+  privacy: 'AI 설정에서 자동 외부 사용도 허용한 경우 파일명과 하위 폴더 경로를 연결한 제공자에 보낼 수 있습니다. 요금이 발생할 수 있습니다.'
+  enable: 자동 정리 켜기
+  disable: 자동 정리 끄기
+  active: 자동 정리 중
+  notified: 시스템 알림 켜짐
+  notify: 시스템 알림 켜기
+  denied: 시스템 알림이 꺼져 있어 팝업에만 표시합니다.
+  saved: PDF 정리 완료
+  fallback: 분류할 곳을 찾지 못해 최상위에 저장했습니다
+  failed: 자동 정리를 마치지 못했습니다
+  nudge: 논문과 보고서를 다운로드할 때 폴더별로 정리해 보세요.
+  setup: 폴더 정리 설정
+  dismiss: 안내 닫기
+  access: '자동 정리를 계속하려면 {name} 접근을 허용하세요.'
+  resume: 허용하고 계속
+  recent: 최근 저장 위치
+  legacy: 다운로드 폴더 안에서 이름만 자동 보정
+  conflict: 기존 자동 보정 대신 이 설정을 사용합니다. 일반 탭의 논문 저장 폴더보다 우선합니다.
+  missing: 다른 임시 폴더를 선택하거나 권한을 다시 허용하세요.

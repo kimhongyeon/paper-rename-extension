@@ -32,6 +32,16 @@ async function sha256(blob: Blob): Promise<string> {
   return Array.from(digest, (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
+// 대용량 발굴조사보고서는 한꺼번에 메모리에 올리지 않고 같은 위치의 블록마다 검증한다.
+async function sameContents(source: Blob, copy: Blob) {
+  if (copy.size !== source.size) return false;
+  const chunk = 4 * 1024 * 1024;
+  for (let pos = 0; pos < source.size; pos += chunk) {
+    if ((await sha256(copy.slice(pos, pos + chunk))) !== (await sha256(source.slice(pos, pos + chunk)))) return false;
+  }
+  return true;
+}
+
 export function classify(error: unknown): RenameFailure {
   const name = errorName(error);
   if (name === 'NotAllowedError' || name === 'SecurityError') return 'permission';
@@ -58,6 +68,7 @@ async function landed(src: DirLike, dest: DirLike, current: string, target: stri
 export interface Destination {
   dir: DirLike;
   dirPath: string[];
+  verifyCopy?: boolean;
 }
 
 const fail = (reason: RenameFailure): RenameResult => ({ ok: false, reason });
@@ -92,7 +103,7 @@ export async function renameEntry(
   const source = entries.find(([name, handle]) => name === current && handle.kind === 'file');
   if (!source) return fail('not-found');
   const file = source[1] as FileLike;
-  if (typeof file.move === 'function') {
+  if (!to?.verifyCopy && typeof file.move === 'function') {
     const target = uniqueName(desired, takenBy(destEntries, self), limits);
     if (!to && nameKey(target) === nameKey(current)) return fail('unchanged');
     try {
@@ -147,7 +158,7 @@ async function copyThenRemove(
       throw error;
     }
     const copy = await copyHandle.getFile();
-    if (copy.size !== source.size || (await sha256(copy)) !== (await sha256(source))) {
+    if (!(await sameContents(source, copy))) {
       await cleanup();
       return fail('verify-failed');
     }

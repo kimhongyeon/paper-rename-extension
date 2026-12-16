@@ -1026,3 +1026,23 @@ describe('기록의 pending 이름(6.6)', () => {
     expect(fake.read('Title.pdf')).toBe('KEEP');
   });
 });
+
+it('복사본 크기가 다르거나 뒤쪽 블록만 다르더라도 원본을 보존한다', async () => {
+  for (const truncate of [true, false]) {
+    const { fake, root } = fs({ noMove: true });
+    const size = 4 * 1024 * 1024 + 1;
+    fake.put('large.pdf', new Uint8Array(size));
+    const get = root.getFileHandle.bind(root);
+    root.getFileHandle = async (name, options) => {
+      const handle = await get(name, options);
+      if (options?.create) {
+        const bytes = new Uint8Array(truncate ? 1 : size);
+        bytes[bytes.length - 1] = 1;
+        handle.getFile = async () => new File([bytes], name);
+      }
+      return handle;
+    };
+    expect(await renameEntry(root, 'large.pdf', 'copy.pdf', LIMITS)).toEqual({ ok: false, reason: 'verify-failed' });
+    expect(fake.list()).toEqual(['large.pdf']);
+  }
+});

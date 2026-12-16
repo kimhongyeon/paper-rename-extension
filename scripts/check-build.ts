@@ -13,6 +13,7 @@ const OUT = path.resolve(process.argv[2] || '.output/chrome-mv3');
 // 권한이 변경되면 수동으로 검토하도록 등록 목록은 레지스트리와 독립적으로 관리한다.
 const EXPECTED = {
   permissions: ['activeTab', 'alarms', 'downloads', 'offscreen', 'scripting', 'storage'],
+  optional_permissions: ['notifications'],
   host_permissions: REGISTERED,
   optional_host_permissions: ['http://*/*', 'https://*/*'],
   content_script_matches: REGISTERED,
@@ -49,6 +50,7 @@ const matchesAll = (list: string[]) => (list || []).some((p) => p === '<all_urls
 
 interface Manifest {
   permissions: string[];
+  optional_permissions: string[];
   host_permissions: string[];
   optional_host_permissions: string[];
   content_scripts: { matches: string[]; js: string[] }[];
@@ -66,6 +68,7 @@ check(
   same(manifest.permissions, EXPECTED.permissions),
   `permissions = ${JSON.stringify(sorted(manifest.permissions))}`,
 );
+check(same(manifest.optional_permissions, EXPECTED.optional_permissions), '시스템 알림만 선택 API 권한으로 요청한다');
 check(
   same(manifest.host_permissions, EXPECTED.host_permissions),
   `host_permissions = 등록 사이트 스냅샷(${(manifest.host_permissions || []).length}개)`,

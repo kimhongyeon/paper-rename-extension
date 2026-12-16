@@ -1,6 +1,7 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import { browser } from 'wxt/browser';
 import background from './background';
+import { createDownloadOrganizer } from '../core/background/download-organizer';
 import { createModelResume, RESUME_ALARM, RESUME_SIGNAL } from '../core/background/model-resume';
 import { createAutoFixBackground } from '../core/background/auto-fix-background';
 import { createLlmBackground } from '../core/background/llm-background';
@@ -40,6 +41,10 @@ const m = vi.hoisted(() => ({
   model: vi.fn(),
   ping: vi.fn(),
   route: vi.fn(),
+  organized: vi.fn(),
+  finish: vi.fn(),
+  fixChanged: vi.fn(),
+  resolve: vi.fn(),
   load: vi.fn(),
   fetch: vi.fn(),
   read: vi.fn(),
@@ -114,8 +119,17 @@ vi.mock('../core/library/startup-access', () => ({
   },
 }));
 vi.mock('../core/library/folder-store', () => ({ createFolderStore: () => ({ load: m.load }) }));
+vi.mock('../core/background/download-organizer', () => ({
+  createDownloadOrganizer: vi.fn(() => ({
+    route: m.organized,
+    onChanged: m.finish,
+    resume: async () => {
+      throw new Error('startup');
+    },
+  })),
+}));
 vi.mock('../core/background/auto-fix-background', () => ({
-  createAutoFixBackground: vi.fn(() => ({ route: m.route, resume: m.resume })),
+  createAutoFixBackground: vi.fn(() => ({ route: m.route, resume: m.resume, onChanged: m.fixChanged })),
 }));
 vi.mock('../core/background/llm-background', () => ({
   createLlmBackground: vi.fn(() => ({ takeAutoSlot: m.takeSlot })),
@@ -139,7 +153,7 @@ vi.mock('../core/library/offscreen-pdf', () => ({
   createOffscreenPdfClient: vi.fn(() => ({ read: m.read, render: m.render, release: m.release })),
 }));
 vi.mock('../core/net/crossref-fetch', () => ({ fetchCrossrefWork: m.fetch }));
-vi.mock('../core/pdf/resolve-bib', () => ({ createCrossrefSession: (fetch: unknown) => fetch }));
+vi.mock('../core/pdf/resolve-bib', () => ({ resolveBib: m.resolve, createCrossrefSession: (fetch: unknown) => fetch }));
 
 const url = 'https://www.riss.kr/article';
 const page = { kind: 'page', url, tabId: 1, key: 'key' } as const;
@@ -471,4 +485,46 @@ it('자동 추정과 수동 추정·학습에서 내장 모델을 사용하고 �
   await run(page);
   await run({ ...page, kind: 'learn' });
   expect(m.save).toHaveBeenCalledOnce();
+});
+
+it('자동 정리가 기존 저장 위치보다 우선하고 완료 이벤트를 두 처리기에 전달한다', async () => {
+  const item = { id: 12, url: 'https://www.kci.go.kr/a.pdf' };
+  m.organized.mockResolvedValue({ filename: 'Inbox/a.pdf' });
+  expect(await hooks().route(item, undefined)).toMatchObject({ filename: 'Inbox/a.pdf' });
+  expect(await hooks().route({ ...item, byExtensionId: browser.runtime.id }, undefined)).toMatchObject({
+    filename: 'Inbox/a.pdf',
+  });
+  expect(m.route).not.toHaveBeenCalled();
+  hooks().onChanged({ id: 12 });
+  expect(m.finish).toHaveBeenCalledWith({ id: 12 });
+  expect(m.fixChanged).toHaveBeenCalledWith({ id: 12 });
+});
+it('전용 임시 폴더에 받은 원문은 내장 서지 추출을 사용하고 보고서와 논문 양식을 구분한다', async () => {
+  const organizer = vi.mocked(createDownloadOrganizer).mock.calls[0]![0];
+  await organizer.inbox();
+  await organizer.library();
+  expect(m.load).toHaveBeenCalledTimes(2);
+  const cfg = await organizer.config();
+  m.read.mockResolvedValueOnce({ ok: false }).mockResolvedValue({ ok: true });
+  m.close.mockRejectedValue(new Error());
+  expect(await organizer.identify('tmp.pdf', false, cfg)).toBeNull();
+  m.resolve
+    .mockResolvedValueOnce({ status: 'unresolved' })
+    .mockResolvedValueOnce({ status: 'resolved', fields: {} })
+    .mockResolvedValue({ status: 'resolved', fields: { titleMain: '부여 유적', authors: ['김철수'], year: '2026' } });
+  cfg.settings.useCrossref = false;
+  expect(await organizer.identify('tmp.pdf', false, cfg)).toBeNull();
+  expect(await organizer.identify('tmp.pdf', false, cfg)).toBeNull();
+  const deps = m.resolve.mock.calls[0]![1];
+  expect(deps.crossrefConsent).toBe('denied');
+  await deps.runTask('pdf-bib', { text: 'test' });
+  expect(m.run.mock.calls.at(-1)?.[2]).toMatchObject({ prefer: 'builtin' });
+  await deps.renderFirstPage();
+  expect(m.render).toHaveBeenCalledWith('tmp.pdf', true);
+  await deps.crossref('10.0000/test');
+  expect(m.fetch).toHaveBeenCalledOnce();
+  cfg.settings.useCrossref = true;
+  for (const report of [true, false]) expect(await organizer.identify('tmp.pdf', report, cfg)).toContain('부여 유적');
+  expect(m.resolve.mock.calls.at(-1)![1].crossrefConsent).toBe('granted');
+  expect(m.release).toHaveBeenCalledTimes(5);
 });

@@ -53,6 +53,16 @@ Open **Settings → Formats**, select a format, turn on **Active**, and confirm 
 
 Start with a built-in format such as **Year first**, APA, Chicago, or IEEE. Edit a copy to reorder fields, change punctuation, or give theses a separate layout. Preview before saving. You can also describe a format in a sentence and export or import your custom formats.
 
+## Organize new downloads
+
+1. In **Settings → Folder**, choose your library and select **Save new downloads**.
+2. Create a separate staging folder directly inside Chrome’s default downloads folder. Select it and grant read/write access to both folders.
+3. Choose papers, reports, or both and select **Start automatic filing**. The popup shows recent locations even if you decline system notifications.
+
+Save citation-style names directly in the library or let AI choose an existing path such as Reports/Italy/Rome. If you enable folder creation, AI can add up to three levels. Uncertain matches stay at the top level. External classification requires consent both here and in AI settings.
+
+For new PDFs from supported and allowed sites, this setting takes precedence over the paper folder in General. The extension verifies each copy before deleting the staged file, so Chrome may list the download as deleted. Choosing a different save location can prevent filing. If folder access expires, grant it again in the popup to resume pending downloads.
+
 ## Organize existing PDFs
 
 In **Settings → Folder**, pick a folder and grant access. Analyze the PDFs, check the proposed names and destinations, and apply only the changes you want.

@@ -18,6 +18,11 @@ it('자체 워커의 파일 읽기 요청만 받으며 오류는 null로 응답�
   m.load.mockResolvedValueOnce(null);
   expect(handle(request, sender, reply)).toBe(true);
   await vi.waitFor(() => expect(reply).toHaveBeenCalledWith({ ok: false, reason: 'no-file' }));
+  vi.stubGlobal('indexedDB', {});
+  m.load.mockResolvedValueOnce(null);
+  handle({ ...request, inbox: true }, sender, reply);
+  await vi.waitFor(() => expect(m.load).toHaveBeenCalledTimes(2));
+  vi.unstubAllGlobals();
   const fake = createFakeFs();
   fake.put('paper.pdf', 'PDF');
   m.load.mockResolvedValue({ handle: fake.root });

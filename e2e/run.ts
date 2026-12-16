@@ -47,6 +47,8 @@ const KCI = (id: string) =>
   `https://www.kci.go.kr/kciportal/ci/sereArticleSearch/ciSereArtiView.kci?sereArticleSearchBean.artiId=${id}`;
 const T1 = '백제 한성기 토기의 편년';
 const T2 = '고구려 산성의 축조 기법';
+const KCI_FILE_1 = '김철수, 2024, 「백제 한성기 토기의 편년」, 『백제학보』 제48호, 백제학회.pdf';
+const KCI_FILE_2 = '이영희·박민수, 2023, 「고구려 산성의 축조 기법」, 『고구려발해연구』 제75호, 고구려발해학회.pdf';
 const RG_TITLE = 'Graph neural networks for coastal sediment transport modelling';
 const HERIPO_REPORT = 'https://heripo.app/basecamp?reportId=4038a7c8-2073-4b8e-b268-54b27d141cfe';
 const ACADEMIA_WORK =
@@ -54,7 +56,7 @@ const ACADEMIA_WORK =
 const RG_DETAIL =
   'https://www.researchgate.net/publication/390000001_Graph_neural_networks_for_coastal_sediment_transport_modelling';
 const has = (s: string) => (name: string) => name.includes(s);
-const eq = (s: string) => (name: string) => name === s;
+const eq = (s: string) => (name: string) => name.normalize('NFC') === s.normalize('NFC');
 
 async function clickOpensPage(b: Browser, p: Page, selector: string, urlFragment: string): Promise<Page> {
   const before = new Set((await b.pageTargets()).map((t) => t.targetId));
@@ -205,7 +207,7 @@ const SCENARIOS: Scenario[] = [
       await b.click(p1, '#dl-same');
       return p1;
     },
-    expect: has(T1),
+    expect: eq(KCI_FILE_1),
   },
   {
     name: 'kci-two-tabs-download-second',
@@ -217,7 +219,7 @@ const SCENARIOS: Scenario[] = [
       await b.click(p2, '#dl-same');
       return p2;
     },
-    expect: has(T2),
+    expect: eq(KCI_FILE_2),
   },
   {
     name: 'kci-navigate-between-papers-same-tab',
@@ -229,7 +231,7 @@ const SCENARIOS: Scenario[] = [
       await b.click(p, '#dl-same');
       return p;
     },
-    expect: has(T2),
+    expect: eq(KCI_FILE_2),
   },
   {
     name: 'kci-worker-asleep-before-click',
@@ -398,7 +400,7 @@ const SCENARIOS: Scenario[] = [
       await b.click(p, '#riss-detail-dl');
       return p;
     },
-    expect: (name) => name.includes('팝업에서 고친 제목') && !name.includes(T1),
+    expect: eq('김철수, 2024, 「팝업에서 고친 제목」, 『백제학보』 제48호, 백제학회.pdf'),
   },
   {
     name: 'riss-detail-provider-popup-worker-asleep',

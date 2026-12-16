@@ -1,6 +1,6 @@
 // 지원 학술 사이트 전체 × (직접 접속 / 학교 프록시 호스트 인코딩 / 경로 감싸기 프록시) E2E.
 // node e2e/sites.ts [--ext DIR] [--only key]
-// 원본: legacy-paper/tools/e2e/sites.js. 통합 빌드 하나를 올린다. 기대 제목은 원본 metadata.js로 미리 계산해 박아 두었다.
+// 각 픽스처의 저자·연도·제목·학술지·권호·기관을 기본 양식에 적용한 전체 파일명을 확인한다.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -26,21 +26,22 @@ if (!fs.existsSync(path.join(EXT, 'manifest.json'))) {
   console.error(`빌드 결과가 없다: ${EXT}. 먼저 pnpm build를 실행한다.`);
   process.exit(2);
 }
-// 원본 legacy-paper/src/metadata.js의 parseFixtureHtml로 계산한 값(1.18에서 고정).
-const EXPECTED_TITLES: Record<string, string> = {
-  riss: '근대 문학의 매체성과 독자',
-  kci: '한국 고전 서사의 공간 연구',
-  kiss: '일제강점기 잡지 번역의 양상',
-  dbpia: '문학장과 출판 네트워크',
-  earticle: '근대 독서 문화의 형성',
-  scholar: '서사 구조와 기억의 정치',
-  koreascience: '과학기술 지식정보 활용 연구',
-  scienceon: '데이터 기반 연구성과 분석',
-  krm: '지역 문화 연구의 자료화 방안',
-  nanet: '고려시대 청자 가마터 연구 nanet',
-  nl: '고려시대 청자 가마터 연구 nl',
-  seoul: '조선 전기 청기와의 제작과 유약 원료의 수급문제',
-  dcollection: '경운궁 흥덕전의 조영 및 사용 연혁과 설행된 의례의 특징',
+const EXPECTED_FILENAMES: Record<string, string> = {
+  riss: '김영희·박철수, 2025, 「근대 문학의 매체성과 독자 잡지 문화를 중심으로」, 『한국문학연구』 42(3), 한국문학회.pdf',
+  kci: '이민정, 2024, 「한국 고전 서사의 공간 연구」, 『고전문학과 해석』 18(2), 한국고전문학회.pdf',
+  kiss: '최하늘·장수진, 2023, 「일제강점기 잡지 번역의 양상」, 『현대문학사』 12(1), 현대문학사학회.pdf',
+  dbpia: '서도윤, 2022, 「문학장과 출판 네트워크」, 『인문학연구』 9(4), 인문학연구소.pdf',
+  earticle: '한지우, 2021, 「근대 독서 문화의 형성」, 『독서문화연구』 7(1), 독서문화학회.pdf',
+  scholar: '오나래, 2020, 「서사 구조와 기억의 정치」, 『문화와 서사』 5(2), 문화서사학회.pdf',
+  koreascience: '강민호·유서연, 2024, 「과학기술 지식정보 활용 연구」, 『정보관리학회지』 39(2), 한국정보관리학회.pdf',
+  scienceon: '정다은, 2023, 「데이터 기반 연구성과 분석」, 『한국데이터정보과학회지』 31(4), 한국데이터정보과학회.pdf',
+  krm: '문하린, 2022, 「지역 문화 연구의 자료화 방안」, 『인문사회연구』 14(1), 한국인문사회학회.pdf',
+  nanet: '정해인, 2021, 「고려시대 청자 가마터 연구 nanet」, 『미술사학연구』 제310호.pdf',
+  nl: '정해인, 2021, 「고려시대 청자 가마터 연구 nl」, 『미술사학연구』 제310호.pdf',
+  seoul:
+    '이지희, 2022, 「조선 전기 청기와의 제작과 유약 원료의 수급문제」, 『서울과 역사』 제111호, 서울역사편찬원.pdf',
+  dcollection:
+    '임초롱·주상훈, 2022, 「경운궁 흥덕전의 조영 및 사용 연혁과 설행된 의례의 특징」, 『문화재』 55(1), 국립문화재연구소.pdf',
 };
 
 const SITES: [string, string, string][] = [
@@ -121,7 +122,7 @@ async function main() {
   let pass = 0,
     total = 0;
   for (const [key, host, pagePath] of sites) {
-    const expected = EXPECTED_TITLES[key];
+    const expected = EXPECTED_FILENAMES[key];
     for (const [mode, url] of [
       ['direct', `https://${host}${pagePath}`],
       ['proxy-host', `https://${encodeProxyHost(host)}${pagePath}`],
@@ -140,7 +141,8 @@ async function main() {
       });
       let name = '',
         err = '',
-        files: string[] = [];
+        files: string[] = [],
+        correctContent = false;
       try {
         if (ALLOW) await seedAllowedSites(b);
         const p = await b.newPage(url);
@@ -148,6 +150,7 @@ async function main() {
         await b.click(p, '#site-dl');
         files = await waitForFile(dir, 10000);
         name = files.join(' | ');
+        if (files.length === 1 && files[0]) correctContent = fs.readFileSync(path.join(dir, files[0])).equals(PDF);
       } catch (e) {
         err = (e as Error).message;
       }
@@ -159,8 +162,8 @@ async function main() {
         !err &&
         files.length === 1 &&
         Boolean(expectedName) &&
-        (expectedName === 'download.pdf' ? name === expectedName : name.includes(expectedName ?? '')) &&
-        name.endsWith('.pdf');
+        name.normalize('NFC') === expectedName?.normalize('NFC') &&
+        correctContent;
       if (ok) pass++;
       console.log(
         `${ok ? 'PASS' : 'FAIL'}  ${(key + ' ' + mode).padEnd(26)} ${name || '(no file)'} ${err} ${ok ? '' : '(expected: ' + expectedName + ')'}`,

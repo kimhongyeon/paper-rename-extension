@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { afterEach, it as test, vi } from 'vitest';
+import { afterEach, beforeEach, it as test, vi } from 'vitest';
 import { registeredMatchPatterns } from '../../src/core/sites/registry';
 import { isAcademicSite, isKnownAcademicSite, setAllowedSites } from '../../src/core/sites/site-policy';
 import contentScript from '../../src/entrypoints/content';
@@ -8,7 +8,24 @@ import { startPaperContent } from '../../src/core/capture/paper-content';
 import { createWorker as startWorker, type Loose, type Worker, type WorkerOptions } from '../helpers/worker';
 
 const workers: Worker[] = [];
+const pageListeners: Array<() => void> = [];
+const pageTimers: Array<ReturnType<typeof setTimeout>> = [];
+function disposePage() {
+  pageListeners.splice(0).forEach((remove) => remove());
+  pageTimers.splice(0).forEach((timer) => clearTimeout(timer));
+}
+beforeEach(() => {
+  // 이 파일은 한 테스트에서도 페이지를 여러 번 바꾼다. 이전 콘텐츠 스크립트가 다음 페이지의 클릭을 처리하지 않게 한다.
+  for (const target of [document, window]) {
+    const add = target.addEventListener.bind(target);
+    vi.spyOn(target, 'addEventListener').mockImplementation((type, listener, options) => {
+      if (listener) pageListeners.push(() => target.removeEventListener(type, listener, options));
+      add(type, listener, options);
+    });
+  }
+});
 afterEach(() => {
+  disposePage();
   workers.splice(0).forEach((w) => w.dispose());
   vi.useRealTimers();
   vi.unstubAllGlobals();
@@ -26,6 +43,7 @@ function parseHTML(html: string) {
 }
 
 function loadDocument(html: string, url: string) {
+  disposePage();
   (window as unknown as { happyDOM: { setURL(url: string): void } }).happyDOM.setURL(url);
   const parsed = new DOMParser().parseFromString(html, 'text/html');
   // happy-dom은 문서 루트 교체를 거부한다. head·body의 자식을 바꿔 넣는다.
@@ -174,12 +192,36 @@ function startOn(html: string, url: string) {
   });
   // 링크를 눌러도 happy-dom이 실제로 이동하지 않게 막는다(콘텐츠 스크립트의 캡처 단계 리스너는 먼저 돈다).
   document.addEventListener('click', (event) => event.preventDefault());
-  startPaperContent();
+  // 실제 타이머로 시작한 스크립트의 재시도와 주기 감시도 페이지를 바꿀 때 함께 정리한다.
+  const timeouts = vi.spyOn(globalThis, 'setTimeout');
+  const intervals = vi.spyOn(globalThis, 'setInterval');
+  try {
+    startPaperContent();
+  } finally {
+    for (const result of [...timeouts.mock.results, ...intervals.mock.results]) {
+      if (result.type === 'return') pageTimers.push(result.value);
+    }
+    timeouts.mockRestore();
+    intervals.mockRestore();
+  }
   return messages;
 }
 function click(selector: string) {
-  document.querySelector(selector)?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+  const target = document.querySelector(selector);
+  assert.ok(target, `클릭 대상이 없다: ${selector}`);
+  target.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
 }
+
+test('replacing a page removes the previous content script listeners', () => {
+  const scholar = (title: string) => `<div class="gs_r"><h3 class="gs_rt">${title}</h3>
+    <div class="gs_a">김연구 - 고고학보, 2024</div><a id="pdf" href="https://example.org/paper.pdf">PDF</a></div>`;
+  startOn(scholar('이전 논문 제목'), 'https://scholar.google.com/scholar?q=old');
+  const messages = startOn(scholar('새 논문 제목'), 'https://scholar.google.com/scholar?q=new');
+  click('#pdf');
+  const contexts = messages.filter((message) => message.type === 'paper-rename-download-context');
+  assert.equal(contexts.length, 1);
+  assert.equal(contexts[0].context.metadata.titleMain, '새 논문 제목');
+});
 
 test('dCollection list click fetches the same-origin detail page and sends its metadata', async () => {
   const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => ({
@@ -259,7 +301,6 @@ test('a RISS row link to a same-origin non-detail path is never fetched with coo
 });
 
 test('detail responses that redirected elsewhere or are not HTML are ignored', async () => {
-  // 앞 테스트에서 시작한 콘텐츠 스크립트도 같은 문서에 남아 있어, 시나리오마다 다른 항목 번호를 쓴다(가져오기 기억이 섞이지 않게).
   const cases = [
     { id: '200000611180', url: 'https://sso.example/login', type: 'text/html' },
     {

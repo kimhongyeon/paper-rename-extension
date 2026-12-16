@@ -1,6 +1,7 @@
 // 원본: legacy-paper/tools/e2e/harness.js. 바뀐 점: 크로미움 경로 찾기, 프로세스 그룹째 정리(B15).
-// Minimal CDP harness: real Chromium + both extensions loaded, real downloads.
+// Minimal CDP harness: real Chromium, an unpacked extension, and real downloads.
 import { execFileSync, spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -122,6 +123,17 @@ const HOSTS = [
 ];
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+// Chrome은 압축 해제된 확장의 실제 경로(또는 manifest의 공개 키) 해시로 ID를 만든다.
+function extensionIdForPath(extensionPath: string): string {
+  const manifest = JSON.parse(fs.readFileSync(path.join(extensionPath, 'manifest.json'), 'utf8')) as { key?: string };
+  const source = manifest.key ? Buffer.from(manifest.key, 'base64') : fs.realpathSync(extensionPath);
+  return createHash('sha256')
+    .update(source)
+    .digest('hex')
+    .slice(0, 32)
+    .replace(/[0-9a-f]/g, (digit) => String.fromCharCode(97 + parseInt(digit, 16)));
+}
 
 class CDP {
   ws: WebSocket;
@@ -250,36 +262,50 @@ async function launch({
   const entry: LiveEntry = { proc, userDir };
   live.add(entry);
   let stderr = '';
+  let spawnError: Error | undefined;
+  proc.on('error', (error) => {
+    spawnError = error;
+  });
   proc.stderr.on('data', (d: Buffer) => {
     stderr += d;
   });
-  let debuggerUrl = '';
-  for (let i = 0; i < 100; i++) {
-    try {
-      const [port, socket] = fs.readFileSync(path.join(userDir, 'DevToolsActivePort'), 'utf8').trim().split('\n');
-      if (/^\d+$/.test(port ?? '') && /^\/devtools\/browser\/[\w-]+$/.test(socket ?? '')) {
-        debuggerUrl = `ws://127.0.0.1:${port}${socket}`;
-        break;
+  let cdp: CDP | undefined;
+  try {
+    let debuggerUrl = '';
+    for (let i = 0; i < 100; i++) {
+      try {
+        const [port, socket] = fs.readFileSync(path.join(userDir, 'DevToolsActivePort'), 'utf8').trim().split('\n');
+        if (/^\d+$/.test(port ?? '') && /^\/devtools\/browser\/[\w-]+$/.test(socket ?? '')) {
+          debuggerUrl = `ws://127.0.0.1:${port}${socket}`;
+          break;
+        }
+      } catch (_e) {
+        // Chrome이 아직 포트 파일을 만들지 않았다.
       }
-    } catch (_e) {
-      // Chrome이 아직 포트 파일을 만들지 않았다.
+      if (spawnError) throw spawnError;
+      if (proc.exitCode !== null || proc.signalCode !== null) break;
+      await sleep(100);
     }
-    if (proc.exitCode !== null || proc.signalCode !== null) break;
-    await sleep(100);
+    if (spawnError) throw spawnError;
+    if (!debuggerUrl) throw new Error('chrome failed to start\n' + stderr.slice(-2000));
+    cdp = await CDP.connect(debuggerUrl);
+    await cdp.send('Target.setDiscoverTargets', { discover: true });
+    const b = new Browser(cdp, proc, userDir, downloadDir, entry);
+    if (extensions.length) {
+      const workers = await b.waitForWorkers(extensions.map(extensionIdForPath));
+      if (workers.length < extensions.length) {
+        throw new Error(`확장 서비스 워커 ${extensions.length}개를 찾지 못했다`);
+      }
+      // 설치 직후 서비스 워커의 리스너 등록을 마친 다음 시험 페이지를 연다.
+      for (const worker of workers) await b.evalIn(worker.targetId, 'chrome.runtime.id');
+    }
+    return b;
+  } catch (error) {
+    cdp?.close();
+    live.delete(entry);
+    killBrowser(proc, userDir);
+    throw error;
   }
-  if (!debuggerUrl) throw new Error('chrome failed to start\n' + stderr.slice(-2000));
-  const cdp = await CDP.connect(debuggerUrl);
-  await cdp.send('Target.setDiscoverTargets', { discover: true });
-  const b = new Browser(cdp, proc, userDir, downloadDir, entry);
-  if (extensions.length) {
-    const workers = await b.waitForWorkers(extensions.length);
-    // V31: 프로필이 매번 새것이라 확장도 매번 막 설치된 상태다. 서비스 워커 대상이 보여도 스크립트의 첫 실행이 아직이면
-    // 리스너(메시지·onDeterminingFilename)가 등록되지 않아, 크롬이 그 이벤트를 워커에 보내지도 깨우지도 않는다.
-    // 부하가 있을 때 페이지를 먼저 열면 이름이 바뀌지 않았다(허용 없이 도는 실행에서만: 허용 목록을 넣는 단계가 워커를 먼저 돌렸다).
-    // 실제 사용자는 설치 때 워커가 한 번 돌아 리스너가 남는다. 그 상태를 만들려고 워커 안에서 한 번 실행해 첫 실행을 끝낸다.
-    for (const worker of workers) await b.evalIn(worker.targetId, 'chrome.runtime.id');
-  }
-  return b;
 }
 
 class Browser {
@@ -288,7 +314,6 @@ class Browser {
   userDir: string;
   downloadDir: string;
   entry: LiveEntry;
-  extIds: Record<string, string> = {};
   constructor(cdp: CDP, proc: ChildProcess, userDir: string, downloadDir: string, entry: LiveEntry) {
     this.cdp = cdp;
     this.proc = proc;
@@ -299,17 +324,12 @@ class Browser {
   async targets(): Promise<TargetInfo[]> {
     return (await this.cdp.send('Target.getTargets')).targetInfos;
   }
-  async waitForWorkers(n: number) {
+  async waitForWorkers(ids: string[]) {
     for (let i = 0; i < 50; i++) {
       const sw = (await this.targets()).filter(
-        (t) => t.type === 'service_worker' && t.url.startsWith('chrome-extension://'),
+        (t) => t.type === 'service_worker' && ids.some((id) => t.url.startsWith(`chrome-extension://${id}/`)),
       );
-      if (sw.length >= n) {
-        this.extIds = {};
-        for (const t of sw) {
-          const id = t.url.split('/')[2] ?? '';
-          this.extIds[t.url.includes('src/background.js') ? id : id] = t.url;
-        }
+      if (ids.every((id) => sw.some((worker) => worker.url.startsWith(`chrome-extension://${id}/`)))) {
         return sw;
       }
       await sleep(100);

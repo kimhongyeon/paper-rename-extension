@@ -299,7 +299,8 @@ describe('외부 제공자(AI SDK, 5.9)', () => {
 
   it('이미지가 없으면 이미지 조각을 넣지 않는다', async () => {
     const { external, calls } = await setup('anthropic');
-    await external.generate(REQUEST).catch(() => undefined);
+    await expect(external.generate(REQUEST)).rejects.toMatchObject({ reason: 'auth-failed' });
+    expect(calls).toHaveLength(1);
     expect(calls[0]?.body).not.toContain('"type":"image"');
   });
 
@@ -312,7 +313,8 @@ describe('외부 제공자(AI SDK, 5.9)', () => {
 
   it('Anthropic은 브라우저 직접 호출 헤더를 보낸다', async () => {
     const { external, calls } = await setup('anthropic');
-    await external.generate(REQUEST).catch(() => undefined);
+    await expect(external.generate(REQUEST)).rejects.toMatchObject({ reason: 'auth-failed' });
+    expect(calls).toHaveLength(1);
     expect(calls[0]?.headers.get('anthropic-dangerous-direct-browser-access')).toBe('true');
   });
 

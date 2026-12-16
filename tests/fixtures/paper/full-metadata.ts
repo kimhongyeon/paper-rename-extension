@@ -1,0 +1,15 @@
+export const fullMeta = {
+  authors: ['김영희', '박철수'],
+  titleMain: '근대 문학의 매체성과 독자',
+  titleSub: '잡지 문화를 중심으로',
+  journalName: '한국문학연구',
+  volume: '42',
+  issue: '3',
+  publisher: '한국문학회',
+  year: '2025',
+  pageFirst: '15',
+  pageLast: '42',
+  originalFilename: 'article.pdf',
+  source: 'RISS',
+  pageUrl: 'https://example.test',
+};

@@ -1,4 +1,18 @@
-# 빌드 산출물 (tools/build-zip.bat)
+# 배포 ZIP
 *.zip
 
 node_modules/
+
+# 편집기·OS
+.idea/
+.vscode/
+.DS_Store
+
+# WXT
+.output/
+.output-e2e/
+.wxt/
+
+# LLM 평가 결과(5.3, 기기·실행마다 다르다)
+tests/eval/results/
+coverage/

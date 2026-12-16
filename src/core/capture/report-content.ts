@@ -1,0 +1,1076 @@
+// 보고서 페이지의 콘텐츠 스크립트 런타임: 켜짐 확인, 보고서 정보 모으기·전송, 다운로드 클릭 가로채기,
+// e-minwon 순차 다운로드 진행, 팝업 제목 응답 (PLAN.md 8.1).
+// 원본: legacy-archreport/src/content.js → src/legacy/report/content-core.ts(1단계) → 여기(2.18, 타입을 붙여 옮김).
+// 일괄 다운로드 대상 찾기는 core/capture/report-capture, 순차 다운로드의 DOM 조작은 core/sites/modules/eminwon-queue에 있다.
+// 리스너 등록 순서는 그대로 둔다(window 캡처가 document보다 먼저, B2). 보고서 페이지 읽기는 core/extract/report/page-extractors(4.14)를 그대로 가져온다.
+import { findBulkDownloadTargets } from './report-capture';
+import {
+  activateElement,
+  checkedFileIndexes,
+  createEminwonQueueDom,
+  createPlanFailure,
+  createPlanSuccess,
+  EMINWON_CONTROL_SELECTOR,
+  restoreCheckboxes,
+  setCheckboxChecked,
+  uniqueDocuments,
+} from '../sites/modules/eminwon-queue';
+import { capText, PAGE_TEXT_MAX_CHARS } from '../config/limits';
+import { reportAdapterForHost } from '../sites/report-controls';
+import { findPdfName, isFilenameForbidden } from '../text/pdf-name';
+import { REPORT_MESSAGES } from '../messaging/messages';
+import { REPORT_SOURCES } from '../config/sources';
+import { REPORT_TIMING } from '../config/timing';
+import * as extractors from '../extract/report/page-extractors';
+import { deriveAttachmentTitle, withDerivedContext } from '../format/report-context';
+import { frameDisabled } from '../sites/site-preferences';
+import { enabledFrom, gateKeys, touchesGate } from '../config/enabled-gate';
+import type { ChromeApi } from '../browser/chrome-api';
+
+// 전역 chrome(테스트에서는 가짜 객체)을 부를 때 읽는다. 타입만 붙인다(2.18).
+declare const chrome: ChromeApi;
+
+/** 이 파일이 다루는 보고서 정보(컨텍스트) */
+interface ReportPageContext {
+  source?: string;
+  pageUrl?: string;
+  reportTitle?: string;
+  fileTitle?: string;
+  originalFilename?: string;
+  downloadUrl?: string;
+  sequenceNumber?: string;
+  capturedAt?: number;
+  [key: string]: unknown;
+}
+
+/** legacy/report/page-extractors.ts에서 쓰는 함수의 모양 */
+/** 보고서 컨텍스트 정리 함수의 모양(core/format/report-context) */
+interface ReportFilenameApi {
+  deriveAttachmentTitle(reportTitle: unknown, fileTitle?: unknown, originalFilename?: unknown): string;
+  withDerivedContext(context: unknown): ReportPageContext;
+}
+
+/** e-minwon 순차 다운로드 계획 */
+interface EminwonPlan {
+  ok: true;
+  contexts: ReportPageContext[];
+  checkboxes: HTMLInputElement[];
+  downloadButton: Element;
+  targetIndexes: number[];
+  triggerKind: string;
+  queueBatchId?: string;
+}
+type EminwonPlanResult = EminwonPlan | import('../sites/modules/eminwon-queue').PlanFailure;
+interface QueueWaiter {
+  queueBatchId: unknown;
+  queueOrder: string;
+  timeoutId: number;
+  done: (result: Record<string, unknown>) => void;
+}
+// 이름으로 가져와 쓰는 함수만 번들에 남게 한다(모듈 객체를 통째로 넘기면 3.4의 새 엔진까지 콘텐츠 스크립트에 들어간다).
+const filename: ReportFilenameApi = {
+  deriveAttachmentTitle,
+  withDerivedContext: withDerivedContext as unknown as ReportFilenameApi['withDerivedContext'],
+};
+
+export function startReportContent() {
+  const MESSAGE_TYPE = REPORT_MESSAGES.DOWNLOAD_CONTEXT;
+  const PAGE_READY_TYPE = REPORT_MESSAGES.PAGE_READY;
+  const START_EMINWON_QUEUE_TYPE = REPORT_MESSAGES.START_EMINWON_QUEUE;
+  const EMINWON_CONTEXT_REQUEST_TYPE = REPORT_MESSAGES.EMINWON_CONTEXT_REQUEST;
+  const EMINWON_GET_CONTEXTS_TYPE = REPORT_MESSAGES.EMINWON_GET_CONTEXTS;
+  const EMINWON_QUEUE_DOWNLOAD_STARTED_TYPE = REPORT_MESSAGES.EMINWON_QUEUE_DOWNLOAD_STARTED;
+  const REPORT_METADATA_EXTRACTED_TYPE = REPORT_MESSAGES.REPORT_METADATA_EXTRACTED;
+  const GET_REPORT_TITLE_TYPE = REPORT_MESSAGES.GET_REPORT_TITLE;
+  const EMINWON_QUEUE_ACK_TIMEOUT_MS = REPORT_TIMING.EMINWON_QUEUE_ACK_TIMEOUT_MS;
+  const EMINWON_QUEUE_AFTER_ACK_DELAY_MS = REPORT_TIMING.EMINWON_QUEUE_AFTER_ACK_DELAY_MS;
+  const EMINWON_QUEUE_CLICK_DELAY_MS = REPORT_TIMING.EMINWON_QUEUE_CLICK_DELAY_MS;
+  const PAGE_INIT_RETRY_DELAYS_MS = REPORT_TIMING.PAGE_INIT_RETRY_DELAYS_MS;
+  const EMINWON_CHILD_INTERCEPT_MARK = '__archReportEminwonChildInterceptInstalled';
+  const DEBUG_PREFIX = '[archreport]';
+  let eminwonDownloadQueueRunning = false;
+  let cancelEminwonQueue: (() => void) | null = null;
+  let eminwonQueueClickInProgress = false;
+  let eminwonQueueWaiter: QueueWaiter | null = null;
+  let bridgedEminwonContexts: ReportPageContext[] = [];
+  let extensionEnabled = true;
+  let runtimeInvalidated = false;
+  let enabledRevision = 0;
+  let lastCapturedControl: Element | null = null;
+  let lastCapturedAt = 0;
+  const INTENT_DEBOUNCE_MS = 250;
+
+  // e-minwon 순차 다운로드의 DOM 조작(core/sites/modules/eminwon-queue)
+  const { getClosestText, isFileCheckbox, getEminwonFileCheckboxes, getEminwonRegularDownloadButton } =
+    createEminwonQueueDom({
+      normalizeSpaces: (value) => extractors.normalizeSpaces(value),
+      controlSearchText: (control) => extractors.controlSearchText(control),
+      classifyEminwonDownloadControl: (control) => extractors.classifyEminwonDownloadControl(control),
+    });
+
+  function debugWarn(message: string, detail: object) {
+    if (typeof console === 'undefined' || !console.warn) {
+      return;
+    }
+    let suffix: string;
+    try {
+      suffix = `: ${JSON.stringify(detail)}`;
+    } catch (_error) {
+      suffix = `: ${String(detail)}`;
+    }
+    console.warn(`${DEBUG_PREFIX} ${message}${suffix}`);
+  }
+
+  function hasChromeApi(path: string[]): boolean {
+    let current: unknown = typeof chrome !== 'undefined' ? chrome : null;
+    for (const key of path) {
+      current = current && (current as Record<string, unknown>)[key];
+    }
+    return Boolean(current);
+  }
+
+  // 런타임이 없는 문서에서는 다운로드를 가로채지 않고 사이트의 원래 동작을 둔다.
+  if (!hasChromeApi(['runtime', 'onMessage', 'addListener'])) {
+    return;
+  }
+
+  function canSendMessage(): boolean {
+    return !runtimeInvalidated && hasChromeApi(['runtime', 'sendMessage']);
+  }
+
+  function sendReportMessage(message: unknown, callback?: (response: unknown) => void) {
+    if (!canSendMessage()) return;
+    try {
+      chrome.runtime.sendMessage(message, (response) => {
+        if (hasChromeApi(['runtime'])) void chrome.runtime.lastError;
+        callback?.(response);
+      });
+    } catch (error) {
+      if (/extension context invalidated/i.test(String(error))) {
+        runtimeInvalidated = true;
+        cancelEminwonQueue?.();
+      }
+    }
+  }
+
+  // 3.10: 통합 설정의 enabled.report(없으면 옛 키)를 본다(core/config/enabled-gate).
+  function applyStoredSettings(items: Record<string, unknown> | undefined) {
+    const enabled = enabledFrom(items, 'report') && !frameDisabled(items);
+    if (enabled !== extensionEnabled) enabledRevision += 1;
+    extensionEnabled = enabled;
+    if (!enabled) cancelEminwonQueue?.();
+  }
+
+  function loadExtensionSettings(done: () => void) {
+    if (!hasChromeApi(['storage', 'sync', 'get'])) {
+      done();
+      return;
+    }
+    chrome.storage.sync.get(gateKeys('report'), (result) => {
+      applyStoredSettings(result as Record<string, unknown> | undefined);
+      done();
+    });
+  }
+
+  function observeExtensionSettings() {
+    if (!hasChromeApi(['storage', 'onChanged', 'addListener'])) {
+      return;
+    }
+    chrome.storage.onChanged.addListener((changes, areaName) => {
+      if (areaName !== 'sync' || !touchesGate(changes, 'report')) {
+        return;
+      }
+      const wasEnabled = extensionEnabled;
+      loadExtensionSettings(() => {
+        if (!wasEnabled && extensionEnabled) {
+          window.setTimeout(runPageInitialization, 0);
+        }
+      });
+    });
+  }
+
+  function sourceName() {
+    return extractors.reportSourceForHost(location.hostname);
+  }
+
+  // 4.7: e-minwon 순차 다운로드는 출처 이름 대신 페이지 사이트 어댑터의 코드 모듈(eminwon-queue)로 고른다.
+  function usesEminwonQueue() {
+    const adapter = reportAdapterForHost(location.hostname);
+    return Boolean(adapter && adapter.spec.modules && adapter.spec.modules.includes('eminwon-queue'));
+  }
+
+  function hasRaonUploadControls(doc: Document): boolean {
+    return Boolean(
+      doc.getElementById('button_download') ||
+      doc.getElementById('button_download_all') ||
+      doc.querySelector("input[id^='chk_file_']") ||
+      doc.querySelector("iframe[id^='raonkuploader_frame_']"),
+    );
+  }
+
+  // 국가유산청 발굴보고서 목록과 상세는 같은 외부 페이지 안에서 iframe만 이동한다.
+  // 모든 프레임에 보낸 팝업 요청에 사이트 로고가 먼저 응답하지 않게 한다.
+  function hostsEminwonReports() {
+    return Boolean(document.querySelector('iframe[src*="e-minwon.go.kr/ge/ee/getListEcexmRptp.do"]'));
+  }
+
+  function isEminwonContextFrame() {
+    return usesEminwonQueue() || bridgedEminwonContexts.length > 0 || hasRaonUploadControls(document);
+  }
+
+  function clonePlain<T>(value: T): T | null {
+    try {
+      return JSON.parse(JSON.stringify(value));
+    } catch (_error) {
+      return null;
+    }
+  }
+
+  function normalizeEminwonContext(context: unknown): ReportPageContext | null {
+    if (!context || typeof context !== 'object') {
+      return null;
+    }
+    return filename.withDerivedContext(
+      Object.assign({}, context, {
+        source: REPORT_SOURCES.EMINWON,
+        pageUrl: (context as ReportPageContext).pageUrl || location.href,
+        capturedAt: Date.now(),
+      }),
+    );
+  }
+
+  function storeBridgedEminwonContexts(contexts: unknown): boolean {
+    if (!Array.isArray(contexts) || contexts.length === 0) {
+      return false;
+    }
+    const normalized = contexts.map(normalizeEminwonContext).filter(Boolean) as ReportPageContext[];
+    if (normalized.length === 0) {
+      return false;
+    }
+    bridgedEminwonContexts = normalized;
+    reportPageReady();
+    return true;
+  }
+
+  function pageText() {
+    return document.body ? document.body.innerText : '';
+  }
+
+  function buildContext(control: Element): ReportPageContext | null {
+    const controlData = extractors.parseDownloadControl(control);
+    if (!controlData) {
+      return null;
+    }
+
+    const tableFacts = extractors.extractTableFactsFromDocument(document);
+    const visibleText = pageText();
+
+    const reportTitle =
+      tableFacts.reportTitle ||
+      extractors.extractReportTitleFromDocument(document) ||
+      // B16: deriveAttachmentTitle은 page-extractors가 아니라 filename에 있다(원본은 TypeError로 멈췄다).
+      filename.deriveAttachmentTitle('', controlData.fileTitle || controlData.originalFilename) ||
+      '';
+    const year = tableFacts.year || extractors.extractYearFromText(visibleText);
+    const agency = extractors.reportAgency(location.hostname, tableFacts.agency, visibleText, controlData.agency);
+    const fileTitle = extractors.normalizeSpaces(controlData.fileTitle || controlData.originalFilename || '');
+
+    const siblingControlData = Array.from(document.querySelectorAll('a, button, input'))
+      .filter((el) => extractors.isDownloadControl(el))
+      .map((el) => extractors.parseDownloadControl(el))
+      .filter((data): data is extractors.ControlData => Boolean(data));
+    const sequenceNumber = extractors.inferSequenceNumberForDownload(controlData, siblingControlData);
+
+    return filename.withDerivedContext({
+      source: sourceName(),
+      sourceKind: controlData.sourceKind,
+      pageUrl: location.href,
+      reportTitle,
+      year,
+      agency,
+      permitNumber: tableFacts.permitNumber || '',
+      siteName: tableFacts.siteName || '',
+      province: tableFacts.province || '',
+      district: tableFacts.district || '',
+      submittedDate: tableFacts.submittedDate || '',
+      downloadUrl: controlData.downloadUrl || '',
+      originalFilename: controlData.originalFilename || fileTitle,
+      fileTitle,
+      fileIdx: controlData.fileIdx || '',
+      sequenceNumber,
+      capturedAt: Date.now(),
+    });
+  }
+
+  function buildEminwonContexts(): ReportPageContext[] {
+    let detailContexts: ReportPageContext[] = extractors.extractEminwonContextsFromDocument(document);
+    if ((!detailContexts || detailContexts.length === 0) && bridgedEminwonContexts.length > 0) {
+      detailContexts = bridgedEminwonContexts;
+    }
+    if (!detailContexts || detailContexts.length === 0) {
+      detailContexts = buildEminwonContextsFromVisibleRows();
+    }
+    if (!detailContexts || detailContexts.length === 0) {
+      return [];
+    }
+
+    return detailContexts.map(normalizeEminwonContext).filter(Boolean) as ReportPageContext[];
+  }
+
+  function extractPdfFilenameFromText(text: unknown): string {
+    const normalized = extractors.normalizeSpaces(capText(text, PAGE_TEXT_MAX_CHARS));
+    return extractors.normalizeSpaces(findPdfName(normalized, isFilenameForbidden));
+  }
+
+  function buildEminwonContextsFromVisibleRows(): ReportPageContext[] {
+    const facts = extractors.extractTableFactsFromDocument(document);
+    const checkboxes = Array.from(document.querySelectorAll<HTMLInputElement>("input[type='checkbox']")).filter(
+      isFileCheckbox,
+    );
+    const files: Array<{ fileTitle: string }> = [];
+
+    checkboxes.forEach((checkbox) => {
+      const fileTitle = extractPdfFilenameFromText(getClosestText(checkbox));
+      if (fileTitle && !files.some((file) => file.fileTitle === fileTitle)) {
+        files.push({ fileTitle });
+      }
+    });
+
+    if (files.length === 0) {
+      return [];
+    }
+
+    const reportTitle = facts.reportTitle || extractors.deriveReportTitleFromUploadedFiles(files);
+    if (!reportTitle) {
+      return [];
+    }
+
+    return files.map((file, index) =>
+      Object.assign({}, facts, {
+        reportTitle,
+        sourceKind: REPORT_SOURCES.EMINWON,
+        fileTitle: file.fileTitle,
+        originalFilename: file.fileTitle,
+        attachmentTitle: '',
+        sequenceNumber: files.length > 1 ? String(index + 1) : '',
+      }),
+    );
+  }
+
+  function sendContext(context: ReportPageContext | null | undefined) {
+    if (!extensionEnabled || !context || !canSendMessage()) {
+      return;
+    }
+    sendReportMessage({ type: MESSAGE_TYPE, context });
+  }
+
+  function reportPageReady() {
+    if (!extensionEnabled || !canSendMessage()) {
+      return;
+    }
+    sendReportMessage({
+      type: PAGE_READY_TYPE,
+      source: isEminwonContextFrame() ? REPORT_SOURCES.EMINWON : sourceName(),
+      pageUrl: (bridgedEminwonContexts[0] && bridgedEminwonContexts[0].pageUrl) || location.href,
+    });
+  }
+
+  function childFrames(): HTMLIFrameElement[] {
+    return Array.from(document.querySelectorAll<HTMLIFrameElement>('iframe, frame')).filter(
+      (frame) => frame && frame.contentWindow,
+    );
+  }
+
+  function accessibleChildDocuments(): Document[] {
+    return childFrames()
+      .map((frame) => {
+        try {
+          return frame.contentDocument || (frame.contentWindow as Window).document;
+        } catch (_error) {
+          return null;
+        }
+      })
+      .filter((doc) => doc && doc !== document) as Document[];
+  }
+
+  // 2.6(PLAN.md S4): 프레임 간 postMessage를 없앴다. 자식 프레임은 백그라운드에 요청하고, 백그라운드가 같은 탭의
+  // e-minwon 프레임에 물어 컨텍스트를 돌려준다. 부모가 자식에게 밀어 주던 방송은 이 요청(초기화 재시도마다)으로 대신한다.
+  function requestEminwonContextsFromParent() {
+    if (!extensionEnabled || usesEminwonQueue() || !window.parent || window.parent === window) {
+      return;
+    }
+    if (!canSendMessage()) {
+      return;
+    }
+    const revision = enabledRevision;
+    sendReportMessage({ type: EMINWON_CONTEXT_REQUEST_TYPE }, (response) => {
+      if (extensionEnabled && revision === enabledRevision && response) {
+        storeBridgedEminwonContexts((response as { contexts?: unknown }).contexts);
+      }
+    });
+  }
+
+  function eminwonControlDocuments(control: Element | null | undefined): Document[] {
+    const docs = [];
+    if (control && control.ownerDocument) {
+      docs.push(control.ownerDocument);
+    }
+    docs.push(document);
+    accessibleChildDocuments().forEach((doc) => docs.push(doc));
+    return uniqueDocuments(docs);
+  }
+
+  function buildEminwonDownloadPlanInDocument(
+    rootDoc: Document,
+    control: Element | null | undefined,
+    triggerKind: string,
+    contexts: ReportPageContext[],
+  ): EminwonPlanResult {
+    // 호출자가 다운로드 유형과 비어 있지 않은 파일 정보를 확인한 뒤 문서별로 찾는다.
+    const checkboxes = getEminwonFileCheckboxes(contexts, rootDoc);
+    if (checkboxes.length === 0) {
+      return createPlanFailure('no-file-checkboxes', {
+        contextCount: contexts.length,
+      });
+    }
+
+    const fileCount = Math.min(contexts.length, checkboxes.length);
+    const targetIndexes = extractors.chooseEminwonDownloadTargetIndexes(
+      fileCount,
+      checkedFileIndexes(checkboxes),
+      triggerKind,
+    );
+    const downloadButton = getEminwonRegularDownloadButton(control, rootDoc);
+
+    if (!downloadButton) {
+      return createPlanFailure('download-button-not-found', {
+        triggerKind,
+        contextCount: contexts.length,
+        checkboxCount: checkboxes.length,
+      });
+    }
+
+    return createPlanSuccess({
+      contexts: contexts.slice(0, fileCount),
+      checkboxes: checkboxes.slice(0, fileCount),
+      downloadButton,
+      targetIndexes,
+      triggerKind,
+    });
+  }
+
+  function buildEminwonDownloadPlan(
+    control: Element | null | undefined,
+    forcedTriggerKind?: string | null,
+  ): EminwonPlanResult {
+    const triggerKind = forcedTriggerKind || extractors.classifyEminwonDownloadControl(control);
+    if (!triggerKind) {
+      return createPlanFailure('not-download-control');
+    }
+
+    const contexts = buildEminwonContexts();
+    if (contexts.length === 0) {
+      return createPlanFailure('no-eminwon-contexts');
+    }
+
+    let lastFailure = null;
+    for (const rootDoc of eminwonControlDocuments(control)) {
+      const plan = buildEminwonDownloadPlanInDocument(rootDoc, control, triggerKind, contexts);
+      if (plan.ok) {
+        return plan;
+      }
+      lastFailure = plan;
+    }
+
+    // eminwonControlDocuments는 현재 document를 항상 포함하므로 적어도 한 문서를 검사한다.
+    return lastFailure!;
+  }
+
+  function sendSingleEminwonContextForNativeDownload(control: Element) {
+    if (!extensionEnabled || eminwonDownloadQueueRunning) {
+      return;
+    }
+
+    const triggerKind = extractors.classifyEminwonDownloadControl(control);
+    if (!triggerKind) {
+      return;
+    }
+
+    const contexts = buildEminwonContexts();
+    const checkboxes = getEminwonFileCheckboxes(contexts, control.ownerDocument);
+    const fileCount = Math.min(contexts.length, checkboxes.length);
+    if (fileCount === 0) {
+      return;
+    }
+
+    let targetIndex = -1;
+    if (triggerKind === 'all' && fileCount === 1) {
+      targetIndex = 0;
+    } else if (triggerKind === 'download') {
+      const selected = checkedFileIndexes(checkboxes).filter((index) => index < fileCount);
+      if (selected.length === 1) {
+        targetIndex = selected[0] as number;
+      }
+    }
+
+    if (targetIndex >= 0 && contexts[targetIndex]) {
+      sendContext(contexts[targetIndex]);
+    }
+  }
+
+  function eminwonMetadataFromContext(context: ReportPageContext | null | undefined) {
+    if (!context || !context.reportTitle) {
+      return null;
+    }
+    return {
+      reportTitle: context.reportTitle,
+      year: context.year || '',
+      agency: context.agency || '',
+      permitNumber: context.permitNumber || '',
+      siteName: context.siteName || '',
+      province: context.province || '',
+      district: context.district || '',
+      submittedDate: context.submittedDate || '',
+      isTableExtract: true,
+      url: location.href,
+    };
+  }
+
+  function contextForQueueDownload(
+    plan: EminwonPlan,
+    targetIndex: number,
+    position: number,
+  ): ReportPageContext & { queueOrder: string } {
+    const context: ReportPageContext & { queueOrder: string } = {
+      ...plan.contexts[targetIndex],
+      queueOrder: String(position + 1),
+    };
+    // 순차 대기열은 두 개 이상의 첨부일 때만 시작한다.
+    context.sequenceNumber = String(position + 1);
+    context.queueBatchId = plan.queueBatchId;
+    context.queueTargetIndex = String(targetIndex);
+    context.capturedAt = Date.now();
+    return context;
+  }
+
+  function stopDownloadEvent(event: Event) {
+    event.preventDefault();
+    if (event.stopImmediatePropagation) {
+      event.stopImmediatePropagation();
+    } else {
+      event.stopPropagation();
+    }
+  }
+
+  function clickEminwonDownloadButton(button: Element) {
+    eminwonQueueClickInProgress = true;
+    try {
+      activateElement(button);
+    } finally {
+      eminwonQueueClickInProgress = false;
+    }
+  }
+
+  function settleEminwonQueueWaiter(result: Record<string, unknown>): boolean {
+    if (!eminwonQueueWaiter) {
+      return false;
+    }
+    const waiter = eminwonQueueWaiter;
+    eminwonQueueWaiter = null;
+    window.clearTimeout(waiter.timeoutId);
+    waiter.done(result);
+    return true;
+  }
+
+  function clearEminwonQueueWaiter() {
+    if (!eminwonQueueWaiter) {
+      return;
+    }
+    window.clearTimeout(eminwonQueueWaiter.timeoutId);
+    eminwonQueueWaiter = null;
+  }
+
+  function matchesEminwonQueueWaiter(message: Record<string, unknown> | null | undefined): boolean {
+    if (!eminwonQueueWaiter || !message) {
+      return false;
+    }
+    return (
+      message.queueBatchId === eminwonQueueWaiter.queueBatchId &&
+      String(message.queueOrder || '') === eminwonQueueWaiter.queueOrder
+    );
+  }
+
+  function waitForEminwonQueueDownloadStart(
+    context: ReportPageContext & { queueOrder: string },
+    done: (result: Record<string, unknown>) => void,
+  ) {
+    clearEminwonQueueWaiter();
+    const waiter: QueueWaiter = {
+      queueBatchId: context.queueBatchId,
+      queueOrder: context.queueOrder,
+      timeoutId: 0,
+      done,
+    };
+    waiter.timeoutId = window.setTimeout(() => {
+      // 늦게 실행된 이전 제한시간이 다음 첨부의 대기를 끝내지 않게 한다.
+      if (eminwonQueueWaiter && eminwonQueueWaiter !== waiter) return;
+      settleEminwonQueueWaiter({
+        started: false,
+        reason: 'download-start-timeout',
+      });
+    }, EMINWON_QUEUE_ACK_TIMEOUT_MS);
+    eminwonQueueWaiter = waiter;
+  }
+
+  function runEminwonDownloadQueue(plan: EminwonPlan, options?: { immediateFirstClick?: boolean }) {
+    const opts = options || {};
+    plan.queueBatchId = plan.queueBatchId || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    eminwonDownloadQueueRunning = true;
+    const originalStates = plan.checkboxes.map((checkbox) => checkbox.checked);
+    let active = true;
+    let position = 0;
+
+    const finish = () => {
+      if (!active) return;
+      active = false;
+      restoreCheckboxes(plan.checkboxes, originalStates);
+      eminwonDownloadQueueRunning = false;
+      clearEminwonQueueWaiter();
+      cancelEminwonQueue = null;
+    };
+    cancelEminwonQueue = finish;
+
+    const runNext = () => {
+      if (!active) return;
+      if (!extensionEnabled || !canSendMessage() || position >= plan.targetIndexes.length) {
+        finish();
+        return;
+      }
+
+      const targetIndex = plan.targetIndexes[position] as number;
+      plan.checkboxes.forEach((checkbox, index) => {
+        setCheckboxChecked(checkbox, index === targetIndex);
+      });
+      const context = contextForQueueDownload(plan, targetIndex, position);
+      sendContext(context);
+      if (!active) return;
+
+      waitForEminwonQueueDownloadStart(context, () => {
+        position += 1;
+        window.setTimeout(runNext, EMINWON_QUEUE_AFTER_ACK_DELAY_MS);
+      });
+
+      if (position === 0 && opts.immediateFirstClick) {
+        clickEminwonDownloadButton(plan.downloadButton);
+      } else {
+        window.setTimeout(() => {
+          if (!active) return;
+          if (!extensionEnabled || !canSendMessage()) {
+            finish();
+            return;
+          }
+          clickEminwonDownloadButton(plan.downloadButton);
+        }, EMINWON_QUEUE_CLICK_DELAY_MS);
+      }
+    };
+
+    runNext();
+  }
+
+  function handleEminwonDownloadIntercept(event: Event): boolean {
+    // 호출자인 handleDownloadIntercept가 기능이 켜진 경우에만 이 함수로 넘긴다.
+    const control =
+      (event.target as Element | null) && (event.target as Element).closest
+        ? (event.target as Element).closest(EMINWON_CONTROL_SELECTOR)
+        : null;
+
+    if (eminwonDownloadQueueRunning) {
+      if (eminwonQueueClickInProgress) {
+        return false;
+      }
+      if (extractors.classifyEminwonDownloadControl(control)) {
+        stopDownloadEvent(event);
+        return true;
+      }
+      return false;
+    }
+
+    const triggerKind = extractors.classifyEminwonDownloadControl(control);
+    const plan = buildEminwonDownloadPlan(control);
+
+    const failure = plan as Partial<import('../sites/modules/eminwon-queue').PlanFailure> & Partial<EminwonPlan>;
+    if (!plan.ok || plan.targetIndexes.length <= 1) {
+      if (triggerKind === 'all') {
+        debugWarn('e-minwon ZIP trigger observed without local queue plan', {
+          reason: failure.reason || 'single-target',
+          detail: failure.detail || {
+            targetCount: failure.targetIndexes && failure.targetIndexes.length,
+          },
+          localContextCount: buildEminwonContexts().length,
+          href: location.href,
+        });
+      }
+      return false;
+    }
+
+    stopDownloadEvent(event);
+    // 선택 다운로드는 원래 버튼을 다시 쓴다. 같은 버튼의 click()이 끝나기 전에
+    // 다시 click()하면 Chrome이 무시해 첫 파일이 빠지고 두 번째에 1번이 붙는다.
+    runEminwonDownloadQueue(plan, { immediateFirstClick: control !== plan.downloadButton });
+    return true;
+  }
+
+  function startEminwonQueueFromCurrentPage() {
+    // 메시지 수신 시 기능 비활성 상태를 먼저 거른다.
+    if (eminwonDownloadQueueRunning) {
+      return {
+        started: false,
+        reason: 'queue-already-running',
+      };
+    }
+
+    const plan = buildEminwonDownloadPlan(null, 'all');
+    if (!plan.ok) {
+      return {
+        started: false,
+        reason: plan.reason,
+        detail: plan.detail,
+      };
+    }
+    if (plan.targetIndexes.length <= 1) {
+      return {
+        started: false,
+        reason: 'single-target',
+        detail: {
+          targetCount: plan.targetIndexes.length,
+        },
+      };
+    }
+
+    runEminwonDownloadQueue(plan);
+    return {
+      started: true,
+      targetCount: plan.targetIndexes.length,
+    };
+  }
+
+  function captureDownloadIntent(event: Event) {
+    if (!extensionEnabled || !canSendMessage()) {
+      return;
+    }
+
+    const control =
+      (event.target as Element | null) && (event.target as Element).closest
+        ? (event.target as Element).closest('a, button, input, [onclick], [data-url], [data-filename]')
+        : null;
+
+    const now = Date.now();
+    if (control && control === lastCapturedControl && now - lastCapturedAt < INTENT_DEBOUNCE_MS) {
+      return;
+    }
+    lastCapturedControl = control;
+    lastCapturedAt = now;
+
+    if (!control) return;
+    if (isEminwonContextFrame()) {
+      sendSingleEminwonContextForNativeDownload(control);
+      return;
+    }
+
+    if (!extractors.isDownloadControl(control)) {
+      return;
+    }
+
+    const context = buildContext(control as Element);
+    sendContext(context);
+  }
+
+  // B2(PLAN.md 8절): 원래는 pointerdown·mousedown·click(그리고 Enter keydown) 모두에서 우회를 돌려, 한 번 누르면
+  // 각 행의 다운로드가 여러 번 눌렸다. 이제 행 클릭은 click에서만 예약하고(키보드로 누르면 브라우저가 click을 만든다),
+  // 같은 버튼을 짧은 시간에 다시 누른 것은 무시한다. pointerdown·mousedown은 원래처럼 사이트의 ZIP 시작만 막는다.
+  // keydown은 막지 않는다(막으면 브라우저가 click을 만들지 않는다).
+  const ZIP_INTERCEPT_DEBOUNCE_MS = 1000;
+  let lastZipIntercept: { control: Element | null; at: number } = { control: null, at: 0 };
+
+  function handleZipDownloadIntercept(event: Event) {
+    const suppressOnly = event && (event.type === 'pointerdown' || event.type === 'mousedown');
+    if (!extensionEnabled || !event || (event.type !== 'click' && !suppressOnly)) {
+      return;
+    }
+
+    const control =
+      (event.target as Element | null) && (event.target as Element).closest
+        ? (event.target as Element).closest(EMINWON_CONTROL_SELECTOR)
+        : null;
+
+    if (!control) {
+      return;
+    }
+
+    // 일괄 다운로드 버튼인지, 대신 누를 행의 다운로드 버튼이 무엇인지(core/capture/report-capture)
+    const targetButtons = findBulkDownloadTargets(control, document, {
+      normalizeSpaces: (value) => extractors.normalizeSpaces(value),
+      isDownloadControl: (element) => extractors.isDownloadControl(element),
+    });
+    if (!targetButtons) {
+      return;
+    }
+
+    if (targetButtons.length === 0) {
+      return;
+    }
+
+    event.preventDefault();
+    event.stopPropagation();
+    if (suppressOnly) {
+      return;
+    }
+
+    const now = Date.now();
+    if (lastZipIntercept.control === control && now - lastZipIntercept.at < ZIP_INTERCEPT_DEBOUNCE_MS) {
+      return;
+    }
+    lastZipIntercept = { control, at: now };
+
+    let delay = 0;
+    targetButtons.forEach((btn) => {
+      window.setTimeout(() => {
+        (btn as HTMLElement).click();
+      }, delay);
+      delay += 300;
+    });
+  }
+
+  function handleDownloadIntercept(event: Event) {
+    if (!extensionEnabled || !canSendMessage()) {
+      return;
+    }
+
+    if (isEminwonContextFrame()) {
+      if (event.type === 'pointerdown' || event.type === 'mousedown') {
+        return;
+      }
+      handleEminwonDownloadIntercept(event);
+      return;
+    }
+    handleZipDownloadIntercept(event);
+  }
+
+  function installEminwonChildFrameInterceptors() {
+    if (!extensionEnabled || !usesEminwonQueue()) {
+      return 0;
+    }
+
+    let installed = 0;
+    accessibleChildDocuments().forEach((doc) => {
+      const view = doc.defaultView;
+      const marked = doc as Document & Record<string, unknown>;
+      if (!view || !hasRaonUploadControls(doc) || marked[EMINWON_CHILD_INTERCEPT_MARK]) {
+        return;
+      }
+      marked[EMINWON_CHILD_INTERCEPT_MARK] = true;
+
+      doc.addEventListener('pointerdown', handleDownloadIntercept, true);
+      doc.addEventListener('mousedown', handleDownloadIntercept, true);
+      doc.addEventListener('click', handleDownloadIntercept, true);
+      doc.addEventListener('click', captureDownloadIntent, true);
+      doc.addEventListener('pointerdown', captureDownloadIntent, true);
+      doc.addEventListener(
+        'keydown',
+        function interceptChildKeyboardDownload(event) {
+          if (event.key !== 'Enter' && event.key !== ' ') {
+            return;
+          }
+          handleDownloadIntercept(event);
+          captureDownloadIntent(event);
+        },
+        true,
+      );
+      installed += 1;
+    });
+    return installed;
+  }
+
+  window.addEventListener('pointerdown', handleDownloadIntercept, true);
+  window.addEventListener('mousedown', handleDownloadIntercept, true);
+  window.addEventListener('click', handleDownloadIntercept, true);
+  window.addEventListener(
+    'keydown',
+    function interceptKeyboardDownload(event) {
+      if (event.key !== 'Enter' && event.key !== ' ') {
+        return;
+      }
+      handleDownloadIntercept(event);
+    },
+    true,
+  );
+  document.addEventListener('click', handleDownloadIntercept, true);
+  document.addEventListener('pointerdown', captureDownloadIntent, true);
+  document.addEventListener('click', captureDownloadIntent, true);
+  document.addEventListener(
+    'keydown',
+    function captureKeyboardIntent(event) {
+      if (event.key !== 'Enter' && event.key !== ' ') {
+        return;
+      }
+      captureDownloadIntent(event);
+    },
+    true,
+  );
+
+  function sendAllPageContexts() {
+    if (!extensionEnabled) {
+      return;
+    }
+
+    if (isEminwonContextFrame()) {
+      const contexts = buildEminwonContexts();
+      if (contexts.length === 1) {
+        sendContext(contexts[0]);
+      }
+    } else {
+      const allControls = Array.from(document.querySelectorAll('a, button, input')).filter((el) =>
+        extractors.isDownloadControl(el),
+      );
+      allControls.forEach((control) => {
+        const context = buildContext(control);
+        if (context) {
+          sendContext(context);
+        }
+      });
+    }
+  }
+
+  // Listen for citation requests from the extension popup
+  chrome.runtime.onMessage.addListener((rawMessage, sender, sendResponse) => {
+    const message = rawMessage as Record<string, unknown> | null | undefined;
+    if (message && message.type === EMINWON_QUEUE_DOWNLOAD_STARTED_TYPE) {
+      const matched = matchesEminwonQueueWaiter(message);
+      if (matched) {
+        settleEminwonQueueWaiter({
+          started: true,
+          downloadId: message.downloadId,
+          filename: message.filename || '',
+        });
+      }
+      sendResponse({
+        received: matched,
+      });
+      return;
+    }
+
+    if (message && message.type === START_EMINWON_QUEUE_TYPE) {
+      if (!extensionEnabled) {
+        sendResponse({
+          started: false,
+          reason: 'extension-disabled',
+        });
+        return;
+      }
+      if (!isEminwonContextFrame()) {
+        sendResponse({
+          started: false,
+          reason: 'not-eminwon-frame',
+          detail: {
+            href: location.href,
+          },
+        });
+        return;
+      }
+      // 2.6: 자식 프레임에 다시 방송하지 않는다. 백그라운드가 기록된 e-minwon 프레임마다 직접 보낸다.
+      sendResponse(startEminwonQueueFromCurrentPage());
+      return;
+    }
+
+    if (message && message.type === EMINWON_GET_CONTEXTS_TYPE) {
+      const contexts = extensionEnabled && isEminwonContextFrame() ? buildEminwonContexts() : [];
+      sendResponse({ contexts: clonePlain(contexts) || [] });
+      return;
+    }
+
+    // B6(PLAN.md 8절): 팝업은 탭의 모든 프레임에 묻고 먼저 온 답을 쓴다. 줄 정보가 없는 프레임이 빈 답을 먼저 보내
+    // 인용문이 비는 일이 있었다. 줄 정보가 있을 때만 답한다. 아무도 답하지 않으면 팝업은 저장된 정보로 넘어간다.
+    if (message && message.type === GET_REPORT_TITLE_TYPE) {
+      if (hostsEminwonReports()) return;
+      if (isEminwonContextFrame()) {
+        const metadata = eminwonMetadataFromContext(buildEminwonContexts()[0]);
+        if (metadata && metadata.reportTitle) sendResponse(metadata);
+        return;
+      }
+      const reportTitle = extractors.extractReportTitleFromDocument(document);
+      if (reportTitle) sendResponse({ reportTitle });
+    }
+  });
+
+  function extractAndReportMetadata() {
+    if (!extensionEnabled || !canSendMessage() || hostsEminwonReports()) {
+      return;
+    }
+
+    if (isEminwonContextFrame()) {
+      const metadata = eminwonMetadataFromContext(buildEminwonContexts()[0]);
+      if (metadata) {
+        sendReportMessage({
+          type: REPORT_METADATA_EXTRACTED_TYPE,
+          metadata,
+        });
+      }
+      return;
+    }
+
+    const tableFacts = extractors.extractTableFactsFromDocument(document);
+    const hasDownloadControl = Array.from(document.querySelectorAll('a, button, input')).some((el) =>
+      extractors.isDownloadControl(el),
+    );
+    const visibleText = pageText();
+    const reportTitle = tableFacts.reportTitle || extractors.extractReportTitleFromDocument(document);
+    const isTableExtract = Boolean(tableFacts.reportTitle);
+    if (!isTableExtract && !hasDownloadControl) {
+      return;
+    }
+    if (reportTitle && reportTitle.length >= 4) {
+      const year = tableFacts.year || extractors.extractYearFromText(visibleText);
+      const agency = extractors.reportAgency(location.hostname, tableFacts.agency, visibleText);
+
+      sendReportMessage({
+        type: REPORT_METADATA_EXTRACTED_TYPE,
+        metadata: {
+          reportTitle,
+          year,
+          agency,
+          permitNumber: tableFacts.permitNumber || '',
+          siteName: tableFacts.siteName || '',
+          province: tableFacts.province || '',
+          district: tableFacts.district || '',
+          submittedDate: tableFacts.submittedDate || '',
+          isTableExtract,
+          url: location.href,
+        },
+      });
+    }
+  }
+
+  function runPageInitialization() {
+    if (!extensionEnabled) {
+      return;
+    }
+
+    requestEminwonContextsFromParent();
+    reportPageReady();
+    extractAndReportMetadata();
+    sendAllPageContexts();
+    installEminwonChildFrameInterceptors();
+  }
+
+  observeExtensionSettings();
+  loadExtensionSettings(() => {
+    if (document.readyState === 'complete' || document.readyState === 'interactive') {
+      runPageInitialization();
+    } else {
+      document.addEventListener('DOMContentLoaded', runPageInitialization);
+    }
+    PAGE_INIT_RETRY_DELAYS_MS.forEach((delay) => {
+      window.setTimeout(runPageInitialization, delay);
+    });
+  });
+}

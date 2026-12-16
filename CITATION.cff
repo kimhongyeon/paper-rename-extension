@@ -1,19 +1,29 @@
 cff-version: 1.2.0
-message: "If you use this repository in research, teaching, or applied work, please cite it using the metadata below."
+message: "If you use Paper Rename Extension in your work, please cite this software. For a development build, also record the Git commit you used."
 type: software
-title: "paper-rename-extension: 논문 다운로드 파일명"
+title: Paper Rename Extension
 authors:
   - family-names: Hwang
     given-names: Jinseo
+  - family-names: Kim
+    given-names: Hongyeon
 license: MIT
 repository-code: "https://github.com/lzpxilfe/paper-rename-extension"
 url: "https://github.com/lzpxilfe/paper-rename-extension"
-date-released: 2026-07-10
-abstract: >
-  논문 다운로드 파일명
+abstract: >-
+  A Chrome extension that names PDFs of research papers, theses, and reports
+  using bibliographic metadata. It supports custom citation formats,
+  BibTeX and RIS export for papers, and organization of local PDF collections.
 keywords:
-  - archaeology
-  - digital archaeology
-  - research software
-  - research workflow
-  - scholarly writing
+  - bibliographic metadata
+  - citation management
+  - PDF organization
+  - research papers
+  - research reports
+references:
+  - type: software
+    title: "paper-rename-extension: 논문 다운로드 파일명"
+    authors:
+      - family-names: Hwang
+        given-names: Jinseo
+    repository-code: "https://github.com/lzpxilfe/paper-rename-extension"

@@ -1,0 +1,695 @@
+import assert from 'node:assert/strict';
+import { afterEach, beforeEach, it, vi } from 'vitest';
+import { runDecisionWithCallback } from '../../src/core/download/run-decision';
+import { createReportBackground } from '../../src/core/background/report-background';
+import type { Loose } from '../helpers/worker';
+
+const background = createReportBackground();
+// 원본 테스트는 chrome 전역에 테스트마다 다른 모양의 모의 객체를 넣었다.
+const g = globalThis as unknown as { chrome?: Loose };
+
+// 2.17(B13): 테스트 전용이던 armDownloadFilenameListener·chooseContext를 지웠다. 엔트리포인트처럼 결정 함수를
+// runDecisionWithCallback으로 부르고, 고른 컨텍스트는 chooseContextEntry로 본다.
+function decide(item: Loose, callback: (value?: Loose) => void) {
+  runDecisionWithCallback(background.decideReportFilename, item, callback);
+}
+function chooseContext(item: Loose) {
+  const entry = background.chooseContextEntry(item);
+  return entry ? entry.context : null;
+}
+
+beforeEach(() => {
+  vi.stubGlobal('chrome', undefined);
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+function fakeChromeEvent() {
+  const listeners: Loose[] = [];
+  return {
+    listeners,
+    addListener(listener: Loose) {
+      if (!listeners.includes(listener)) {
+        listeners.push(listener);
+      }
+    },
+    removeListener(listener: Loose) {
+      const index = listeners.indexOf(listener);
+      if (index >= 0) {
+        listeners.splice(index, 1);
+      }
+    },
+    hasListener(listener: Loose) {
+      return listeners.includes(listener);
+    },
+  };
+}
+
+it('background identifies e-minwon ZIP downloads from remembered frames', () => {
+  background._state.reset();
+  background.rememberTabSource(7, 'e-minwon', 'https://www.e-minwon.go.kr/example', 3);
+
+  assert.equal(background.isZipDownload({ filename: 'download.zip' }), true);
+  assert.deepEqual(background.eminwonFrameIds(7), [3]);
+  assert.equal(
+    background.isLikelyEminwonDownload({
+      id: 11,
+      tabId: 7,
+      filename: 'download.zip',
+    }),
+    true,
+  );
+});
+
+it('background cleanup prunes stale ZIP states', () => {
+  background._state.reset();
+  background.zipState(9);
+  assert.equal(Boolean(background._state.zipDownloadStates['9']), true);
+
+  background.cleanupContexts(Date.now() + 11 * 60 * 1000);
+
+  assert.equal(Boolean(background._state.zipDownloadStates['9']), false);
+});
+
+it('background sends e-minwon queue messages with an options object', () => {
+  const calls: Loose[] = [];
+  g.chrome = {
+    runtime: {
+      lastError: null,
+    },
+    tabs: {
+      sendMessage(...args: Loose[]) {
+        calls.push(args);
+        args[3]({ started: true });
+      },
+    },
+  };
+
+  background.sendQueueMessage(3, null, { type: 'x' }, (error, response) => {
+    assert.equal(error, null);
+    assert.deepEqual(response, { started: true });
+  });
+
+  background.sendQueueMessage(3, 7, { type: 'x' }, (error, response, frameId) => {
+    assert.equal(error, null);
+    assert.deepEqual(response, { started: true });
+    assert.equal(frameId, 7);
+  });
+
+  assert.equal(calls.length, 2);
+  assert.deepEqual(calls[0].slice(0, 3), [3, { type: 'x' }, {}]);
+  assert.deepEqual(calls[1].slice(0, 3), [3, { type: 'x' }, { frameId: 7 }]);
+  delete g.chrome;
+});
+
+it('background notifies e-minwon queue frame when a queued download starts', () => {
+  const calls: Loose[] = [];
+  g.chrome = {
+    runtime: {
+      lastError: null,
+    },
+    tabs: {
+      sendMessage(...args: Loose[]) {
+        calls.push(args);
+        args[3]({ received: true });
+      },
+    },
+  };
+
+  const notified = background.notifyEminwonQueueDownloadStarted(
+    {
+      tabId: 9,
+      frameId: 4,
+      context: {
+        source: 'e-minwon',
+        queueBatchId: 'batch-3',
+        queueOrder: '2',
+        queueTargetIndex: '1',
+        capturedAt: 0, // 4.14: 컨텍스트 형의 필수 칸. 이 함수는 읽지 않는다
+      },
+    },
+    {
+      id: 77,
+    },
+    'renamed.pdf',
+  );
+
+  assert.equal(notified, true);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0][0], 9);
+  assert.deepEqual(calls[0][1], {
+    type: 'arch-report-eminwon-queue-download-started',
+    queueBatchId: 'batch-3',
+    queueOrder: '2',
+    queueTargetIndex: '1',
+    downloadId: 77,
+    filename: 'renamed.pdf',
+  });
+  assert.deepEqual(calls[0][2], { frameId: 4 });
+  delete g.chrome;
+});
+
+it('background cancels e-minwon ZIP only after queue starts', () => {
+  const originalWarn = console.warn;
+  console.warn = () => {};
+
+  try {
+    let cancelCount = 0;
+    g.chrome = {
+      runtime: {
+        lastError: null,
+      },
+      tabs: {
+        sendMessage(_tabId: Loose, _payload: Loose, _options: Loose, callback: Loose) {
+          callback({ started: false, reason: 'no-plan' });
+        },
+      },
+      downloads: {
+        cancel(_downloadId: Loose, callback: Loose) {
+          cancelCount += 1;
+          callback();
+        },
+        removeFile(_downloadId: Loose, callback: Loose) {
+          callback();
+        },
+        erase(_query: Loose, callback: Loose) {
+          callback();
+        },
+      },
+    };
+
+    background._state.reset();
+    background.rememberTabSource(3, 'e-minwon', 'https://www.e-minwon.go.kr/example', 0);
+    background.maybeCancelEminwonZip({ id: 21, tabId: 3, filename: 'download.zip' });
+    assert.equal(cancelCount, 0);
+
+    g.chrome.tabs.sendMessage = (_tabId: Loose, _payload: Loose, _options: Loose, callback: Loose) => {
+      callback({ started: true });
+    };
+    background._state.reset();
+    background.rememberTabSource(3, 'e-minwon', 'https://www.e-minwon.go.kr/example', 0);
+    background.maybeCancelEminwonZip({ id: 22, tabId: 3, filename: 'download.zip' });
+    assert.equal(cancelCount, 1);
+  } finally {
+    console.warn = originalWarn;
+    delete g.chrome;
+  }
+});
+
+it('background leaves e-minwon ZIP untouched while extension is disabled', () => {
+  let messageCount = 0;
+  g.chrome = {
+    runtime: {
+      lastError: null,
+    },
+    tabs: {
+      sendMessage(_tabId: Loose, _payload: Loose, _options: Loose, callback: Loose) {
+        messageCount += 1;
+        callback({ started: true });
+      },
+    },
+    downloads: {
+      cancel(_downloadId: Loose, callback: Loose) {
+        callback();
+      },
+      removeFile(_downloadId: Loose, callback: Loose) {
+        callback();
+      },
+      erase(_query: Loose, callback: Loose) {
+        callback();
+      },
+    },
+  };
+
+  try {
+    background._state.reset();
+    background._state.setSettings({ enabled: false });
+    background.rememberTabSource(3, 'e-minwon', 'https://www.e-minwon.go.kr/example', 0);
+
+    assert.equal(background.maybeCancelEminwonZip({ id: 31, tabId: 3, filename: 'download.zip' }), false);
+    assert.equal(messageCount, 0);
+  } finally {
+    delete g.chrome;
+  }
+});
+
+it('background suggests nothing without context', () => {
+  g.chrome = { runtime: { lastError: null } };
+  try {
+    background._state.reset();
+    let suggestion = 'untouched';
+    decide({ id: 100, tabId: 12, filename: 'source.pdf', url: 'https://www.heritage.go.kr/source.pdf' }, (value) => {
+      suggestion = value;
+    });
+    assert.equal(suggestion, undefined);
+  } finally {
+    background._state.reset();
+    delete g.chrome;
+  }
+});
+
+it('persistent filename listener renames a matched report and consumes its context', () => {
+  const filenameEvent = fakeChromeEvent();
+  g.chrome = {
+    runtime: {
+      lastError: null,
+    },
+    downloads: {
+      onDeterminingFilename: filenameEvent,
+    },
+  };
+
+  try {
+    background._state.reset();
+    background._state.pendingContexts.push({
+      tabId: 12,
+      frameId: 0,
+      context: {
+        source: 'heritage',
+        reportTitle: 'Report',
+        year: '2026',
+        agency: 'Agency',
+        originalFilename: 'source.pdf',
+        downloadUrl: 'https://example.test/source.pdf',
+        pageUrl: 'https://www.heritage.go.kr/example',
+        capturedAt: Date.now(),
+      },
+    });
+
+    let suggestion: Loose;
+    decide(
+      {
+        id: 101,
+        tabId: 12,
+        filename: 'source.pdf',
+        url: 'https://example.test/source.pdf',
+      },
+      (value) => {
+        suggestion = value;
+      },
+    );
+
+    assert.deepEqual(suggestion, {
+      filename: 'Agency, 2026, Report.pdf',
+      conflictAction: 'uniquify',
+    });
+    assert.equal(background._state.pendingContexts.length, 0);
+  } finally {
+    background._state.reset();
+    delete g.chrome;
+  }
+});
+
+it('disabled extension suggests nothing even with pending context', () => {
+  const filenameEvent = fakeChromeEvent();
+  g.chrome = {
+    downloads: {
+      onDeterminingFilename: filenameEvent,
+    },
+  };
+
+  try {
+    background._state.reset();
+    background._state.setSettings({ enabled: false });
+    background._state.pendingContexts.push({
+      tabId: 3,
+      frameId: 0,
+      context: {
+        reportTitle: 'Report',
+        originalFilename: 'source.pdf',
+        capturedAt: Date.now(),
+      },
+    });
+
+    let suggestion = 'untouched';
+    decide({ id: 7, tabId: 3, filename: 'source.pdf', url: 'https://www.heritage.go.kr/source.pdf' }, (value) => {
+      suggestion = value;
+    });
+    assert.equal(suggestion, undefined);
+  } finally {
+    background._state.reset();
+    delete g.chrome;
+  }
+});
+
+it('academic hosts are recognised through library proxy hyphen encoding', () => {
+  // EZproxy는 대상 호스트를 하이픈으로 인코딩한다. 이 경로를 놓치면
+  // 프록시 경유 논문에 보고서 파일명이 붙는다.
+  assert.ok(
+    background.isAcademicHostDownload({
+      url: 'https://riss-kr.proxy.univ.ac.kr/pdf/download.do',
+      referrer: 'https://riss-kr.proxy.univ.ac.kr/search/detail/DetailView.do',
+    }),
+  );
+  assert.ok(
+    background.isAcademicHostDownload({
+      url: 'https://www-dbpia-co-kr.eproxy.yonsei.ac.kr/pdf/1.pdf',
+      referrer: '',
+    }),
+  );
+  assert.ok(
+    background.isAcademicHostDownload({
+      url: 'https://www.riss.kr/pdf/download.do',
+    }),
+  );
+
+  // 국가유산 호스트는 하이픈을 되돌려도 학술로 오인되면 안 된다.
+  assert.ok(
+    !background.isAcademicHostDownload({
+      url: 'https://www.e-minwon.go.kr/file/report.pdf',
+      referrer: 'https://www.e-minwon.go.kr/list.do',
+    }),
+  );
+  assert.ok(
+    !background.isAcademicHostDownload({
+      url: 'https://www.heritage.go.kr/file/report.pdf',
+    }),
+  );
+});
+
+it('background updates toolbar badge for enabled state', () => {
+  const badgeTexts: Loose[] = [];
+  const titles: Loose[] = [];
+  g.chrome = {
+    action: {
+      setBadgeText(details: Loose) {
+        badgeTexts.push(details.text);
+      },
+      setBadgeBackgroundColor() {},
+      setTitle(details: Loose) {
+        titles.push(details.title);
+      },
+    },
+  };
+
+  try {
+    background.updateActionState({ enabled: false });
+    background.updateActionState({ enabled: true });
+
+    assert.deepEqual(badgeTexts, ['OFF', '']);
+    assert.match(titles[0], /꺼짐/);
+    assert.ok(!/꺼짐/.test(titles[1]));
+  } finally {
+    delete g.chrome;
+  }
+});
+
+it('background consumes e-minwon queue contexts in queue order', () => {
+  background._state.reset();
+  const now = Date.now();
+  background.rememberTabSource(5, 'e-minwon', 'https://www.e-minwon.go.kr/example', 0);
+  background._state.pendingContexts.push(
+    {
+      tabId: 5,
+      frameId: 0,
+      context: {
+        source: 'e-minwon',
+        reportTitle: '테스트',
+        queueBatchId: 'batch-1',
+        queueOrder: '2',
+        sequenceNumber: '2',
+        capturedAt: now,
+      },
+    },
+    {
+      tabId: 5,
+      frameId: 0,
+      context: {
+        source: 'e-minwon',
+        reportTitle: '테스트',
+        queueBatchId: 'batch-1',
+        queueOrder: '1',
+        sequenceNumber: '1',
+        capturedAt: now + 100,
+      },
+    },
+  );
+
+  const first = chooseContext({ tabId: 5, filename: 'download.pdf' });
+  const second = chooseContext({ tabId: 5, filename: 'download.pdf' });
+
+  assert.equal(first?.sequenceNumber, '1');
+  assert.equal(second?.sequenceNumber, '2');
+});
+
+it('background consumes e-minwon queue context for tabless e-minwon downloads', () => {
+  background._state.reset();
+  background._state.pendingContexts.push({
+    tabId: 5,
+    frameId: 0,
+    context: {
+      source: 'e-minwon',
+      reportTitle: '테스트',
+      queueBatchId: 'batch-2',
+      queueOrder: '1',
+      sequenceNumber: '1',
+      pageUrl: 'https://www.e-minwon.go.kr/example',
+      capturedAt: Date.now(),
+    },
+  });
+
+  const context = chooseContext({
+    tabId: -1,
+    url: 'https://www.e-minwon.go.kr/download/file.pdf',
+    filename: 'download.pdf',
+  });
+
+  assert.equal(context?.sequenceNumber, '1');
+});
+
+it('background consumes e-minwon queue context when download item omits tabId', () => {
+  background._state.reset();
+  background._state.pendingContexts.push({
+    tabId: 5,
+    frameId: 0,
+    context: {
+      source: 'e-minwon',
+      reportTitle: 'test',
+      queueBatchId: 'batch-3',
+      queueOrder: '1',
+      sequenceNumber: '1',
+      pageUrl: 'https://www.e-minwon.go.kr/example',
+      capturedAt: Date.now(),
+    },
+  });
+
+  const context = chooseContext({
+    url: 'https://www.e-minwon.go.kr/kuploadProxy.do?k00=x',
+    filename: 'download.pdf',
+  });
+
+  assert.equal(context?.sequenceNumber, '1');
+});
+
+it('background ignores e-minwon queue context for unrelated same-tab downloads', () => {
+  background._state.reset();
+  background._state.pendingContexts.push({
+    tabId: 5,
+    frameId: 0,
+    context: {
+      source: 'e-minwon',
+      reportTitle: '테스트',
+      queueBatchId: 'batch-4',
+      queueOrder: '1',
+      sequenceNumber: '1',
+      pageUrl: 'https://www.e-minwon.go.kr/example',
+      capturedAt: Date.now(),
+    },
+  });
+
+  const context = chooseContext({
+    tabId: 5,
+    url: 'https://example.test/unrelated.pdf',
+    filename: 'download.pdf',
+  });
+
+  assert.equal(context, null);
+  assert.equal(background._state.pendingContexts.length, 1);
+});
+
+it("background defers to another extension's renamed download", () => {
+  const filenameEvent = fakeChromeEvent();
+  g.chrome = {
+    downloads: {
+      onDeterminingFilename: filenameEvent,
+    },
+  };
+
+  try {
+    background._state.reset();
+    background._state.pendingContexts.push({
+      tabId: 12,
+      frameId: 0,
+      context: {
+        source: 'heritage',
+        reportTitle: 'Report',
+        year: '2026',
+        agency: 'Agency',
+        originalFilename: 'source.pdf',
+        downloadUrl: 'https://example.test/source.pdf',
+        pageUrl: 'https://www.heritage.go.kr/example',
+        capturedAt: Date.now(),
+      },
+    });
+    let suggestion: Loose;
+    decide(
+      {
+        id: 201,
+        tabId: 12,
+        filename: 'Kim, 2025, Some Paper Title.pdf',
+        url: 'https://example.test/source.pdf',
+        byExtensionName: '논문 PDF 인용식 파일명',
+      },
+      (value) => {
+        suggestion = value;
+      },
+    );
+
+    assert.equal(suggestion, undefined);
+    assert.equal(background._state.pendingContexts.length, 1);
+  } finally {
+    background._state.reset();
+    delete g.chrome;
+  }
+});
+
+// 4.12: 크롬은 byExtensionName을 브라우저 언어로 준다. 우리 이름이 영어(en)로 와도 다른 확장으로 보지 않는다.
+it.each(['논문·보고서 PDF 인용식 파일명', 'Citation-Style PDF Names for Papers and Reports'])(
+  'background does not defer to its own name in either UI language (%s)',
+  (ownName) => {
+    const filenameEvent = fakeChromeEvent();
+    g.chrome = { downloads: { onDeterminingFilename: filenameEvent } };
+    try {
+      background._state.reset();
+      background._state.pendingContexts.push({
+        tabId: 12,
+        frameId: 0,
+        context: {
+          source: 'heritage',
+          reportTitle: 'Report',
+          year: '2026',
+          agency: 'Agency',
+          originalFilename: 'source.pdf',
+          downloadUrl: 'https://example.test/source.pdf',
+          pageUrl: 'https://www.heritage.go.kr/example',
+          capturedAt: Date.now(),
+        },
+      });
+      let suggestion: Loose;
+      decide(
+        {
+          id: 202,
+          tabId: 12,
+          filename: 'source.pdf',
+          url: 'https://example.test/source.pdf',
+          byExtensionName: ownName,
+        },
+        (value) => {
+          suggestion = value;
+        },
+      );
+      assert.ok(suggestion && /Agency, 2026, Report/.test(suggestion.filename), JSON.stringify(suggestion));
+    } finally {
+      background._state.reset();
+      delete g.chrome;
+    }
+  },
+);
+
+it('background defers on academic hosts even for same-tab contexts', () => {
+  const filenameEvent = fakeChromeEvent();
+  g.chrome = {
+    downloads: {
+      onDeterminingFilename: filenameEvent,
+    },
+  };
+
+  try {
+    background._state.reset();
+    background._state.pendingContexts.push({
+      tabId: 13,
+      frameId: 0,
+      context: {
+        source: 'heritage',
+        reportTitle: 'Report',
+        year: '2026',
+        agency: 'Agency',
+        originalFilename: 'source.pdf',
+        downloadUrl: 'https://www.heritage.go.kr/source.pdf',
+        pageUrl: 'https://www.heritage.go.kr/example',
+        capturedAt: Date.now(),
+      },
+    });
+    let suggestion: Loose;
+    decide(
+      {
+        id: 202,
+        tabId: 13,
+        filename: 'paper.pdf',
+        url: 'https://www.kci.go.kr/kciportal/ci/sereApp/download.pdf',
+        finalUrl: 'https://www.kci.go.kr/kciportal/ci/sereApp/download.pdf',
+      },
+      (value) => {
+        suggestion = value;
+      },
+    );
+
+    assert.equal(suggestion, undefined);
+    assert.equal(background._state.pendingContexts.length, 1);
+  } finally {
+    background._state.reset();
+    delete g.chrome;
+  }
+});
+
+it('background renames e-minwon queue downloads even when another extension renamed', () => {
+  const filenameEvent = fakeChromeEvent();
+  g.chrome = {
+    downloads: {
+      onDeterminingFilename: filenameEvent,
+    },
+  };
+
+  try {
+    background._state.reset();
+    background._state.pendingContexts.push({
+      tabId: 5,
+      frameId: 0,
+      context: {
+        source: 'e-minwon',
+        reportTitle: '테스트',
+        year: '2026',
+        agency: '기관',
+        queueBatchId: 'batch-5',
+        queueOrder: '1',
+        sequenceNumber: '1',
+        originalFilename: 'source.pdf',
+        downloadUrl: 'https://www.e-minwon.go.kr/kuploadProxy.do?file=source.pdf',
+        pageUrl: 'https://www.e-minwon.go.kr/example',
+        capturedAt: Date.now(),
+      },
+    });
+    let suggestion: Loose;
+    decide(
+      {
+        id: 203,
+        tabId: 5,
+        filename: 'paper.pdf',
+        url: 'https://www.e-minwon.go.kr/kuploadProxy.do?file=source.pdf',
+        byExtensionName: '논문 PDF 인용식 파일명',
+      },
+      (value) => {
+        suggestion = value;
+      },
+    );
+
+    assert.deepEqual(suggestion, {
+      filename: '기관, 2026, 테스트 1.pdf',
+      conflictAction: 'uniquify',
+    });
+  } finally {
+    background._state.reset();
+    delete g.chrome;
+  }
+});

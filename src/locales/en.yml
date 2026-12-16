@@ -1,0 +1,795 @@
+# UI strings (English). Keys must match ko.yml. The English name is provisional, like the Korean one (PLAN.md D2).
+extName: Citation-Style PDF Names for Papers and Reports
+extDescription: Save papers, theses, and reports as PDFs with citation-style filenames.
+optionsTitle: 'PDF filename settings'
+uiLanguage: en
+actionOff: off
+
+common:
+  settings: Settings
+  loading: Loading…
+  copy: Copy
+  remove: Remove
+  copied: '{what} copied'
+  copyFailed: Could not copy
+  saved: '{what} saved'
+  saveFailed: Could not save
+  presetLabel: Format
+  builtinPresets: Built-in formats
+  myPresets: My formats
+  downloadName: Download name
+  citation: Citation
+  nameWord: Name
+
+popup:
+  modelOffer:
+    estimate: Estimate after download
+    learn: Create extraction rules after download
+    waiting: Waiting for model
+    resume: Work resumes after download, even if you close this popup. Keep the paper tab open.
+    title: Try Chrome’s built-in AI
+    hint: Find paper details on this device. The one-time download is several GB. You can also download it later in Settings → AI.
+    later: Not now
+    close: Close
+  title: PDF filenames
+  autoFix:
+    permission: Auto-fix after download is on, but it can't fix files because the picked folder has no permission. Please allow folder access again.
+    skipped: '{count} downloads skipped for lack of permission'
+    open: Open the Folder tab
+  screens: Screens
+  tabPaper: Paper
+  tabReport: Report
+  tabSite: Site
+  tabSiteAttention: Site •
+  truncatedTitle: The search results showed a shortened value, so the end may be missing. Please check it.
+  truncated: Partial
+  sourceUser: Edited
+  sourcePage: Page
+  sourceLlm: AI estimate
+  sourceTitle: Where this value came from
+  paper:
+    aiEstimate: Estimate with AI
+    aiEstimating: Estimating…
+    aiHint: 'Fill missing details with AI. The first run may take 30 seconds.'
+    aiDone: AI filled the empty fields. Please check that they are right.
+    aiSaveFailed: The estimates are shown here but could not be saved. Check and enter them again.
+    readEditsFailed: Saved edits could not be read. Please try again.
+    readInfoFailed: Paper details could not be read. Please try again.
+    retryRead: Reload
+    aiNothing: AI found nothing to fill in the empty fields.
+    aiNoText: This page's text can't be read.
+    autoPage: 'Automatic analysis paused. Continuing sends the text of this page to {origin} and may incur charges.'
+    autoPdf: 'Automatic renaming paused. Continuing sends text from the first two pages of the downloaded PDF to {origin} and may incur charges.'
+    autoScan: 'Automatic renaming paused. Continuing sends an image of the first page of the downloaded PDF to {origin} and may incur charges.'
+    unlockHint: Continuing sends the text of this page to the external model and may incur charges.
+    unlockEstimate: Unlock and use external AI
+    useBuiltin: Continue with built-in model
+    aiRetryExternal: Retry with external model
+    aiRetryExternalHint: 'Retrying sends the page text to your external model.'
+    saveEditsFailed: Could not save your edits
+    revertLabel: 'Restore original {field}'
+    revert: Restore
+    authorsPlaceholder: Separate names with commas
+    switchLabel: Rename paper PDFs automatically
+    switchOff: Off. You can still check and copy the citation.
+    reading: Reading the citation…
+    notFound: 'No details found. Manual entries apply only to citations, BibTeX and RIS.'
+    fieldsLabel: Citation
+    copyBibtex: Copy BibTeX
+    copyRis: Copy RIS
+    saveBib: Save .bib
+    thesisHint: 'Keep the dCollection window open. Allow the university site, then reopen this popup.'
+    openSites: Open site settings
+    savePdf: Download PDF with this name
+    pdfStarted: PDF download started.
+    saveRis: Save .ris
+  normalize:
+    title: Tidy notation
+    tidy: Tidy notation
+    nothing: Nothing to tidy.
+    apply: Apply
+    cancel: Cancel
+    applied: Applied the tidied values. You can restore each field.
+    english: English citation
+    englishLabel: English citation
+    englishAuthors: Can't make an English citation because some authors have no romanized name on the page.
+  learn:
+    title: Extraction rules
+    learn: Create extraction rules with AI
+    relearn: Recreate extraction rules
+    learning: Creating extraction rules…
+    forget: Delete extraction rules
+    hint: 'AI locates the title and authors. Save the rule to read future pages without AI.'
+    learnedHint: 'Using saved extraction rules.'
+    allowFirst: Allow this site on the Site tab first.
+    suggest: Save extraction rules for this site?
+    previewTitle: Values these rules read on this page
+    previewHint: Save if the values are right. The same places are read on other paper pages.
+    save: Save rules
+    cancel: Cancel
+    saved: Saved the rules for this site.
+    forgotten: Deleted extraction rules.
+    saveFailed: Could not save the rules.
+    readFailed: Could not read saved extraction rules.
+    noOutline: This page can't be read. Reload the page and try again.
+    nothingFound: Couldn't find where the title or authors are. Try on a paper detail page.
+    stale: The page changed. Try again.
+    field:
+      title: Title
+      subtitle: Subtitle
+      author: Authors
+      containerTitle: Journal
+      publisher: Publisher
+      year: Year
+      volume: Volume
+      issue: Issue
+      page: Pages
+      doi: DOI
+  report:
+    switchLabel: Rename report PDFs automatically
+    switchOff: Off. Pages and downloads are left alone.
+    reading: Reading the report…
+    notReport: 'Open this tab on a report page.'
+  site:
+    kindSite: site
+    kindProxy: school proxy
+    checking: Checking…
+    readFailed: Could not read site settings.
+    currentTab: Current tab
+    unsupported: This is not a web page, so it can't be used in this tab.
+    registered: 'Supported site. Enable renaming for the document type as well.'
+    autoSite: 'Auto-rename on {domain}'
+    defaults: Manage built-in sites
+    allowedHere: 'You allowed this {kind} ({origin}). Downloads are renamed automatically.'
+    removeAllow: Remove permission
+    otherDevice: 'You allowed this {kind} on another device. Allow it on this device too for it to work.'
+    allowOnDevice: Allow on this device
+    notAllowed: 'Allow this site to rename papers automatically. You can view and copy details without permission.'
+    cannotAllow: This address cannot be registered. You can still view and copy details.
+    allowSite: Rename automatically on this site
+    allowProxyHost: 'Allow as a school proxy ({domain} only)'
+    allowProxy: 'Allow as a school proxy (all of {domain})'
+    allowedList: Allowed sites
+    needsDevice: ' · needs permission on this device'
+    allow: Allow
+    remove: Remove
+    none: None yet.
+    badSiteAddress: Enter a web address (https://…). Addresses with a port can't be allowed.
+    badProxyAddress: Enter a school proxy address (e.g. www-riss-kr.openlib.example.ac.kr). Domains that are too broad can't be allowed.
+    addTitle: Allow a site
+    addHelp: 'Enter a site or campus proxy address and allow access in Chrome.'
+    address: Address
+    allowOnlySite: Allow this site
+    allowAsProxy: Allow as a school proxy (all subaddresses)
+    proxyHint: This looks like a {site} address through a school proxy. Allow it as a school proxy to rename papers downloaded from it.
+    kindMismatch: You allowed this as a site, but it looks like a {site} address through a school proxy. Allow it as a school proxy to rename downloads.
+    switchToProxy: Change to school proxy
+    addressProxyHint: 'This looks like a {site} address through a school proxy. "Allow as a school proxy" allows {domain}.'
+
+fields:
+  paper:
+    authors: Authors
+    titleMain: Title
+    titleSub: Subtitle
+    journalName: Journal
+    volume: Volume
+    issue: Issue
+    publisher: Publisher
+    year: Year
+    pageFirst: First page
+    pageLast: Last page
+  report:
+    reportTitle: Report title
+    agency: Publisher
+    year: Year
+    siteName: Site name
+    permitNumber: Permit number
+    submittedDate: Submitted
+    province: Province
+    district: District
+
+presets:
+  default: Default format
+  academic: Standard journal format
+  apa: APA style
+  chicago: Chicago style
+  ieee: IEEE style
+  yearFirst: Year first
+  reportCitation: Reference style
+  reportTitle: Title only
+  reportArchive: By publisher
+  reportPermit: With permit number
+
+options:
+  tabs: Settings
+  tabPresets: Formats
+  tabGeneral: General
+  tabSites: Sites
+  tabAi: AI
+  tabLibrary: Folder
+  library:
+    folderTitle: Folder to organize
+    folderReadFailed: Could not read the connected folder.
+    intro: Choose a folder to set up automatic filing for new downloads. Preview changes to existing PDFs before applying them.
+    pickHint: 'Choose a subfolder inside Downloads, Documents, Desktop or Home.'
+    statusNone: No folder picked yet.
+    statusPersistent: '{name} — access stays after you reopen the browser.'
+    statusSession: '{name} — available now.'
+    statusNeedsPermission: '{name} — allow access again.'
+    statusUnusable: "{name} — this folder can't be used (moved, deleted or access denied). Pick it again."
+    sessionHint: Ready to use. We’ll ask again if access expires.
+    everyVisitHint: 'Choose “Allow on every visit” if available. With “Allow”, Chrome may ask again.'
+    pick: Pick a folder
+    pickOther: Pick another folder
+    request: Allow access again
+    clear: Disconnect
+    picked: "Connected the folder '{name}'."
+    granted: Access allowed.
+    notGranted: Access wasn't allowed.
+    clearFailed: Couldn't disconnect the folder. Try again.
+    cleared: Disconnected. Chrome's saved folder access can be removed in Chrome's site settings.
+    unsupported: This browser can't pick folders.
+    pickFailed: Couldn't connect the folder.
+    autoFix:
+      title: Fix names after download
+      intro: 'Rename PDFs that kept their original names after download from supported sites in {folder}. Files stay in place and are never overwritten.'
+      noticeCrossref: If the PDF has a DOI, only the DOI is sent to api.crossref.org (Crossref is on in the General tab).
+      noticeNoCrossref: 'Crossref is off.'
+      noticeBuiltin: 'Built-in AI reads the first two pages, or the first scanned page if images are supported.'
+      noticeExternal: “Fill missing titles and authors with external AI” is on. If external AI is preferred or Chrome cannot handle the file, {provider} receives two pages of text or the first scanned image. Usage limits apply.
+      downloadList: 'After renaming, Chrome''s download list shows the item as "Deleted" (file missing). The file is in the chosen folder under its new name.'
+      toggle: Fix names after download
+      notReady:
+        noFolder: Choose a folder to organize first.
+        noDownloadFolder: "Set the General tab's save folder to the chosen folder's name ({name}) to turn this on, so downloads are saved in that folder inside Downloads."
+        yearFolder: "This can't be turned on while the save folder contains the year placeholder, because each file would go to a different folder."
+        mismatch: "The last part of the save folder ({folder}) must match the chosen folder's name ({name})."
+      needsPersistent: 'Unless folder access is "Allow on every visit", files are skipped after the browser restarts (allow again as described above).'
+      recent: Recent results
+      renamed: 'Renamed → {name}'
+      unchanged: The new name matches the current name, so it was left as is
+      skip:
+        permission: Skipped because there's no folder access
+        off: Skipped because it was turned off or the save folder changed
+        notInFolder: "Skipped because the file wasn't found in the chosen folder (saved elsewhere)"
+        unresolved: 'Left as is because no bibliographic data was found'
+        needsUser: Left as is because the key vault is locked or an external model is needed (use Rename in folder organizing)
+        renameFailed: "Couldn't rename"
+        journal: "Not renamed because the run record couldn't be saved"
+      undoHint: 'Renamed files can be restored with "Undo" above (latest run first).'
+      readFailed: "Couldn't read the auto-fix settings."
+      saveFailed: "Couldn't save."
+    rename:
+      title: Organize existing PDFs
+      intro: 'Scan up to four subfolder levels. Review names and destinations before applying changes to selected files.'
+      noticeBuiltin: 'With permission, only DOIs go to api.crossref.org. Built-in AI reads the first two pages of text or the first scanned page if supported.'
+      noticeExternal: 'With permission, only DOIs go to api.crossref.org. If external AI is preferred or built-in AI is unavailable, {provider} receives the first two pages of text or the first scanned page.'
+      provider:
+        openai: OpenAI
+        anthropic: Anthropic
+        google: Google
+        compatible: OpenAI-compatible server
+      start: Find and analyze PDFs
+      again: Find and analyze again
+      cancel: Stop
+      progress: 'Analyzing… {done} / {total}'
+      renaming: 'Renaming… {done} / {total}'
+      truncated: 'There are many files; only the first {max} are handled.'
+      noPdf: There are no PDFs in this folder.
+      scanFailed: "Couldn't read the folder. Allow access again or pick the folder again."
+      analyzeFailed: "Couldn't start the analysis."
+      executeFailed: "Couldn't finish. Check the history and files."
+      cancelled: Analysis stopped. Only finished files are shown.
+      askConsent: '{count} files have a DOI. Send the DOI to api.crossref.org to get the bibliography (title, authors, journal, year)? This applies to this analysis only. To always use it, turn on Crossref in the General tab.'
+      allowCrossref: Use Crossref
+      denyCrossref: "Don't use"
+      askUnlock: 'Unlock to retry just the {count} skipped files.'
+      unlock: Unlock and analyze again
+      unlockFailed: "Couldn't unlock. Check the password."
+      askQuota: 'Usage limit reached. {count} files were not sent.'
+      quotaNow: "You can use it again now. Press 'Find and analyze again'."
+      quotaSettings: See and change the limits in the AI tab of the settings.
+      askExternal: "{count} files need an external AI model (images or text the built-in model cannot read). Connect an external model in the AI tab, then come back here and press 'Find and analyze again' (files already analyzed aren't read again)."
+      selectAll: Select all
+      selectRow: 'Select {name}'
+      editRow: 'New name for {name}'
+      colCurrent: Current name
+      colNew: New name
+      colSource: Source
+      colFolder: Move to
+      folderStay: Keep here
+      folderRoot: (chosen folder)
+      folderNew: 'New folder {path}'
+      mode:
+        label: Organization
+        rename: Rename in place
+        renameHint: Keep PDFs in their current folders and change only their names.
+        existing: Use existing folders
+        existingHint: Match folders by year and document type. After analysis, AI can also suggest existing topic folders.
+        extend: Prefer existing folders and add topics
+        extendHint: AI suggests new topics only when no existing topic fits. Files already sorted by topic stay in place.
+        fresh: Regroup by topic with AI
+        freshHint: Reclassify PDFs including those in subfolders, ignoring current categories. New topics go directly under the selected folder.
+      createFolders: 'Create missing year folders this time, only where year folders exist'
+      suggestTopic: 'Suggested: {path} (not selected because the file is in a topic folder)'
+      suggestTopicAi: 'Topic folder suggested (AI): {path} — {reason}'
+      suggestTopicAiNoReason: 'Topic folder suggested (AI): {path}'
+      topic:
+        secondPass: Only unmatched documents are sent for a second AI pass.
+        freshBuiltin: Built-in AI groups PDFs by title, subtitle, journal and year. Review changes before applying them.
+        freshExternal: When using external AI, titles, subtitles, journals and years go to {provider}. Current folders are not sent.
+        button: Sort into topic folders (AI)
+        unlock: Unlock and continue sorting
+        noticeBuiltin: 'The built-in AI model on this device reads the topic folder paths, a few PDF names in each folder, and the paper titles, journals and years, then suggests a matching topic folder. Files already in a topic folder are not included.'
+        noticeExternal: 'If you prefer an external model or the built-in model is unavailable, pressing this sends the topic folder paths, a few PDF names in each folder, and the paper titles, journals and years to the external AI model ({provider}), which suggests a matching topic folder (one call per 20 files). Files already in a topic folder are not included.'
+        none: No topic folders found. Choose “Regroup by topic with AI” to suggest new ones.
+        progress: 'Sorting by topic… {done} / {total}'
+        done: 'Suggested a topic folder for {count} files. Review the preview before applying changes.'
+        nothing: No matching topic folder was found.
+        truncated: 'There are many topic folders, so only the first {max} were sent.'
+        locked: The key vault is locked, so files could not be sorted by topic. Unlock it to continue (files that could not be read while locked are analyzed again first; then press the button again).
+        needsExternal: "The built-in model can't sort this document. Connect an external model in the AI tab and try again."
+        quota: 'Sorting by topic stopped because the external AI model usage limit was reached.'
+        error: 'Sorting by topic stopped. {reason} Suggestions are shown only for files already sorted.'
+        aborted: Sorting by topic stopped. Suggestions are shown only for files already sorted.
+      suggestAmbiguous: 'Several folders match: {paths}'
+      reasonYear: 'Year {year}'
+      reasonKind: '{kind} ({source})'
+      kindSourceCrossref: Crossref
+      kindSourceAi: AI estimate
+      kind:
+        article: Article
+        thesis: Thesis
+        report: Report
+        book: Book
+        other: Other
+      doneMoved: 'Moved → {path}{name}'
+      pending: Waiting
+      viaDoi: Crossref (DOI)
+      viaText: AI estimate (PDF text)
+      viaOcr: AI reading (first-page image)
+      needsConsent: Needs Crossref permission
+      needsExternal: Needs an external model
+      locked: Key vault locked
+      unresolved:
+        readFailed: "Couldn't read the PDF"
+        renderFailed: "Couldn't render the first page"
+        llmFailed: AI error
+        noResult: No bibliography found
+        aborted: Stopped
+        quota: Usage limit reached
+      unchecked: Not verified
+      counter: (numbered because the name exists)
+      unchanged: No change
+      invalidName: This name can't be used.
+      execute: 'Apply {count} selected'
+      noPermission: "Folder access wasn't allowed, so nothing was renamed."
+      done: 'Renamed → {name}'
+      failed:
+        unchanged: No change
+        notFound: File is gone
+        nameNotAllowed: Name not allowed
+        verifyFailed: Copy check failed (original kept)
+        busy: In use by another program (original kept)
+        permission: No access
+        error: "Couldn't rename"
+      summary: 'Changed {done} (moved {moved}, numbered {counted}). Failed {failed}.'
+      stopped:
+        permission: Folder access ended, so the rest weren't renamed.
+        journal: "Stopped because the rename record couldn't be saved."
+        aborted: Stopped. The rest weren't renamed.
+      undo:
+        title: Undo
+        intro: 'Moves renamed and moved files back to their original folder and name. If another file now has the original name, it adds a number instead of overwriting. Folders created by that run are removed only if empty.'
+        latest: 'Latest run ({time}): {count} records'
+        button: Undo this run
+        older: '{count} earlier runs can be undone one by one after this.'
+        progress: 'Undoing… {done}/{total}'
+        summary: 'Restored {restored}. Not found {missing}, not restored {failed}.'
+        rescan: File names changed, so the preview table was cleared. Scan and analyze again if needed.
+        others: "{count} records from a previously chosen folder (they can't be undone)."
+        clearOthers: Clear those records
+        noPermission: "Couldn't get folder access, so nothing was undone."
+        readFailed: "Couldn't read the run records."
+        failed: "Undo didn't finish."
+        status:
+          restored: Restored
+          counted: Restored (another file had the original name, so a number was added)
+          nothing: Not changed or already restored
+          both: Both the original and new names exist, left as is
+          missing: Not found (record removed)
+          folderRemoved: Removed the empty folder
+          folderKept: Kept the folder because it isn't empty
+          unusable: Not restored because the original name can't be used (record removed)
+          failed: 'Not restored: {reason} (record kept)'
+        stopped:
+          permission: Folder access ended, so the rest weren't undone.
+          journal: "Stopped because a record couldn't be removed."
+          aborted: Stopped. The rest weren't undone.
+  ai:
+    externalSettings: External AI settings (optional)
+    preferExternal: Prefer external model
+    priorityExternal: 'External AI runs first and may incur charges. Chrome takes over if locked or disconnected. Automatic sharing is a separate setting.'
+    priority: 'Chrome reads scans when supported. External AI runs only on request or when built-in AI cannot handle the task.'
+    externalTitle: Connect an external AI model
+    dedicatedKey: 'Your provider processes the content and may charge you. Use a dedicated key with a spending limit.'
+    provider: Provider
+    providerNone: Don't use
+    providerOpenai: OpenAI
+    providerAnthropic: Anthropic
+    providerGoogle: Google
+    providerCompatible: OpenAI-compatible (your own server, Ollama, …)
+    model: Model ID
+    baseUrl: Server address
+    disableReasoning: Disable reasoning for structured responses
+    disableReasoningHint: By default, we ask the server to disable reasoning. If the connection fails or the answer is empty, toggle this setting, select “Save and connect”, then test again.
+    baseUrlHint: Only https addresses, or http on this device (localhost, 127.0.0.1). Changing the address requires entering the key again.
+    apiKey: API key
+    keyHint: This field is cleared after saving.
+    keyOptional: Leave empty if the server needs no key.
+    storedKey: 'Saved key: ••••{last4} ({origin})'
+    setupLegend: Set a lock password (first time only)
+    password: Lock password
+    passwordConfirm: Confirm lock password
+    passwordHint: "{min} characters or more, with a lowercase letter, an uppercase letter, a digit and a symbol. It can't be recovered; if you forget it, reset the vault and enter the keys again."
+    connect: Save and connect
+    test: Test connection
+    testHint: 'Sends one short request. Charges may apply.'
+    testOk: Connected.
+    connected: Saved the connection settings.
+    removeKey: Remove key
+    keyRemoved: Removed the key.
+    permissionTitle: Allow external AI access
+    unlockTitle: Unlock the key vault
+    accessHint: 'Allow access to {origin} in Chrome to use your saved key.'
+    grantContinue: Allow access and continue
+    permissionMissing: 'Allow access to {origin} again. Your key is already saved.'
+    restorePermission: Restore access
+    permissionRestored: Access to the provider has been restored.
+    lockRecommendation: Set auto-lock to 5 minutes.
+    vaultSafety: 'Keys are encrypted on this device. While unlocked, keys may be exposed in Chrome memory. Lock after use.'
+    vaultTitle: Key vault
+    unlocked: Unlocked.
+    locked: Locked. Unlock to use external AI models.
+    lock: Lock now
+    lockedNow: Locked.
+    unlock: Unlock
+    unlockedNow: Unlocked.
+    changePassword: Change lock password
+    oldPassword: Current password
+    newPassword: New password
+    passwordChanged: Changed the lock password.
+    save: Save
+    saved: Saved.
+    autoLock: Lock automatically when unused
+    autoLockOff: Off
+    minutes: 'After {minutes} minutes'
+    reset: Reset vault
+    resetConfirmText: This deletes all saved keys and the lock password. It can't be undone.
+    resetConfirm: Delete
+    resetDone: Reset the vault.
+    cancel: Cancel
+    autoTitle: Automatic runs
+    autoEnrich: Fill missing titles and authors with external AI
+    autoEnrichHint: 'Off by default (it costs money when on). Automatic runs are limited to {external} external and {builtin} built-in runs per hour.'
+    sendTitle: What is sent to the external AI model
+    sendExtract: 'Estimate with AI: the start of the page text (up to {chars} characters) and the address'
+    sendLearn: 'Create extraction rules with AI: an outline of the page elements (tags, classes, text starts) and the address'
+    sendPreset: "Make from a sentence: the sentence, only when it couldn't be read without AI"
+    sendLibrary: "Folder cleanup and fixing after download: for PDFs whose citation wasn't found, the text of the first two pages (for scans, an image of the first page). Topic sorting sends the topic folder paths, a few PDF names per folder, and each paper's title, journal and year. Those screens also tell you before sending"
+    sendTest: 'Connection test: only the word "ping"'
+    sendAuto: Automatic runs send to the external model only when automatic filling is on. Otherwise only the built-in model on this device is used.
+    usage:
+      title: External AI usage limits
+      intro: 'Limits cover all external providers together. Reaching one stops requests without switching to built-in AI. Provider limits still apply.'
+      metric: Item
+      used: '{used} used'
+      limitLabel: '{window} {metric} limit'
+      unlimitedWarning: Empty fields are not limited. The call limit always applies.
+      rules: 'Calls cannot be empty, and output tokens must be at least {min} (the amount reserved for one call). Each field can be up to {factor} times its default.'
+      badLimit: '{window} {metric}: enter a whole number from {min} to {max}.'
+      badRetention: 'Enter a whole number of days from {min} to {max} for retention.'
+      retention: Keep usage log (days)
+      save: Save limits
+      saved: Limits saved.
+      tokenNotice: 'Token counts are approximate. Check your provider’s usage dashboard for exact counts and charges.'
+      counting: 'Input excludes cache. Failed and cancelled calls count. Missing usage is recorded as estimated input and zero output.'
+      byProvider: By provider (last 24 hours)
+      providerLine: '{provider}: {calls} calls, input {input}, output {output}, cache {cache}'
+      none: No external AI model calls in the last 24 hours.
+      clear: Clear usage log
+      clearConfirmText: Clearing the log resets what was used to zero, so the limits start counting again. This cannot be undone.
+      clearConfirm: Clear
+      cleared: Usage log cleared.
+      loadFailed: "Couldn't read the usage log."
+      local: The usage log (task name, provider, model, token counts, no text) stays on this device and is deleted after the retention period.
+    reasonWrongPassword: The lock password is wrong.
+    reasonWeakPassword: 'The lock password needs 12 or more characters, with a lowercase letter, an uppercase letter, a digit and a symbol.'
+    reasonPasswordMismatch: The two lock passwords differ.
+    reasonBadKey: The API key doesn't look right (8 or more characters, no spaces).
+    reasonBadOrigin: The server address must be https, or http on this device.
+    reasonBadModel: Check the model ID.
+    reasonLocked: The key vault is locked. Unlock it below first.
+    reasonStorageExposed: Keys can't be stored safely in this Chrome (update Chrome).
+    reasonCorrupt: The vault is damaged. Reset it and enter the keys again.
+    reasonNoPermission: Permission to reach the provider's address wasn't granted.
+    reasonNoKey: Enter the API key.
+  nlPreset:
+    title: Make from a sentence
+    label: Describe the format you want
+    placeholder: 'e.g. authors, year, title. Year in parentheses, at most 2 authors'
+    side: Format for
+    sidePaper: Papers
+    sideReport: Reports
+    make: Make from sentence
+    making: Making…
+    hint: 'Review the draft before saving. AI helps only when the format is unclear.'
+    hintNoModel: 'Review the draft before saving. No AI is used.'
+    notFound: Couldn't find any fields (author, year, title …) in the sentence.
+    opened: Opened a draft. Check the sample preview, then save.
+  learned:
+    title: Site list
+    hint: Saved rules fill gaps without AI. Add rules from the popup on a paper page.
+    custom: Custom extraction rules
+    builtin: Default extraction rules
+    none: No extraction rules
+    inactive: Not allowed
+    edit: Edit rules
+    delete: Delete rules
+    editLabel: 'Extraction rules for {host} (JSON: fields are CSS selectors per field, labels map table labels to fields)'
+    save: Save
+    cancel: Cancel
+    saved: Saved the rules. Reload open pages to use them.
+    deleted: Deleted the rules.
+    failed: Could not save.
+    notJson: This is not valid JSON.
+  general:
+    onOff: 'Automatic renaming'
+    filename: File names
+    maxLength: Maximum file name length (characters)
+    lengthError: 'Enter a whole number from {min} to {max}.'
+    lengthHint: 'macOS and Linux may shorten names to fit 255 bytes.'
+    folder: Folder for papers (inside the download folder)
+    folderPlaceholder: 'e.g. Papers/{year}'
+    folderHint: 'Leave blank for Downloads. {year} uses the publication year if known.'
+    enrich: Citation details
+    crossref: Fill in missing details from Crossref for papers with a DOI
+    crossrefHint: 'Only the DOI goes to api.crossref.org, without cookies. Only missing fields are filled.'
+    theme: Theme
+    themeSystem: Follow system setting
+    themeLight: Light
+    themeDark: Dark
+    aiTitle: Chrome built-in AI model
+    aiChecking: Checking…
+    aiNoApi: This version of Chrome can't use the built-in AI model (Chrome 138 or later is required).
+    aiUnavailable: The built-in AI model is unavailable on this device.
+    aiRecommended: 'Try Chrome’s built-in model first. It runs locally without a key. Connect an external model if needed or if your device is unsupported.'
+    aiFallback: Update Chrome and check your available disk space first. If the built-in model is still unavailable, you can connect an external model below.
+    aiCheckFailed: Could not check the built-in model. Reopen the AI tab in a moment.
+    aiOpenSettings: Open AI settings
+    aiDownloadable: The built-in AI model hasn't been downloaded yet.
+    aiDownloadSettings: Open built-in model download settings
+    aiDownloadButton: Download model
+    aiDownloading: 'Downloading the model ({percent}%).'
+    aiAvailable: The built-in AI model is available.
+    aiDownloadFailed: The download didn't finish. Try again in a moment.
+    aiHint: The model downloads several GB the first time and needs at least 22 GB free on the disk with your Chrome profile.
+  presets:
+    saved: Saved.
+    deleted: Deleted.
+    deleteFailed: Could not delete the format. Try again.
+    deletedCleanupFailed: The format was deleted, but its remaining storage data could not be removed.
+    importTooLarge: The file is too large (up to 1 MB).
+    importNotJson: This is not a JSON file.
+    importReadFailed: Could not read the file. Select it again.
+    importNotOurs: This is not a format file exported by this extension.
+    importFailed: 'Could not import. {reason}'
+    imported: 'Imported {count}.'
+    importSkipped: 'Skipped {count} that did not fit ({positions}).'
+    position: 'no. {n}'
+    list: Format list
+    paperBuiltin: Built-in paper formats
+    reportBuiltin: Built-in report formats
+    mine: 'My formats ({count}/{max})'
+    none: None yet.
+    newPreset: New format
+    import: Import
+    export: Export
+    importFile: Import a format file
+    unsaved: You have unsaved changes.
+    discard: Discard and leave
+    keepEditing: Keep editing
+    name: Name
+    builtinReadonly: 'Read only'
+    itemType: Item type
+    typeDefault: Default
+    typeThesis: Thesis
+    thesisDerived: Theses follow the default arrangement, with “institution degree” in the publisher position.
+    editThesisOnly: Edit theses separately
+    thesisUsesDefault: Theses also use the default arrangement.
+    makeThesis: Make a separate thesis arrangement
+    removeThesis: Remove the thesis arrangement (use the default)
+    arrangement: Arrangement
+    preview: Preview
+    save: Save
+    saving: Saving…
+    revert: Revert
+    copyName: '{name} copy'
+    duplicate: 'Edit a copy'
+    active: 'Active'
+    activePaper: 'Active for papers'
+    activeReport: 'Active for reports'
+    activeBoth: 'Active for both'
+    changePaper: 'Change the paper style?'
+    changeReport: 'Change the report style?'
+    replaceStyle: 'Use “{next}” instead of “{previous}”.'
+    activate: 'Activate'
+    confirmDelete: Delete this format?
+    delete: Delete
+    cancel: Cancel
+    invalid: The format is not valid. Check that it has a name (1–40 characters) and at least one item in each arrangement.
+    limit: 'You can save up to {max} formats. Delete formats you no longer use.'
+    tooLarge: The format is too large to save. Remove some items.
+    quota: The browser's sync storage is full. Delete formats you no longer use.
+    storageFailed: Could not save.
+    storageFailedDetail: 'Could not save: {message}.'
+    sampleArticle: Journal article
+    sampleManyAuthors: Many authors
+    sampleThesis: Thesis
+    sampleReport: Report
+  tokens:
+    groupEmpty: The group is empty
+    listEmpty: Add items
+    chipPosition: '{label} (no. {n})'
+    chipPositionInGroup: '{label} (no. {n} in group)'
+    help: Drag chips to reorder them, or select a chip and move it with Alt+←/→ and delete it with Delete. Items below are added after the selected chip.
+    add: 'Add {label}'
+    group: '( group )'
+    literal: Custom text
+    literalPlaceholder: 'e.g. Monograph series'
+    insert: Add
+    noLimit: No limit
+    selected: Selected chip
+    selectedTitle: 'Selected chip: {label}'
+    moveBack: Move earlier
+    moveForward: Move later
+    remove: Delete
+    wrap: Brackets
+    maxAuthors: Maximum authors
+    authorForm: Name
+    formFull: Full name
+    formFamily: Family name only (romanized names)
+    joiner: Between authors
+    truncate: Maximum characters
+    text: Text
+    prefix: Before
+    suffix: After
+    groupHint: If everything in the group is empty, the text before and after is left out too.
+    textHint: Separators appear only when there are values on both sides.
+    wrapDefault: Default
+    wrapNone: None
+    emptyText: '(empty)'
+  fields:
+    authors: Authors
+    year: Year
+    title: Title
+    journal: Journal
+    volumeIssue: Volume/issue
+    publisher: Publisher
+    pages: Pages
+    originalFilename: Original file name
+    department: Department
+    genre: Degree
+    doi: DOI
+    permitNumber: Permit number
+    siteName: Site name
+    province: Province
+    district: District
+    submittedDate: Submitted
+    sequenceNumber: Sequence
+    attachmentTitle: Attachment title
+
+llm:
+  reason:
+    unsupported: The built-in AI model isn't available on this device or in this version of Chrome.
+    unsupportedLanguage: The built-in model on this device cannot process this language. Check for Chrome updates.
+    needsDownload: Download the built-in AI model first (AI tab in settings).
+    downloading: The built-in AI model is downloading. Try again when it finishes.
+    locked: The key vault for external AI models is locked. Unlock it and try again.
+    notConfigured: No AI model is available.
+    error: The AI model returned an error. Try again in a moment.
+    invalidOutput: The AI model's answer couldn't be used. Try again.
+    tooLong: The content is too long for the AI model.
+    noVision: This AI model can't read images.
+    aborted: Cancelled.
+    unknownTask: This AI task isn't supported.
+    invalidInput: The input for this AI task isn't valid.
+    noPermission: Provider access is missing. In Settings → AI → Key vault, choose “Restore access”.
+    emptyResponse: The compatible server returned an empty answer. In Settings → AI, toggle “Disable reasoning”, select “Save and connect”, and try again.
+    connectionFailed: Could not connect to the external AI server. Check your network connection. If you run the server, make sure it is running and verify the address and port in Settings → AI.
+    authFailed: Authentication failed. Your API key may have expired or been revoked. Check the key and permissions in Settings → AI, then save and connect.
+    rateLimited: The external AI model's usage limit was reached. Try again shortly.
+    quota: 'Not sent: the external AI model usage limit set in this extension was reached. See when you can use it again, and the limits, in the AI tab of the settings.'
+    timeout: The external AI model didn't answer in time. Try again.
+  usage:
+    metric:
+      calls: Calls
+      input: Input tokens
+      output: Output tokens
+      cache: Cache tokens
+    window:
+      hour: Last hour
+      day: Last 24 hours
+    blocked: 'The external AI model usage limit was reached ({window}, {metric}: {used} / {limit}). You can use it again from {time}.'
+    blockedTooBig: 'One request is larger than the external AI model usage limit ({window}, {metric}: {limit}). Raise the limit in the AI tab of the settings to send it.'
+importedPaperPreset: Imported format
+importedReportPreset: Imported report format
+
+organizer:
+  custom: Customize
+  ask: 'Automatically file new downloads in “{name}”?'
+  quick: Built-in AI sorts papers and reports into existing folders.
+  location: 'Location of “{name}”'
+  outside: Outside Downloads
+  inside: In Downloads
+  downloads: Downloads
+  next: Select this folder in the next window and allow editing. PDFs stay here briefly before moving to your library.
+  selectInbox: 'Select {name}'
+  probe: The location check file is removed immediately.
+  relative: 'Path under Downloads (e.g. Research/References)'
+  later: Not now
+  start: Start filing
+  keep: Keep folder access
+  allow: Choose access in Chrome
+  accessNow: Both folders are accessible. We’ll check access again when Chrome restarts.
+  inboxStatus: 'Temporary folder · {name} —'
+  needsAccess: Access required
+  kept: Access retained after restart
+  unconfirmed: Available now
+  bothKept: Both folders stayed accessible after Chrome restarted.
+  keepHint: We’ll check both folders when Chrome reopens. If prompted, choose “Allow on every visit”.
+  permissionHint: 'Choose “Allow on every visit” if available. Chrome may list both folders together.'
+  title: Organize new downloads
+  intro: File PDFs from supported and allowed sites using citation-style names.
+  link: 'Save new downloads in {name}'
+  inbox: Choose staging folder
+  change: Change staging folder
+  direct: 'Saving directly to Downloads/{path}.'
+  help: 'Select “{name}” in Downloads and allow editing.'
+  grant: 'Allow access to “{name}”'
+  advanced: Advanced settings
+  check: Check location again
+  checkFailed: Could not verify the location. Check the path and edit access, then try again.
+  wrongFolder: Select the specified folder directly under Downloads and allow editing.
+  singleHint: Choose “Allow on every visit” if available.
+  singleNow: Folder access granted. We’ll check it again when Chrome restarts.
+  safety: Chrome may list moved files as deleted.
+  paper: Papers
+  report: Reports
+  mode: Filing method
+  flat: Rename only
+  existing: Use existing subfolders
+  create: Prefer existing folders and create missing categories
+  hierarchy: 'AI chooses a full path, such as Reports / Environment / Water Quality. Uncertain matches stay at the top level.'
+  limits: Up to 8 levels and 120 folders, with up to 3 new levels at once.
+  local: The built-in model reads PDFs without citation names. DOI lookup follows your Crossref setting.
+  external: Allow external AI for filing
+  privacy: If automatic external AI is also enabled in AI settings, filenames and subfolder paths may be sent to your provider. Charges may apply.
+  enable: Start automatic filing
+  disable: Stop automatic filing
+  active: Automatic filing on
+  notified: System notifications on
+  notify: Enable system notifications
+  denied: System notifications are off. Check the popup for updates.
+  saved: PDF filed
+  fallback: No folder match. Saved at the top level.
+  failed: Could not finish filing this PDF
+  nudge: PDF renamed. Automatically sort future downloads into folders?
+  setup: Set up filing
+  dismiss: Dismiss tip
+  access: 'Allow access to {name} to continue filing.'
+  resume: Allow and continue
+  recent: Recent locations
+  legacy: Only fix names inside Downloads
+  conflict: This replaces automatic name correction and takes priority over the paper folder in General.
+  missing: Choose a different staging folder or allow access again.

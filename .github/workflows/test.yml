@@ -2,25 +2,49 @@ name: test
 
 on:
   push:
-    branches: ["**"]
+    branches: ['**']
   pull_request:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
 jobs:
-  unit:
-    runs-on: ubuntu-latest
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          node-version: "20"
-      - name: 테스트 의존성 설치
-        run: npm ci
-      - name: 단위 테스트
-        run: npm test
-      - name: manifest.json 형식 검사
-        run: node -e "JSON.parse(require('fs').readFileSync('manifest.json','utf8'))"
-      - name: 소스 구문 검사
-        run: |
-          for f in src/*.js popup/popup.js; do
-            node --check "$f"
-          done
+          persist-credentials: false
+      # pnpm 버전은 package.json의 packageManager를 따른다.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: pnpm
+      - name: 의존성 설치
+        run: pnpm install --frozen-lockfile
+      - name: 타입 검사
+        run: pnpm typecheck
+      - name: 린트
+        run: pnpm lint
+      - name: 형식 검사
+        run: pnpm format:check
+      - name: 단위·통합 테스트 및 파일별 커버리지 100%
+        run: pnpm test:coverage
+      - name: 개발용 확장 ID 확인
+        run: pnpm check:dev
+      - name: 운영 빌드 및 배포 ZIP 검사
+        run: pnpm check:package
+      - name: Chrome for Testing 설치
+        run: pnpm install:chrome --with-deps
+      - name: 설치 권한 경고 검사
+        run: pnpm check:warnings
+      - name: 새 프로필에 운영 빌드 설치
+        run: pnpm check:install
+      - name: 로컬 HTTPS 서버에서 Chrome E2E
+        run: pnpm test:e2e

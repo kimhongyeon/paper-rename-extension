@@ -4,6 +4,7 @@ import { inboxStore } from '../core/library/organizer-config';
 import { resolveBib } from '../core/pdf/resolve-bib';
 import { renderPaperFilename } from '../core/format/filename';
 import { defineBackground } from '#imports';
+import { probeSuggestion } from '../core/download/folder-probe';
 import { viewerKey, viewerSuggestion } from '../core/download/viewer-pdf';
 import { browser } from 'wxt/browser';
 import { startSiteControls } from '../core/background/site-badge';
@@ -361,6 +362,8 @@ export default defineBackground(() => {
       },
       skip: async (item) => item.byExtensionId !== browser.runtime.id && sites.skip(item),
       async route(item, suggestion) {
+        if (item.byExtensionId === browser.runtime.id && item.url?.startsWith('data:text/plain,PaperRename-'))
+          return (await probeSuggestion(item.url)) ?? suggestion;
         if (item.byExtensionId === browser.runtime.id && item.url?.startsWith('http')) {
           const key = await viewerKey(item.url);
           const pending = (await browser.storage.session.get(key))[key];

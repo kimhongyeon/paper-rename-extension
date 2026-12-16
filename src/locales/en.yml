@@ -741,8 +741,18 @@ organizer:
   link: 'Save new downloads in {name}'
   inbox: Choose staging folder
   change: Change staging folder
-  help: 'Create a dedicated folder directly inside Chrome’s default downloads folder, such as Downloads/PDF Inbox. Choose a different folder from your library.'
-  safety: After verifying the copy, the original is removed from the staging folder. Chrome lists moved files as deleted.
+  probe: We check the location with a small file and remove it immediately. An empty folder with the same name may remain in Downloads.
+  direct: 'Saving directly to Downloads/{path}.'
+  help: 'Select “{name}” in Downloads and allow editing.'
+  grant: 'Allow access to “{name}”'
+  advanced: Advanced settings
+  relative: Path under Downloads (leave blank for automatic detection)
+  check: Check location again
+  checkFailed: Could not verify the location. Check the path and edit access, then try again.
+  wrongFolder: Select the specified folder directly under Downloads and allow editing.
+  singleHint: Choose “Allow on every visit” if available.
+  singleNow: Folder access granted. We’ll check it again when Chrome restarts.
+  safety: Chrome may list moved files as deleted.
   paper: Papers
   report: Reports
   mode: Filing method

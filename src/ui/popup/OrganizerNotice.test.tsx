@@ -99,3 +99,29 @@ it('수동 정리만 연결한 폴더는 두 폴더 설정 탭으로 보내지 �
   fireEvent.click(await screen.findByText('폴더 정리'));
   expect(open).toHaveBeenCalledOnce();
 });
+it('직접 저장은 한 번만 권한을 묻는다', async () => {
+  const handle = {
+    queryPermission: vi.fn().mockResolvedValue('prompt'),
+    requestPermission: vi.fn().mockResolvedValue('granted'),
+  };
+  const folder = { handle, name: '연구', pickedAt: 1 };
+  m.root.mockResolvedValue(folder);
+  m.inbox.mockResolvedValue(folder);
+  await browser.storage.local.set({
+    [ORGANIZER]: {
+      root: 1,
+      inbox: 1,
+      directPath: '연구',
+      mode: 'flat',
+      paper: true,
+      report: true,
+      external: false,
+      notify: false,
+    },
+  });
+  render(<OrganizerNotice setup open={vi.fn()} />);
+  await screen.findByText('‘방문할 때마다 허용’이 보이면 선택하세요.');
+  fireEvent.click(screen.getByText('Chrome에서 권한 선택'));
+  await screen.findByText(/^폴더를 사용할 수 있습니다/);
+  expect(handle.queryPermission).toHaveBeenCalledOnce();
+});

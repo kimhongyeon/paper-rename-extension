@@ -524,3 +524,10 @@ it('전용 임시 폴더에 받은 원문은 내장 서지 추출을 사용하�
   expect(m.resolve.mock.calls.at(-1)![1].crossrefConsent).toBe('granted');
   expect(m.release).toHaveBeenCalledTimes(5);
 });
+it('자체 확인 파일만 요청한 경로로 보낸다', async () => {
+  const token = crypto.randomUUID();
+  const item = { id: 101, url: 'data:text/plain,PaperRename-' + token, byExtensionId: browser.runtime.id };
+  expect(await hooks().route(item, undefined)).toBeUndefined();
+  await browser.storage.session.set({ ['folderProbe:' + token]: '자료' });
+  expect(await hooks().route(item, undefined)).toMatchObject({ filename: '자료/' + token + '.txt' });
+});

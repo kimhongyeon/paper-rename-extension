@@ -112,3 +112,11 @@ describe('폴더 정리 브라우저 API', () => {
     expect(await api.startup()).toBeNull();
   });
 });
+it('검증할 핸들은 선택만 하고 저장하지 않는다', async () => {
+  const { store, handle } = setup();
+  expect(await createBrowserLibraryApi(store, async () => handle).pick(false)).toMatchObject({
+    ok: true,
+    folder: { handle, name: handle.name },
+  });
+  expect(store.save).not.toHaveBeenCalled();
+});

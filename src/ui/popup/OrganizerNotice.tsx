@@ -24,6 +24,7 @@ export function OrganizerNotice({ open, setup = false }: { open: () => void; set
   const [tip, setTip] = useState(false);
   const [recent, setRecent] = useState<Receipt[]>([]);
   const [needs, setNeeds] = useState<StoredFolder[]>([]);
+  const [direct, setDirect] = useState(false);
   const [denied, setDenied] = useState(false);
   useEffect(() => {
     const local = browser.storage.local;
@@ -34,10 +35,11 @@ export function OrganizerNotice({ open, setup = false }: { open: () => void; set
       const root = await createFolderStore().load();
       const inbox = config && (await inboxStore().load());
       const pending: StoredFolder[] = [];
-      for (const folder of [root, inbox])
+      for (const folder of config?.directPath ? [root] : [root, inbox])
         if (folder && (await folderAccess(folder.handle)) !== 'granted') pending.push(folder);
       if (!live) return;
       setState(config && root?.pickedAt === config.root && inbox?.pickedAt === config.inbox ? 'linked' : 'unlinked');
+      setDirect(!!config?.directPath);
       setNeeds(pending);
       setRecent(receipts(data[ORGANIZED]));
       setTip(!data[DISMISS_ORGANIZER] && !config);
@@ -61,14 +63,24 @@ export function OrganizerNotice({ open, setup = false }: { open: () => void; set
   if (setup && (state !== 'linked' || !folder))
     return (
       <p role="status" className="mx-3 text-sm">
-        {t(state === 'loading' ? 'common.loading' : state === 'linked' ? 'organizer.accessNow' : 'organizer.missing')}
+        {t(
+          state === 'loading'
+            ? 'common.loading'
+            : state === 'linked'
+              ? direct
+                ? 'organizer.singleNow'
+                : 'organizer.accessNow'
+              : 'organizer.missing',
+        )}
       </p>
     );
   if (folder)
     return (
       <div role="alert" className="m-3 space-y-2 rounded-lg border border-border-strong p-3 text-sm">
         <p>{t('organizer.access', { name: setup ? needs.map((f) => f.name).join(' · ') : folder.name })}</p>
-        {setup && <p className="text-sm text-text-muted">{t('organizer.permissionHint')}</p>}
+        {setup && (
+          <p className="text-sm text-text-muted">{t(direct ? 'organizer.singleHint' : 'organizer.permissionHint')}</p>
+        )}
         {denied && <p className="text-xs text-danger">{t('options.library.notGranted')}</p>}
         <Button
           variant={setup || state !== 'linked' ? 'primary' : 'secondary'}

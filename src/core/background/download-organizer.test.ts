@@ -290,3 +290,17 @@ it.each([false, true])(
     expect(a.root.read('발굴조사보고서'.normalize('NFD') + '/백제.pdf')).toBe(data);
   },
 );
+it('다운로드 안의 여러 단계 경로에서 같은 폴더로 바로 정리한다', async () => {
+  const a = await setup({ directPath: '연구/참고자료', inbox: 10, mode: 'flat' });
+  a.deps.inbox.mockResolvedValue(await a.deps.library());
+  const result = await a.route(item, suggestion);
+  expect(result?.filename).toMatch(/^연구\/참고자료\//);
+  const file = result!.filename.split('/').at(-1)!;
+  a.root.put(file, data);
+  m.search.mockResolvedValue([
+    { state: 'complete', filename: '/Downloads/' + result!.filename, fileSize: data.length },
+  ]);
+  await a.onChanged(done);
+  expect(a.root.list()).toEqual(['백제.pdf']);
+  expect(a.root.read('백제.pdf')).toBe(data);
+});

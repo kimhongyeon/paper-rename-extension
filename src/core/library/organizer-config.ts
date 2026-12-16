@@ -8,6 +8,7 @@ export const DISMISS_ORGANIZER = 'dismissOrganizer';
 export const inboxStore = () => createFolderStore(globalThis.indexedDB, 'inbox');
 export const OrganizerSettings = z.object({
   root: z.number(),
+  directPath: z.string().min(1).optional(),
   inbox: z.number(),
   paper: z.boolean(),
   report: z.boolean(),

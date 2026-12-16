@@ -56,10 +56,10 @@ Start with a built-in format such as **Year first**, APA, Chicago, or IEEE. Edit
 ## Organize new downloads
 
 1. In **Settings → Folder**, choose your library and select **Save new downloads**.
-2. Create a separate staging folder directly inside Chrome’s default downloads folder. Select it and grant read/write access to both folders.
+2. If your library is directly under Downloads, PDFs land there. Otherwise, select the automatically created **Paper Rename Inbox** and allow editing. The location check removes its test file but may leave an empty folder. For nested libraries, enter the relative path under **Advanced settings**.
 3. Choose papers, reports, or both and select **Start automatic filing**. The popup shows recent locations even if you decline system notifications.
 
-If access expires, the extension opens a dedicated tab once at startup for that folder pair. Choose **Allow on every visit** if Chrome offers it. One prompt may cover both folders. After a restart, the Folder tab shows whether each folder remained accessible. If Chrome only offers temporary access, you can renew it from the extension popup.
+If access expires, the extension opens a dedicated tab once at startup for the selected folders. Choose **Allow on every visit** if Chrome offers it. One prompt may cover both folders. After a restart, the Folder tab shows whether each folder remained accessible. If Chrome only offers temporary access, you can renew it from the extension popup.
 
 Save citation-style names directly in the library or let AI choose an existing path such as Reports/Italy/Rome. If you enable folder creation, AI can add up to three levels. Uncertain matches stay at the top level. External classification requires consent both here and in AI settings.
 

@@ -25,7 +25,7 @@ export interface LibraryApi {
   startup(): Promise<StartupAccess | null>;
   watchStartup?(onChange: () => void): () => void;
   /** 폴더 선택 창. 클릭 처리 안에서 **기다리는 것 없이 맨 먼저** 불러야 한다(사용자 동작이 필요하다) */
-  pick(): Promise<PickResult>;
+  pick(persist?: boolean): Promise<PickResult>;
   /** 권한 요청. pick과 같이 클릭 처리의 맨 처음에 */
   request(handle: FolderHandle): Promise<FolderAccess>;
   clear(): Promise<void>;
@@ -61,7 +61,7 @@ export function createBrowserLibraryApi(
         return null;
       }
     },
-    pick() {
+    pick(persist = true) {
       if (typeof picker !== 'function') return Promise.resolve({ ok: false, reason: 'unsupported' });
       // 창을 먼저 연다(여기 전에 await가 있으면 사용자 동작을 잃는다)
       let picking: Promise<FolderHandle>;
@@ -77,6 +77,7 @@ export function createBrowserLibraryApi(
         async (handle) => {
           // The picker grants activation again when it resolves. Request before saving in IndexedDB.
           await requestFolderAccess(handle);
+          if (!persist) return { ok: true as const, folder: { handle, name: handle.name, pickedAt: Date.now() } };
           return store.save(handle).then(
             (folder): PickResult => ({ ok: true, folder }),
             (): PickResult => ({ ok: false, reason: 'error' }),

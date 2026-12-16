@@ -5,6 +5,7 @@ import { folderStatus, type FolderStatus } from '../../core/library/folder-statu
 import { AUTO_FIX_STORAGE_KEY } from '../../core/library/auto-fix';
 import { folderAccess, requestFolderAccess, type StoredFolder } from '../../core/library/folder-store';
 import { inboxStore, ORGANIZER, OrganizerSettings, RESUME_ORGANIZER } from '../../core/library/organizer-config';
+import { AUTO_INBOX, prepareFolder, probeFolder } from '../../core/download/folder-probe';
 import { Button } from '../components/Button';
 import { t } from '../i18n';
 import { createBrowserLibraryApi } from './library-api';
@@ -18,7 +19,10 @@ export function OrganizerPanel({
   rootStatus: FolderStatus;
   legacy: ReactNode;
 }) {
-  const [box] = useState(() => createBrowserLibraryApi(inboxStore(), undefined, 'organizer-inbox'));
+  const [store] = useState(inboxStore);
+  const [box] = useState(() => createBrowserLibraryApi(store, undefined, 'organizer-inbox'));
+  const [path, setPath] = useState('');
+  const blocked = rootStatus === 'needs-permission' || rootStatus === 'unusable';
   const [inbox, setInbox] = useState<StoredFolder | null>(null);
   const [ready, setReady] = useState(false);
   const [persistent, setPersistent] = useState(false);
@@ -52,6 +56,7 @@ export function OrganizerPanel({
         );
         if (cfg.root === root.pickedAt && cfg.inbox === folder?.pickedAt) {
           setDraft(cfg);
+          setPath(cfg.directPath ?? '');
           setActive(true);
           setEditing(true);
         }
@@ -61,19 +66,51 @@ export function OrganizerPanel({
       live = false;
     };
   }, [box, root]);
-  const pick = async () => {
-    const result = await box.pick();
-    if (!result.ok) {
-      if (result.reason !== 'aborted') setError(t('options.library.pickFailed'));
-      return;
-    }
-    const folder = result.folder;
-    setInbox(folder);
-    setPersistent(false);
-    setReady((await folderAccess(folder.handle)) === 'granted');
+  const prepare = async (relative?: string) => {
+    setBusy(true);
     setError('');
+    try {
+      const { folder, directPath } = await prepareFolder(root, await box.load(), relative);
+      setInbox(folder);
+      setDraft({ ...draft, directPath });
+      setEditing(true);
+      setReady(!!folder);
+      setPersistent(false);
+    } catch {
+      setError(t('organizer.checkFailed'));
+    } finally {
+      setBusy(false);
+    }
   };
-  const same = inbox?.name.normalize('NFC') === root.name.normalize('NFC');
+  const pick = async (auto: boolean) => {
+    setBusy(true);
+    setError('');
+    try {
+      const result = await box.pick(false);
+      if (!result.ok) {
+        if (result.reason !== 'aborted') setError(t('options.library.pickFailed'));
+        return;
+      }
+      const folder = result.folder;
+      if (
+        (auto && folder.name !== AUTO_INBOX) ||
+        (await folderAccess(folder.handle)) !== 'granted' ||
+        !(await probeFolder(folder.name, folder))
+      ) {
+        setError(t('organizer.wrongFolder'));
+        return;
+      }
+      setPath('');
+      setDraft({ ...draft, directPath: undefined });
+      setInbox(folder);
+      setPersistent(false);
+      setReady(true);
+    } catch {
+      setError(t('organizer.checkFailed'));
+    } finally {
+      setBusy(false);
+    }
+  };
   const toggle = async () => {
     setBusy(true);
     setError('');
@@ -84,6 +121,7 @@ export function OrganizerPanel({
         const notify =
           draft.notify && (await browser.permissions.request({ permissions: ['notifications'] }).catch(() => false));
         if (draft.notify && !notify) setError(t('organizer.denied'));
+        await store.save(inbox!.handle, inbox!.pickedAt);
         setDraft({ ...draft, notify });
         await browser.storage.local.set({
           [ORGANIZER]: { ...draft, notify, inbox: inbox!.pickedAt, external: draft.mode !== 'flat' && draft.external },
@@ -102,56 +140,85 @@ export function OrganizerPanel({
       <h2 className="text-sm font-semibold">{t('organizer.title')}</h2>
       <p className="text-xs text-text-muted">{t('organizer.intro')}</p>
       {!editing ? (
-        <Button variant="primary" className="self-start" onClick={() => setEditing(true)}>
-          {t('organizer.link', { name: root.name })}
-        </Button>
+        <>
+          <p className="text-xs text-text-muted">{t('organizer.probe')}</p>
+          <Button variant="primary" className="self-start" disabled={busy || blocked} onClick={() => prepare()}>
+            {t('organizer.link', { name: root.name })}
+          </Button>
+        </>
       ) : (
         <>
-          {!active && <p className="text-xs">{t('organizer.help')}</p>}
-          <div className="flex flex-wrap items-center gap-2 text-sm">
-            {inbox && (
-              <strong>
-                {inbox.name} → {root.name}
-              </strong>
-            )}
-            {!active && (
-              <Button size="sm" onClick={pick}>
-                {t(inbox ? 'organizer.change' : 'organizer.inbox')}
+          {draft.directPath ? (
+            <p className="text-sm">{t('organizer.direct', { path: draft.directPath })}</p>
+          ) : !inbox ? (
+            <>
+              <p className="text-sm">{t('organizer.help', { name: AUTO_INBOX })}</p>
+              <Button className="self-start" disabled={busy} onClick={() => pick(true)}>
+                {t('organizer.grant', { name: AUTO_INBOX })}
               </Button>
-            )}
-            {inbox && !ready && (
-              <Button
-                onClick={async () => {
-                  if ((await requestFolderAccess(inbox.handle)) === 'granted') {
-                    setReady(true);
-                    await browser.storage.session.set({ [RESUME_ORGANIZER]: Date.now() });
-                  }
-                }}
-              >
-                {t('options.library.request')}
-              </Button>
-            )}
-          </div>
-          {inbox && (
-            <div className="space-y-1 text-xs text-text-muted">
-              <p>
-                {t('organizer.inboxStatus', { name: inbox.name })}{' '}
-                {t(!ready ? 'organizer.needsAccess' : persistent ? 'organizer.kept' : 'organizer.unconfirmed')}
-              </p>
-              {active && (
-                <p className="font-medium text-text">
-                  {t(
-                    !ready || rootStatus === 'needs-permission' || rootStatus === 'unusable'
-                      ? 'organizer.permissionHint'
-                      : persistent && rootStatus === 'persistent'
-                        ? 'organizer.bothKept'
-                        : 'organizer.keepHint',
-                  )}
-                </p>
+            </>
+          ) : (
+            <>
+              {!ready && (
+                <Button
+                  onClick={async () => {
+                    if ((await requestFolderAccess(inbox.handle)) === 'granted') {
+                      setReady(true);
+                      await browser.storage.session.set({ [RESUME_ORGANIZER]: Date.now() });
+                    }
+                  }}
+                >
+                  {t('options.library.request')}
+                </Button>
               )}
-            </div>
+              <div className="space-y-1 text-xs text-text-muted">
+                <p>
+                  {t('organizer.inboxStatus', { name: inbox.name })}{' '}
+                  {t(!ready ? 'organizer.needsAccess' : persistent ? 'organizer.kept' : 'organizer.unconfirmed')}
+                </p>
+                {active && (
+                  <p className="font-medium text-text">
+                    {t(
+                      !ready || blocked
+                        ? 'organizer.permissionHint'
+                        : persistent && rootStatus === 'persistent'
+                          ? 'organizer.bothKept'
+                          : 'organizer.keepHint',
+                    )}
+                  </p>
+                )}
+              </div>
+            </>
           )}
-          {same && <p role="alert">{t('organizer.missing')}</p>}
+          {(!active || !draft.directPath) && (
+            <details className="space-y-2 text-xs">
+              <summary className="cursor-pointer">{t('organizer.advanced')}</summary>
+              {inbox && !draft.directPath && (
+                <strong>
+                  {inbox.name} → {root.name}
+                </strong>
+              )}
+              {!active && (
+                <div className="flex flex-col items-start gap-2">
+                  <label>
+                    {t('organizer.relative')}{' '}
+                    <input
+                      className="rounded border border-border p-1"
+                      value={path}
+                      onChange={(e) => setPath(e.target.value)}
+                      placeholder={'Research/' + root.name}
+                    />
+                  </label>
+                  <Button size="sm" disabled={busy || blocked} onClick={() => prepare(path.trim() || undefined)}>
+                    {t('organizer.check')}
+                  </Button>
+                  <Button size="sm" disabled={busy} onClick={() => pick(false)}>
+                    {t(inbox && !draft.directPath ? 'organizer.change' : 'organizer.inbox')}
+                  </Button>
+                </div>
+              )}
+            </details>
+          )}
           <fieldset disabled={active || busy} className="flex flex-col gap-2 text-sm">
             <div className="flex gap-4">
               {(['paper', 'report'] as const).map((k) => (
@@ -209,7 +276,9 @@ export function OrganizerPanel({
             {active && <strong>{t('organizer.active')}</strong>}
             <Button
               variant={active ? 'secondary' : 'primary'}
-              disabled={busy || (!active && (!ready || same || (!draft.paper && !draft.report)))}
+              disabled={
+                busy || (!active && ((!draft.directPath && !ready) || blocked || (!draft.paper && !draft.report)))
+              }
               onClick={toggle}
             >
               {t(active ? 'organizer.disable' : 'organizer.enable')}
@@ -217,6 +286,7 @@ export function OrganizerPanel({
           </div>
         </>
       )}
+      {busy && <p role="status">{t('common.loading')}</p>}
       {error && (
         <p role="alert" className="text-xs text-danger">
           {error}

@@ -4,7 +4,23 @@ import { browser } from 'wxt/browser';
 import { OrganizerPanel } from './OrganizerPanel';
 import { ORGANIZER, RESUME_ORGANIZER } from '../../core/library/organizer-config';
 import type { StoredFolder } from '../../core/library/folder-store';
-const m = vi.hoisted(() => ({ load: vi.fn(), pick: vi.fn(), permission: vi.fn() }));
+const m = vi.hoisted(() => ({
+  save: vi.fn(),
+  prepare: vi.fn(),
+  probe: vi.fn(),
+  load: vi.fn(),
+  pick: vi.fn(),
+  permission: vi.fn(),
+}));
+vi.mock('../../core/library/organizer-config', async (original) => ({
+  ...(await original<typeof import('../../core/library/organizer-config')>()),
+  inboxStore: () => m,
+}));
+vi.mock('../../core/download/folder-probe', () => ({
+  AUTO_INBOX: 'Paper Rename Inbox',
+  prepareFolder: m.prepare,
+  probeFolder: m.probe,
+}));
 vi.mock('./library-api', () => ({ createBrowserLibraryApi: () => m }));
 vi.mock('wxt/browser', async (original) => {
   const { browser: b } = await original<typeof import('wxt/browser')>();
@@ -17,6 +33,8 @@ const click = (s: string) => fireEvent.click(screen.getByText(s));
 beforeEach(() => {
   vi.resetAllMocks();
   box.handle.queryPermission.mockResolvedValue('granted');
+  m.prepare.mockResolvedValue({ folder: null });
+  m.probe.mockResolvedValue(true);
   m.load.mockResolvedValue(box);
   m.pick.mockResolvedValue({ ok: true, folder: box });
   m.permission.mockResolvedValue(true);
@@ -28,6 +46,7 @@ afterEach(() => {
 it('기존 PDF와 별도로 임시 폴더와 종류, 생성, 발송 동의를 저장하고 다시 켤 수 있다', async () => {
   const view = start();
   click('새 다운로드를 참고자료에 모으기');
+  await screen.findByText('임시 폴더 선택');
   click('임시 폴더 선택');
   await screen.findByText('임시 → 참고자료');
   click('논문');
@@ -68,12 +87,14 @@ it('임시 폴더 선택 취소·실패·같은 폴더와 알림 거절을 처�
     .mockResolvedValueOnce({ ok: true, folder: { ...box, name: root.name } });
   start();
   click('새 다운로드를 참고자료에 모으기');
+  await screen.findByText('임시 폴더 선택');
   click('임시 폴더 선택');
+  await waitFor(() => expect(m.pick).toHaveBeenCalledOnce());
   click('임시 폴더 선택');
   await screen.findByText(/폴더를 연결하지 못했습니다/);
+  click('‘Paper Rename Inbox’ 접근 허용');
+  await screen.findByText(/지정한 폴더/);
   click('임시 폴더 선택');
-  await screen.findByText(/다른 임시 폴더/);
-  click('임시 폴더 변경');
   await screen.findByText('임시 → 참고자료');
   m.permission.mockRejectedValue(new Error());
   click('자동 정리 켜기');
@@ -135,4 +156,41 @@ it('두 폴더 모두 재시작 후 접근한 경우에만 유지됨을 표시�
   await screen.findByText(/두 폴더가 함께/);
   view.rerender(<OrganizerPanel root={root} rootStatus="unusable" legacy={null} />);
   await screen.findByText(/두 폴더가 함께/);
+});
+it('직접 저장할 때 같은 핸들을 사용하고 상대 경로를 확인한다', async () => {
+  m.prepare.mockRejectedValueOnce(new Error()).mockResolvedValue({ folder: root, directPath: '연구/참고자료' });
+  start();
+  click('새 다운로드를 참고자료에 모으기');
+  await screen.findByText(/저장 위치를 확인하지/);
+  click('새 다운로드를 참고자료에 모으기');
+  await screen.findByText(/바로 저장합니다/);
+  expect(screen.queryByText(/접근 허용/)).toBeNull();
+  click('고급 설정');
+  fireEvent.change(screen.getByRole('textbox'), { target: { value: '연구/참고자료' } });
+  click('위치 다시 확인');
+  await waitFor(() => expect(m.prepare).toHaveBeenLastCalledWith(root, box, '연구/참고자료'));
+  click('자동 정리 켜기');
+  await screen.findByText('자동 정리 중');
+  expect(m.save).toHaveBeenCalledWith(root.handle, root.pickedAt);
+  expect((await browser.storage.local.get(ORGANIZER))[ORGANIZER]).toMatchObject({
+    directPath: '연구/참고자료',
+    inbox: 1,
+  });
+});
+it('자동 생성 폴더를 확인한 뒤에만 연결한다', async () => {
+  const auto = { ...box, name: 'Paper Rename Inbox' };
+  m.pick.mockResolvedValue({ ok: true, folder: auto });
+  m.probe.mockRejectedValueOnce(new Error()).mockResolvedValueOnce(false);
+  start();
+  click('새 다운로드를 참고자료에 모으기');
+  const grant = await screen.findByText('‘Paper Rename Inbox’ 접근 허용');
+  fireEvent.click(grant);
+  await screen.findByText(/저장 위치를 확인하지/);
+  fireEvent.click(grant);
+  await screen.findByText(/지정한 폴더/);
+  fireEvent.click(grant);
+  await screen.findByText('Paper Rename Inbox → 참고자료');
+  click('위치 다시 확인');
+  await waitFor(() => expect(m.prepare).toHaveBeenCalledTimes(2));
+  expect(m.prepare).toHaveBeenLastCalledWith(root, box, undefined);
 });

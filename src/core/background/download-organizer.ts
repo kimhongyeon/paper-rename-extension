@@ -101,7 +101,7 @@ export function createDownloadOrganizer(deps: Deps) {
     if (inbox?.pickedAt !== cfg.inbox || root?.pickedAt !== cfg.root) return;
     // A random basename binds the selected handle to this download even if another folder has the same name.
     const stage = 'pdf-' + crypto.randomUUID() + '.pdf';
-    const routed = validSuggestion({ filename: inbox.name + '/' + stage });
+    const routed = validSuggestion({ filename: (cfg.directPath ?? inbox.name) + '/' + stage });
     if (!routed) return;
     const location = report ? reportLocations.get(item) : undefined;
     const province = provinceKey(location?.province);
@@ -170,7 +170,7 @@ export function createDownloadOrganizer(deps: Deps) {
       job.stage,
       name,
       { maxBytes: filenameByteLimit(), maxChars: config.settings.maxFilenameLength },
-      to,
+      cfg.directPath && !to.dirPath.length ? undefined : to,
     );
     if (!moved.ok) return;
     return {

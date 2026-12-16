@@ -1,4 +1,4 @@
-![논문 PDF 인용식 파일명 — 훈민정음 서문에서 착안한 세로쓰기 배너](banner.png)
+![논문 PDF 인용식 파일명 — 훈민정음 서문에서 착안한 세로쓰기 배너](docs/assets/banner.png)
 
 # 📑 논문 PDF 인용식 파일명 (Paper Rename Extension)
 

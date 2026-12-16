@@ -97,3 +97,44 @@ it('보고서는 논문 경로를 제외하고 내장 모델이 없어도 기존
   expect(excavation.parent.dirPath).toEqual(['발굴조사보고서']);
   expect(excavation.add).toEqual([]);
 });
+
+it('지역이 있는 일반 보고서도 발굴 경로를 제시하지 않고 반대 분류 생성을 거부한다', async () => {
+  const fs = createFakeFs();
+  fs.dir('발굴 조사 보고서/충남');
+  fs.dir('일반 보고서/충남');
+  const result = await planDestination(
+    fs.root,
+    '충남 / 수질 조사 보고서.pdf',
+    'create',
+    async (input) => {
+      expect(input.paths).toEqual(['', '일반 보고서', '일반 보고서/충남']);
+      expect(choosePath.buildPrompt(input)).toContain('Category: general report');
+      return { ok: true, value: { parent: '1', add: ['발굴조사보고서'] }, provider: 'builtin' };
+    },
+    '충남',
+    true,
+  );
+  expect(result.parent.dirPath).toEqual(['일반 보고서']);
+  expect(result.add).toEqual([]);
+});
+it('일반 보고서 폴더만 있을 때 유적명 보고서를 그 안에 섞지 않는다', async () => {
+  const fs = createFakeFs();
+  fs.dir('Reports');
+  const run = answer('1');
+  const result = await planDestination(fs.root, '부여 화지산 유적.pdf', 'existing', run, undefined, true);
+  expect(result.fallback).toBe(true);
+  expect(run).not.toHaveBeenCalled();
+  const plan = await planDestination(
+    fs.root,
+    '부여 화지산 유적.pdf',
+    'create',
+    async (input) => {
+      expect(input.paths).toEqual(['']);
+      expect(choosePath.buildPrompt(input)).toContain('Category: excavation report');
+      return { ok: true, value: { parent: '0', add: ['Excavation Reports', 'Reports'] }, provider: 'builtin' };
+    },
+    undefined,
+    true,
+  );
+  expect(plan.add).toEqual(['Excavation Reports']);
+});

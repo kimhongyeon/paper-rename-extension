@@ -285,3 +285,55 @@ it('공통 주제 뒤의 세부 이름이 없는 항목도 같은 폴더로 묶�
     { key: '신라 고분', reason: '', create: true },
   ]);
 });
+
+it('기존 PDF 분류에서 보고서 부제까지 반영하고 반대쪽 경로를 고른 모델 답을 거부한다', async () => {
+  const files = [
+    file('a', { kind: 'report', title: '부여', subtitle: '발굴조사 보고서' }),
+    file('b', { kind: 'report', title: '수질 조사 보고서' }),
+  ];
+  const folders = [folder('발굴조사보고서/부여'), folder('보고서/부여')];
+  const input = planTopicBatches(folders, files).batches[0]!.input;
+  expect(input.files.map((f) => f.category)).toEqual(['excavation', 'report']);
+  const result = await classifyTopics({
+    files,
+    folders,
+    runTask: async () => ({
+      ok: true,
+      provider: 'builtin',
+      value: {
+        items: [
+          { file: 'f1', folder: 'd2' },
+          { file: 'f2', folder: 'd1' },
+        ],
+      },
+    }),
+  });
+  expect([...result.picks.values()]).toEqual([null, null]);
+});
+
+it.each([true, false])('새 주제의 공통 접두어로 두 보고서 유형을 합치지 않는다 (같은 답 %s)', async (same) => {
+  const result = await classifyTopics({
+    files: [
+      file('a', { kind: 'report', title: '부여 유적' }),
+      file('b', { kind: 'report', title: '부여 수질 조사' }),
+      file('c', { kind: 'article' }),
+    ],
+    folders: [],
+    rootNames: [],
+    fresh: true,
+    runTask: async () => ({
+      ok: true,
+      provider: 'builtin',
+      value: {
+        items: [
+          { file: 'f1', folder: same ? 'new:부여 지역' : 'new:부여 지역 발굴' },
+          { file: 'f2', folder: same ? 'new:부여 지역' : 'new:부여 지역 수질' },
+          { file: 'f3', folder: 'new:부여 지역' },
+        ],
+      },
+    }),
+  });
+  expect([...result.picks.values()].map((p) => p?.key)).toEqual(
+    same ? [undefined, undefined, '부여 지역'] : ['부여 지역 발굴', '부여 지역 수질', '부여 지역'],
+  );
+});

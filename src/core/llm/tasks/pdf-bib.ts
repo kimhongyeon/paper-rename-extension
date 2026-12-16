@@ -26,7 +26,7 @@ export type PdfBibOutput = z.infer<typeof PdfBibOutput>;
 export type PdfBibResult = ExtractBibResult & { type?: DocKind };
 
 const TYPE_RULE =
-  'type: the kind of document: "article" (journal or conference paper), "thesis" (master\'s or doctoral thesis), "report" (research, survey, excavation, or technical report), "book" (book or book chapter), or "other".';
+  'type: the kind of document: "article" (journal or conference paper), "thesis" (master\'s or doctoral thesis), "report" (research, survey, excavation, or technical report), "book" (book or book chapter), or "other". For an archaeological excavation report with only a site name as the title, keep that exact name. Preserve explicit excavation or trial trench details in the title or subtitle. Never add an excavation label to a general report.';
 
 const withType = (result: ExtractBibResult | null, type: DocKind | undefined): PdfBibResult | null =>
   result ? (type ? { ...result, type } : result) : null;

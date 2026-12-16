@@ -33,6 +33,7 @@ const Job = z.object({
   stage: z.string().regex(/^pdf-[a-f0-9-]{36}\.pdf$/),
   name: z.string(),
   report: z.boolean(),
+  excavation: z.boolean().optional(),
   named: z.boolean(),
   province: z.string().optional(),
   district: z.string().optional(),
@@ -151,7 +152,17 @@ export function createDownloadOrganizer(deps: Deps) {
       .string()
       .regex(/^[가-힣 ]{2,20}$/)
       .safeParse(location?.district).data;
-    const job: Job = { province, district, settings: cfg, name, stage, report, named: !!suggestion, at: Date.now() };
+    const job: Job = {
+      excavation: location?.excavation,
+      province,
+      district,
+      settings: cfg,
+      name,
+      stage,
+      report,
+      named: !!suggestion,
+      at: Date.now(),
+    };
     await update(item.id, job);
     return routed;
   }
@@ -196,6 +207,7 @@ export function createDownloadOrganizer(deps: Deps) {
       },
       job.province,
       job.report,
+      job.excavation,
     ).catch(() => ({ parent: { dir: root.handle as DirLike, dirPath: [] }, add: [], fallback: true }));
     // An AI request can outlive a folder change, revocation or file replacement.
     const latest = await open();

@@ -8,10 +8,13 @@
 // - 새 폴더(기본 꺼짐): 맞는 폴더 아래(없으면 고른 폴더)에 연도 폴더가 이미 있는데 그 연도만 없을 때만 그 연도 폴더를 만든다.
 import type { DocKind } from '../model/doc-kind';
 
-export type Segment = { kind: 'year'; year: string } | { kind: 'type'; type: DocKind } | { kind: 'other' };
+import { excavationTitle } from '../model/report-category';
+
+type FilingKind = DocKind | 'excavation';
+export type Segment = { kind: 'year'; year: string } | { kind: 'type'; type: FilingKind } | { kind: 'other' };
 
 /** 자료 유형 폴더 이름(NFC·소문자로 비교) */
-export const TYPE_FOLDER_NAMES: Record<Exclude<DocKind, 'other'>, readonly string[]> = {
+export const TYPE_FOLDER_NAMES: Record<Exclude<FilingKind, 'other'>, readonly string[]> = {
   article: ['논문', '학술논문', '학술지논문', '저널', 'paper', 'papers', 'article', 'articles', 'journal', 'journals'],
   thesis: [
     '학위논문',
@@ -24,12 +27,29 @@ export const TYPE_FOLDER_NAMES: Record<Exclude<DocKind, 'other'>, readonly strin
     'dissertation',
     'dissertations',
   ],
-  report: ['보고서', '발굴보고서', '조사보고서', '연구보고서', 'report', 'reports'],
+  report: [
+    '보고서',
+    '일반보고서',
+    '기타보고서',
+    '조사보고서',
+    '연구보고서',
+    'report',
+    'reports',
+    'generalreports',
+    'otherreports',
+  ],
+  excavation: [
+    '발굴조사보고서',
+    '발굴보고서',
+    'excavationreport',
+    'excavationreports',
+    'archaeologicalexcavationreports',
+  ],
   book: ['단행본', '책', '도서', 'book', 'books'],
 };
 
-const TYPE_BY_NAME = new Map<string, DocKind>(
-  Object.entries(TYPE_FOLDER_NAMES).flatMap(([type, names]) => names.map((name) => [name, type as DocKind])),
+const TYPE_BY_NAME = new Map<string, FilingKind>(
+  Object.entries(TYPE_FOLDER_NAMES).flatMap(([type, names]) => names.map((name) => [name, type as FilingKind])),
 );
 
 export function segmentOf(name: string): Segment {
@@ -50,7 +70,12 @@ export interface ClassifyItem {
   dirPath: readonly string[];
   year?: string;
   kind?: DocKind;
+  title?: unknown;
+  subtitle?: unknown;
 }
+
+export const filingKind = (item: ClassifyItem) =>
+  item.kind === 'report' && excavationTitle(item.title, item.subtitle) ? 'excavation' : item.kind;
 
 export type RuleDecision =
   /** 지금 폴더가 이미 맞다 */
@@ -74,14 +99,14 @@ export const compatible = (segments: readonly Segment[], item: ClassifyItem) =>
   segments.every(
     (segment) =>
       (segment.kind === 'year' && (item.year === undefined || segment.year === item.year)) ||
-      (segment.kind === 'type' && (item.kind === undefined || segment.type === item.kind)),
+      (segment.kind === 'type' && (item.kind === undefined || segment.type === filingKind(item))),
   );
 
 const fits = (segments: Segment[], item: ClassifyItem) =>
   segments.every(
     (segment) =>
       (segment.kind === 'year' && segment.year === item.year) ||
-      (segment.kind === 'type' && segment.type === item.kind),
+      (segment.kind === 'type' && segment.type === filingKind(item)),
   );
 
 export function classifyByRules(

@@ -14,7 +14,14 @@ import {
 import { PAYLOAD_LIMITS } from '../messaging/guard';
 import type { TaskResponse } from '../pdf/resolve-bib';
 import { nameKey } from './rename-plan';
-import { compatible, segmentOf, type ClassifyItem, type FolderRef, type RuleDecision } from './classify-rules';
+import {
+  compatible,
+  filingKind,
+  segmentOf,
+  type ClassifyItem,
+  type FolderRef,
+  type RuleDecision,
+} from './classify-rules';
 
 /** 주제 폴더로 옮기자는 결정(규칙 결정과 같은 move 모양 + 근거) */
 export interface TopicMove {
@@ -95,7 +102,9 @@ export function planTopicBatches(folders: readonly TopicFolder[], files: readonl
   const batches: TopicBatch[] = [];
   let current: TopicBatch | null = null;
   for (const file of files) {
-    const entry = {
+    const category = filingKind(file);
+    const entry: Omit<ClassifyTopicInput['files'][number], 'id'> = {
+      ...(category === 'report' || category === 'excavation' ? { category } : {}),
       title: file.title.slice(0, 300),
       ...(file.subtitle ? { subtitle: file.subtitle.slice(0, 300) } : {}),
       ...(file.journal ? { journal: file.journal.slice(0, 300) } : {}),
@@ -146,13 +155,21 @@ export interface TopicResult {
 
 // 새로 제안한 이름끼리 앞의 두 단어 이상이 같으면 가장 긴 공통 주제로 묶는다.
 // 기존 파일·폴더와 충돌할 때는 원래 제안을 유지한다.
-function groupNewTopics(picks: TopicResult['picks'], rootNames: ReadonlyMap<string, string>) {
+function groupNewTopics(
+  picks: TopicResult['picks'],
+  rootNames: ReadonlyMap<string, string>,
+  files: ReadonlyMap<string, TopicFile>,
+) {
   const groups = new Map<string, TopicDestination[]>();
-  for (const pick of picks.values()) {
+  for (const [id, pick] of picks) {
     if (!pick?.create) continue;
     const words = pick.key.split(/\s+/);
     if (words.length < 2) continue;
-    const prefix = nameKey(words.slice(0, 2).join(' '));
+    const file = files.get(id)!;
+    const prefix = JSON.stringify([
+      file.kind === 'report' ? filingKind(file) : '',
+      nameKey(words.slice(0, 2).join(' ')),
+    ]);
     const group = groups.get(prefix) ?? [];
     group.push(pick);
     groups.set(prefix, group);
@@ -255,7 +272,21 @@ export async function classifyTopics(options: {
     done += batch.files.size - unmatched.length;
     options.onProgress?.(done, options.files.length);
   }
-  groupNewTopics(picks, rootNames);
+  groupNewTopics(picks, rootNames, byId);
+  // A shared topic (or a shortened common prefix) must not merge the two report categories.
+  const categories = new Map<string, Set<string>>();
+  for (const [id, pick] of picks) {
+    if (!pick) continue;
+    const kind = filingKind(byId.get(id)!);
+    if (kind !== 'report' && kind !== 'excavation') continue;
+    const key = nameKey(pick.key);
+    const group = categories.get(key) ?? new Set<string>();
+    group.add(kind);
+    categories.set(key, group);
+  }
+  for (const [id, pick] of picks) {
+    if (pick && categories.get(nameKey(pick.key))?.size === 2 && byId.get(id)!.kind === 'report') picks.set(id, null);
+  }
   return { picks, truncated: plan.truncated };
 }
 

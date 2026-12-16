@@ -120,7 +120,8 @@ function topicFileOf(row: Row, mode: Mode): TopicFile | null {
   return (mode === 'fresh' ? !!title : wantsTopic(file)) ? file : null;
 }
 
-const topicCacheKey = (signature: string, file: TopicFile) => `${signature}\u0000${file.id}\u0000${file.title}`;
+const topicCacheKey = (signature: string, file: TopicFile) =>
+  `${signature}\u0000${file.id}\u0000${file.title}\u0000${file.subtitle}\u0000${file.kind}`;
 let defaultApi: RenameApi | null = null;
 
 const UNRESOLVED_KEYS = {
@@ -173,7 +174,17 @@ function decide(row: Row, folders: readonly ScannedFolder[], createYearFolders: 
   const outcome = row.outcome;
   if (outcome?.status !== 'resolved') return undefined;
   const year = typeof outcome.fields.year === 'string' ? outcome.fields.year : undefined;
-  return classifyByRules(folders, { dirPath: row.file.dirPath, year, kind: outcome.kind }, { createYearFolders });
+  return classifyByRules(
+    folders,
+    {
+      dirPath: row.file.dirPath,
+      year,
+      kind: outcome.kind,
+      title: outcome.fields.titleMain,
+      subtitle: outcome.fields.titleSub,
+    },
+    { createYearFolders },
+  );
 }
 
 /** 건드리지 않은 줄의 기본 고름: 이름이 바뀌거나 제안한 폴더로 옮긴다 */

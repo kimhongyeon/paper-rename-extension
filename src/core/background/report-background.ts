@@ -6,6 +6,7 @@ import { capContexts } from '../match/context-cap';
 import { createReportMatcher, reportDownloadValues as downloadValues } from '../match/report-match';
 import { createEminwonZip, isZipDownload } from '../sites/modules/eminwon-zip';
 import { typeAllowsRename } from '../download/document-type';
+import { excavationTitle } from '../model/report-category';
 import { reportLocations } from './report-location';
 import { isSaneReportContext } from '../messaging/guard';
 import { hostMatchesDomain } from '../sites/registry';
@@ -608,7 +609,11 @@ export function createReportBackground(options: CreateReportBackgroundOptions = 
         return;
       }
 
-      reportLocations.set(raw, { province: context.province, district: context.district });
+      reportLocations.set(raw, {
+        excavation: context.source === EMINWON_SOURCE || excavationTitle(context.reportTitle, context.fileTitle),
+        province: context.province,
+        district: context.district,
+      });
       safeSuggest({
         filename,
         conflictAction: 'uniquify',

@@ -15,7 +15,7 @@ describe('segmentOf', () => {
     ['Papers', { kind: 'type', type: 'article' }],
     ['학위 논문', { kind: 'type', type: 'thesis' }],
     ['THESES', { kind: 'type', type: 'thesis' }],
-    ['발굴보고서', { kind: 'type', type: 'report' }],
+    ['발굴보고서', { kind: 'type', type: 'excavation' }],
     ['단행본', { kind: 'type', type: 'book' }],
     ['고고학', { kind: 'other' }],
     ['2024 학회', { kind: 'other' }],
@@ -164,4 +164,21 @@ it('잘못된 연도 아래 있으면 최상위 폴더에 새 연도를 제안�
   expect(classifyByRules(tree('2022'), { dirPath: ['2022'], year: '2024' }, { createYearFolders: true })).toMatchObject(
     { status: 'create', name: '2024', parentKey: '' },
   );
+});
+
+it('유적명과 발굴·시굴 보고서를 다른 조사·연구보고서와 분리한다', () => {
+  const folders = tree('보고서', '발굴 조사 보고서', '발굴 조사 보고서/2024');
+  for (const title of ['부여 화지산 유적', '상주 유적 Ⅱ', '평택 시굴조사 보고서', 'Excavations at the River Site']) {
+    expect(
+      classifyByRules(folders, { dirPath: [], kind: 'report', title: title.normalize('NFD'), year: '2024' }),
+    ).toMatchObject({ key: '발굴 조사 보고서/2024' });
+  }
+  for (const title of ['부여 수질 조사 보고서', '유적 보존 정책 연구', '고고학 연구 성과 보고서']) {
+    expect(classifyByRules(folders, { dirPath: [], kind: 'report', title, year: '2024' })).toMatchObject({
+      key: '보고서',
+    });
+  }
+  expect(
+    classifyByRules(tree('논문', '발굴보고서'), { dirPath: [], kind: 'article', title: '부여 유적' }),
+  ).toMatchObject({ key: '논문' });
 });

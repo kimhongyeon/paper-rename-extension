@@ -4,6 +4,7 @@
 // - 모르는 파일 ID는 버리고, 빠지거나 겹친 파일은 none(처음 답), 입력에 없는 폴더 ID도 none. 모양이 틀린 답은 그 묶음만 실패.
 // - 폴더 ID → 실제 폴더는 부르는 쪽이 자기 목록으로 바꾼다(모델이 쓴 글로 폴더를 찾지 않는다).
 import { z } from 'zod';
+import { REPORT_FILING_GUIDE } from '../../model/report-category';
 import { untrusted } from '../prompt';
 import { defineTask } from './task';
 
@@ -51,6 +52,7 @@ export const ClassifyTopicInput = z
       .array(
         z.object({
           id: fileId,
+          category: z.enum(['report', 'excavation']).optional(),
           title: z.string().min(1).max(FIELD_MAX),
           subtitle: z.string().max(FIELD_MAX).optional(),
           journal: z.string().max(FIELD_MAX).optional(),
@@ -110,6 +112,8 @@ export function topicPicks(value: ClassifyTopicOutput, input: ClassifyTopicInput
 }
 
 const SYSTEM = [
+  REPORT_FILING_GUIDE,
+  'Category excavation means excavation reports only. Category report means all other reports. In CREATE mode use distinct topic names for the two categories even for the same location.',
   'Group academic documents by topic. Return one item per file ID, exactly once, in input order.',
   'Use the mode in the instructions. In CREATE mode assign each document a short subject name in the language of its title. Reuse the exact same topic name across related titles. Prefer the shared subject, not the entire title. For example, papers about Roman pottery production and Roman pottery trade both belong to Roman pottery.',
   'In EXISTING mode only use listed folder IDs or none.',
@@ -127,6 +131,7 @@ function buildPrompt(input: ClassifyTopicInput): string {
     .map((file) =>
       [
         `${file.id}: ${file.title}`,
+        file.category ? 'category: ' + file.category : '',
         file.subtitle ? `subtitle: ${file.subtitle}` : '',
         file.journal ? `journal: ${file.journal}` : '',
         file.year ? `year: ${file.year}` : '',

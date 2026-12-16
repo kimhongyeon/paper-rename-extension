@@ -271,7 +271,7 @@ it.each([false, true])(
   async (external) => {
     const a = await setup({ external });
     const event = { ...item, url: 'https://www.e-minwon.go.kr/a.pdf' };
-    reportLocations.set(event, { province: '경상북도', district: '상주시' });
+    reportLocations.set(event, { excavation: true, province: '경상북도', district: '상주시' });
     a.root.dir('발굴조사보고서/충남'.normalize('NFD'));
     const result = await a.route(event, suggestion);
     a.box.put(result!.filename.slice(3), data);

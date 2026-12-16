@@ -24,7 +24,7 @@ const INPUT: Input = {
   ],
   files: [
     { id: 'f1', title: '풍납토성 출토 토기 연구', year: '2021', journal: '한국고고학보' },
-    { id: 'f2', title: '경주 대릉원 적석목곽묘' },
+    { id: 'f2', title: '경주 대릉원 적석목곽묘', category: 'excavation' },
     { id: 'f3', title: '구석기 석기 제작' },
   ],
 };
@@ -61,6 +61,8 @@ describe('classify-topic', () => {
     expect(prompt.split(DOCUMENT_OPEN)).toHaveLength(3);
     expect(prompt).toContain('d1: 백제/토기 | files: 한성기 토기 편년.pdf');
     expect(prompt).toContain('f1: 풍납토성 출토 토기 연구 | journal: 한국고고학보 | year: 2021');
+    expect(prompt).toContain('category: excavation');
+    expect(builtin.calls[0]?.system).toContain('Separate excavation reports from general reports');
     expect(builtin.calls[0]?.system).not.toMatch(/[가-힣]/);
     expect(builtin.calls[0]?.task).toBe('classify-topic');
   });

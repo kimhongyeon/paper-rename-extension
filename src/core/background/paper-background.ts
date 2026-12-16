@@ -2,6 +2,7 @@
 // 원본: legacy-paper/src/background.js → src/legacy/paper/background-core.ts(1단계) → 여기(2.18, 타입을 붙여 옮김).
 // 짝짓기·저장·탭 계보는 core/match의 모듈에 있다. chrome.* 콜백 호출과 hasChromeApi 검사는 6.9대로 그대로 둔다
 // (크롬에서 WXT의 browser는 chrome과 같다). 서지 함수는 core/extract·core/match에서 이름으로 가져온다(4.14).
+import { excavationTitle } from '../model/report-category';
 import { reportLocations } from './report-location';
 import { collectionViewerId, matchesCollectionViewer } from '../download/viewer-pdf';
 import { findRissListViewer } from '../download/riss-viewer';
@@ -393,7 +394,8 @@ export function createPaperBackground(options: CreatePaperBackgroundOptions = {}
       originalFilename: contextMetadata.originalFilename || entry.context.originalFilename,
     });
     // A paper adapter can also supply technical reports. Keep the original event identity across tab resolution.
-    if (metadata.documentType === 'report' && !reportLocations.has(event)) reportLocations.set(event, {});
+    if (metadata.documentType === 'report' && !reportLocations.has(event))
+      reportLocations.set(event, { excavation: excavationTitle(metadata.titleMain, metadata.titleSub) });
     return renderPaperFilename(metadata, settingsCache, downloadItem, {
       maxBytes: filenameByteLimit,
     });

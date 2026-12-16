@@ -68,7 +68,8 @@ const CHROME = findChrome();
 const live = new Set<LiveEntry>();
 function killBrowser(proc: ChildProcess, userDir: string) {
   try {
-    process.kill(-(proc.pid ?? 0), 'SIGKILL');
+    // spawn 실패 시 pid가 없다. kill(-0)은 현재 프로세스 그룹 전체를 죽인다.
+    if (proc.pid && proc.pid > 0) process.kill(-proc.pid, 'SIGKILL');
   } catch (_e) {
     try {
       proc.kill('SIGKILL');
@@ -125,7 +126,7 @@ const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 class CDP {
   ws: WebSocket;
   id: number;
-  pending: Map<number, { resolve: (value: Json) => void; reject: (error: Error) => void }>;
+  pending: Map<number, { resolve: (value: Json) => void; reject: (error: Error) => void; timer: NodeJS.Timeout }>;
   listeners: ((msg: Json) => void)[];
   constructor(ws: WebSocket) {
     this.ws = ws;
@@ -135,18 +136,30 @@ class CDP {
     ws.addEventListener('message', (ev) => {
       const msg = JSON.parse(String(ev.data));
       if (msg.id && this.pending.has(msg.id)) {
-        const { resolve, reject } = this.pending.get(msg.id)!;
+        const { resolve, reject, timer } = this.pending.get(msg.id)!;
+        clearTimeout(timer);
         this.pending.delete(msg.id);
         if (msg.error) reject(new Error(JSON.stringify(msg.error)));
         else resolve(msg.result);
       } else if (msg.method) this.listeners.forEach((l) => l(msg));
     });
+    ws.addEventListener('close', () => this.rejectPending());
   }
   static async connect(url: string) {
     const ws = new WebSocket(url);
-    await new Promise((res, rej) => {
-      ws.addEventListener('open', res);
-      ws.addEventListener('error', rej);
+    await new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        ws.close();
+        reject(new Error('Chrome debugging connection timed out'));
+      }, 10000);
+      const done = (error?: Error) => {
+        clearTimeout(timer);
+        if (error) reject(error);
+        else resolve();
+      };
+      ws.addEventListener('open', () => done(), { once: true });
+      ws.addEventListener('error', () => done(new Error('Chrome debugging connection failed')), { once: true });
+      ws.addEventListener('close', () => done(new Error('Chrome debugging connection closed')), { once: true });
     });
     return new CDP(ws);
   }
@@ -154,19 +167,27 @@ class CDP {
     const id = ++this.id;
     this.ws.send(JSON.stringify({ id, method, params, sessionId }));
     return new Promise<Json>((resolve, reject) => {
-      this.pending.set(id, { resolve, reject });
-      setTimeout(() => {
+      const timer = setTimeout(() => {
         if (this.pending.has(id)) {
           this.pending.delete(id);
           reject(new Error(`timeout ${method}`));
         }
       }, 20000);
+      this.pending.set(id, { resolve, reject, timer });
     });
   }
   on(fn: (msg: Json) => void) {
     this.listeners.push(fn);
   }
+  private rejectPending() {
+    for (const { reject, timer } of this.pending.values()) {
+      clearTimeout(timer);
+      reject(new Error('Chrome debugging connection closed'));
+    }
+    this.pending.clear();
+  }
   close() {
+    this.rejectPending();
     try {
       this.ws.close();
     } catch (_e) {
@@ -181,8 +202,15 @@ interface LaunchOptions {
   downloadDir: string;
   hostRules?: string;
   lang?: string;
+  allowAutomaticDownloads?: boolean;
 }
-async function launch({ extensions, downloadDir, hostRules, lang = 'ko' }: LaunchOptions): Promise<Browser> {
+async function launch({
+  extensions,
+  downloadDir,
+  hostRules,
+  lang = 'ko',
+  allowAutomaticDownloads = false,
+}: LaunchOptions): Promise<Browser> {
   const userDir = fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-profile-'));
   fs.mkdirSync(path.join(userDir, 'Default'), { recursive: true });
   fs.writeFileSync(
@@ -191,9 +219,9 @@ async function launch({ extensions, downloadDir, hostRules, lang = 'ko' }: Launc
       download: { default_directory: downloadDir, prompt_for_download: false, directory_upgrade: true },
       intl: { accept_languages: lang, selected_languages: lang },
       savefile: { default_directory: downloadDir },
+      ...(allowAutomaticDownloads ? { profile: { default_content_setting_values: { automatic_downloads: 1 } } } : {}),
     }),
   );
-  const port = 9300 + Math.floor(Math.random() * 600);
   const args = [
     '--headless=new',
     `--lang=${lang}`,
@@ -202,7 +230,8 @@ async function launch({ extensions, downloadDir, hostRules, lang = 'ko' }: Launc
     '--no-proxy-server',
     '--no-first-run',
     '--no-default-browser-check',
-    `--remote-debugging-port=${port}`,
+    // Chrome이 빈 포트를 고르고 이 프로필에 기록한다. 고정 범위에서 임의로 고르면 다른 Chrome에 붙을 수 있다.
+    '--remote-debugging-port=0',
     `--user-data-dir=${userDir}`,
     ...(extensions.length
       ? [`--disable-extensions-except=${extensions.join(',')}`, `--load-extension=${extensions.join(',')}`]
@@ -224,17 +253,22 @@ async function launch({ extensions, downloadDir, hostRules, lang = 'ko' }: Launc
   proc.stderr.on('data', (d: Buffer) => {
     stderr += d;
   });
-  let version: Json;
+  let debuggerUrl = '';
   for (let i = 0; i < 100; i++) {
     try {
-      version = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json();
-      break;
+      const [port, socket] = fs.readFileSync(path.join(userDir, 'DevToolsActivePort'), 'utf8').trim().split('\n');
+      if (/^\d+$/.test(port ?? '') && /^\/devtools\/browser\/[\w-]+$/.test(socket ?? '')) {
+        debuggerUrl = `ws://127.0.0.1:${port}${socket}`;
+        break;
+      }
     } catch (_e) {
-      await sleep(100);
+      // Chrome이 아직 포트 파일을 만들지 않았다.
     }
+    if (proc.exitCode !== null || proc.signalCode !== null) break;
+    await sleep(100);
   }
-  if (!version) throw new Error('chrome failed to start\n' + stderr.slice(-2000));
-  const cdp = await CDP.connect(version.webSocketDebuggerUrl);
+  if (!debuggerUrl) throw new Error('chrome failed to start\n' + stderr.slice(-2000));
+  const cdp = await CDP.connect(debuggerUrl);
   await cdp.send('Target.setDiscoverTargets', { discover: true });
   const b = new Browser(cdp, proc, userDir, downloadDir, entry);
   if (extensions.length) {

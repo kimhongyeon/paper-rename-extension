@@ -12,7 +12,13 @@ const ALLOW = !process.argv.includes('--no-allow');
 const argv = process.argv.slice(2);
 const arg = (k: string, d: string): string => {
   const i = argv.indexOf(k);
-  return i >= 0 ? (argv[i + 1] ?? d) : d;
+  if (i < 0) return d;
+  const value = argv[i + 1];
+  if (!value || value.startsWith('--')) {
+    console.error(`${k} 다음에 값을 지정해야 한다.`);
+    process.exit(2);
+  }
+  return value;
 };
 const EXT = path.resolve(arg('--ext', path.join(import.meta.dirname, '../.output-e2e/chrome-mv3')));
 const ONLY = arg('--only', '');
@@ -105,11 +111,16 @@ async function waitForFile(dir: string, ms: number) {
 }
 
 async function main() {
-  await new Promise<void>((r) => server.listen(PORT, r));
+  const sites = SITES.filter((s) => !ONLY || s[0] === ONLY);
+  if (!sites.length) {
+    console.error(`일치하는 사이트가 없다: ${ONLY}`);
+    process.exit(2);
+  }
+  await new Promise<void>((r) => server.listen(PORT, '127.0.0.1', r));
   const exts = [EXT];
   let pass = 0,
     total = 0;
-  for (const [key, host, pagePath] of SITES.filter((s) => !ONLY || s[0] === ONLY)) {
+  for (const [key, host, pagePath] of sites) {
     const expected = EXPECTED_TITLES[key];
     for (const [mode, url] of [
       ['direct', `https://${host}${pagePath}`],
@@ -117,6 +128,10 @@ async function main() {
       ['proxy-path', `https://libproxy.univ.ac.kr/_Lib_Proxy_Url/https://${host}${pagePath}`],
     ] as [string, string][]) {
       total++;
+      const watchdog = setTimeout(() => {
+        console.error(`사이트 시험 제한시간 초과: ${key} ${mode}`);
+        process.exit(1);
+      }, 60_000);
       const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-site-'));
       const b = await launch({
         extensions: exts,
@@ -124,22 +139,31 @@ async function main() {
         hostRules: `MAP * 127.0.0.1:${PORT}`,
       });
       let name = '',
-        err = '';
+        err = '',
+        files: string[] = [];
       try {
         if (ALLOW) await seedAllowedSites(b);
         const p = await b.newPage(url);
         await sleep(1200);
         await b.click(p, '#site-dl');
-        name = (await waitForFile(dir, 10000)).join(' | ');
+        files = await waitForFile(dir, 10000);
+        name = files.join(' | ');
       } catch (e) {
         err = (e as Error).message;
       }
       await b.close();
       fs.rmSync(dir, { recursive: true, force: true });
-      const ok = Boolean(expected) && name.includes(expected ?? '') && name.endsWith('.pdf');
+      clearTimeout(watchdog);
+      const expectedName = !ALLOW && mode !== 'direct' ? 'download.pdf' : expected;
+      const ok =
+        !err &&
+        files.length === 1 &&
+        Boolean(expectedName) &&
+        (expectedName === 'download.pdf' ? name === expectedName : name.includes(expectedName ?? '')) &&
+        name.endsWith('.pdf');
       if (ok) pass++;
       console.log(
-        `${ok ? 'PASS' : 'FAIL'}  ${(key + ' ' + mode).padEnd(26)} ${name || '(no file)'} ${err} ${ok ? '' : '(expected title: ' + expected + ')'}`,
+        `${ok ? 'PASS' : 'FAIL'}  ${(key + ' ' + mode).padEnd(26)} ${name || '(no file)'} ${err} ${ok ? '' : '(expected: ' + expectedName + ')'}`,
       );
     }
   }

@@ -20,15 +20,26 @@ import {
 const argv = process.argv.slice(2);
 const arg = (k: string, d: string): string => {
   const i = argv.indexOf(k);
-  return i >= 0 ? (argv[i + 1] ?? d) : d;
+  if (i < 0) return d;
+  const value = argv[i + 1];
+  if (!value || value.startsWith('--')) {
+    console.error(`${k} 다음에 값을 지정해야 한다.`);
+    process.exit(2);
+  }
+  return value;
 };
 const EXT = path.resolve(arg('--ext', path.join(import.meta.dirname, '../.output-e2e/chrome-mv3')));
 const ONLY = arg('--only', '');
 const REPEAT = Number(arg('--repeat', '1'));
-// 기본은 테스트용 학교 프록시를 허용한 상태로 돈다. --no-allow면 허용하지 않은 상태.
-const ALLOW = !argv.includes('--no-allow');
+// --unallowed-only는 허용 여부에 따라 기대 파일명이 달라지는 시나리오만 검사한다.
+const UNALLOWED_ONLY = argv.includes('--unallowed-only');
+const ALLOW = !argv.includes('--no-allow') && !UNALLOWED_ONLY;
 if (!fs.existsSync(path.join(EXT, 'manifest.json'))) {
   console.error(`빌드 결과가 없다: ${EXT}. 먼저 pnpm build를 실행한다.`);
+  process.exit(2);
+}
+if (!Number.isSafeInteger(REPEAT) || REPEAT < 1) {
+  console.error('--repeat에는 1 이상의 정수를 지정해야 한다.');
   process.exit(2);
 }
 
@@ -67,6 +78,7 @@ interface Scenario {
   name: string;
   run: (b: Browser) => Promise<unknown>;
   expect: (name: string) => boolean;
+  expectNoAllow?: (name: string) => boolean;
 }
 const SCENARIOS: Scenario[] = [
   {
@@ -271,6 +283,7 @@ const SCENARIOS: Scenario[] = [
       return p;
     },
     expect: has(T2),
+    expectNoAllow: eq('FullText.pdf'),
   },
   {
     name: 'unknown-journal-with-citation-meta',
@@ -281,6 +294,7 @@ const SCENARIOS: Scenario[] = [
       return p;
     },
     expect: has(T2),
+    expectNoAllow: eq('ART2.pdf'),
   },
   {
     // 2.10(PLAN.md S8.2): 일회성 추출. 실제로는 팝업을 열 때 activeTab으로 넣는다(CDP는 툴바를 누를 수 없어
@@ -411,6 +425,7 @@ const SCENARIOS: Scenario[] = [
       return p;
     },
     expect: has(T2),
+    expectNoAllow: eq('ART2.pdf'),
   },
   {
     name: 'opaque-proxy-riss-detail',
@@ -421,6 +436,7 @@ const SCENARIOS: Scenario[] = [
       return p;
     },
     expect: has(T2),
+    expectNoAllow: eq('FullText.pdf'),
   },
   {
     name: 'google-scholar-pdf-link',
@@ -646,16 +662,25 @@ async function waitForDownload(dir: string, timeoutMs: number) {
     }
     await new Promise((r) => setTimeout(r, 100));
   }
-  return fs.readdirSync(dir);
+  return fs.readdirSync(dir).filter((f) => !f.endsWith('.crdownload') && !f.startsWith('.'));
 }
 
 async function main() {
-  await new Promise<void>((r) => server.listen(PORT, r));
+  const scenarios = SCENARIOS.filter((s) => (!ONLY || s.name.includes(ONLY)) && (!UNALLOWED_ONLY || s.expectNoAllow));
+  if (!scenarios.length) {
+    console.error(`일치하는 다운로드 시나리오가 없다: ${ONLY}`);
+    process.exit(2);
+  }
+  await new Promise<void>((r) => server.listen(PORT, '127.0.0.1', r));
   const exts = [EXT];
   const results: { sc: string; ok: boolean; name: string; err: string }[] = [];
-  const scenarios = SCENARIOS.filter((s) => !ONLY || s.name.includes(ONLY));
   for (let rep = 0; rep < REPEAT; rep++) {
     for (const sc of scenarios) {
+      // Chrome이 예기치 않게 사라져 응답이 오지 않아도 CI가 무기한 멈추지 않는다.
+      const watchdog = setTimeout(() => {
+        console.error(`시나리오 제한시간 초과: ${sc.name}`);
+        process.exit(1);
+      }, 90_000);
       const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-dl-'));
       const b = await launch({ extensions: exts, downloadDir: dir });
       let name = '',
@@ -674,7 +699,8 @@ async function main() {
         const files = await waitForDownload(dir, 15000);
         const took = Date.now() - t0;
         name = files.join(' | ') + `  [${took}ms]`;
-        ok = files.length === 1 && sc.expect(files[0] ?? '');
+        const expectName = !ALLOW && sc.expectNoAllow ? sc.expectNoAllow : sc.expect;
+        ok = files.length === 1 && expectName(files[0] ?? '');
         if (!files.length) {
           // 진단: 크롬이 다운로드를 시작했는지, 어디서 멈췄는지 본다.
           try {
@@ -700,6 +726,7 @@ async function main() {
       }
       await b.close();
       fs.rmSync(dir, { recursive: true, force: true });
+      clearTimeout(watchdog);
       results.push({ sc: sc.name, ok, name, err });
       console.log(`${ok ? 'PASS' : 'FAIL'}  ${sc.name.padEnd(42)} ${name || '(no file)'} ${err}`);
     }

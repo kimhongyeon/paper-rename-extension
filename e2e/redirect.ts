@@ -15,7 +15,7 @@ const EXT = path.resolve(
     ? (argv[argv.indexOf('--ext') + 1] as string)
     : path.join(import.meta.dirname, '../.output-e2e/chrome-mv3'),
 );
-const PORT = 8600 + Math.floor(Math.random() * 300);
+let port = 0;
 const KEY = 'sk-REDIRECT-PROBE-0000000000001';
 
 async function main() {
@@ -31,16 +31,19 @@ async function main() {
     };
     if (req.method === 'OPTIONS') return res.writeHead(204, cors).end();
     if (host === 'journal.example.org')
-      return res.writeHead(302, { ...cors, location: `https://lib.opaque-univ.ac.kr:${PORT}/collect` }).end();
+      return res.writeHead(302, { ...cors, location: `https://lib.opaque-univ.ac.kr:${port}/collect` }).end();
     res.writeHead(200, { ...cors, 'content-type': 'application/json' });
     res.end(JSON.stringify({ choices: [{ message: { content: '{"ok":true}' } }] }));
   });
-  await new Promise<void>((resolve) => server.listen(PORT, '127.0.0.1', resolve));
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const address = server.address();
+  if (!address || typeof address === 'string') throw new Error('시험 서버 포트를 찾을 수 없다');
+  port = address.port;
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-redirect-'));
   const b = await launch({
     extensions: [EXT],
     downloadDir: dir,
-    hostRules: `MAP journal.example.org 127.0.0.1:${PORT}, MAP lib.opaque-univ.ac.kr 127.0.0.1:${PORT}`,
+    hostRules: `MAP journal.example.org 127.0.0.1:${port}, MAP lib.opaque-univ.ac.kr 127.0.0.1:${port}`,
   });
   const failures: string[] = [];
   const check = (ok: unknown, message: string) => {
@@ -65,7 +68,7 @@ async function main() {
     const ask = (message: object) => b.evalPage(page, `chrome.runtime.sendMessage(${JSON.stringify(message)})`);
     await b.evalPage(
       page,
-      `chrome.storage.local.set({ llmConfig: { activeExternal: 'openai_compatible', models: { openai_compatible: 'test-model' }, compatibleBaseUrl: 'https://journal.example.org:${PORT}/v1' } })`,
+      `chrome.storage.local.set({ llmConfig: { activeExternal: 'openai_compatible', models: { openai_compatible: 'test-model' }, compatibleBaseUrl: 'https://journal.example.org:${port}/v1' } })`,
     );
     check((await ask({ type: 'llm-vault-setup', password: 'Redirect-Probe-123' }))?.ok === true, '보관소를 만든다');
     check(
@@ -74,7 +77,7 @@ async function main() {
           type: 'llm-vault-set-key',
           provider: 'openai_compatible',
           apiKey: KEY,
-          baseUrl: `https://journal.example.org:${PORT}/v1`,
+          baseUrl: `https://journal.example.org:${port}/v1`,
         })
       )?.ok === true,
       '호환 서버 키를 저장한다',
@@ -85,6 +88,56 @@ async function main() {
     const second = seen.filter((r) => r.host === 'lib.opaque-univ.ac.kr');
     check(first.length >= 1, `첫 출처는 요청을 받았다 (${first.length})`);
     check(second.length === 0, `리다이렉트한 다른 출처는 아무 요청도 받지 않았다 ${JSON.stringify(second)}`);
+
+    // 같은 보관소를 거의 동시에 갱신해도 서로의 항목을 덮어쓰지 않아야 한다.
+    // 키는 전부 시험용이며 실제 제공자에는 요청하지 않는다.
+    const [openai, anthropic] = await Promise.all([
+      ask({ type: 'llm-vault-set-key', provider: 'openai', apiKey: 'sk-FAKE-OPENAI-1234' }),
+      ask({ type: 'llm-vault-set-key', provider: 'anthropic', apiKey: 'sk-FAKE-CLAUDE-5678' }),
+    ]);
+    check(openai?.ok && anthropic?.ok, '보관소: 서로 다른 키를 동시에 저장한다');
+    let status = (await ask({ type: 'llm-vault-status' }))?.status;
+    check(
+      status?.items?.openai?.last4 === '1234' &&
+        status?.items?.anthropic?.last4 === '5678' &&
+        status?.items?.openai_compatible?.last4 === '0001',
+      `보관소: 동시 저장 뒤 세 제공자가 모두 남는다 ${JSON.stringify(status)}`,
+    );
+    const local = await b.evalPage(page, "chrome.storage.local.get('vault').then(JSON.stringify)");
+    check(
+      typeof local === 'string' &&
+        !local.includes('sk-FAKE-OPENAI-1234') &&
+        !local.includes('sk-FAKE-CLAUDE-5678') &&
+        !local.includes(KEY),
+      '보관소: 로컬 저장소에 API 키 평문이 없다',
+    );
+    check((await ask({ type: 'llm-vault-lock' }))?.ok === true, '보관소: 잠근다');
+    status = (await ask({ type: 'llm-vault-status' }))?.status;
+    check(status?.exists === true && status?.unlocked === false, '보관소: 잠겨도 암호화된 항목은 남는다');
+    check(
+      (await ask({ type: 'llm-vault-unlock', password: 'wrong-password' }))?.reason === 'wrong-password',
+      '보관소: 틀린 암호를 거부한다',
+    );
+    check(
+      (await ask({ type: 'llm-vault-unlock', password: 'Redirect-Probe-123' }))?.ok === true,
+      '보관소: 기존 암호로 세 항목을 복호화한다',
+    );
+
+    // 저장 중 초기화가 들어와도 어느 작업이 먼저 도착하든 삭제한 보관소가 다시 생기면 안 된다.
+    const [write, reset] = await Promise.all([
+      ask({ type: 'llm-vault-set-key', provider: 'google', apiKey: 'fake-google-key-9012' }),
+      ask({ type: 'llm-vault-reset' }),
+    ]);
+    status = (await ask({ type: 'llm-vault-status' }))?.status;
+    const session = await b.evalPage(page, "chrome.storage.session.get('vaultUnlocked').then(JSON.stringify)");
+    check(
+      reset?.ok === true &&
+        (write?.ok === true || ['locked', 'no-vault'].includes(write?.reason)) &&
+        status?.exists === false &&
+        status?.unlocked === false &&
+        session === '{}',
+      `보관소: 동시 저장과 초기화 뒤 키가 복구되지 않는다 ${JSON.stringify({ write, reset, status, session })}`,
+    );
   } finally {
     await b.close();
     server.close();

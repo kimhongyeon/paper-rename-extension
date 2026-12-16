@@ -1223,7 +1223,7 @@ describe('폴더 정리: 주제 폴더 분류(6.7)', () => {
     });
     await analyzeAll(2);
     await userEvent.click(screen.getByRole('button', { name: '주제 폴더로 분류(AI)' }));
-    expect(await screen.findByText(/주제 분류에는 외부 AI 모델이 필요합니다/)).toBeTruthy();
+    expect(await screen.findByText(/AI 탭에서 외부 모델을 연결한 뒤 다시 시도하세요/)).toBeTruthy();
     cleanup();
     const retryAt = Date.UTC(2026, 11, 6, 7, 0);
     const ZERO = { calls: 0, input: 0, output: 0, cache: 0 };

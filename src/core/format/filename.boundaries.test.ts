@@ -28,7 +28,7 @@ describe('파일명 길이와 빈 서지', () => {
   });
 
   it('보고서 제목과 원래 이름이 모두 없으면 기본 이름을 쓴다', () => {
-    expect(renderReportFilename(null, { preset })).toBe('국가유산 보고서.pdf');
+    expect(renderReportFilename(null, { preset })).toBe('보고서.pdf');
   });
 });
 

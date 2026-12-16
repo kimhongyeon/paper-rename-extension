@@ -106,7 +106,7 @@ describe('nl-preset 작업', () => {
     const prompt = nlPreset.buildPrompt({ text: '저자, 연도, 제목 순으로', side: 'paper' });
     expect(prompt).toContain(`${DOCUMENT_OPEN}\n저자, 연도, 제목 순으로\n${DOCUMENT_CLOSE}`);
     expect(prompt.replace('저자, 연도, 제목 순으로', '')).not.toMatch(/[가-힣]/);
-    expect(nlPreset.buildPrompt({ text: 'title', side: 'report' })).toContain('Format for heritage reports.');
+    expect(nlPreset.buildPrompt({ text: 'title', side: 'report' })).toContain('Format for reports.');
   });
 
   it('쓸 수 있는 토큰이 없으면 쓸 수 없는 출력이다', () => {

@@ -125,8 +125,8 @@ export function previewSamples(): Array<{ id: string; labelKey: string; side: 'p
               title: '근대 문학의 매체성과 독자', // i18n-exempt
               subtitle: '잡지 문화를 중심으로', // i18n-exempt
               author: [{ literal: '김영희' }, { literal: '박철수' }], // i18n-exempt
-              containerTitle: '한국문학연구', // i18n-exempt
-              publisher: '한국문학회', // i18n-exempt
+              containerTitle: '문학연구', // i18n-exempt
+              publisher: '문학연구회', // i18n-exempt
             }),
         issued: { year: 2025 },
         volume: '42',
@@ -140,7 +140,7 @@ export function previewSamples(): Array<{ id: string; labelKey: string; side: 'p
       side: 'paper',
       item: {
         type: 'article-journal',
-        title: 'Settlement Patterns in the Bronze Age',
+        title: 'Urban Growth and Public Transit',
         author: [
           { family: 'Kim', given: 'Minji' },
           { family: 'Lee', given: 'Jun' },
@@ -148,7 +148,7 @@ export function previewSamples(): Array<{ id: string; labelKey: string; side: 'p
           { family: 'Choi', given: 'Hyun' },
         ],
         issued: { year: 2023 },
-        containerTitle: 'Journal of Korean Archaeology',
+        containerTitle: 'Journal of Urban Studies',
         volume: '12',
         issue: en ? '2' : undefined,
         page: '101-130',
@@ -163,17 +163,17 @@ export function previewSamples(): Array<{ id: string; labelKey: string; side: 'p
         issued: { year: 2024 },
         ...(en
           ? {
-              title: 'A Chronology of Early Pottery',
+              title: 'Urban Green Spaces and Air Temperature',
               author: [{ given: 'Taylor', family: 'Brooks' }],
               publisher: 'Westbridge University',
-              department: 'Department of Archaeology',
+              department: 'Department of Environmental Science',
               genre: 'Master’s thesis',
             }
           : {
-              title: '백제 한성기 토기의 편년', // i18n-exempt
+              title: '도시 녹지가 기온에 미치는 영향', // i18n-exempt
               author: [{ literal: '이수민' }], // i18n-exempt
               publisher: '서울대학교 대학원', // i18n-exempt
-              department: '고고미술사학과', // i18n-exempt
+              department: '환경과학과', // i18n-exempt
               genre: '석사학위논문', // i18n-exempt
             }),
       },
@@ -188,18 +188,18 @@ export function previewSamples(): Array<{ id: string; labelKey: string; side: 'p
         permitNumber: '2019-0123',
         ...(en
           ? {
-              title: 'Willow Creek Excavation Report',
-              publisher: 'Institute of Archaeology',
+              title: 'Willow Creek Water Quality Report',
+              publisher: 'Water Research Institute',
               siteName: 'Willow Creek',
               province: 'Ontario',
               district: 'Norfolk County',
             }
           : {
-              title: '경주 월성 발굴조사 보고서', // i18n-exempt
-              publisher: '국립문화유산연구원', // i18n-exempt
-              siteName: '경주 월성', // i18n-exempt
-              province: '경상북도', // i18n-exempt
-              district: '경주시', // i18n-exempt
+              title: '하천 수질 조사 보고서', // i18n-exempt
+              publisher: '수자원연구원', // i18n-exempt
+              siteName: '금강', // i18n-exempt
+              province: '충청남도', // i18n-exempt
+              district: '공주시', // i18n-exempt
             }),
       },
     },

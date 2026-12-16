@@ -115,7 +115,7 @@ describe('화면 검사(en)', () => {
         .join(' ');
     texts.push(attributes());
     await userEvent.click(screen.getByRole('tab', { name: 'Report' }));
-    await screen.findByText(/on a heritage report page/);
+    await screen.findByText(/on a report page/);
     texts.push(visibleText(document.body), attributes());
     await userEvent.click(screen.getByRole('tab', { name: /^Site/ }));
     await screen.findByText(/Allow this site to rename/);
@@ -175,7 +175,7 @@ describe('미리보기 견본 이름표', () => {
     expect(region.textContent).toContain('Readers and Modern Literature');
     expect(region.textContent).toContain('Westbridge University');
     await userEvent.click(screen.getByText('Reference style'));
-    expect(region.textContent).toContain('Willow Creek Excavation Report');
+    expect(region.textContent).toContain('Willow Creek Water Quality Report');
     expect(region.textContent).not.toMatch(HANGUL);
   });
 });

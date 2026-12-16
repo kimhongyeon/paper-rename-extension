@@ -1,7 +1,7 @@
 # 화면 문자열(한국어, 기본 언어). 키는 camelCase이고 밑줄을 쓰지 않는다(크롬 메시지 키로 바꿀 때 점이 밑줄이 된다).
 # 값 안의 {이름}은 i18n.t의 이름 있는 치환이다($1 꼴과 복수형은 쓰지 않는다).
 extName: 논문·보고서 PDF 인용식 파일명
-extDescription: 학술 논문과 국가유산 보고서 PDF를 인용식 파일명으로 저장합니다.
+extDescription: 학술 논문과 보고서 PDF를 인용식 파일명으로 저장합니다.
 optionsTitle: 'PDF 파일명 설정'
 # 이 파일의 언어(화면 lang과 언어별 처리에 쓴다)
 uiLanguage: ko
@@ -134,7 +134,7 @@ popup:
     switchLabel: 보고서 파일명 자동 변경
     switchOff: 꺼져 있습니다. 페이지와 다운로드를 건드리지 않습니다.
     reading: 보고서 정보를 읽는 중…
-    notReport: '국가유산 보고서 상세 페이지에서 열어 주세요.'
+    notReport: '보고서 상세 페이지에서 열어 주세요.'
   site:
     kindSite: 사이트
     kindProxy: 학교 프록시
@@ -188,7 +188,7 @@ fields:
     reportTitle: 보고서 제목
     agency: 발행기관
     year: 연도
-    siteName: 유적명
+    siteName: 조사 대상지
     permitNumber: 허가번호
     submittedDate: 제출일
     province: 시도
@@ -336,7 +336,7 @@ options:
         nothing: 맞는 주제 폴더를 찾지 못했습니다.
         truncated: '주제 폴더가 많아 앞 {max}개만 보냈습니다.'
         locked: 키 보관소가 잠겨 주제 분류를 하지 못했습니다. 잠금을 풀면 이어서 분류합니다(잠겨서 못 읽은 파일이 있으면 그것을 먼저 다시 분석하니, 그 뒤 단추를 다시 누르세요).
-        needsExternal: 주제 분류에는 외부 AI 모델이 필요합니다(내장 모델이 없거나 한국어를 읽지 못함). AI 탭에서 연결한 뒤 다시 누르세요.
+        needsExternal: 내장 모델로 이 자료를 분류할 수 없습니다. AI 탭에서 외부 모델을 연결한 뒤 다시 시도하세요.
         quota: '외부 AI 모델 사용 한도에 걸려 주제 분류를 멈췄습니다.'
         error: '주제 분류를 멈췄습니다. {reason} 분류한 파일까지만 제안이 보입니다.'
         aborted: 주제 분류를 멈췄습니다. 분류한 파일까지만 제안이 보입니다.
@@ -691,7 +691,7 @@ options:
     genre: 학위
     doi: DOI
     permitNumber: 허가번호
-    siteName: 유적명
+    siteName: 조사 대상지
     province: 시도
     district: 시군구
     submittedDate: 제출일
@@ -780,7 +780,7 @@ organizer:
   flat: 파일명만 정리
   existing: 기존 하위 폴더에 분류
   create: 기존 폴더 우선 · 필요하면 새 폴더 생성
-  hierarchy: 'AI가 전체 경로에서 고릅니다. 예: 발굴조사보고서 / 충남 / 부여. 확실하지 않으면 최상위에 둡니다.'
+  hierarchy: 'AI가 전체 경로에서 고릅니다. 예: 보고서 / 환경 / 수질. 확실하지 않으면 최상위에 둡니다.'
   limits: '최대 8단계, 120개 폴더까지 검토하며 새 폴더는 한 번에 3단계까지 만듭니다.'
   local: '이름을 정하지 못한 PDF는 내장 AI로 읽습니다. Crossref가 켜져 있으면 DOI를 조회합니다.'
   external: 분류에 외부 AI 사용 허용

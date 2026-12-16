@@ -6,7 +6,7 @@
 
 ### Downloads and citations
 
-- Integrated heritage report support from [archreport](https://github.com/lzpxilfe/archreport). One download listener handles both papers and reports, removing the need for cross-extension messages or a specific installation order.
+- Integrated report downloads from [archreport](https://github.com/lzpxilfe/archreport). One download listener handles both papers and reports, removing the need for cross-extension messages or a specific installation order.
 - Split the popup into Paper, Report, and Site tabs. You can edit publication details, preview filenames, and export paper records as BibTeX or RIS.
 - Separated authors from institutions in RISS search results. If the detail lookup fails, the extension can still link a university dCollection PDF by checking the originating tab and record identifier.
 - Added separate active formats for papers and reports. Custom formats can be imported and exported.

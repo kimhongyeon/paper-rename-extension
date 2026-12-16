@@ -2,7 +2,7 @@
   "name": "paper-rename-extension",
   "version": "1.0.0",
   "private": true,
-  "description": "학술 논문과 국가유산 보고서 PDF를 인용식 파일명으로 저장하는 Chrome 확장",
+  "description": "학술 논문과 보고서 PDF를 인용식 파일명으로 저장하는 Chrome 확장",
   "license": "MIT",
   "type": "module",
   "packageManager": "pnpm@12.29.0",

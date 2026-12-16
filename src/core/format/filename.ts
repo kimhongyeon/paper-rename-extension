@@ -156,7 +156,7 @@ export function sanitizeReportFilenameBase(value: unknown, maxLength?: number, m
 
 /**
  * 보고서 다운로드 이름. 템플릿에 순번이 없고 컨텍스트에 순번이 있으면 뒤에 붙인다(첨부 여러 개).
- * 템플릿 결과가 비면 보고서 제목 → 원래 파일 이름 → "국가유산 보고서".
+ * 템플릿 결과가 비면 보고서 제목 → 원래 파일 이름 → "보고서".
  */
 export function renderReportFilename(
   context: Record<string, unknown> | null | undefined,
@@ -177,7 +177,7 @@ export function renderReportFilename(
   const base =
     sanitizeReportFilenameBase(renderReportPresetText(derived, settings.preset), maxBaseLength, maxBaseBytes) ||
     sanitizeReportFilenameBase(
-      derived.reportTitle || stripReportExtension(derived.originalFilename) || '국가유산 보고서',
+      derived.reportTitle || stripReportExtension(derived.originalFilename) || '보고서',
       maxBaseLength,
       maxBaseBytes,
     ) ||

@@ -1,6 +1,6 @@
 # UI strings (English). Keys must match ko.yml. The English name is provisional, like the Korean one (PLAN.md D2).
 extName: Citation-Style PDF Names for Papers and Reports
-extDescription: Saves academic paper and Korean heritage report PDFs under citation-style file names.
+extDescription: Save papers, theses, and reports as PDFs with citation-style filenames.
 optionsTitle: 'PDF filename settings'
 uiLanguage: en
 actionOff: off
@@ -129,7 +129,7 @@ popup:
     switchLabel: Rename report PDFs automatically
     switchOff: Off. Pages and downloads are left alone.
     reading: Reading the report…
-    notReport: 'Open this tab on a heritage report page.'
+    notReport: 'Open this tab on a report page.'
   site:
     kindSite: site
     kindProxy: school proxy
@@ -328,7 +328,7 @@ options:
         nothing: No matching topic folder was found.
         truncated: 'There are many topic folders, so only the first {max} were sent.'
         locked: The key vault is locked, so files could not be sorted by topic. Unlock it to continue (files that could not be read while locked are analyzed again first; then press the button again).
-        needsExternal: "Sorting by topic needs an external AI model (the built-in model is missing or can't read Korean). Connect one in the AI tab, then press it again."
+        needsExternal: "The built-in model can't sort this document. Connect an external model in the AI tab and try again."
         quota: 'Sorting by topic stopped because the external AI model usage limit was reached.'
         error: 'Sorting by topic stopped. {reason} Suggestions are shown only for files already sorted.'
         aborted: Sorting by topic stopped. Suggestions are shown only for files already sorted.
@@ -770,7 +770,7 @@ organizer:
   flat: Rename only
   existing: Use existing subfolders
   create: Prefer existing folders and create missing categories
-  hierarchy: 'AI chooses a full path, such as Reports / Italy / Rome. Uncertain matches stay at the top level.'
+  hierarchy: 'AI chooses a full path, such as Reports / Environment / Water Quality. Uncertain matches stay at the top level.'
   limits: Up to 8 levels and 120 folders, with up to 3 new levels at once.
   local: The built-in model reads PDFs without citation names. DOI lookup follows your Crossref setting.
   external: Allow external AI for filing

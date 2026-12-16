@@ -58,7 +58,7 @@ describe('양식 편집기', () => {
     renderEditor();
     expect(await screen.findByText('읽기 전용')).toBeTruthy();
     expect(preview('일반 논문')).toBe(
-      '김영희·박철수, 2025, 「근대 문학의 매체성과 독자: 잡지 문화를 중심으로」, 『한국문학연구』 42(3), 한국문학회.pdf',
+      '김영희·박철수, 2025, 「근대 문학의 매체성과 독자: 잡지 문화를 중심으로」, 『문학연구』 42(3), 문학연구회.pdf',
     );
     await userEvent.click(screen.getByRole('button', { name: '복사해서 편집' }));
     const name = screen.getByLabelText('이름') as HTMLInputElement;
@@ -232,11 +232,11 @@ describe('양식 편집기', () => {
     expect(screen.getByText('학위논문도 기본 배열을 씁니다.')).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: '학위논문용 따로 만들기' }));
     await userEvent.click(screen.getByRole('button', { name: '저자 넣기' }));
-    expect(preview('학위논문')).toBe('2024 『백제 한성기 토기의 편년』이수민.pdf');
+    expect(preview('학위논문')).toBe('2024 『도시 녹지가 기온에 미치는 영향』이수민.pdf');
     expect(preview('일반 논문')).toBe('2025 「근대 문학의 매체성과 독자: 잡지 문화를 중심으로」.pdf');
     await userEvent.click(screen.getByRole('button', { name: '학위논문용 지우기(기본 배열을 씀)' }));
     expect(screen.getByText('학위논문도 기본 배열을 씁니다.')).toBeTruthy();
-    expect(preview('학위논문')).toBe('2024 『백제 한성기 토기의 편년』.pdf');
+    expect(preview('학위논문')).toBe('2024 『도시 녹지가 기온에 미치는 영향』.pdf');
   });
 
   it('저장하지 않고 다른 양식으로 가려 하면 먼저 묻는다(confirm 창 없이)', async () => {

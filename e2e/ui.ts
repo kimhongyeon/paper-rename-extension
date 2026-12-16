@@ -181,7 +181,7 @@ async function main() {
     s = await state();
     check(s.selected.join() === '보고서', `보고서 탭으로 바뀐다 (${s.selected})`);
     check(s.width === 400, `보고서 탭도 폭 400px (${s.width})`);
-    check(s.text.includes('국가유산 보고서 상세 페이지에서 열어 주세요'), '보고서 화면: 보고서 페이지가 아니라는 안내');
+    check(s.text.includes('보고서 상세 페이지에서 열어 주세요'), '보고서 화면: 보고서 페이지가 아니라는 안내');
     await shootBoth(popup, 'popup-report');
 
     // 2.10(PLAN.md S8.3): 사이트 탭. 현재 탭이 확장 페이지라 "쓸 수 없음" 상태다.
@@ -632,7 +632,7 @@ async function checkFolderRename(
     // 새 프로필은 환경에 따라 내장 모델을 내려받아야 하거나 아예 지원하지 않는다.
     `[...document.querySelectorAll('[role=status]')].some(({textContent: text}) =>
       (text.startsWith('주제 분류를 멈췄습니다. 내장 AI 모델을') && text.includes('내려받') && !text.includes('downloading')) ||
-      (text.startsWith('주제 분류에는 외부 AI 모델이 필요합니다') && text.includes('AI 탭에서 연결'))
+      (text.startsWith('내장 모델로 이 자료를 분류할 수 없습니다') && text.includes('AI 탭에서 외부 모델을 연결'))
     )`,
     '주제 분류: 쓸 수 있는 모델이 없으면 이유를 글로 알리고 멈춘다',
   );

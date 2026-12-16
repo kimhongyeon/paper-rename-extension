@@ -83,7 +83,7 @@ const SYNONYMS: Record<Side, Partial<Record<FieldKey, string[]>>> = {
     title: ['보고서\\s*제목', '보고서명', '제목', '서명', WORD('titles?')],
     publisher: ['조사\\s*기관', '발행\\s*기관', '발행처', '기관', WORD('publisher'), WORD('institution')],
     year: ['발행\\s*연도', '연도', '년도', WORD('years?')],
-    siteName: ['유적\\s*이름', '유적명', '유적', WORD('site\\s*name'), WORD('site')],
+    siteName: ['조사\\s*대상지', '유적\\s*이름', '유적명', '유적', WORD('site\\s*name'), WORD('site')],
     permitNumber: ['허가\\s*번호', WORD('permit(?:\\s*number)?')],
     province: ['시\\s*·?\\s*도', '광역', WORD('province')],
     district: ['시\\s*·?\\s*군\\s*·?\\s*구', WORD('district')],

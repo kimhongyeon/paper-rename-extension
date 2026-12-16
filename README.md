@@ -2,16 +2,14 @@
 
 # Paper Rename Extension
 
-Save papers, theses, and Korean cultural heritage reports with filenames you can recognize later. This Chrome extension reads the publication details on the page and uses your chosen citation format when you download a PDF.
+Save papers, theses, and reports with filenames you can recognize later. This Chrome extension reads the publication details on the page and uses your chosen citation format when you download a PDF.
 
 | Site filename | Example after download                                                                                       |
 | ------------- | ------------------------------------------------------------------------------------------------------------ |
-| `article.pdf` | `Gil-dong Hong, 2024, 「Sediment transport on the west coast of Korea」, 『Journal of Coastal Studies』.pdf` |
-| `report.pdf`  | `National Research Institute of Cultural Heritage, 2021, Excavation report 1.pdf`                            |
+| `article.pdf` | `Avery Miller, 2024, 「How cities adapt to heat」, 『Urban Studies』.pdf` |
+| `report.pdf`  | `Water Research Institute, 2021, River Water Quality Report.pdf`                            |
 
 **1.0.0 is in development.** Build it from source using the steps below. See the [changelog](CHANGELOG.md) for release notes.
-
-![Vertical Korean lettering inspired by the preface to Hunminjeongeum](docs/assets/banner.png)
 
 ## Install from source
 
@@ -40,8 +38,7 @@ If the extension finds no record, manual entries are for citations and exports o
 
 ## Supported sites and permissions
 
-- **Papers and theses** include RISS, DBpia, KISS, KCI, eArticle, Kyobo Scholar, KoreaScience, ScienceON, KRM, the National Assembly Library of Korea, the National Library of Korea, the Seoul History Archive (`history.seoul.go.kr`), dCollection, Google Scholar, ResearchGate, Academia.edu, and heripo.
-- **Heritage reports** include the National Heritage Portal, NRICH, the Korea Heritage Service, e-minwon, the Chungnam Institute of History and Culture, and the National Intangible Heritage Center. See the [site registry](src/core/sites/registry.ts) for exact domains and download-only hosts.
+The extension recognizes sites such as Google Scholar, ResearchGate, Academia.edu, RISS, and e-minwon. Support varies by site and document type. See the [site registry](src/core/sites/registry.ts) for the full list of domains and download-only hosts.
 
 On another site, open **Site → Rename automatically on this site** and approve the requested address. For university library access, choose **Allow as a school proxy** and check which subdomains are included. Without lasting permission, you can still open the popup to inspect and copy details on the current page.
 
@@ -61,7 +58,7 @@ Start with a built-in format such as **Year first**, APA, Chicago, or IEEE. Edit
 
 If access expires, the extension opens a dedicated tab once at startup for the selected folders. Choose **Allow on every visit** if Chrome offers it. One prompt may cover both folders. After a restart, the Folder tab shows whether each folder remained accessible. If Chrome only offers temporary access, you can renew it from the extension popup.
 
-Save citation-style names directly in the library or let AI choose an existing path such as Reports/Italy/Rome. If you enable folder creation, AI can add up to three levels. Uncertain matches stay at the top level. External classification requires consent both here and in AI settings.
+Save citation-style names directly in the library or let AI choose an existing path such as Reports/Environment/Water Quality. If you enable folder creation, AI can add up to three levels. Uncertain matches stay at the top level. External classification requires consent both here and in AI settings.
 
 For new PDFs from supported and allowed sites, this setting takes precedence over the paper folder in General. The extension verifies each copy before deleting the staged file, so Chrome may list the download as deleted. Choosing a different save location can prevent filing. If folder access expires, grant it again in the popup to resume pending downloads.
 

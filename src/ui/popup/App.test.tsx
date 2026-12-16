@@ -304,7 +304,7 @@ describe('보고서 화면', () => {
 
   it('보고서 페이지가 아니면 안내하고 복사 단추를 끈다', async () => {
     renderReport(fakeApi());
-    expect(await screen.findByText(/국가유산 보고서 상세 페이지에서 열어 주세요/)).toBeTruthy();
+    expect(await screen.findByText(/보고서 상세 페이지에서 열어 주세요/)).toBeTruthy();
     expect(within(screen.getByLabelText('인용문').parentElement as HTMLElement).getByRole('button')).toHaveProperty(
       'disabled',
       true,

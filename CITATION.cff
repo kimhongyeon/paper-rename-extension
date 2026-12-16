@@ -11,16 +11,15 @@ license: MIT
 repository-code: "https://github.com/lzpxilfe/paper-rename-extension"
 url: "https://github.com/lzpxilfe/paper-rename-extension"
 abstract: >-
-  A Chrome extension that names PDFs of research papers, theses, and Korean
-  cultural heritage reports using bibliographic metadata. It supports custom
-  citation formats, BibTeX and RIS export for papers, and organization of
-  local PDF collections.
+  A Chrome extension that names PDFs of research papers, theses, and reports
+  using bibliographic metadata. It supports custom citation formats,
+  BibTeX and RIS export for papers, and organization of local PDF collections.
 keywords:
   - bibliographic metadata
   - citation management
   - PDF organization
-  - digital archaeology
-  - cultural heritage
+  - research papers
+  - research reports
 references:
   - type: software
     title: "paper-rename-extension: 논문 다운로드 파일명"

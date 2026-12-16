@@ -99,6 +99,7 @@ describe('scanSentence', () => {
   });
 
   it('쪽마다의 필드: 보고서의 유적 이름, 논문 쪽에서는 유적을 모른다', () => {
+    expect(scan('조사 대상지 다음에 제목', 'report')).toEqual(['siteName', '", "', 'title']);
     expect(scan('유적 이름 다음에 제목, 끝에 연도', 'report')).toEqual(['siteName', '", "', 'title', '", "', 'year']);
     expect(scan('유적 이름과 학술지', 'paper')).toEqual(['journal']);
     expect(scanSentence('아무 말이나', 'paper')).toBeNull();

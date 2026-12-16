@@ -85,7 +85,7 @@ const SYSTEM = [
   "You turn a user's description of a file-name or citation format into an ordered list of fields.",
   'List only the fields the user mentions, in the order they mention them. Never add a field they did not mention.',
   "Field keys: authors (author names), year (publication year), title (title with subtitle), journal (journal name), volumeIssue (volume and issue), publisher (publisher or issuing institution), pages (page range), department (thesis department), genre (degree, e.g. master's thesis), doi, originalFilename (the original downloaded file name),",
-  'siteName (excavation site name), permitNumber, province, district, submittedDate, sequenceNumber, attachmentTitle (for heritage reports).',
+  'siteName (study site name), permitNumber, province, district, submittedDate, sequenceNumber, attachmentTitle (for reports).',
   'For each field: wrap is the bracket the user asks for around that field (single-corner 「」, double-corner 『』, angle 〈〉, double-angle 《》, quotes "", parens ()), "none" if they ask for no brackets, and "default" if they say nothing about brackets for that field.',
   'maxAuthors is the number of authors to keep before "et al." if the user asks for a limit, otherwise 0.',
   'separator is the text between this field and the next one exactly as the user writes it (such as ", " or " " or "_" or " - "); use ", " if they give none; leave it empty for the last field.',
@@ -141,11 +141,9 @@ export const nlPreset = defineTask<NlPresetInput, NlPresetOutput>({
   output: NlPresetOutput,
   system: SYSTEM,
   buildPrompt: (input) =>
-    [
-      `Format for ${input.side === 'report' ? 'heritage reports' : 'papers'}.`,
-      'User description:',
-      untrusted(input.text),
-    ].join('\n'),
+    [`Format for ${input.side === 'report' ? 'reports' : 'papers'}.`, 'User description:', untrusted(input.text)].join(
+      '\n',
+    ),
   // 쓸 수 있는 토큰이 하나도 나오지 않으면 쓸 수 없는 출력이다(재시도 대상이 아니라 결과).
   postProcess: (value, input) => (presetFromOutput(value, input.side) ? value : null),
 });

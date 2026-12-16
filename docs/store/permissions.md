@@ -28,7 +28,7 @@
 
 - [다운로드 처리](../../src/core/background/start.ts)는 `onDeterminingFilename`에서 다운로드와 관련된 탭, 서지, 활성 양식을 확인하고 파일명을 제안합니다. [자동 보정](../../src/core/background/auto-fix-background.ts)은 기본으로 꺼져 있습니다. 켜면 대상 다운로드의 완료·중단을 확인하고 최종 경로와 크기를 조회합니다.
 - 팝업의 **이 이름으로 PDF 받기**는 현재 탭의 문서 유형과 주소를 확인한 뒤 `downloads.download`로 원문을 다시 요청합니다. 이름을 전달할 때는 원문 주소의 해시와 미리보기 이름을 연결해 한 번 사용합니다. [팝업에서 내보내는 BibTeX·RIS](../../src/ui/popup/api.ts)는 로컬 Blob과 링크의 `download` 속성을 사용합니다.
-- [국가유산 민원 묶음 받기](../../src/core/sites/modules/eminwon-zip.ts)는 ZIP 안의 PDF마다 이름을 정하기 위해 개별 첨부 다운로드로 전환합니다. 이 과정에서 대상 ZIP의 다운로드 취소, 파일 제거와 다운로드 기록 삭제를 시도합니다. 일반 다운로드를 일괄 정리하는 기능은 없습니다.
+- [e-minwon 묶음 받기](../../src/core/sites/modules/eminwon-zip.ts)는 ZIP 안의 PDF마다 이름을 정하기 위해 개별 첨부 다운로드로 전환합니다. 이 과정에서 대상 ZIP의 다운로드 취소, 파일 제거와 다운로드 기록 삭제를 시도합니다. 일반 다운로드를 일괄 정리하는 기능은 없습니다.
 - [폴더 정리](../../src/core/library/folder-store.ts)는 사용자가 선택한 디렉터리 핸들의 읽기·쓰기 권한을 별도로 확인합니다. Chrome의 다운로드 권한만으로 로컬 폴더 전체를 열지 않습니다. 자동 보정은 지정한 저장 위치와 선택한 폴더가 맞고 쓰기 권한이 있을 때만 실행합니다.
 
 ### 저장소와 백그라운드 작업
@@ -42,13 +42,13 @@
 
 ### 설치 시 요청하는 기본 사이트
 
-**제출 사유** — 지원하는 학술·국가유산 사이트에서 논문과 보고서 정보를 읽고 원문·첨부 다운로드를 자료별 서지와 연결합니다.
+**제출 사유** — 지원하는 사이트에서 논문과 보고서 정보를 읽고 원문·첨부 다운로드를 자료별 서지와 연결합니다.
 
 운영 manifest의 `host_permissions`와 정적 콘텐츠 스크립트의 `matches`는 각각 동일한 **99개 패턴**입니다. HTTPS 기준 호스트 48개와 그 하위 도메인 패턴, HTTP 예외 3개로 구성됩니다. 프레임 안의 보고서 화면도 읽을 수 있도록 일치하는 프레임에서 `document_end`에 실행합니다.
 
-- 국내 학술·자료 사이트에는 RISS, DBpia, KISS, KCI, earticle, 교보 스콜라, KoreaScience, ScienceON, KRM, 국회도서관, 국립중앙도서관, 서울역사아카이브, dCollection이 포함됩니다.
+- 학술·자료 사이트에는 RISS, DBpia, KISS, KCI, earticle, 교보 스콜라, KoreaScience, ScienceON, KRM, 국회도서관, 국립중앙도서관, 서울역사아카이브, dCollection이 포함됩니다.
 - Google 학술 검색의 24개 국가·지역별 주소, ResearchGate, Academia.edu, 헤리포도 포함됩니다.
-- 국가유산·보고서 관련 호스트는 `heritage.go.kr`, `khs.go.kr`, `nrich.go.kr`, `e-minwon.go.kr`, `cihc.or.kr`, `iha.go.kr`입니다.
+- 보고서 관련 호스트는 `heritage.go.kr`, `khs.go.kr`, `nrich.go.kr`, `e-minwon.go.kr`, `cihc.or.kr`, `iha.go.kr`입니다.
 - HTTP 예외는 `riss.kr`, `www.riss.kr`, `portal.nrich.go.kr`입니다. 정확한 패턴은 [검사용 목록](../../scripts/expected-registered-patterns.json)과 [사이트 레지스트리](../../src/core/sites/registry.ts)에서 확인할 수 있습니다.
 
 기본 사이트의 자동 동작은 팝업이나 설정에서 사이트별로 끄고 다시 켤 수 있습니다. 툴바의 ON·OFF는 현재 탭에서 자동 동작이 켜져 있는지 표시합니다. manifest에서 선언한 호스트 권한 자체는 바뀌지 않습니다.

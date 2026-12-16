@@ -1,12 +1,14 @@
 import { expect, it } from 'vitest';
-import { findRissListViewer, matchesRissThesisLaunch, thesisResourceId } from './riss-viewer';
+import { campusPdfId, findRissListViewer, matchesRissThesisLaunch, thesisResourceId } from './riss-viewer';
 import type { TabGraph } from '../match/tab-graph';
 
-it('목록에서 연 유일한 대학 PDF만 연결하고 다른 자료나 이전 창은 제외한다', () => {
+it.each([
+  'https://dcollection.korea.ac.kr/public_resource/pdf/123_456.pdf',
+  'https://hanyang.dcollection.net/public_resource/pdf/123_456.pdf',
+])('목록에서 연 유일한 대학 PDF만 연결하고 다른 자료나 이전 창은 제외한다 (%s)', (pdf) => {
   const rissThesisDetailUrl =
     'https://www.riss.kr/search/detail/DetailView.do?p_mat_type=be54d9b8bc7cdb09&control_no=abc';
   const launch = 'https://www.riss.kr/search/download/FullTextDownload.do?p_mat_type=be54d9b8bc7cdb09&control_no=abc';
-  const pdf = 'https://dcollection.korea.ac.kr/public_resource/pdf/123_456.pdf';
   const graph: TabGraph = {
     parents: { '2': { parent: 1, at: 1000 } },
     tops: { '2': { url: pdf, at: 2000, firstSite: 'riss.kr', firstUrl: launch, firstCampusPdfUrl: pdf } },
@@ -24,6 +26,17 @@ it('목록에서 연 유일한 대학 PDF만 연결하고 다른 자료나 이�
   graph.parents['3'] = { parent: 1, at: 1000 };
   graph.tops['3'] = { ...graph.tops['2']! };
   expect(findRissListViewer(graph, 1, context)).toBeUndefined();
+});
+
+it('허용된 dCollection PDF 경로와 자료 번호만 인식한다', () => {
+  expect(campusPdfId('https://hanyang.dcollection.net/public_resource/pdf/200000411095_20261216.pdf')).toBe(
+    '200000411095',
+  );
+  expect(
+    campusPdfId('https://hanyang.dcollection.net.evil.example/public_resource/pdf/200000411095.pdf'),
+  ).toBeUndefined();
+  expect(campusPdfId('http://hanyang.dcollection.net/public_resource/pdf/200000411095.pdf')).toBeUndefined();
+  expect(campusPdfId('https://hanyang.dcollection.net/other/200000411095.pdf')).toBeUndefined();
 });
 
 it('목록에서 누른 학위논문과 원문 창의 RISS 자료 번호가 같을 때만 연결한다', () => {

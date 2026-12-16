@@ -192,7 +192,11 @@ async function rissPair(tab: ActiveTab) {
   const fromPdf = !!campusPdfId(tab.url);
   const detail = fromPdf && tab.openerTabId !== undefined ? await browser.tabs.get(tab.openerTabId) : tab;
   if (detail.id === undefined || !isRissThesis(detail.url)) return;
-  const candidates = fromPdf ? [tab] : await browser.tabs.query({ url: 'https://*.ac.kr/public_resource/pdf/*' });
+  const candidates = fromPdf
+    ? [tab]
+    : await browser.tabs.query({
+        url: ['https://*.ac.kr/public_resource/pdf/*', 'https://*.dcollection.net/public_resource/pdf/*'],
+      });
   const opened = candidates.filter((t) => t.openerTabId === detail.id && campusPdfId(t.url));
   if (!opened.length) return;
   const response = await browser.tabs.sendMessage(detail.id, { type: PAPER_MESSAGES.GET_PAGE_INFO }, { frameId: 0 });

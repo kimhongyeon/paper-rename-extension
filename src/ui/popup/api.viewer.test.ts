@@ -74,6 +74,17 @@ it.each([thesis, pdf])('RISS와 대학 PDF 양쪽에서 같은 원문을 연결�
   expect(info.pageUrl).toBe(thesis.url);
 });
 
+it('RISS 상세에서 dcollection.net 원문도 같은 UCI와 열린 탭인지 확인한다', async () => {
+  linkThesis();
+  const hanyang = { ...pdf, url: 'https://hanyang.dcollection.net/public_resource/pdf/000000033819_20261216.pdf' };
+  query.mockResolvedValue([hanyang]);
+  executeScript.mockResolvedValue([{ frameId: 0, result: hanyang.url }]);
+  expect((await browserPopupApi.paperInfo(thesis)).pdfViewer).toEqual({ id: hanyang.id, url: hanyang.url });
+  expect(query).toHaveBeenCalledWith({
+    url: ['https://*.ac.kr/public_resource/pdf/*', 'https://*.dcollection.net/public_resource/pdf/*'],
+  });
+});
+
 it.each([
   [{ ...pdf, openerTabId: 99 }],
   [{ ...pdf, url: pdf.url.replace('33819', '33818') }],

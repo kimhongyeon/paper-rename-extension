@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { reportLocations } from './report-location';
 import { it, expect, vi, beforeEach } from 'vitest';
 import { browser } from 'wxt/browser';
 import { createFakeFs } from '../../../tests/helpers/fake-fs';
@@ -155,6 +156,26 @@ it('권한이 풀렸으면 팝업을 열고 승인 신호 후 워커가 다시 �
   change({ [RESUME_ORGANIZER]: {} }, 'session');
   await vi.waitFor(() => expect(a.box.list()).toEqual([]));
 });
+it.each([45_000, 270_000])('느린 내장 분류 중에만 제한된 시간 동안 워커를 유지한다 (%i ms)', async (duration) => {
+  const a = await setup();
+  const pulse = vi.spyOn(browser.runtime, 'getPlatformInfo').mockRejectedValue(new Error());
+  await a.stage();
+  vi.useFakeTimers();
+  try {
+    a.generateObject.mockImplementation(async () => {
+      await vi.advanceTimersByTimeAsync(duration);
+      return { ok: false, reason: 'timeout' };
+    });
+    await a.onChanged(done);
+    // At exactly four minutes the deadline and the last tick can run in either order.
+    expect(pulse.mock.calls.length).toBeGreaterThanOrEqual(Math.min(15, duration / 15_000));
+    expect(pulse.mock.calls.length).toBeLessThanOrEqual(Math.min(16, duration / 15_000));
+    expect(vi.getTimerCount()).toBe(0);
+  } finally {
+    vi.useRealTimers();
+    pulse.mockRestore();
+  }
+});
 it('중단·만료·진행 중인 다운로드를 처리하지 않는다', async () => {
   const a = await setup();
   expect(a.onChanged({ id: 13 })).toBeUndefined();
@@ -245,3 +266,27 @@ it('모델 예외 시 최상위에 두고, 전역 스위치를 끄면 진행 중
   await a.onChanged(done);
   expect(a.box.read(file)).toBe(data);
 });
+it.each([false, true])(
+  '명시된 시도와 다른 분류를 차단하고 조사 지역은 내장 모델에만 전달한다 (외부 허용 %s)',
+  async (external) => {
+    const a = await setup({ external });
+    const event = { ...item, url: 'https://www.e-minwon.go.kr/a.pdf' };
+    reportLocations.set(event, { province: '경상북도', district: '상주시' });
+    a.root.dir('발굴조사보고서/충남'.normalize('NFD'));
+    const result = await a.route(event, suggestion);
+    a.box.put(result!.filename.slice(3), data);
+    m.search.mockResolvedValue([
+      { state: 'complete', filename: '/Downloads/' + result!.filename, fileSize: data.length },
+    ]);
+    a.generateObject.mockResolvedValue({
+      ok: true,
+      provider: 'builtin',
+      value: { parent: '1', add: ['충청남도', '상주'] },
+    });
+    await a.onChanged(done);
+    const prompt = a.generateObject.mock.calls[0]![0].prompt;
+    expect(prompt).not.toContain('충남');
+    expect(prompt.includes('경북 상주시')).toBe(!external);
+    expect(a.root.read('발굴조사보고서'.normalize('NFD') + '/백제.pdf')).toBe(data);
+  },
+);

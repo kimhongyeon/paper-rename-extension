@@ -6,6 +6,7 @@ import { capContexts } from '../match/context-cap';
 import { createReportMatcher, reportDownloadValues as downloadValues } from '../match/report-match';
 import { createEminwonZip, isZipDownload } from '../sites/modules/eminwon-zip';
 import { typeAllowsRename } from '../download/document-type';
+import { reportLocations } from './report-location';
 import { isSaneReportContext } from '../messaging/guard';
 import { hostMatchesDomain } from '../sites/registry';
 import { isRuntimeSettingsKey, loadRuntimeConfig, type RuntimeConfig } from '../config/runtime-settings';
@@ -543,7 +544,7 @@ export function createReportBackground(options: CreateReportBackgroundOptions = 
     }
     if ((settingsLoaded || !hasChromeApi(['storage', 'sync', 'get'])) && (stateRestored || !stateArea())) {
       stateRestored = true;
-      decideDownloadFilename(withResolvedTab(downloadItem), done);
+      decideDownloadFilename(downloadItem, done);
       return;
     }
     // 워커가 막 깨어났다: 설정과 저장된 보고서 정보를 읽은 뒤 판단한다.
@@ -557,12 +558,13 @@ export function createReportBackground(options: CreateReportBackgroundOptions = 
       }
       restoreState(() => {
         clearTimeout(watchdog);
-        if (!finished) decideDownloadFilename(withResolvedTab(downloadItem), done);
+        if (!finished) decideDownloadFilename(downloadItem, done);
       });
     });
   }
 
-  function decideDownloadFilename(downloadItem: DownloadItemLike, safeSuggest: (suggestion?: unknown) => void) {
+  function decideDownloadFilename(raw: DownloadItemLike, safeSuggest: (suggestion?: unknown) => void) {
+    const downloadItem = withResolvedTab(raw);
     try {
       if (!settingsCache.enabled) {
         safeSuggest();
@@ -606,6 +608,7 @@ export function createReportBackground(options: CreateReportBackgroundOptions = 
         return;
       }
 
+      reportLocations.set(raw, { province: context.province, district: context.district });
       safeSuggest({
         filename,
         conflictAction: 'uniquify',

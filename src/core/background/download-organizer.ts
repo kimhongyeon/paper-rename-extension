@@ -15,7 +15,8 @@ import {
   type Receipt,
   RESUME_ORGANIZER,
 } from '../library/organizer-config';
-import { choosePath, createDestination, planDestination } from '../library/organize-path';
+import { reportLocations } from './report-location';
+import { choosePath, createDestination, planDestination, provinceKey } from '../library/organize-path';
 import { renameEntry } from '../library/rename-exec';
 import { nameKey } from '../library/rename-plan';
 import { isReportSite } from '../sites/site-policy';
@@ -30,6 +31,8 @@ const Job = z.object({
   name: z.string(),
   report: z.boolean(),
   named: z.boolean(),
+  province: z.string().optional(),
+  district: z.string().optional(),
   at: z.number(),
 });
 type Job = z.infer<typeof Job>;
@@ -100,7 +103,13 @@ export function createDownloadOrganizer(deps: Deps) {
     const stage = 'pdf-' + crypto.randomUUID() + '.pdf';
     const routed = validSuggestion({ filename: inbox.name + '/' + stage });
     if (!routed) return;
-    const job: Job = { settings: cfg, name, stage, report, named: !!suggestion, at: Date.now() };
+    const location = report ? reportLocations.get(item) : undefined;
+    const province = provinceKey(location?.province);
+    const district = z
+      .string()
+      .regex(/^[가-힣 ]{2,20}$/)
+      .safeParse(location?.district).data;
+    const job: Job = { province, district, settings: cfg, name, stage, report, named: !!suggestion, at: Date.now() };
     await update(item.id, job);
     return routed;
   }
@@ -126,9 +135,11 @@ export function createDownloadOrganizer(deps: Deps) {
       job.named || file.size > PDF_MAX_BYTES
         ? job.name
         : (await deps.identify(job.stage, job.report, config).catch(() => null)) || job.name;
+    // The separate external consent covers filename and paths only.
+    const area = !cfg.external && job.province ? [job.province, job.district].filter(Boolean).join(' ') + ' / ' : '';
     const plan = await planDestination(
       root.handle as DirLike,
-      (job.report ? 'Report: ' : 'Paper: ') + name,
+      (job.report ? 'Report: ' : 'Paper: ') + area + name,
       cfg.mode,
       async (input) => {
         // Consent can change during PDF parsing or directory enumeration.
@@ -141,6 +152,7 @@ export function createDownloadOrganizer(deps: Deps) {
           'auto',
         );
       },
+      job.province,
     ).catch(() => ({ parent: { dir: root.handle as DirLike, dirPath: [] }, add: [], fallback: true }));
     // An AI request can outlive a folder change, revocation or file replacement.
     const latest = await open();
@@ -179,7 +191,18 @@ export function createDownloadOrganizer(deps: Deps) {
     const folder = item.filename.slice(0, -baseName(item.filename).length).replace(/[\\/]+$/, '');
     const matches =
       baseName(item.filename) === job.stage && nameKey(baseName(folder)) === nameKey((await deps.inbox())?.name ?? '');
-    const result = matches ? await finish(job, item.fileSize).catch(() => undefined) : undefined;
+    // Local inference and file I/O can run longer than MV3's idle window without an
+    // extension API call. Keep only this active transfer awake, never a waiting job.
+    const pulse = setInterval(() => {
+      void browser.runtime.getPlatformInfo().catch(() => undefined);
+    }, 15_000);
+    const stop = setTimeout(() => clearInterval(pulse), 240_000);
+    const result = await (matches ? finish(job, item.fileSize) : Promise.resolve(undefined))
+      .catch(() => undefined)
+      .finally(() => {
+        clearInterval(pulse);
+        clearTimeout(stop);
+      });
     if (result === 'wait') return;
     await update(id);
     await receipt(

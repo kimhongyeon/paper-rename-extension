@@ -45,6 +45,13 @@ it('여러 단계의 새 폴더를 검증 후 만들고 빈 경로·잘못된 �
     (await planDestination(fs.root, 'a', 'existing', async () => ({ ok: false, reason: 'locked' }))).fallback,
   ).toBe(true);
 });
+it('발굴조사보고서 아래 일반 명칭을 반복하지 않고 구체적인 지역만 추가한다', async () => {
+  const fs = createFakeFs();
+  fs.dir('발굴조사보고서'.normalize('NFD'));
+  const plan = await planDestination(fs.root, '상주 유적', 'create', answer('1', ['보고서', '상주']));
+  expect(plan.add).toEqual(['상주']);
+  expect(plan.fallback).toBe(false);
+});
 it('깊은 경로와 폴더 수·문자 예산을 제한한다', async () => {
   const fs = createFakeFs();
   fs.dir('a/b/c/d/e/f/g/h/i');

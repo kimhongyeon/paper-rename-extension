@@ -8,6 +8,7 @@ import {
 } from '../../core/library/folder-store';
 import {
   DISMISS_ORGANIZER,
+  ORGANIZER_OFFERED,
   ORGANIZER,
   ORGANIZED,
   OrganizerSettings,
@@ -30,7 +31,7 @@ export function OrganizerNotice({ open, setup = false }: { open: () => void; set
     const local = browser.storage.local;
     let live = true;
     async function load() {
-      const data = await local.get([ORGANIZER, ORGANIZED, DISMISS_ORGANIZER]);
+      const data = await local.get([ORGANIZER, ORGANIZED, DISMISS_ORGANIZER, ORGANIZER_OFFERED]);
       const config = OrganizerSettings.safeParse(data[ORGANIZER]).data;
       const root = await createFolderStore().load();
       const inbox = config && (await inboxStore().load());
@@ -42,12 +43,12 @@ export function OrganizerNotice({ open, setup = false }: { open: () => void; set
       setDirect(!!config?.directPath);
       setNeeds(pending);
       setRecent(receipts(data[ORGANIZED]));
-      setTip(!data[DISMISS_ORGANIZER] && !config);
+      setTip(!!data[ORGANIZER_OFFERED] && !data[DISMISS_ORGANIZER] && !config && !root);
     }
     const refresh = () => void load().catch(() => setState('unlinked'));
     refresh();
     const changed = (changes: Record<string, unknown>) => {
-      if (changes[ORGANIZED] || changes[ORGANIZER]) refresh();
+      if (changes[ORGANIZER_OFFERED] || changes[ORGANIZED] || changes[ORGANIZER]) refresh();
     };
     browser.storage.onChanged.addListener(changed);
     return () => {
@@ -112,7 +113,7 @@ export function OrganizerNotice({ open, setup = false }: { open: () => void; set
         )}
       </div>
     );
-  if (recent.length)
+  if (recent.length && !tip)
     return (
       <details className="mx-3 my-2 text-xs">
         <summary className="cursor-pointer truncate font-medium">
@@ -131,11 +132,11 @@ export function OrganizerNotice({ open, setup = false }: { open: () => void; set
     );
   if (!tip) return null;
   return (
-    <div className="mx-3 my-2 flex items-center gap-2 rounded-lg bg-surface-sunken p-2 text-xs">
+    <div className="mx-3 my-2 flex items-center gap-2 rounded-lg bg-surface-sunken p-3 text-sm">
       <div className="flex-1">
         {t('organizer.nudge')}{' '}
         <button
-          className="font-medium underline"
+          className="mt-1 block font-semibold underline underline-offset-2"
           onClick={() => {
             dismiss();
             open();

@@ -4,6 +4,7 @@ import { createFolderStore } from './folder-store';
 export const ORGANIZER = 'downloadOrganizer';
 export const ORGANIZED = 'organizedDownloads';
 export const RESUME_ORGANIZER = 'resumeOrganizer';
+export const ORGANIZER_OFFERED = 'organizerInvite';
 export const DISMISS_ORGANIZER = 'dismissOrganizer';
 export const inboxStore = () => createFolderStore(globalThis.indexedDB, 'inbox');
 export const OrganizerSettings = z.object({

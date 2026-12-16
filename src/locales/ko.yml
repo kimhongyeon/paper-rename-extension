@@ -794,7 +794,7 @@ organizer:
   saved: PDF 정리 완료
   fallback: 분류할 곳을 찾지 못해 최상위에 저장했습니다
   failed: 자동 정리를 마치지 못했습니다
-  nudge: 논문과 보고서를 다운로드할 때 폴더별로 정리해 보세요.
+  nudge: PDF 이름을 바꿨어요. 다음부터는 폴더별로 자동 정리할까요?
   setup: 폴더 정리 설정
   dismiss: 안내 닫기
   access: '자동 정리를 계속하려면 {name} 접근을 허용하세요.'

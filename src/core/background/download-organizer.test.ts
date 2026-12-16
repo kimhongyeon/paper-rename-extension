@@ -322,3 +322,45 @@ it('헤리포 보고서 원문은 보고서 선택을 따르고 분류에도 보
   await browser.storage.local.set({ [ORGANIZER]: { ...cfg, report: false } });
   expect(await a.route(report, suggestion)).toBeUndefined();
 });
+
+it('저장 취소·다른 이름·폴더 선택은 건너뛰고 실제 이름 변경 완료 후 한 번만 안내한다', async () => {
+  const a = await setup();
+  await browser.storage.local.remove(ORGANIZER);
+  await a.route(item, suggestion);
+  await a.onChanged(done);
+  expect(m.search).not.toHaveBeenCalled();
+  const worker = createDownloadOrganizer({ ...a.deps, library: async () => null });
+  const { route, onChanged } = worker;
+  await route(item);
+  await route(item, { ...suggestion, filename: 'note.txt' });
+  await route(item, { ...suggestion, filename: 'source.pdf' });
+  await onChanged(done);
+  expect(m.search).not.toHaveBeenCalled();
+  await route(item, suggestion);
+  await onChanged({ id: item.id, state: { current: 'interrupted' } });
+  await onChanged(done);
+  expect(m.search).not.toHaveBeenCalled();
+  for (const record of [[], [{ state: 'complete', filename: 'user.pdf' }]]) {
+    await route(item, suggestion);
+    m.search.mockResolvedValueOnce(record);
+    await onChanged(done);
+  }
+  expect(m.open).not.toHaveBeenCalled();
+  await route({ ...item, filename: undefined }, suggestion);
+  await route({ ...item, id: 14 }, suggestion);
+  m.search.mockResolvedValue([{ state: 'complete', filename: '/foo/백제 (1).pdf'.normalize('NFD') }]);
+  m.open.mockRejectedValueOnce(new Error('no window'));
+  await Promise.all([onChanged(done), onChanged({ ...done, id: 14 })]);
+  await route(item, suggestion);
+  await onChanged(done);
+  expect(m.open).toHaveBeenCalledOnce();
+  expect(await browser.storage.local.get('organizerInvite')).toEqual({ organizerInvite: true });
+});
+it('첫 저장 중 안내를 닫았으면 다시 열지 않는다', async () => {
+  const a = await setup();
+  await browser.storage.local.remove(ORGANIZER);
+  await a.route(item, suggestion);
+  await browser.storage.local.set({ dismissOrganizer: true });
+  await a.onChanged(done);
+  expect(m.open).not.toHaveBeenCalled();
+});

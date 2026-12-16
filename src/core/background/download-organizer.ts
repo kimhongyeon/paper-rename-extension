@@ -9,6 +9,8 @@ import { folderAccess, type StoredFolder } from '../library/folder-store';
 import type { DirLike } from '../library/fs-handles';
 import {
   ORGANIZER,
+  ORGANIZER_OFFERED,
+  DISMISS_ORGANIZER,
   ORGANIZED,
   OrganizerSettings,
   receipts,
@@ -89,10 +91,40 @@ export function createDownloadOrganizer(deps: Deps) {
     return op;
   }
 
+  // Suggestions precede the save dialog. Only a matching, completed download counts.
+  const candidate = (id: number) => 'organizerCandidate:' + id;
+  async function canOffer() {
+    const flags = await browser.storage.local.get([ORGANIZER_OFFERED, DISMISS_ORGANIZER]);
+    return !flags[ORGANIZER_OFFERED] && !flags[DISMISS_ORGANIZER];
+  }
+  async function offer(id: number, state: string) {
+    const key = candidate(id);
+    const session = browser.storage.session;
+    const expected = (await session.get(key))[key];
+    if (!expected) return;
+    await session.remove(key);
+    if (state !== 'complete' || !(await canOffer()) || (await deps.library())) return;
+    const [item] = await browser.downloads.search({ id });
+    if (item?.state !== 'complete') return;
+    const saved = nameKey(baseName(item.filename));
+    if (saved !== expected && saved.replace(/ \(\d+\)\.pdf$/, '.pdf') !== expected) return;
+    await browser.storage.local.set({ [ORGANIZER_OFFERED]: true });
+    // If Chrome has no focused window, the next manual popup still shows the invitation.
+    await browser.action.openPopup().catch(() => undefined);
+  }
+
   async function route(item: DownloadLike, suggestion?: FilenameSuggestion) {
     if (typeof item.id !== 'number' || (!suggestion && !isPdfDownload(item)) || (!suggestion && !fromKnownSite(item)))
       return;
     const cfg = await settings();
+    if (!cfg) {
+      if (suggestion) {
+        const name = nameKey(baseName(suggestion.filename));
+        if (name.endsWith('.pdf') && name !== nameKey(baseName(item.filename ?? '')) && (await canOffer()))
+          await browser.storage.session.set({ [candidate(item.id)]: name });
+      }
+      return;
+    }
     const report =
       reportLocations.has(item) ||
       [item.url, item.finalUrl, item.referrer].some(isReportSite) ||
@@ -104,7 +136,7 @@ export function createDownloadOrganizer(deps: Deps) {
         ),
       );
     const side = report ? 'report' : 'paper';
-    if (!cfg?.[side] || !(await deps.config()).settings.enabled[side]) return;
+    if (!cfg[side] || !(await deps.config()).settings.enabled[side]) return;
     const name = baseName(suggestion?.filename || item.filename || '');
     if (!/\.pdf$/i.test(name)) return;
     const [inbox, root] = await Promise.all([deps.inbox(), deps.library()]);
@@ -194,7 +226,7 @@ export function createDownloadOrganizer(deps: Deps) {
 
   async function handle(id: number, state: string) {
     const job = (await jobs())[id];
-    if (!job) return;
+    if (!job) return offer(id, state);
     if (state === 'interrupted' || Date.now() - job.at > 86400000) return update(id);
     const [item] = await browser.downloads.search({ id });
     if (!item || item.state === 'interrupted') return update(id);

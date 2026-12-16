@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, beforeEach, it, expect, vi } from 'vitest';
 import { browser } from 'wxt/browser';
 import { OrganizerNotice } from './OrganizerNotice';
-import { ORGANIZER, ORGANIZED, RESUME_ORGANIZER } from '../../core/library/organizer-config';
+import { ORGANIZER_OFFERED, ORGANIZER, ORGANIZED, RESUME_ORGANIZER } from '../../core/library/organizer-config';
 const m = vi.hoisted(() => ({ root: vi.fn(), inbox: vi.fn() }));
 vi.mock('../../core/library/folder-store', async (original) => ({
   ...(await original<typeof import('../../core/library/folder-store')>()),
@@ -13,11 +13,16 @@ afterEach(cleanup);
 it('처음 열 때만 안내하고 설정으로 연결하거나 닫을 수 있다', async () => {
   const open = vi.fn();
   const v = render(<OrganizerNotice open={open} />);
+  await waitFor(() => expect(m.root).toHaveBeenCalledOnce());
+  expect(screen.queryByText('폴더 정리 설정')).toBeNull();
+  await act(async () => {
+    await browser.storage.local.set({ [ORGANIZER_OFFERED]: true });
+  });
   fireEvent.click(await screen.findByText('폴더 정리 설정'));
   expect(open).toHaveBeenCalledOnce();
   v.unmount();
   render(<OrganizerNotice open={open} />);
-  await waitFor(() => expect(m.root).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(m.root).toHaveBeenCalledTimes(3));
   expect(screen.queryByText('폴더 정리 설정')).toBeNull();
 });
 it('두 권한을 차례로 요청하고 최종 경로를 즉시 갱신한다', async () => {

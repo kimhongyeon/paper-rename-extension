@@ -784,7 +784,7 @@ organizer:
   saved: PDF filed
   fallback: No folder match. Saved at the top level.
   failed: Could not finish filing this PDF
-  nudge: Sort new papers and reports into folders as you download them.
+  nudge: PDF renamed. Automatically sort future downloads into folders?
   setup: Set up filing
   dismiss: Dismiss tip
   access: 'Allow access to {name} to continue filing.'

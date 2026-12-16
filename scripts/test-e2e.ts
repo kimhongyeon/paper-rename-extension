@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process';
 
 const suites = [
   ['e2e/cli-check.ts'],
+  ['e2e/first-download.ts'],
   ['e2e/ui.ts'],
   ['e2e/run.ts'],
   ['e2e/run.ts', '--unallowed-only'],
